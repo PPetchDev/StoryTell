@@ -221,9 +221,9 @@ describe('Story authoring', () => {
             expect(reordered.characters[0].exampleLines).toEqual(['Fine. Stay.', 'Go away.']);
         });
 
-        it('rejects a 7th Character with 422.003.005', async () => {
+        it('rejects a 9th Character with 422.003.005', async () => {
             const story = await createStory();
-            for (let i = 1; i <= 6; i++) {
+            for (let i = 1; i <= 8; i++) {
                 await addCharacter(story.id, { name: `Character ${i}` });
             }
 
@@ -234,7 +234,7 @@ describe('Story authoring', () => {
 
             expect(response.body.error.code).toBe('422.003.005');
             const read = await t.http.get(`/api/stories/${story.id}`).expect(200);
-            expect(read.body.characters).toHaveLength(6);
+            expect(read.body.characters).toHaveLength(8);
         });
 
         it('removes a Character and its StartingBonds in both directions', async () => {

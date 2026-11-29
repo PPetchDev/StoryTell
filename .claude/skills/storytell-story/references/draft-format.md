@@ -75,7 +75,7 @@ End on a line from that Character that invites a reply. Write it in full only af
 
 ## Characters
 
-Write 4–6 Characters. Each needs every field below:
+Write 4–8 Characters (the app holds at most 8, `MAX_CHARACTERS` in `apps/api/src/manager/story/playable.ts`). Each needs every field below:
 
 - **Appearance:** age (mid-twenties to early thirties), body (curvy), hair (colour and style), eyes, and her own vivid colour in a royal outfit, named piece by piece. Add one signature prop or shape that makes her stand out. The picture route draws from this text, so write what should be drawn. Leave out "narrowed eyes", "wink", "sly" and "upturned" for faces: those words break the face style.
 - **Personality:** 2–4 sentences.
@@ -134,6 +134,7 @@ Write 6–10 Places. Each has a name of at most a few words, and **looks** in a 
 
 ## App limits to check before showing the draft
 
+- Characters: at most 8.
 - Endings: at most 8.
 - Secret text: at most 1000 characters each.
 - Opening question texts: at most 200 characters.

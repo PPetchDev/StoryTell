@@ -64,7 +64,7 @@ nothing more: the request is gone. See `apps/api/src/api/chat/turn-response.ts`.
 | `404.003.002` | `CharacterNotFoundError` | No Character with that id in this Story, including an id outside the cast in a Chat's Sitting out set or a turn's `nudgeCharacterId` (nothing changes). |
 | `404.003.003` | `SceneNotFoundError` | No Scene with that id in this Story. |
 | `404.003.004` | `StartingBondNotFoundError` | No StartingBond with that id in this Story. |
-| `422.003.005` | `CastFullError` | The Story already has 6 Characters. |
+| `422.003.005` | `CastFullError` | The Story already has 8 Characters. |
 | `409.003.006` | `DuplicateStartingBondError` | That Character already has a StartingBond in that direction. |
 | `422.003.007` | `SelfStartingBondError` | A StartingBond from a Character toward itself. |
 | `422.003.008` | `InvalidOrderError` | A reorder that does not list every Character (or Scene) of the Story exactly once, or every Replace rule of its scope: the message names "the Story's" Replace rules, or "your app-wide" ones. |
@@ -150,7 +150,7 @@ nothing more: the request is gone. See `apps/api/src/api/chat/turn-response.ts`.
 | `409.004.160` | `WatchRunningError` | Watch started (`POST /api/stories/:storyId/chats/:chatId/watch`) while one already runs in the Chat (`.scratch/watch-mode/spec.md`). Nothing changes; Stop it first. Other refusals of a start are a Continue's: `409.004.013`, `422.004.002`, `409.004.004`, out of credit, the Monthly cap. |
 | `409.004.161` | `WatchNeedsYouError` | Watch started while a Sudden event is under way: its Gauge moves by how the user plays, so the user must play it. Nothing changes. |
 | `502.005.001` | `UnreadableDraftError` | The model's draft or rewrite could not be read (no JSON object, or no text). Nothing saved. Show with Retry. |
-| `502.005.002` | `InvalidDraftError` | The draft does not fit a Story (0 or 7 Characters, a Style value outside its set, a required field empty, a bad StartingBond). Nothing saved. Show with Retry. |
+| `502.005.002` | `InvalidDraftError` | The draft does not fit a Story (0 or 9 Characters, a Style value outside its set, a required field empty, a bad StartingBond). Nothing saved. Show with Retry. |
 | `422.005.003` | `EmptyIdeaError` | A draft was asked for with a blank idea. |
 | `422.005.004` | `NotRewritableError` | A rewrite named a field that is not a text field of that part of the Story. |
 | `502.005.005` | `UnreadableChangeSetError` | The assistant's answer could not be read (no JSON object). Nothing saved. Show with Retry. |

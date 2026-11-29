@@ -13,7 +13,7 @@ export interface PlayableStatus {
     missing: MissingField[];
 }
 
-export const MAX_CHARACTERS = 6;
+export const MAX_CHARACTERS = 8;
 
 function blank(text: string): boolean {
     return text.trim() === '';

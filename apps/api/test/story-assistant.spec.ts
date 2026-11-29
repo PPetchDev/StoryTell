@@ -267,29 +267,29 @@ describe('Story assistant', () => {
         });
     });
 
-    describe('The 6-Character limit', () => {
-        it('refuses a 7th Character, with nothing saved, and allows one in when another goes', async () => {
-            const before = await createStory(['A', 'B', 'C', 'D', 'E', 'F'].map((name) => character(name)));
-            expect(before.characters).toHaveLength(6);
-            script('Adding G.', [
-                { op: 'set', target: 'story', field: 'title', value: 'Seven' },
-                { op: 'add', target: 'character', value: character('G') },
+    describe('The 8-Character limit', () => {
+        it('refuses a 9th Character, with nothing saved, and allows one in when another goes', async () => {
+            const before = await createStory(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map((name) => character(name)));
+            expect(before.characters).toHaveLength(8);
+            script('Adding I.', [
+                { op: 'set', target: 'story', field: 'title', value: 'Nine' },
+                { op: 'add', target: 'character', value: character('I') },
             ]);
 
-            const refused = await t.http.post(`/api/stories/${before.id}/assistant`).send({ instruction: 'Add G.' }).expect(422);
+            const refused = await t.http.post(`/api/stories/${before.id}/assistant`).send({ instruction: 'Add I.' }).expect(422);
 
             expect(refused.body.error.code).toBe('422.003.005');
             expect(await read(before.id)).toEqual(before);
 
-            script('F leaves, G arrives.', [
-                { op: 'add', target: 'character', value: character('G') },
-                { op: 'remove', target: 'character', name: 'F' },
+            script('H leaves, I arrives.', [
+                { op: 'add', target: 'character', value: character('I') },
+                { op: 'remove', target: 'character', name: 'H' },
             ]);
-            const swapped = await instruct(before.id, { instruction: 'Replace F with G.', confirmRemovals: true });
-            expect(swapped.story.characters.map((c) => c.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'G']);
+            const swapped = await instruct(before.id, { instruction: 'Replace H with I.', confirmRemovals: true });
+            expect(swapped.story.characters.map((c) => c.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'I']);
             expect(swapped.changes).toEqual([
-                { kind: 'remove', target: 'character', label: 'Character F' },
-                { kind: 'add', target: 'character', id: swapped.story.characters[5].id, label: 'Character G' },
+                { kind: 'remove', target: 'character', label: 'Character H' },
+                { kind: 'add', target: 'character', id: swapped.story.characters[7].id, label: 'Character I' },
             ]);
         });
     });
