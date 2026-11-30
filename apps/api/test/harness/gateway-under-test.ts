@@ -42,6 +42,8 @@ export function gatewayUnderTest(
         softCutout?: { removeBackground(image: { bytes: Buffer; mimeType: string }): Promise<{ bytes: Buffer; mimeType: string }>; plan?(image: { bytes: Buffer; mimeType: string }): Promise<'now' | 'later'>; enlarges?(): boolean };
         /** The embeddings backup (.scratch/own-embeddings/spec.md); none by default, as without its model files. */
         ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
+        /** The app's own speech (.scratch/own-speech/spec.md); none by default, as without its model files. */
+        ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
         /** How long a balance reading is reused; 0 (read every time) by default. */
         creditCacheMs?: number;
     } = {},
@@ -67,6 +69,7 @@ export function gatewayUnderTest(
         ownCutout: options.ownCutout,
         softCutout: options.softCutout,
         ownEmbedder: options.ownEmbedder,
+        ownSpeech: options.ownSpeech,
         settings: { current: async () => ({ ...settings }) },
         usage: {
             record: async (record) => {

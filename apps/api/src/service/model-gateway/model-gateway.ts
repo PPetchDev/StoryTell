@@ -53,6 +53,12 @@ export abstract class ModelGateway {
      */
     abstract synthesizeSpeech(request: SpeechRequest): Promise<SpeechResult>;
 
+    /**
+     * Whether this speech would be made on this computer, for nothing (.scratch/own-speech/spec.md):
+     * an English Kokoro voice whose file is here. Then a used-up Venice pool does not stop it. Makes no call.
+     */
+    abstract speechIsFree(request: Pick<SpeechRequest, 'voice' | 'model'>): boolean;
+
     /** The English voices speech can be made in. Makes no paid call. */
     abstract speechVoices(): Promise<SpeechVoice[]>;
 

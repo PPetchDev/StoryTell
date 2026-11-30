@@ -234,6 +234,17 @@ describe('Read aloud', () => {
             expect(t.gateway.speechCalls()).toEqual([]);
         });
 
+        it('still makes a new item with the Venice pool out when the speech is made on this computer (.scratch/own-speech/spec.md)', async () => {
+            const { storyId, chat } = await createChat();
+            const opening = chat.messages[0].id;
+            t.gateway.setRemainingCredit({ image: { remainingUsd: 0, limitUsd: 8 } });
+            t.gateway.setFreeSpeech(true);
+            t.gateway.scriptSpeech('read_aloud', {});
+
+            await read(storyId, chat.id, opening, 0).expect(200);
+            expect(t.gateway.speechCalls('read_aloud')).toHaveLength(1);
+        });
+
         it('keeps nothing when the call fails, and makes it on the next try', async () => {
             const { storyId, chat } = await createChat();
             const opening = chat.messages[0].id;

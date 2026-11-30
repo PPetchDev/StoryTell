@@ -18,6 +18,8 @@ describe('Config: the speech folder', () => {
         // .scratch/own-embeddings/spec.md: and the folder of bge-m3, the embeddings backup.
         expect(loadConfig(base).embedModelDir).toBe(path.resolve('/data/storytell/models/bge-m3'));
         expect(loadConfig({ ...base, EMBED_MODEL_DIR: '/opt/models/bge' }).embedModelDir).toBe(path.resolve('/opt/models/bge'));
+        expect(loadConfig(base).speechModelDir).toBe(path.resolve('/data/storytell/models/kokoro'));
+        expect(loadConfig({ ...base, SPEECH_MODEL_DIR: '/opt/models/kokoro' }).speechModelDir).toBe(path.resolve('/opt/models/kokoro'));
     });
 
     it('takes SPEECH_DIR when it is set, as an absolute path', () => {

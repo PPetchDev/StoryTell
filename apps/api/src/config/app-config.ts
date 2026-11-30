@@ -27,6 +27,11 @@ export abstract class AppConfig {
      */
     abstract readonly embedModelDir: string;
     /**
+     * Absolute path of the folder holding Kokoro for the app's own speech (.scratch/own-speech/spec.md):
+     * `model_quantized.onnx`, `tokenizer.json` and `voices/*.bin`. Where they are missing, speech goes to Venice.
+     */
+    abstract readonly speechModelDir: string;
+    /**
      * Absolute path of the speech folder (Read aloud's audio and voice samples). Never inside the
      * image folder: the backup job copies that folder, and audio is not backed up.
      */
@@ -218,6 +223,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     const enlargeModelPath = env.ENLARGE_MODEL ? path.resolve(env.ENLARGE_MODEL) : path.join(path.dirname(imageDir), 'models', 'AnimeSharpV2_MoSR_Soft_x2.onnx');
     // Default: `models/bge-m3` beside the image folder. Files, never secrets; missing is fine.
     const embedModelDir = env.EMBED_MODEL_DIR ? path.resolve(env.EMBED_MODEL_DIR) : path.join(path.dirname(imageDir), 'models', 'bge-m3');
+    // Default: `models/kokoro` beside the image folder. Files, never secrets; missing is fine.
+    const speechModelDir = env.SPEECH_MODEL_DIR ? path.resolve(env.SPEECH_MODEL_DIR) : path.join(path.dirname(imageDir), 'models', 'kokoro');
     const fromImages = path.relative(imageDir, speechDir);
     if (fromImages === '' || (!fromImages.startsWith('..') && !path.isAbsolute(fromImages))) {
         throw new ConfigError(
@@ -261,6 +268,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         cutoutModelPath,
         enlargeModelPath,
         embedModelDir,
+        speechModelDir,
         speechDir,
         modelGateway,
         textHosts,

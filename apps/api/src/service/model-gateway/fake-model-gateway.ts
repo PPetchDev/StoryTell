@@ -15,6 +15,7 @@ import {
     ModelGateway,
     RemainingCredit,
     SPEECH_CHARACTER_LIMIT,
+    SPEECH_MODEL,
     SpeechCallKind,
     SpeechRequest,
     SpeechResult,
@@ -28,6 +29,7 @@ import {
     TranscriptionRequest,
     TranscriptionResult,
 } from './model-gateway.js';
+import { isEnglishVoice } from './real/own-speech-text.js';
 
 /**
  * How `streamText` hands a scripted reply out (`completeText` ignores it): in pieces of
@@ -126,6 +128,8 @@ export class FakeModelGateway extends ModelGateway {
     private readonly transcriptionReplies: FakeTranscriptionReply[] = [];
     private readonly speechReplies = new Map<SpeechCallKind, FakeSpeechReply[]>();
     private voices: SpeechVoice[] = structuredClone(FAKE_SPEECH_VOICES);
+    /** Off by default: speech goes to the (fake) Venice, and a used-up pool refuses it. */
+    private freeSpeech = false;
     private credit: RemainingCredit = structuredClone(DEFAULT_CREDIT);
 
     scriptText(kind: TextCallKind, ...replies: FakeTextReply[]): this {
@@ -159,6 +163,12 @@ export class FakeModelGateway extends ModelGateway {
     /** Replaces the voices `speechVoices()` answers, until `reset()`. */
     setSpeechVoices(voices: SpeechVoice[]): this {
         this.voices = structuredClone(voices);
+        return this;
+    }
+
+    /** Makes `speechIsFree()` answer true for English Kokoro voices, as with the own speech set up, until `reset()`. */
+    setFreeSpeech(free: boolean): this {
+        this.freeSpeech = free;
         return this;
     }
 
@@ -236,6 +246,7 @@ export class FakeModelGateway extends ModelGateway {
         this.transcriptionReplies.length = 0;
         this.speechReplies.clear();
         this.voices = structuredClone(FAKE_SPEECH_VOICES);
+        this.freeSpeech = false;
         this.credit = structuredClone(DEFAULT_CREDIT);
         this.softPlan = 'now';
         this.softCutoutGate = null;
@@ -372,6 +383,10 @@ export class FakeModelGateway extends ModelGateway {
 
     async speechVoices(): Promise<SpeechVoice[]> {
         return structuredClone(this.voices);
+    }
+
+    speechIsFree(request: Pick<SpeechRequest, 'voice' | 'model'>): boolean {
+        return this.freeSpeech && (request.model ?? SPEECH_MODEL) === SPEECH_MODEL && isEnglishVoice(request.voice);
     }
 
     /** The fake has both cut-out makers, as the live app does, so tests and e2e see both buttons. */

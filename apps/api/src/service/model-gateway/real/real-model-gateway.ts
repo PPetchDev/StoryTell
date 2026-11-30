@@ -73,6 +73,7 @@ import { TextHost } from './text-hosts.js';
 import { OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
 import { OWN_CUTOUT_HOST, OWN_CUTOUT_MODEL } from './own-cutout.js';
 import { OWN_EMBEDDING_HOST } from './own-embedding.js';
+import { OWN_SPEECH_HOST } from './own-speech.js';
 import { SOFT_CUTOUT_MODEL } from './soft-cutout.js';
 import { VeniceClient } from './venice-client.js';
 
@@ -126,6 +127,11 @@ export interface RealModelGatewayDeps {
      * Asked only when no host that embeds can answer, and only where its model files are there.
      */
     ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
+    /**
+     * The app's own speech (.scratch/own-speech/spec.md): Kokoro on this computer, for nothing, for
+     * every English voice whose file is here. Other speech goes to Venice.
+     */
+    ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
     settings: { current(): Promise<GatewayModelSettings> };
     usage: { record(record: NewUsageRecord): Promise<void> };
     /** How long a credit reading is reused, so the banner doesn't hit the providers per page. */
@@ -704,16 +710,23 @@ export class RealModelGateway extends ModelGateway {
         if (characters === 0 || characters > model.requestCharacterLimit) {
             throw new RangeError(`Speech text must be 1 to ${model.requestCharacterLimit} characters, got ${characters}`);
         }
-        const listed = await this.deps.venice.speechModel(model.id);
-        const priceUsdPerMillion = listed?.priceUsdPerMillion ?? model.fallbackPriceUsdPerMillion;
-        const bytes = await this.deps.venice.speak({ modelId: model.id, input: request.text, voice: request.voice, language: request.language, prompt: request.prompt });
-        const costUsd = Math.round(characters * priceUsdPerMillion) / 1e6;
+        const own = this.speechIsFree(request);
+        let bytes: Buffer;
+        let costUsd = 0;
+        if (own) {
+            bytes = await this.deps.ownSpeech!.speak(request.text, request.voice);
+        } else {
+            const listed = await this.deps.venice.speechModel(model.id);
+            const priceUsdPerMillion = listed?.priceUsdPerMillion ?? model.fallbackPriceUsdPerMillion;
+            bytes = await this.deps.venice.speak({ modelId: model.id, input: request.text, voice: request.voice, language: request.language, prompt: request.prompt });
+            costUsd = Math.round(characters * priceUsdPerMillion) / 1e6;
+        }
 
         await this.deps.usage.record({
             kind: request.kind,
             pool: 'image',
             model: modelName,
-            host: VENICE_HOST,
+            host: own ? OWN_SPEECH_HOST : VENICE_HOST,
             promptTokens: null,
             completionTokens: null,
             images: null,
@@ -726,8 +739,16 @@ export class RealModelGateway extends ModelGateway {
         return { audio: { bytes, mimeType: 'audio/mpeg' }, model: modelName, characters, costUsd };
     }
 
-    /** The English voices Venice lists for Kokoro, or the stored ones when the list can't be read. */
+    speechIsFree(request: Pick<SpeechRequest, 'voice' | 'model'>): boolean {
+        return (request.model ?? SPEECH_MODEL) === SPEECH_MODEL && (this.deps.ownSpeech?.speaks(request.voice) ?? false);
+    }
+
+    /**
+     * The English voices made on this computer when the own speech is set up; else those Venice
+     * lists for Kokoro, or the stored ones when the list can't be read.
+     */
     async speechVoices(): Promise<SpeechVoice[]> {
+        if (this.deps.ownSpeech?.available()) return this.deps.ownSpeech.voices().flatMap((id) => englishVoice(id) ?? []);
         const model = SPEECH_MODELS[SPEECH_MODEL];
         const ids = (await this.deps.venice.speechModel(model.id))?.voices ?? model.fallbackVoices;
         return ids.flatMap((id) => englishVoice(id) ?? []);

@@ -66,6 +66,10 @@ export class CappedModelGateway extends ModelGateway {
         return this.cap.run(request.kind, () => this.inner.synthesizeSpeech(request));
     }
 
+    speechIsFree(request: Pick<SpeechRequest, 'voice' | 'model'>): boolean {
+        return this.inner.speechIsFree(request);
+    }
+
     speechVoices(): Promise<SpeechVoice[]> {
         return this.inner.speechVoices();
     }

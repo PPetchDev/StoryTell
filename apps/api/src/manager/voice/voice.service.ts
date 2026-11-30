@@ -75,8 +75,10 @@ export class VoiceManagerService {
         const relativePath = request?.model ? `samples/${request.model}-${voiceId}.mp3` : `samples/${voiceId}.mp3`;
         const kept = await this.speechStore.read(relativePath);
         if (kept) return kept;
-        if (await venicePoolUsedUp(this.gateway)) throw new OutOfCreditError('image');
-        const { audio } = await this.gateway.synthesizeSpeech({ kind: 'voice_preview', ...(request ?? { text: VOICE_SAMPLE_TEXT, voice: voiceId }) });
+        const speech = request ?? { text: VOICE_SAMPLE_TEXT, voice: voiceId };
+        // Made on this computer, it needs no Venice credit (.scratch/own-speech/spec.md).
+        if (!this.gateway.speechIsFree(speech) && (await venicePoolUsedUp(this.gateway))) throw new OutOfCreditError('image');
+        const { audio } = await this.gateway.synthesizeSpeech({ kind: 'voice_preview', ...speech });
         await this.speechStore.write(relativePath, audio.bytes);
         return audio.bytes;
     }

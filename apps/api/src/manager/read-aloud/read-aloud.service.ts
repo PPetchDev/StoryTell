@@ -93,7 +93,8 @@ export class ReadAloudManagerService implements OnApplicationBootstrap {
         const file = `${folder}/${item.key}.mp3`;
         const kept = await this.speechStore.read(file);
         if (kept) return kept;
-        if (await venicePoolUsedUp(this.gateway)) throw new OutOfCreditError('image');
+        // Made on this computer, it needs no Venice credit (.scratch/own-speech/spec.md).
+        if (!this.gateway.speechIsFree({ voice: item.say.voice, model: item.say.model }) && (await venicePoolUsedUp(this.gateway))) throw new OutOfCreditError('image');
 
         // A dub reads the item in Japanese: the whole queue is translated once and kept (.scratch/japanese-dub/spec.md).
         const text = item.say.dub ? (await this.translated(storyId, chatId, folder, shown))[index] : item.text;
