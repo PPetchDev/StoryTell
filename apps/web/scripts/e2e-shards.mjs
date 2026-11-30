@@ -6,6 +6,7 @@
 //   node apps/web/scripts/e2e-shards.mjs                 the whole suite in 3 shards
 //   node apps/web/scripts/e2e-shards.mjs --shards 2      in 2 (each stack takes about 2 GB)
 //   node apps/web/scripts/e2e-shards.mjs e2e/chat.spec.ts --grep Retry   anything else goes to Playwright
+//   node apps/web/scripts/e2e-shards.mjs --of 5 --first 4 --shards 2     shards 4 and 5 of 5 (two computers)
 //
 // The API is built once into dist-e2e for every shard. Each shard writes its output to
 // e2e-shards/shard-<n>.log, its results to e2e-shards/shard-<n>/results/ and its report to
@@ -27,6 +28,19 @@ if (at !== -1) {
     args.splice(at, 2);
 }
 if (!Number.isInteger(shards) || shards < 1) throw new Error('--shards takes a whole number of 1 or more');
+// Splitting the suite over two computers: `--of 5 --first 4 --shards 2` runs shards 4 and 5 of 5 here,
+// while the other computer runs `--of 5 --shards 3` (shards 1 to 3). Without them, every shard is here.
+const takeNumber = (flag, fallback) => {
+    const i = args.indexOf(flag);
+    if (i === -1) return fallback;
+    const value = Number(args[i + 1]);
+    args.splice(i, 2);
+    if (!Number.isInteger(value) || value < 1) throw new Error(`${flag} takes a whole number of 1 or more`);
+    return value;
+};
+const total = takeNumber('--of', shards);
+const first = takeNumber('--first', 1);
+if (first + shards - 1 > total) throw new Error(`shards ${first} to ${first + shards - 1} do not fit in --of ${total}`);
 
 const started = Date.now();
 const elapsed = () => {
@@ -41,20 +55,22 @@ execSync('npx tsc -p tsconfig.build.json --outDir dist-e2e --incremental false',
 
 mkdirSync(path.join(webDir, 'e2e-shards'), { recursive: true });
 const runs = [];
-for (let n = 1; n <= shards; n++) {
+for (let local = 1; local <= shards; local++) {
+    // `n` names the shard in the whole suite; `local` picks this computer's ports.
+    const n = first + local - 1;
     const nextDir = `.next-e2e/shard-${n}`;
     // Start cold, as a single run does (playwright.config.ts: a stale dev cache reloads pages in a loop).
     rmSync(path.join(webDir, nextDir), { recursive: true, force: true });
     const log = path.join(webDir, 'e2e-shards', `shard-${n}.log`);
     const out = createWriteStream(log);
     const quoted = args.map((arg) => (/[\s"]/.test(arg) ? `"${arg.replace(/"/g, '\\"')}"` : arg));
-    const child = spawn(`npx playwright test --shard=${n}/${shards} --reporter=line ${quoted.join(' ')}`, {
+    const child = spawn(`npx playwright test --shard=${n}/${total} --reporter=line ${quoted.join(' ')}`, {
         cwd: webDir,
         shell: true,
         env: {
             ...process.env,
-            E2E_WEB_PORT: String(3301 + (n - 1) * 10),
-            E2E_API_PORT: String(4301 + (n - 1) * 10),
+            E2E_WEB_PORT: String(3301 + (local - 1) * 10),
+            E2E_API_PORT: String(4301 + (local - 1) * 10),
             E2E_NEXT_DIR: nextDir,
             E2E_RESULTS_DIR: `e2e-shards/shard-${n}/results`,
             E2E_REPORT_DIR: `e2e-shards/shard-${n}/report`,
