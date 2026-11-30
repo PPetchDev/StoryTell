@@ -90,6 +90,7 @@ export function speakerOf<T extends CastName>(cast: T[], spoken: string): T | un
 export function parseReply(text: string, cast: CastName[], identityName: string, options: ParseOptions = {}): ParsedReply {
     const userLine = userLinePattern(identityName);
     const guard = options.guard ?? true;
+    if (guard) text = withoutLeakedThinking(text);
     const sittingOut = new Set(guard ? (options.sittingOut ?? []) : []);
     const parts: ReplyPart[] = [];
     const unknownSpeakers: string[] = [];
@@ -285,6 +286,22 @@ export interface ReleasedText {
 }
 
 /**
+ * A play model's reply with a leaked thinking tag taken out. Seen live on 2026-11-30: GLM-5.3 Flash
+ * Uncensored on NanoGPT wrote the reply, then `</think>`, then the scene again in another language.
+ * - A reply that opens with `<think>` loses that block: what follows its `</think>` is the reply
+ *   (and nothing, while the block is still open).
+ * - Otherwise a reply ends at the first `</think>`: what came after it is not the reply.
+ */
+export function withoutLeakedThinking(text: string): string {
+    if (/^\s*<think>/.test(text)) {
+        const close = text.indexOf('</think>');
+        return close < 0 ? '' : withoutLeakedThinking(text.slice(close + '</think>'.length).replace(/^\s+/, ''));
+    }
+    const close = text.indexOf('</think>');
+    return close < 0 ? text : text.slice(0, close).replace(/\s+$/, '');
+}
+
+/**
  * The guard for a reply that is still arriving. Complete lines are released up to the first
  * line written as the worn identity, where the reply ends. The unfinished last line is held
  * back while it could still become one (`Name:`, `@Name:`, `*Name*:` or `You:`), and while it
@@ -292,6 +309,10 @@ export interface ReleasedText {
  */
 export function releasedText(text: string, identityName: string): ReleasedText {
     const userLine = userLinePattern(identityName);
+    // A leaked thinking tag ends the reply; a half-arrived one ("</thi") is held back until it is clear.
+    text = withoutLeakedThinking(text);
+    const partialTag = /<\/?t?h?i?n?k?$/.exec(text);
+    if (partialTag && partialTag[0].length > 1) text = text.slice(0, partialTag.index);
     const name = identityName.trim();
     const names = (name === '' ? ['You'] : [name, 'You']).map((each) => each.toLowerCase());
     for (let start = 0; ; ) {
