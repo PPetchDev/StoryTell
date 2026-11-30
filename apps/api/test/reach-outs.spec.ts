@@ -252,20 +252,23 @@ describe('Reach-outs (HTTP)', () => {
         const chat = await playableChat(as);
         await play(chat.storyId, chat.chatId, 'Hello.', NO_CHANGE, as);
         await setHours(chat.storyId, chat.chatId, 6, as).expect(200);
+        // The spend is dated when the ticks run: near a month's end, "7 hours on, in daytime" is already
+        // next month (UTC), where the Monthly cap would count nothing.
+        const at = daytime(Date.now() + 7 * HOUR);
         const spend = (account: AccountEntity, costUsd: number) =>
             requestScope.run({ account }, () =>
-                t.app.get(UsageRecordModelService).record({ kind: 'turn', pool: 'text', model: 'm', host: 'h', promptTokens: 1, completionTokens: 1, images: null, costUsd, storyId: null, chatId: null, characters: null } as never),
+                t.app.get(UsageRecordModelService).record({ kind: 'turn', pool: 'text', model: 'm', host: 'h', promptTokens: 1, completionTokens: 1, images: null, costUsd, storyId: null, chatId: null, characters: null, createdAt: at } as never),
             );
         await spend(capped, 0.02);
-        expect(await tick(daytime(Date.now() + 7 * HOUR))).toEqual([]);
+        expect(await tick(at)).toEqual([]);
 
         // Under a higher cap it goes, as that Member: their spend, their devices only (they have none).
         const raised = await accounts.save({ ...capped, monthlyCapUsd: 5 });
         t.gateway.scriptText('reach_out', { text: REACH, model: 'deepseek-v4-flash', costUsd: 0.001 });
         await accounts.save({ ...raised, disabled: true });
-        expect(await tick(daytime(Date.now() + 7 * HOUR))).toEqual([]);
+        expect(await tick(at)).toEqual([]);
         await accounts.save({ ...raised, disabled: false });
-        expect(await tick(daytime(Date.now() + 7 * HOUR))).toHaveLength(1);
+        expect(await tick(at)).toHaveLength(1);
         expect(push.sends).toEqual([]);
         expect(t.gateway.textCalls('reach_out')).toHaveLength(1);
         await t.http.delete(`/api/stories/${chat.storyId}`).set('Cookie', as).expect(204);
