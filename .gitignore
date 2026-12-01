@@ -25,3 +25,26 @@ coverage/
 .DS_Store
 *.pem
 npm-debug.log*
+
+# Picture and sound work in .scratch stays on this PC: media and run logs,
+# and the drawing workspaces with their helper scripts. Specs (.scratch/<feature>/spec.md) stay tracked.
+.scratch/**/*.jpg
+.scratch/**/*.jpeg
+.scratch/**/*.png
+.scratch/**/*.webp
+.scratch/**/*.gif
+.scratch/**/*.wav
+.scratch/**/*.mp3
+.scratch/**/*.mp4
+.scratch/**/*.log
+.scratch/clearanime-upgrade/
+.scratch/cloudflare-ines/
+.scratch/cutout-clean/
+.scratch/modelscope/
+.scratch/nanogpt-expressions/
+.scratch/notebook-tries/
+.scratch/soft-cutout/local/
+.scratch/story-drafts/
+.scratch/places-ahead/cloudflare-vs-venice/
+.scratch/places-ahead/story-5-*
+.scratch/system-prompts/
