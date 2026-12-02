@@ -914,6 +914,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                 roleName={story.role.name}
                                 imagePath={story.role.imagePath ?? null}
                                 imageCrop={story.role.imageCrop ?? null}
+                                imageCutoutPath={story.role.imageCutoutPath ?? null}
                                 onSaved={(saved) =>
                                     setStory((current) => ({
                                         ...current,
@@ -921,6 +922,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                             ...current.role,
                                             imagePath: saved.role.imagePath ?? null,
                                             imageCrop: saved.role.imageCrop ?? null,
+                                            imageCutoutPath: saved.role.imageCutoutPath ?? null,
                                             expressions: saved.role.expressions ?? [],
                                         },
                                     }))

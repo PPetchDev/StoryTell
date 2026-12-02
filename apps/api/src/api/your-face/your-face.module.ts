@@ -5,11 +5,12 @@ import {
     PersonaExpressionApiController,
     PersonaExpressionDrawingApiController,
     RoleExpressionApiController,
+    RoleImageCutoutApiController,
     RoleExpressionDrawingApiController,
 } from './your-face.controller.js';
 
 @Module({
     imports: [YourFaceManagerModule],
-    controllers: [RoleExpressionApiController, RoleExpressionDrawingApiController, PersonaExpressionApiController, PersonaExpressionDrawingApiController],
+    controllers: [RoleExpressionApiController, RoleImageCutoutApiController, RoleExpressionDrawingApiController, PersonaExpressionApiController, PersonaExpressionDrawingApiController],
 })
 export class YourFaceApiModule {}

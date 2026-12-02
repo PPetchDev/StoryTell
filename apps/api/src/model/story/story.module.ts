@@ -6,6 +6,7 @@ import { ReferenceCutoutEntity } from './entities/reference-cutout.entity.js';
 import { CharacterSecretEntity } from './entities/character-secret.entity.js';
 import { CharacterEntity } from './entities/character.entity.js';
 import { LoreEntryEntity } from './entities/lore-entry.entity.js';
+import { RoleCutoutEntity } from './entities/role-cutout.entity.js';
 import { RoleEntity } from './entities/role.entity.js';
 import { SceneEntity } from './entities/scene.entity.js';
 import { SceneBondGateEntity } from './entities/scene-bond-gate.entity.js';
@@ -25,6 +26,7 @@ import { StoryModelService } from './story.service.js';
             CharacterEntity,
             CharacterExpressionEntity,
             ReferenceCutoutEntity,
+            RoleCutoutEntity,
             CharacterSecretEntity,
             StartingBondEntity,
             StartingBeliefEntity,

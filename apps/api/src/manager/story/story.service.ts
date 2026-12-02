@@ -29,7 +29,7 @@ import {
     SuddenEventLimitError,
     SuddenEventNotFoundError,
 } from '../../errors/story.errors.js';
-import { InvalidRoleSectionsError, InvalidStatsError, NoReferenceImageToCutOutError } from '../../errors/story.errors.js';
+import { InvalidRoleSectionsError, InvalidStatsError, NoReferenceImageToCutOutError, NoRoleImageToCutOutError } from '../../errors/story.errors.js';
 import { statsProblem } from '../chat/roll-offer/roll-offer.js';
 import { RoleSection, RoleStat } from '../../model/story/entities/role.entity.js';
 import { roleSectionsProblem, tidyRoleSections } from './role-sections.js';
@@ -461,6 +461,12 @@ export class StoryManagerService {
                     const copy = await this.load(copyId);
                     copy.role.imagePath = imagePath;
                     await this.storyModel.saveRole(copy.role);
+                    // Its stage cut-out (.scratch/role-image-cutout/spec.md), cut from the copy's picture.
+                    const cutout = source.role.cutout;
+                    if (cutout && cutout.cutFrom === source.role.imagePath) {
+                        const cutoutPath = await copyFile(cutout.imagePath, (ext) => `role-images/story-${copyId}/picture-cutout-${token}.${ext}`);
+                        if (cutoutPath) await this.storyModel.putRoleCutout(copy.role.id, cutoutPath, imagePath);
+                    }
                 }
             }
             // The Role's Expressions (.scratch/your-faces/spec.md), each in a file of the copy's own; one drawn
@@ -512,6 +518,8 @@ export class StoryManagerService {
         for (const imagePath of stageFiles) await this.removeFile(imagePath);
         if (story.coverImagePath) await this.removeFile(story.coverImagePath);
         if (story.role.imagePath) await this.removeFile(story.role.imagePath);
+        // Its stage cut-out (.scratch/role-image-cutout/spec.md): the row went with the Role.
+        if (story.role.cutout) await this.removeFile(story.role.cutout.imagePath);
         // The Role's Expressions (.scratch/your-faces/spec.md): their rows went with the Role.
         for (const expression of story.role.expressions ?? []) {
             await this.removeFile(expression.imagePath);
@@ -587,6 +595,7 @@ export class StoryManagerService {
             throw error;
         }
         if (previous) await this.removeFile(previous);
+        await this.removeRoleCutout(story.role.id);
         return this.reload(storyId);
     }
 
@@ -600,7 +609,46 @@ export class StoryManagerService {
             await this.storyModel.saveRole(story.role);
             await this.removeFile(previous);
         }
+        await this.removeRoleCutout(story.role.id);
         return this.reload(storyId);
+    }
+
+    /**
+     * Keeps an uploaded see-through picture as the Role picture's cut-out, the stage picture of a user's
+     * line with no face (.scratch/role-image-cutout/spec.md), replacing any there. No model call.
+     */
+    async uploadRoleCutout(storyId: number, bytes: Buffer): Promise<StoryDetail> {
+        const story = await this.load(storyId);
+        const cutFrom = story.role.imagePath;
+        if (!cutFrom) throw new NoRoleImageToCutOutError();
+        if (!ImageStoreService.sniffMimeType(bytes)) throw new UnsupportedImageError();
+        const extension = await ImageStoreService.seeThroughExtension(bytes);
+        if (!extension) throw new NotSeeThroughError();
+        await this.putRoleCutout(storyId, story.role.id, cutFrom, bytes, extension);
+        return this.reload(storyId);
+    }
+
+    /**
+     * Writes `bytes` as the cut-out of the Role picture `cutFrom` and records it, deleting the one it
+     * replaces. A fresh name each time, so a browser never shows the replaced cut-out from its cache.
+     */
+    async putRoleCutout(storyId: number, roleId: number, cutFrom: string, bytes: Buffer, extension: string): Promise<void> {
+        const cutoutPath = `role-images/story-${storyId}/picture-cutout-${randomBytes(6).toString('hex')}.${extension}`;
+        await this.imageStore.write(cutoutPath, bytes);
+        let previous: string | null;
+        try {
+            previous = await this.storyModel.putRoleCutout(roleId, cutoutPath, cutFrom);
+        } catch (error) {
+            await this.removeFile(cutoutPath);
+            throw error;
+        }
+        if (previous && previous !== cutoutPath) await this.removeFile(previous);
+    }
+
+    /** The stage cut-out of a Role picture that is gone or replaced (.scratch/role-image-cutout/spec.md): its row and file. */
+    private async removeRoleCutout(roleId: number): Promise<void> {
+        const cutout = await this.storyModel.removeRoleCutout(roleId);
+        if (cutout) await this.removeFile(cutout);
     }
 
     /** Sets or resets the face square of the Role's picture (.scratch/your-faces/spec.md); refused without a picture. */

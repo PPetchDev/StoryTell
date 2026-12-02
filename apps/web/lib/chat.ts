@@ -265,6 +265,8 @@ export interface Chat extends ChatSummary {
     roleImagePath?: string | null;
     /** The Role picture's face square (.scratch/your-faces/spec.md); left out by an older API. */
     roleImageCrop?: PortraitCrop | null;
+    /** The Role picture's stage cut-out (.scratch/role-image-cutout/spec.md): a line written as the Role with no face stands on the stage as it; left out by an older API. */
+    roleImageCutoutPath?: string | null;
     /** The Role's Expressions, for the faces of your lines written as the Role (.scratch/your-faces/spec.md); left out by an older API. */
     roleExpressions?: Expression[];
     /** The Expressions of the Personas in this Chat that have any; left out by an older API. */

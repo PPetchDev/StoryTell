@@ -11,6 +11,7 @@ import { CharacterExpressionEntity } from './entities/character-expression.entit
 import { CharacterSecretEntity } from './entities/character-secret.entity.js';
 import { CharacterEntity, PortraitCrop } from './entities/character.entity.js';
 import { LoreEntryEntity } from './entities/lore-entry.entity.js';
+import { RoleCutoutEntity } from './entities/role-cutout.entity.js';
 import { RoleEntity } from './entities/role.entity.js';
 import { SceneBondGateEntity } from './entities/scene-bond-gate.entity.js';
 import { SceneEntity } from './entities/scene.entity.js';
@@ -29,7 +30,7 @@ import { AccountModelService } from '../account/account.service.js';
  * real Story, and every page that read a Story waited seconds (docs/ui-audit-2026-11-13.md, H1).
  */
 const FULL_RELATIONS = {
-    role: { expressions: true },
+    role: { expressions: true, cutout: true },
     characters: { expressions: true, secretList: true, referenceCutout: true },
     startingBonds: true,
     startingBeliefs: true,
@@ -422,6 +423,24 @@ export class StoryModelService {
         const cutout = await this.dataSource.getRepository(ReferenceCutoutEntity).findOneBy({ characterId });
         if (!cutout) return null;
         await this.dataSource.getRepository(ReferenceCutoutEntity).delete({ characterId });
+        return cutout.imagePath;
+    }
+
+    /** Sets the Role picture's cut-out (.scratch/role-image-cutout/spec.md), cut from `cutFrom`; answers the cut-out file it replaced, or null. */
+    async putRoleCutout(roleId: number, imagePath: string, cutFrom: string): Promise<string | null> {
+        return this.dataSource.transaction(async (manager) => {
+            const previous = await manager.findOne(RoleCutoutEntity, { where: { roleId }, lock: { mode: 'pessimistic_write' } });
+            if (previous) await manager.delete(RoleCutoutEntity, { roleId });
+            await manager.insert(RoleCutoutEntity, { roleId, imagePath, cutFrom });
+            return previous?.imagePath ?? null;
+        });
+    }
+
+    /** Deletes the Role picture's cut-out row; answers its file, or null when there was none. */
+    async removeRoleCutout(roleId: number): Promise<string | null> {
+        const cutout = await this.dataSource.getRepository(RoleCutoutEntity).findOneBy({ roleId });
+        if (!cutout) return null;
+        await this.dataSource.getRepository(RoleCutoutEntity).delete({ roleId });
         return cutout.imagePath;
     }
 

@@ -5,7 +5,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { AppError } from '../../errors/app-error.js';
 import { NotSeeThroughError, UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
-import { ExpressionNotFoundError, NoReferenceImageToDrawError } from '../../errors/story.errors.js';
+import { ExpressionNotFoundError, NoReferenceImageToDrawError, NoRoleImageToCutOutError } from '../../errors/story.errors.js';
 import { PersonaResponse } from '../../model/persona/entities/persona.entity.js';
 import { FACE_EMOTIONS, FaceEmotion } from '../../model/story/emotion.js';
 import { PortraitCrop } from '../../model/story/entities/character.entity.js';
@@ -96,6 +96,39 @@ export class YourFaceManagerService {
         }
         await this.cutOutExpression(owner, emotion, expression.imagePath, bytes, true, by);
         return this.answer(target);
+    }
+
+    /**
+     * Cuts out the Role's own picture for the stage (.scratch/role-image-cutout/spec.md): one `image_cutout`
+     * call by the same makers as an Expression's, replacing any cut-out there; a failed call is the error.
+     */
+    async cutOutRolePicture(storyId: number, by?: CutoutMaker): Promise<StoryDetail> {
+        const story = await this.storyManager.getStory(storyId);
+        const cutFrom = story.role.imagePath;
+        if (!cutFrom) throw new NoRoleImageToCutOutError();
+        const paid = by === 'venice' || (by !== 'soft' && !this.gateway.ownCutoutAvailable());
+        if (paid && (await this.imageCreditOut())) throw new OutOfCreditError('image');
+        const picture = await this.imageStore.read(cutFrom);
+        const cut = async (): Promise<void> => {
+            const result = await this.gateway.generateImage({
+                kind: 'image_cutout',
+                prompt: '',
+                referenceImages: [picture],
+                ...(by ? { cutoutBy: by } : {}),
+                servedFor: { storyId },
+            });
+            // The picture was replaced or cleared meanwhile: this cut-out is of nothing shown.
+            if ((await this.storyManager.getStory(storyId)).role.imagePath !== cutFrom) return;
+            const extension = ImageStoreService.sniffMimeType(result.image.bytes) === 'image/webp' ? 'webp' : 'png';
+            await this.storyManager.putRoleCutout(storyId, story.role.id, cutFrom, result.image.bytes, extension);
+        };
+        // Enlarged first, which takes minutes (.scratch/soft-cutout/spec.md): the request does not wait, and a failure is only logged.
+        if (by === 'soft' && (await this.gateway.softCutoutPlan(picture)) === 'later') {
+            void cut().catch((error) => this.logger.warn(`role-${story.role.id}: no cut-out of the picture (${error instanceof Error ? error.message : error})`));
+            return this.answer({ storyId }) as Promise<StoryDetail>;
+        }
+        await cut();
+        return this.answer({ storyId }) as Promise<StoryDetail>;
     }
 
     /** Stores an uploaded picture as the emotion's Expression, with the centre square; the type is read from the bytes. */

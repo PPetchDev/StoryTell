@@ -11,13 +11,15 @@ interface Pictures {
     /** The pictures' face squares (.scratch/your-faces/spec.md); missing uses the default. */
     personaCrops: Readonly<Record<number, PortraitCrop | null>>;
     roleCrop: PortraitCrop | null;
+    /** The Role picture's stage cut-out (.scratch/role-image-cutout/spec.md); null without one. */
+    roleCutout: string | null;
     /** The Expressions of the Personas that have any (.scratch/your-faces/spec.md). */
     personaFaces: Readonly<Record<number, Expression[]>>;
     roleFaces: Expression[];
 }
 
 /** The pictures of the Personas a Chat shows, by Persona id (CONTEXT.md, "Persona image"), and the Role's (.scratch/role-image/spec.md); with their Expressions. */
-const PersonaPicturesContext = createContext<Pictures>({ personas: {}, role: null, personaCrops: {}, roleCrop: null, personaFaces: {}, roleFaces: [] });
+const PersonaPicturesContext = createContext<Pictures>({ personas: {}, role: null, personaCrops: {}, roleCrop: null, roleCutout: null, personaFaces: {}, roleFaces: [] });
 
 /**
  * Gives the user's lines in a Chat their Persona's picture (.scratch/persona-image/spec.md): the
@@ -29,6 +31,7 @@ export function PersonaPictures({
     images,
     roleImage = null,
     roleCrop = null,
+    roleCutout = null,
     faces = [],
     roleFaces = [],
     children,
@@ -36,6 +39,7 @@ export function PersonaPictures({
     images: ReadonlyArray<{ personaId: number; imagePath: string; crop?: PortraitCrop | null }>;
     roleImage?: string | null;
     roleCrop?: PortraitCrop | null;
+    roleCutout?: string | null;
     faces?: ReadonlyArray<{ personaId: number; expressions: Expression[] }>;
     roleFaces?: Expression[];
     children: ReactNode;
@@ -54,10 +58,11 @@ export function PersonaPictures({
             role: roleImage,
             personaCrops: Object.fromEntries(pictures.map((image) => [image.personaId, image.crop ?? null])),
             roleCrop: square,
+            roleCutout,
             personaFaces: Object.fromEntries(personaFaces.map((entry) => [entry.personaId, entry.expressions])),
             roleFaces: role,
         };
-    }, [key, roleImage]);
+    }, [key, roleImage, roleCutout]);
     return <PersonaPicturesContext.Provider value={value}>{children}</PersonaPicturesContext.Provider>;
 }
 
@@ -65,6 +70,12 @@ export function PersonaPictures({
 export function usePersonaPicture(personaId: number | null | undefined): string | null {
     const pictures = useContext(PersonaPicturesContext);
     return personaId === null || personaId === undefined ? pictures.role : (pictures.personas[personaId] ?? null);
+}
+
+/** The Role picture's stage cut-out for a line written as the Role (.scratch/role-image-cutout/spec.md); null for a Persona's line or without one. */
+export function useRoleCutout(personaId: number | null | undefined): string | null {
+    const pictures = useContext(PersonaPicturesContext);
+    return personaId === null || personaId === undefined ? pictures.roleCutout : null;
 }
 
 /** The face square of the picture a line was written as (.scratch/your-faces/spec.md); null uses the default. */

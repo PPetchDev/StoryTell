@@ -65,6 +65,22 @@ export class RoleImageApiController {
         return this.storyManager.clearRoleImage(storyId);
     }
 
+    @Put('cutout')
+    @UseFilters(UploadTooLargeFilter)
+    @UseInterceptors(FileInterceptor('image', { limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 1 } }))
+    @ApiConsumes('multipart/form-data')
+    @ApiBody({ schema: { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary', description: 'A see-through PNG or WebP of at most 15 MB.' } } } })
+    @ApiOkResponse({
+        type: StoryResponseBodyDTO,
+        description:
+            "Keeps the uploaded see-through picture as the Role picture's cut-out for the Visual novel stage (.scratch/role-image-cutout/spec.md), replacing any there; free. " +
+            'Refused without a picture (409.003.165), or for a picture with no see-through pixel (415.002.014).',
+    })
+    uploadCutout(@Id('storyId') storyId: number, @UploadedFile() file: UploadedImage | undefined): Promise<StoryResponseBodyDTO> {
+        if (!file) throw new NoImageFileError();
+        return this.storyManager.uploadRoleCutout(storyId, file.buffer);
+    }
+
     @Put('crop')
     @ApiOkResponse({ type: StoryResponseBodyDTO, description: "The picture's face square, in fractions of its width (.scratch/your-faces/spec.md). 409.003.040 without a picture." })
     setCrop(@Id('storyId') storyId: number, @Body() body: PortraitCropRequestBodyDTO): Promise<StoryResponseBodyDTO> {

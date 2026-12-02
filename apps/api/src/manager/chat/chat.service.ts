@@ -259,6 +259,8 @@ export interface ChatDetail extends ChatSummary {
     roleImagePath: string | null;
     /** Its face square (.scratch/your-faces/spec.md); null uses the default. */
     roleImageCrop: PortraitCrop | null;
+    /** Its stage cut-out (.scratch/role-image-cutout/spec.md); null without a current one. */
+    roleImageCutoutPath: string | null;
     /** The Role's Expressions, for the faces of the user's lines written as the Role (.scratch/your-faces/spec.md). */
     roleExpressions: ExpressionResponse[];
     /** The Expressions of the Personas in this Chat that have any (.scratch/your-faces/spec.md). */
@@ -2445,6 +2447,7 @@ export class ChatManagerService {
             ),
             roleImagePath: story.role.imagePath ?? null,
             roleImageCrop: story.role.imageCrop ?? null,
+            roleImageCutoutPath: story.role.toResponse().imageCutoutPath,
             roleExpressions: story.role.toResponse().expressions,
             personaExpressions: personas.flatMap((persona) => {
                 const expressions = persona.toResponse().expressions;

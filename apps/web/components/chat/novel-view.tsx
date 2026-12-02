@@ -1,7 +1,7 @@
 'use client';
 
 import { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useYourFace } from '@/components/chat/persona-pictures';
+import { useRoleCutout, useYourFace } from '@/components/chat/persona-pictures';
 
 import { useCastCharacter, useCastLookup, useCharacterProfile } from '@/components/chat/character-profile';
 import { COLUMN } from '@/components/chat/chat-classes';
@@ -386,8 +386,8 @@ export function NovelView(props: NovelViewProps) {
                                     draggable={false}
                                 />
                             )}
-                            {/* Your face on the stage (.scratch/your-faces/spec.md): only where the Role or Persona has that Expression. */}
-                            {step?.kind === 'user' && step.face && <YourFacePicture key={step.key} step={step} />}
+                            {/* Your face on the stage (.scratch/your-faces/spec.md): where the Role or Persona has that Expression, else the Role picture's cut-out (.scratch/role-image-cutout/spec.md). */}
+                            {step?.kind === 'user' && <YourFacePicture key={step.key} step={step} />}
                             {step?.kind === 'speech' && (
                                 <SpeakerPicture
                                     key={step.key}
@@ -507,10 +507,15 @@ function SpeakerPicture({ step, cast, sprites }: { step: Extract<NovelStep, { ki
     return picture;
 }
 
-/** The user's character with the face of their line, cut out where it can be (.scratch/your-faces/spec.md); nothing without that Expression. */
+/**
+ * The user's character with the face of their line, cut out where it can be (.scratch/your-faces/spec.md).
+ * Without that Expression, a line written as the Role stands as the Role picture's cut-out
+ * (.scratch/role-image-cutout/spec.md), as a Character's neutral line stands as its Reference cut-out; else nothing.
+ */
 function YourFacePicture({ step }: { step: Extract<NovelStep, { kind: 'user' }> }) {
     const face = useYourFace(step.personaId ?? null, step.face ?? null);
-    if (!face) return null;
+    const roleCutout = useRoleCutout(step.personaId ?? null);
+    if (!face) return roleCutout ? <StageFigure src={stageSrc(referenceImageUrl(roleCutout), true)} alt={step.identityName} data-role-cutout="" data-emotion="neutral" /> : null;
     const cut = face.cutoutPath !== null;
     const src = stageSrc(referenceImageUrl(cut ? face.cutoutPath! : face.imagePath), cut);
     return cut ? (

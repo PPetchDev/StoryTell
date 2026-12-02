@@ -66,6 +66,8 @@ export interface Role {
     imagePath?: string | null;
     /** Its picture's face square (.scratch/your-faces/spec.md); null uses the default, left out by an older API. */
     imageCrop?: PortraitCrop | null;
+    /** Its picture with the background taken away, for the Visual novel stage (.scratch/role-image-cutout/spec.md); null without a current one, left out by an older API. */
+    imageCutoutPath?: string | null;
     /** Its Expressions, drawn from its picture or uploaded (.scratch/your-faces/spec.md); left out by an older API. */
     expressions?: Expression[];
 }
@@ -660,6 +662,15 @@ export const storyApi = {
         return apiFetch<Story>(`/stories/${storyId}/role/image`, { method: 'PUT', body: form });
     },
     clearRoleImage: (storyId: number) => apiSend<Story>('DELETE', `/stories/${storyId}/role/image`),
+    /** Cuts the Role picture out for the stage (.scratch/role-image-cutout/spec.md); `by` as for an Expression, left out the API's choice. */
+    cutOutRoleImage: (storyId: number, by?: 'own' | 'venice' | 'soft') =>
+        apiSend<Story>('POST', `/stories/${storyId}/role/image/cutout${by ? `?with=${by}` : ''}`),
+    /** A see-through picture made elsewhere, kept as the Role picture's cut-out. */
+    uploadRoleCutout: (storyId: number, picture: Blob, filename: string) => {
+        const form = new FormData();
+        form.append('image', picture, filename);
+        return apiFetch<Story>(`/stories/${storyId}/role/image/cutout`, { method: 'PUT', body: form });
+    },
     /** The Role picture's face square (.scratch/your-faces/spec.md); null goes back to the default. */
     setRoleImageCrop: (storyId: number, crop: PortraitCrop | null) =>
         crop ? apiSend<Story>('PUT', `/stories/${storyId}/role/image/crop`, crop) : apiSend<Story>('DELETE', `/stories/${storyId}/role/image/crop`),

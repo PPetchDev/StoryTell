@@ -164,6 +164,13 @@ export class NoReferenceImageToCutOutError extends AppError {
     }
 }
 
+/** A cut-out was uploaded or asked for while the Role has no picture (.scratch/role-image-cutout/spec.md). */
+export class NoRoleImageToCutOutError extends AppError {
+    constructor() {
+        super('409.003.165', "Add the Role's picture first: the cut-out is of it.");
+    }
+}
+
 /** No Expression for that emotion on that Character (.scratch/expressions/spec.md, "Authoring API"). */
 export class ExpressionNotFoundError extends AppError {
     constructor() {

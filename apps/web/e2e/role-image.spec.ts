@@ -43,6 +43,13 @@ test("the Role's picture is added on the Role tab and shows beside the user's li
         await expect(card.getByRole('button', { name: 'Change picture of Rin' })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
+        // Its stage cut-out (.scratch/role-image-cutout/spec.md), made in the app by the fake gateway: shown on a checkerboard.
+        await expect(card.getByRole('img', { name: 'Cut-out of Rin' })).toHaveCount(0);
+        await card.getByRole('button', { name: 'Cut out the picture of Rin', exact: true }).tap();
+        await expect(card.getByRole('img', { name: 'Cut-out of Rin' })).toBeVisible();
+        expect((await (await request.get(`/api/stories/${storyId}`)).json()).role.imageCutoutPath).toMatch(/^role-images\/story-\d+\/picture-cutout-/);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
         // A Chat written as the Role: the user's line shows the picture.
         const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
         await request.post('/api/testing/fake-gateway/text', { data: { kind: 'turn', replies: [{ text: '@Mira: A fox?', model: 'glm-5.3' }] } });

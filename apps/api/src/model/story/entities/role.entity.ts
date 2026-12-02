@@ -5,6 +5,7 @@ import type { Relation } from 'typeorm';
 import { FACE_EMOTIONS } from '../emotion.js';
 import type { IdentityExpressionEntity } from '../../your-face/entities/identity-expression.entity.js';
 import type { ExpressionResponse } from './character-expression.entity.js';
+import type { RoleCutoutEntity } from './role-cutout.entity.js';
 
 import type { StoryEntity } from './story.entity.js';
 
@@ -32,6 +33,8 @@ export interface RoleResponse {
     imagePath: string | null;
     /** Its picture's face square (.scratch/your-faces/spec.md); null uses the default. */
     imageCrop: PortraitCrop | null;
+    /** Its picture's stage cut-out (.scratch/role-image-cutout/spec.md); null without one, or when it was cut from an older picture. */
+    imageCutoutPath: string | null;
     /** Its Expressions (.scratch/your-faces/spec.md), in the order of the emotions; empty without. */
     expressions: ExpressionResponse[];
 }
@@ -74,6 +77,10 @@ export class RoleEntity {
     @Column({ name: 'image_crop', type: 'jsonb', nullable: true })
     imageCrop: PortraitCrop | null;
 
+    /** Its picture's stage cut-out (.scratch/role-image-cutout/spec.md); loaded with the Story. */
+    @OneToOne('RoleCutoutEntity', 'role')
+    cutout: Relation<RoleCutoutEntity> | null;
+
     /** Its Expressions (.scratch/your-faces/spec.md); loaded with the Story. */
     @OneToMany('IdentityExpressionEntity', 'role')
     expressions: Relation<IdentityExpressionEntity[]>;
@@ -87,6 +94,7 @@ export class RoleEntity {
             sections: this.sections ?? [],
             imagePath: this.imagePath ?? null,
             imageCrop: this.imageCrop ? { x: this.imageCrop.x, y: this.imageCrop.y, size: this.imageCrop.size } : null,
+            imageCutoutPath: this.imagePath && this.cutout && this.cutout.cutFrom === this.imagePath ? this.cutout.imagePath : null,
             expressions: [...(this.expressions ?? [])]
                 .sort((a, b) => FACE_EMOTIONS.indexOf(a.emotion) - FACE_EMOTIONS.indexOf(b.emotion))
                 .map((expression) => expression.toResponse(this.imagePath ?? null)),

@@ -39,6 +39,7 @@ import { CharacterEntity } from '../../model/story/entities/character.entity.js'
 import { LoreEntryEntity } from '../../model/story/entities/lore-entry.entity.js';
 import { DocumentPassageEntity } from '../../model/document/entities/document-passage.entity.js';
 import { DocumentEntity } from '../../model/document/entities/document.entity.js';
+import { RoleCutoutEntity } from '../../model/story/entities/role-cutout.entity.js';
 import { RoleEntity } from '../../model/story/entities/role.entity.js';
 import { SceneEntity } from '../../model/story/entities/scene.entity.js';
 import { SceneBondGateEntity } from '../../model/story/entities/scene-bond-gate.entity.js';
@@ -64,6 +65,7 @@ export const entities = [
     CharacterExpressionEntity,
     IdentityExpressionEntity,
     ReferenceCutoutEntity,
+    RoleCutoutEntity,
     PlacePictureEntity,
     StoryPlaceEntity,
     OutfitSpriteEntity,

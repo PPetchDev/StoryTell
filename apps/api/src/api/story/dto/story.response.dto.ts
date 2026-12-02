@@ -201,6 +201,13 @@ export class RoleDTO implements RoleResponse {
     @ApiProperty({ type: () => PortraitCropDTO, nullable: true, description: "Its picture's face square (.scratch/your-faces/spec.md); null uses the default." })
     imageCrop: PortraitCropDTO | null;
 
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        description: "Its picture with the background taken away, for the Visual novel stage (.scratch/role-image-cutout/spec.md); null without one, or when it was cut from an older picture.",
+    })
+    imageCutoutPath: string | null;
+
     @ApiProperty({ type: () => [ExpressionDTO], description: 'Its Expressions, drawn from its picture or uploaded (.scratch/your-faces/spec.md); empty without.' })
     expressions: ExpressionDTO[];
 }

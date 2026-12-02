@@ -99,6 +99,23 @@ export class RoleExpressionApiController {
     }
 }
 
+/** The Role picture's stage cut-out, made in the app (.scratch/role-image-cutout/spec.md); the upload is on the Role image routes. */
+@ApiTags('Stories')
+@Controller('stories/:storyId/role/image/cutout')
+export class RoleImageCutoutApiController {
+    constructor(private readonly faces: YourFaceManagerService) {}
+
+    @Post()
+    @ApiQuery(WITH_QUERY)
+    @ApiCreatedResponse({
+        type: StoryResponseBodyDTO,
+        description: "Takes the background away from the Role's picture for the Visual novel stage, replacing any cut-out there. Refused without a picture (409.003.165), or with Venice chosen and its pool used up (402.001.004).",
+    })
+    cutOut(@Id('storyId') storyId: number, @With() by: CutoutMaker | undefined): Promise<StoryResponseBodyDTO> {
+        return asStory(this.faces.cutOutRolePicture(storyId, by));
+    }
+}
+
 /** Draw all for the Role (.scratch/your-faces/spec.md), as for a Character. */
 @ApiTags('Your faces')
 @Controller('stories/:storyId/role/expression-drawing')

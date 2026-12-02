@@ -682,6 +682,13 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
     @ApiProperty({ type: () => PortraitCropDTO, nullable: true, description: "The Role's picture's face square (.scratch/your-faces/spec.md); null uses the default." })
     roleImageCrop: PortraitCropDTO | null;
 
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        description: "The Role's picture with its background taken away (.scratch/role-image-cutout/spec.md): what the Visual novel stage shows for a user's line written as the Role with no face. Null without one, or when it was cut from an older picture.",
+    })
+    roleImageCutoutPath: string | null;
+
     @ApiProperty({ type: () => [ExpressionDTO], description: "The Role's Expressions, for the faces of the user's lines written as the Role (.scratch/your-faces/spec.md)." })
     roleExpressions: ExpressionDTO[];
 
