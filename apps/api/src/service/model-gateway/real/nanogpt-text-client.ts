@@ -10,6 +10,12 @@ export const NANOGPT_HOST = 'nanogpt';
 
 export const NANOGPT_BASE_URL = 'https://nano-gpt.com/api/v1';
 
+/** The account balance (.scratch/nanogpt-paygo/spec.md), spent once the Weekly allowance is used up. */
+export const NANOGPT_BALANCE_URL = 'https://nano-gpt.com/api/check-balance';
+
+/** Below this the balance is not worth a call: the chain passes NanoGPT over. */
+export const NANOGPT_MIN_PAYGO_USD = 0.01;
+
 /** The subscription's reading: the Weekly allowance and whether it can serve a call now. */
 export const NANOGPT_ALLOWANCE_URL = 'https://nano-gpt.com/api/subscription/v1/usage';
 
@@ -103,8 +109,15 @@ export class NanoGptTextClient extends OpenRouterClient {
         return body;
     }
 
+    /**
+     * Whether calls pay from the balance (.scratch/nanogpt-paygo/spec.md): set by the last allowance
+     * reading, which the gateway takes before each call while another host follows.
+     */
+    private paygo = false;
+
     protected chatBody(request: OpenRouterChatRequest): Record<string, unknown> {
-        return NanoGptTextClient.buildNanoGptBody(request);
+        const body = NanoGptTextClient.buildNanoGptBody(request);
+        return this.paygo ? { ...body, billing_mode: 'paygo' } : body;
     }
 
     /**
@@ -130,9 +143,9 @@ export class NanoGptTextClient extends OpenRouterClient {
         throw new RangeError('NanoGPT is not used for embeddings.');
     }
 
-    /** Included in the subscription: nothing more per call. */
-    protected costOf(): number {
-        return 0;
+    /** What NanoGPT reports in `usage.cost`: $0 under the subscription, the price once the balance pays. */
+    protected costOf(json: Record<string, any>): number {
+        return typeof json.usage?.cost === 'number' ? json.usage.cost : 0;
     }
 
     /** NanoGPT has no lookup of a stopped stream's bill, and the subscription bills nothing per call. */
@@ -147,11 +160,26 @@ export class NanoGptTextClient extends OpenRouterClient {
      * gateway reads as unknown.
      */
     async credit(): Promise<CreditBalance> {
-        const allowance = await this.weeklyAllowance();
-        return { remainingUsd: allowance.usedUp ? 0 : null, limitUsd: null, weeklyAllowance: allowance };
+        const { allowance, paygoAllowed } = await this.weeklyAllowance();
+        // .scratch/nanogpt-paygo/spec.md: once used up, the balance pays, when the key's policy lets it.
+        const balance = allowance.usedUp && paygoAllowed ? await this.spendableBalance() : 0;
+        this.paygo = allowance.usedUp && balance >= NANOGPT_MIN_PAYGO_USD;
+        return { remainingUsd: allowance.usedUp ? (this.paygo ? balance : 0) : null, limitUsd: null, weeklyAllowance: allowance };
     }
 
-    private async weeklyAllowance(): Promise<WeeklyAllowance> {
+    /** The balance NanoGPT will spend now; 0 when it can't be read. */
+    private async spendableBalance(): Promise<number> {
+        try {
+            const response = await sendRequest(this.nanoFetch, NANOGPT_BALANCE_URL, { method: 'POST', headers: { Authorization: `Bearer ${this.nanoKey}` } });
+            const json = await readJson(response);
+            const spendable = Number(json?.usd_spendable_balance ?? json?.usd_balance);
+            return response.ok && Number.isFinite(spendable) ? spendable : 0;
+        } catch {
+            return 0;
+        }
+    }
+
+    private async weeklyAllowance(): Promise<{ allowance: WeeklyAllowance; paygoAllowed: boolean }> {
         if (!this.nanoKey) throw new ProviderOutageError(`${this.keyName} is not set.`);
         let response: Response;
         try {
@@ -169,11 +197,15 @@ export class NanoGptTextClient extends OpenRouterClient {
         const remaining = typeof weekly.remaining === 'number' ? weekly.remaining : limitTokens - weekly.used;
         const serving = json?.active === true && (json?.routing?.recommendedMode ?? 'subscription') === 'subscription';
         return {
-            host: NANOGPT_HOST,
-            usedTokens: weekly.used,
-            limitTokens,
-            resetAt: new Date(Number(weekly.resetAt)).toISOString(),
-            usedUp: !serving || remaining <= 0,
+            allowance: {
+                host: NANOGPT_HOST,
+                usedTokens: weekly.used,
+                limitTokens,
+                resetAt: new Date(Number(weekly.resetAt)).toISOString(),
+                usedUp: !serving || remaining <= 0,
+            },
+            // "Subscription use is unavailable or exhausted and the key's policy permits paid-balance spending."
+            paygoAllowed: json?.active === true && json?.routing?.recommendedMode === 'paygo' && json?.routing?.paidSpendPolicyAllowsBalance !== false,
         };
     }
 }

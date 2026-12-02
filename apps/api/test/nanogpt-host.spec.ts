@@ -27,7 +27,8 @@ const NANOGPT_ALLOWANCE = 'https://nano-gpt.com/api/subscription/v1/usage';
 const OPENROUTER_CHAT = 'https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_EMBED = 'https://openrouter.ai/api/v1/embeddings';
 
-const isBalanceRead = (url: string): boolean => /\/(credits|key|billing\/balance|api_keys\/rate_limits|subscription\/v1\/usage)$/.test(url);
+const NANOGPT_BALANCE = 'https://nano-gpt.com/api/check-balance';
+const isBalanceRead = (url: string): boolean => /\/(credits|key|billing\/balance|api_keys\/rate_limits|subscription\/v1\/usage|check-balance)$/.test(url);
 
 const RESET_AT = Date.UTC(2026, 10, 30, 0, 0, 0);
 
@@ -45,9 +46,15 @@ function allowance(used: number, recommendedMode = 'subscription', active = true
     };
 }
 
+/** NanoGPT's account balance, as `POST /api/check-balance` answers it. */
+function balance(spendable: number): Answer {
+    return { match: (url) => url === NANOGPT_BALANCE, json: { usd_balance: spendable.toFixed(8), usd_spendable_balance: spendable, nano_balance: '0.00000000' } };
+}
+
 /** What a balance read gets when no answer matches it: plenty left everywhere. */
 function plentyLeft(url: string): Answer {
     if (url === NANOGPT_ALLOWANCE) return allowance(1_000_000);
+    if (url === NANOGPT_BALANCE) return balance(0.8);
     return { json: { data: { total_credits: 30, total_usage: 20 } } };
 }
 
@@ -290,6 +297,63 @@ describe('NanoGPT host (contract)', () => {
             remainingUsd: 10,
             host: 'openrouter',
             weeklyAllowance: { host: 'nanogpt', usedTokens: 60_000_000, limitTokens: 60_000_000, usedUp: true },
+        });
+    });
+
+    // .scratch/nanogpt-paygo/spec.md: the user's NanoGPT balance, spent once the Weekly allowance is used up.
+    describe('the NanoGPT balance after the allowance', () => {
+        const paidReply = (cost: number): Answer => ({
+            json: { model: 'deepseek/deepseek-v4-flash', choices: [{ message: { content: '{}' }, finish_reason: 'stop' }], usage: { prompt_tokens: 2000, completion_tokens: 50, cost, currency: 'USD' } },
+        });
+
+        it('pays from the balance with billing_mode paygo and ZDR once the allowance reads paygo, and records what it cost', async () => {
+            const { fetchImpl, sent } = scripted([allowance(60_000_000, 'paygo'), balance(0.8), paidReply(0.0012)]);
+            const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter', 'free'] });
+
+            await gateway.completeText(JUDGE);
+
+            expect(sent.map((request) => request.url)).toEqual([NANOGPT_CHAT]);
+            expect(sent[0].body).toMatchObject({ billing_mode: 'paygo', provider: { zdr: true } });
+            expect(records).toEqual([expect.objectContaining({ kind: 'judge', host: 'nanogpt', costUsd: 0.0012 })]);
+        });
+
+        it('sends no billing_mode while the allowance has tokens left, and records the $0 it reports', async () => {
+            const { fetchImpl, sent } = scripted([paidReply(0)]);
+            const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });
+
+            await gateway.completeText(JUDGE);
+
+            expect(sent[0].body).not.toHaveProperty('billing_mode');
+            expect(records).toEqual([expect.objectContaining({ host: 'nanogpt', costUsd: 0 })]);
+        });
+
+        it('passes NanoGPT over when the balance is under a cent', async () => {
+            vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+            const { fetchImpl, sent } = scripted([allowance(60_000_000, 'paygo'), balance(0.004), openRouterReply('{}')]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });
+
+            await gateway.completeText(JUDGE);
+
+            expect(sent.map((request) => request.url)).toEqual([OPENROUTER_CHAT]);
+        });
+
+        it('moves on to OpenRouter when the balance runs out mid-call', async () => {
+            vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+            const { fetchImpl, sent } = scripted([allowance(60_000_000, 'paygo'), balance(0.02), { status: 402, json: { error: 'Insufficient balance', requiredBalance: 0.03, status: 402 } }, openRouterReply('{}')]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });
+
+            await gateway.completeText(JUDGE);
+
+            expect(sent.map((request) => request.url)).toEqual([NANOGPT_CHAT, OPENROUTER_CHAT]);
+        });
+
+        it('reads the text pool as the NanoGPT balance while it pays', async () => {
+            const { fetchImpl } = scripted([allowance(60_000_000, 'paygo'), balance(0.8)]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });
+
+            const credit = await gateway.remainingCredit();
+
+            expect(credit.text).toMatchObject({ remainingUsd: 0.8, host: 'nanogpt', weeklyAllowance: { usedUp: true } });
         });
     });
 
