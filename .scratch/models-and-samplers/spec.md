@@ -1,6 +1,6 @@
 # Spec: Play models and Sampling
 
-Status: ready-for-agent
+Status: done
 Fits with the other SillyTavern-gap features as settled in [integration](../sillytavern-gaps/integration.md).
 Decision: [Choosing play models and sampler settings](../sillytavern-gaps/issues/04-models-and-samplers.md) (options A + B)
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) ("Model Gateway", "Settings, usage and credit")

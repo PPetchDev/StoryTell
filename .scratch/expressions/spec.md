@@ -1,6 +1,6 @@
 # Spec: Expressions
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Reference image, Background judge), [Spec: Desktop layout, folding cards and Character pictures](../desktop-and-folds/spec.md), [Story cover](../story-cover/issues/01-story-cover.md) (uploads)
 Decision: [Expression sprites by emotion](../sillytavern-gaps/issues/10-expression-sprites.md)
 Research: [SillyTavern feature details](../../docs/research/sillytavern-feature-details.md) §8 Character Expressions

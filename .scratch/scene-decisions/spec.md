@@ -1,4 +1,4 @@
-Status: ready-for-agent (the user confirmed the real-Chat reading and said "build it", 2026-11-28)
+Status: done
 
 ## Result (2026-11-28, `test/live/scene-decision.live.ts`, 12 cases × 5 samples, NanoGPT, $0)
 

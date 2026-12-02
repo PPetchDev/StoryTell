@@ -1,6 +1,6 @@
 # Spec: Sudden events the story makes up
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Sudden events](../sudden-events/spec.md) (the Gauge, the steps, the Judge's section, the Narrator's block, the banner), [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the Background judge, the change ledger), [Spec: Branch](../branch/spec.md)
 Prior art: zeta's Quests (docs/research/zeta-how-a-story-runs.md, section 3): the creator preloads some, then the AI adds new ones as the story goes.
 

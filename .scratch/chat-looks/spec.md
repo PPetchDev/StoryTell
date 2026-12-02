@@ -1,6 +1,6 @@
 # Spec: Chat looks — Backdrop, light theme and the Visual novel view
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Friendly UI](../friendly-ui/spec.md) (tokens and contrast), [Spec: Desktop layout, folding cards and Character pictures](../desktop-and-folds/spec.md), [Story cover](../story-cover/issues/01-story-cover.md), [Spec: Streaming replies](../streaming/spec.md), [Spec: Reply versions](../swipe/spec.md), [Spec: Expressions](../expressions/spec.md), [Spec: Read aloud](../read-aloud/spec.md)
 Decision: [Theme and Visual Novel mode](../sillytavern-gaps/issues/14-theme-and-visual-novel.md)
 Research: [SillyTavern feature details](../../docs/research/sillytavern-feature-details.md) §9 Visual Novel mode, backgrounds, themes

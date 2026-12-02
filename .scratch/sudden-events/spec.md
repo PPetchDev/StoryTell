@@ -1,6 +1,6 @@
 # Spec: Sudden events
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the Background judge, the change ledger), [Spec: Story clock](../story-clock/spec.md) (a ledger record the Judge makes), [Spec: Style controls](../style-controls/spec.md)
 Prior art: zeta's Sudden Event plugin (docs/research/zeta-how-a-story-runs.md, section 3).
 

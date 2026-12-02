@@ -1,6 +1,6 @@
 # Spec: Arc changes on the Dashboard, without spoilers
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Arc, Dashboard), [Desktop layout, folding cards](../desktop-and-folds/spec.md) (folds)
 Decided in the grilling of 2026-11-11 (Bond, Arc and Memory upgrade, idea 5). Terms: `CONTEXT.md` — Arc.
 

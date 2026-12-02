@@ -1,6 +1,6 @@
 # Spec: Saved replies and Replace rules
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) ("Composer", "Message rendering", "Settings", "Story editor"), [Spec: Lore](../lore/spec.md) (per-Story lists answering the Story)
 Decision: [Scripts, Quick Replies and Regex](../sillytavern-gaps/issues/09-scripts-quick-replies-regex.md)
 Research: [SillyTavern feature details](../../docs/research/sillytavern-feature-details.md) (6. Quick Replies, 7. Regex extension)

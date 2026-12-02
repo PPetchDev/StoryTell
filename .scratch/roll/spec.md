@@ -1,6 +1,6 @@
 # Spec: Roll
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Style controls](../style-controls/spec.md) (Difficulty), [Spec: Cue](../cue/spec.md) (a turn's own line in the trailing message)
 Prior art: zeta's Dice events (docs/research/zeta-how-a-story-runs.md, section 3) and Isekai Zero's server-side d20.
 

@@ -1,6 +1,6 @@
 # Spec: Bond axes, Bond gates and Bonds in the Memory graph
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Bond, Background judge, Dashboard), [Memory graph](../memory-graph/), [Expressions](../expressions/spec.md) (the Judge's one-transaction record)
 Decided in the grilling of 2026-11-11 (Bond, Arc and Memory upgrade, ideas 2, 3 and 6). Terms: `CONTEXT.md` — Bond, **Bond axes**, **Bond gate**, Scene, Memory graph.
 

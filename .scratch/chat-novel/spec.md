@@ -1,6 +1,6 @@
 # Spec: Turn a Chat into a novel (the Book)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Move on, and Chapters](../scene-chapters/spec.md) (a Chat's Chapters, one per ended Scene), [Cost view](../cost-view/spec.md) (a price shown before paying, as Draw Snapshot does), [Story so far](../story-so-far/spec.md) (how Messages are read back to a model), [Accounts](../accounts/spec.md) (the Monthly cap), [Text fallback](../text-fallback/spec.md) (the chain of hosts), [Streaming](../streaming/spec.md).
 Built 2026-11-18. Terms: `CONTEXT.md` — Book, Book chapter, Chapter, Chat, Message, Role, Persona, Monthly cap.
 

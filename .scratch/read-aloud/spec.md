@@ -1,6 +1,6 @@
 # Spec: Read aloud
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md), [Spec: Reply versions](../swipe/spec.md), [Spec: Streaming replies](../streaming/spec.md)
 Decision: [Text-to-speech with a voice per Character](../sillytavern-gaps/issues/05-tts-character-voices.md)
 Research: [Voices (TTS) and dictation (STT) options](../../docs/research/voices-and-dictation.md)

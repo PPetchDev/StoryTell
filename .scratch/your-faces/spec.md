@@ -1,6 +1,6 @@
 # Spec: Your faces (Expressions for the Role and Personas)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Expressions](../expressions/spec.md), [Draw all on the server](../expression-drawing/spec.md), [Stage pictures](../stage-pictures/spec.md), [Role image](../role-image/spec.md), [Persona image](../persona-image/spec.md), [Roll](../roll/spec.md) (a per-message choice in the composer)
 
 Asked 2026-11-20: "ตรง role ทำให้มันสร้างอารมณ์ได้เหมือน character card หน่อยสิ ตอนฉันพิมพ์ฉันอยากเลือกสีหน้าของฉันเองด้วย และ ตัวละครตัวอื่นต้องรับรู้ด้วยนะ" (give the Role Expressions like a Character card; when I type I want to pick my own face; the other Characters must notice it). Decisions, in the user's words:

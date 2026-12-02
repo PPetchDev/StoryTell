@@ -1,6 +1,6 @@
 # Spec: Memory found by meaning, and Beliefs
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Memory, memory extraction), [Documents](../documents/spec.md) (embeddings and the per-turn search), [Story so far](../story-so-far/), [Bond axes](../bond-axes/spec.md)
 Decided in the grilling of 2026-11-11 (Bond, Arc and Memory upgrade, ideas 1 and 4). Terms: `CONTEXT.md` — Memory, **Belief**, **Starting Beliefs**, Story so far, Document.
 

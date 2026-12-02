@@ -1,6 +1,6 @@
 # Spec: Move on, and Chapters
 
-Status: ready-for-agent
+Status: done
 Builds on: [Scenes that keep moving](../scene-flow/spec.md) (Scene advances, passed_by, went_to), [Story so far](../story-so-far/spec.md) (a background summary call), [Diary](../diary/spec.md) (records tied to a Message), [Prompt cache](../prompt-cache/spec.md) (standing and moment layers).
 Built 2026-11-18. Terms: `CONTEXT.md` — Scene, Chapter, Move on, Story so far.
 

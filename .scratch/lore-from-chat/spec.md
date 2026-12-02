@@ -1,6 +1,6 @@
 # Spec: Lore from a Chat
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Lore](../lore/spec.md), [Spec: Shared Lore](../shared-lore/spec.md), ["Previously on…"](../previously-on/spec.md) (an on-demand Chat call from the Chat menu)
 
 Asked 2026-11-19, picked from a survey of features that need no Venice credit: "ทำข้อสองเลย" (build number two: AI-suggested Lore from what happened in a Chat).

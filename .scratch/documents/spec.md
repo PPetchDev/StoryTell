@@ -1,6 +1,6 @@
 # Spec: Documents
 
-Status: ready-for-agent
+Status: done
 Fits with the other SillyTavern-gap features as settled in [integration](../sillytavern-gaps/integration.md).
 Decision: [Attaching files and web pages for the AI to look things up](../sillytavern-gaps/issues/08-data-bank-rag.md) (option B, small form)
 Builds on: [Spec: Lore](../lore/spec.md), [Spec: Storytell AI MVP](../storytell-mvp/spec.md) ("Model Gateway", "Prompt assembly")

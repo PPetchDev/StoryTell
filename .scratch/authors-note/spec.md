@@ -1,6 +1,6 @@
 # Spec: Author's note
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md), [Spec: Lore](../lore/spec.md), [Spec: Story so far](../story-so-far/spec.md)
 Decision: [Author's note for a Chat](../sillytavern-gaps/issues/03-authors-note.md) (option A)
 

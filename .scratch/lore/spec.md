@@ -1,6 +1,6 @@
 # Spec: Lore
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md), [Spec: Story so far](../story-so-far/spec.md)
 Research: [How Zeta runs a Story](../../docs/research/zeta-how-a-story-runs.md) ("Copy" 5), [Long-chat memory](../../docs/research/long-chat-memory-techniques.md) (Technique 3)
 

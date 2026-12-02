@@ -1,6 +1,6 @@
 # Opening questions
 
-Status: ready-for-agent
+Status: done
 
 An author asks the user a few questions before a Chat begins, the way AI Dungeon's scenario
 questions do: "What is your name?", "What is your trade?". The answers fill placeholders the author

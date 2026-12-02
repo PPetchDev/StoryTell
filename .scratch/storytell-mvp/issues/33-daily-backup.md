@@ -1,7 +1,7 @@
 # Daily backup to a second disk and encrypted Google Drive
 
 Type: task
-Status: ready-for-agent
+Status: done
 Blocked by: 32
 Part of: [Spec: Storytell AI MVP](../spec.md)
 

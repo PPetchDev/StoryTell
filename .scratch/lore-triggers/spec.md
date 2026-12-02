@@ -1,6 +1,6 @@
 # Spec: Lore triggers
 
-Status: ready-for-agent
+Status: done
 Fits with the other SillyTavern-gap features as settled in [integration](../sillytavern-gaps/integration.md).
 Builds on: [Spec: Lore](../lore/spec.md)
 Decision: [Lore entries: which SillyTavern World Info features to add](../sillytavern-gaps/issues/11-lore-upgrades.md)

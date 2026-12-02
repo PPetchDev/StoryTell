@@ -1,6 +1,6 @@
 # Spec: Place, Weather and Outfits
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Story clock](../story-clock/spec.md) (the Time of day: the same shape, a thing the Judge reads from each reply), [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the Background judge, the change ledger, Snapshots)
 Prior art: zeta's Info Box (docs/research/zeta-how-a-story-runs.md, section 4: "Environment" and the per-Character fields). The user calls this one "Info Box lite".
 

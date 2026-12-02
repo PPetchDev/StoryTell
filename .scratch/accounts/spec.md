@@ -1,6 +1,6 @@
 # Spec: Accounts (Owner and Members)
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

@@ -1,6 +1,6 @@
 # Spec: Storytell AI MVP
 
-Status: ready-for-agent
+Status: done
 Part of: [Map: Storytell AI MVP](map.md)
 
 ## Problem Statement

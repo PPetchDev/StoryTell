@@ -1,6 +1,6 @@
 # Spec: Persona image
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Personas, the image folder), [Spec: Story cover](../story-cover/spec.md) (a picture uploaded from the phone, which its owner owns), [Spec: Accounts](../accounts/spec.md) (whose images are whose)
 Prior art: zeta's Chat Profile, whose picture stands for the user in a chat (docs/research/zeta-how-a-story-runs.md, section 6).
 

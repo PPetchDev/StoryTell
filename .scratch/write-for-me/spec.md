@@ -1,6 +1,6 @@
 # Spec: Write for me and Thai reading
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) ("Suggested replies", "Composer"), [Spec: Reply versions](../swipe/spec.md), [Spec: Lore](../lore/spec.md)
 Decisions: [Write the user's reply for them](../sillytavern-gaps/issues/12-impersonate.md), [Writing in Thai while the story plays in English](../sillytavern-gaps/issues/07-translation.md)
 Research: [SillyTavern feature details](../../docs/research/sillytavern-feature-details.md) (4. Impersonate, 10. Chat translation)

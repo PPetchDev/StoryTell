@@ -1,6 +1,6 @@
 # Spec: Characters message first (Reach-outs)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Reply alerts](../push-alerts/spec.md) (the Web Push that carries it), [Character minds](../character-minds/spec.md) (the Thought a Reach-out reads, and the shape of its call), [Diary](../diary/spec.md) (the inner-life line), [Growing cards](../growing-cards/spec.md) (the Now note), [Bond axes](../bond-axes/spec.md) (who speaks), [Swipe](../swipe/spec.md) (Regenerate and Reply versions), [Accounts](../accounts/spec.md) (the Monthly cap and the Account work runs as)
 
 Built 2026-11-18, from master b4c5282.

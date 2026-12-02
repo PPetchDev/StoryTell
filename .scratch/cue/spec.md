@@ -1,6 +1,6 @@
 # Spec: Cue
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Speaker controls](../speaker-controls/spec.md), [Spec: Author's note](../authors-note/spec.md)
 Prior art: zeta's "Custom Regen" and Isekai Zero's "regenerate / continue with instruction" (docs/research/zeta-how-a-story-runs.md, section 4).
 

@@ -1,6 +1,6 @@
 # Spec: Character cards
 
-Status: ready-for-agent
+Status: done
 Fits with the other SillyTavern-gap features as settled in [integration](../sillytavern-gaps/integration.md).
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md), [Spec: Lore](../lore/spec.md)
 Decision: [Import and export Character cards (V2 / V3)](../sillytavern-gaps/issues/02-character-card-import.md)

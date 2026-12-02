@@ -1,6 +1,6 @@
 # Spec: "Previously on…"
 
-Status: ready-for-agent
+Status: done
 Builds on: [Story so far](../story-so-far/spec.md) (the account of the oldest Messages), [Chapters](../scene-chapters/spec.md) (a summary per ended Scene, a background summary call), [Diary](../diary/spec.md) (a writer told only what the user may see), [Growing cards](../growing-cards/spec.md) (Now notes), [Accounts](../accounts/spec.md) (Monthly cap).
 Built 2026-11-18. Terms: `CONTEXT.md` — Chat, Message, Story so far, Chapter, Bond, Now note, Recap.
 

@@ -1,6 +1,6 @@
 # Spec: Dictation
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) ("Composer", "Model Gateway", "UsageRecord", "Per-device preferences")
 Decision: [Speaking instead of typing](../sillytavern-gaps/issues/06-speech-to-text.md) (read its revised Answer)
 Research: [Voices (TTS) and dictation (STT) options](../../docs/research/voices-and-dictation.md) (1. Venice audio, 4. Browser-native)

@@ -1,6 +1,6 @@
 # Spec: Reading in the Visual novel view
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

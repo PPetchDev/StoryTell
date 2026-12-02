@@ -1,6 +1,6 @@
 # Search and Bookmarks in a Chat
 
-Status: ready-for-agent
+Status: done
 
 Long Chats are hard to find your way around: the live "Chat 2" has more than 700 Messages, and
 the only way back to a moment is to scroll. This adds two ways to get there: **Search** the

@@ -1,6 +1,6 @@
 # Spec: Friendly UI
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md)
 Decisions: [decisions.md](decisions.md) (four interview rounds, 2026-11-04)
 Prototype: branch `prototype/friendly-ui` (e9d88f1, 986772f), route `/prototype/friendly-ui`; deleted on 2026-11-05 once all 12 tickets shipped. The winners are Chat variant D on variant A's look, the Home picture cards, and Story editor variant D.

@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Embeddings on the VM, as a backup
 

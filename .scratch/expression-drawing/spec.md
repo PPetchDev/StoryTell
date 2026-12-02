@@ -1,6 +1,6 @@
 # Spec: Draw all on the server
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

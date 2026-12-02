@@ -1,6 +1,6 @@
 # Spec: Style controls
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the Style of a Story)
 Prior art: zeta's Style tab (docs/research/zeta-how-a-story-runs.md, section 1; "Copy" item 1 there).
 

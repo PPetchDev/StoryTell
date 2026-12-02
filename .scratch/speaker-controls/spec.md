@@ -1,6 +1,6 @@
 # Spec: Speaker controls (Nudge and Sitting out)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md), [How one AI turn behaves](../storytell-mvp/issues/07-one-ai-turn-prototype.md), [Spec: Streaming replies](../streaming/spec.md)
 Decision: [Choosing who speaks in a group](../sillytavern-gaps/issues/13-group-speaker-controls.md) (options A + B)
 

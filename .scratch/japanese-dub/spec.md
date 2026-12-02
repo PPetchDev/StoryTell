@@ -1,6 +1,6 @@
 # Spec: Japanese dub for Read aloud
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

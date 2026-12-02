@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # GLM 5.3 Flash Uncensored as a play model
 

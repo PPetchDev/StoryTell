@@ -1,6 +1,6 @@
 # Spec: Reply repair, and the checks around it
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Prompt eval run](../prompt-evals/spec.md) (the scenes, the played Chat, the grader check, and what its first real runs found), [Line repair](../natural-speech/line-repair.md) (the one repair the app already makes, and its guards), [Spec: Story quality](../story-quality/spec.md) (a slip: something the Judge records for the next turn to read once), [Spec: Streaming replies](../streaming/spec.md), [the research on outside harnesses](../../docs/research/story-quality-eval-harnesses.md)
 
 Agreed with the user on 2026-11-24, by interview. Nothing here is built.

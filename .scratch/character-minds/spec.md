@@ -1,6 +1,6 @@
 # Spec: Character minds (Goals and Thoughts)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the turn, the Judge, the change ledger, Memory and Known by), [Spec: Place, Weather and Outfits](../info-box/spec.md) (the detail records Goals join), [Spec: Diary](../diary/spec.md) (the inner-life line a Thought reads)
 
 Built 2026-11-16. The user: "ฉันอยากให้ตัวละครแต่ละตัวสามารถคิดได้เอง" (I want each Character to be able to think for themselves), and chose both a Goal each Character keeps and a Thought before every reply, with the Thoughts hidden behind a tap.

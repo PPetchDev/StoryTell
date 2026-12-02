@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # NanoGPT balance after the Weekly allowance
 

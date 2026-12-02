@@ -1,6 +1,6 @@
 # Spec: Speech written as prose
 
-Status: ready-for-agent
+Status: done
 Builds on: [Natural speech](../natural-speech/spec.md), [Visual novel view](../chat-looks/spec.md), [Reading in the Visual novel view](../novel-reading/spec.md)
 
 Asked 2026-11-20, about Chat 1 of The Moonfox of Selvaria on live: "การพูดของตัวละครมันแปลกนะ ทำไมมันมีคำอธิบายท่าทางมาด้วยล่ะในบทพูดอ่ะ" (the Characters' speech is odd: why does it have descriptions of gestures inside it?). Then: "แก้เลยเมย์ แต่จริงๆ ถ้าการพูดแบบนี้เอาไว้ใช้ใน mode novel ก็ดีนะ" (fix it; but this way of talking would be nice in the novel mode).

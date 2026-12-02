@@ -1,6 +1,6 @@
 # Spec: A reply survives the phone sleeping
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

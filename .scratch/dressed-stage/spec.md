@@ -1,6 +1,6 @@
 # Spec: The dressed stage
 
-Status: ready-for-agent
+Status: done
 
 ## Problem Statement
 

@@ -1,6 +1,6 @@
 # Spec: More faces
 
-Status: ready-for-agent
+Status: done
 Builds on: [Your faces](../your-faces/spec.md), [Expressions](../expressions/spec.md), [Stage pictures](../stage-pictures/spec.md)
 
 Asked 2026-11-20:

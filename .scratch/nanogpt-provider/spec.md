@@ -1,6 +1,6 @@
 # NanoGPT as the first text host
 
-Status: ready-for-agent (live waits for the key's logging to be turned off)
+Status: done
 
 ## Problem
 

@@ -1,6 +1,6 @@
 # Spec: Roll offers and Stats
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Roll](../roll/spec.md) (the d20, the number to reach, the Roll block), [Spec: Story quality](../story-quality/spec.md) (a Judge field named in the reply shape), [Spec: Place, Weather and Outfits](../info-box/spec.md) (the Scene strip)
 Prior art: Isekai Zero's "Dungeon Mind" (a light rules layer: the game offers a check at a key moment, a stat adds to it) and zeta's Dice events (docs/research/zeta-how-a-story-runs.md, section 3).
 

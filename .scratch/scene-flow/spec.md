@@ -1,6 +1,6 @@
 # Spec: Scenes that keep moving
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (Scene, Background judge), [Bond axes](../bond-axes/spec.md) (Bond gates)
 Decided on 2026-11-11, after finding a dev Chat stuck in its first Scene for 43 replies. Terms: `CONTEXT.md` — Scene, Lingering Scene, Passed-by Scene.
 

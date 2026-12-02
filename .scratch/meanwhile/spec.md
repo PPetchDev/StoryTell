@@ -1,6 +1,6 @@
 # Spec: Meanwhile (Characters live their own lives)
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Character minds](../character-minds/spec.md) (Goals as detail records, Thoughts, "Where things stand"), [Spec: Diary](../diary/spec.md) (entries written by themselves after a reply's Judge, the shape this run copies), [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the change ledger, Memory and Known by, rollback, Branch, Reset)
 
 Asked 2026-11-26. The user: "ตัวละครยังไม่ทำอะไรเองตอนที่อยู่นอกฉาก" (Characters don't do anything on their own while they're out of the scene). Character minds listed it as out of scope; this spec takes it in. Settled with the user in two rounds the same day, every recommendation taken.

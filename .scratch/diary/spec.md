@@ -1,6 +1,6 @@
 # Spec: Diary
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the change ledger, Bonds, Arcs, the Character profile), [Spec: Write for me](../write-for-me/spec.md) (a play-model call the user asks for, outside the story), [Spec: Place, Weather and Outfits](../info-box/spec.md) (the Place)
 Prior art: zeta's Character Diary (docs/research/zeta-how-a-story-runs.md, section 5: "a paid diary showing a Character's private feelings and off-screen decisions").
 

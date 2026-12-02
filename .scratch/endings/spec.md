@@ -1,6 +1,6 @@
 # Spec: Endings
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the Background judge, the change ledger, Continue, Regenerate), [Spec: Sudden events](../sudden-events/spec.md) (something the author writes, the Judge watches for and the ledger records), [Spec: Cue](../cue/spec.md) (a turn with its own instruction)
 Prior art: zeta's Endings (docs/research/zeta-how-a-story-runs.md, section 3: the AI suggests an ending when the story "naturally approaches" one, or the user taps "Finish the Story"; an Ending Card, a paid Epilogue, "Continue After the Epilogue", an Ending Collection).
 

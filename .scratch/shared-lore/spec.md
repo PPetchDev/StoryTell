@@ -1,6 +1,6 @@
 # Spec: Shared Lore
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Lore](../lore/spec.md) (the Lore entry and how prompts choose entries), [Spec: Lore triggers](../lore-triggers/spec.md) (its trigger settings), [Spec: Accounts](../accounts/spec.md) (what belongs to whom)
 Prior art: zeta's Sourcebook (docs/research/zeta-how-a-story-runs.md, section 4): creator-written world entries that "can be shared between Plots and connected to them, up to 5 per Plot. Edits to a shared Sourcebook reach every connected Plot."
 

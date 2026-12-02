@@ -1,6 +1,6 @@
 # Spec: Natural speech
 
-Status: ready-for-agent
+Status: done
 Builds on: [Spec: Storytell AI MVP](../storytell-mvp/spec.md) (the turn prompt, the reply parser, the history a turn reads)
 
 Built 2026-11-16, from the user's report on their live Chat 2 ("วิธีการพูดของตัวละครไม่เหมือนคนเลย มันแปลกมาก": the way the Characters talk is nothing like people, it's very strange).
