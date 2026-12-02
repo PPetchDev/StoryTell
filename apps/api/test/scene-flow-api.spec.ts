@@ -157,12 +157,21 @@ describe('Scenes that keep moving', () => {
             expect(ninth).toContain('open the way toward it');
             expect(ninth).not.toContain(CALM);
 
-            // The new Scene starts its count again.
+            // The new Scene starts its count again. The Judge has just moved it on, so its first replies
+            // start toward it instead of not hurrying (.scratch/worn-topics-and-scene-openings/spec.md).
             await play(story.id, chatId);
             const tenth = sceneLayer(t.gateway.textCalls('turn')[9]);
             expect(tenth).toContain('# Current Scene: The guest tent');
-            expect(tenth).toContain(CALM);
+            expect(tenth).toContain('The story has only just moved into this Scene.');
+            expect(tenth).not.toContain(CALM);
             expect(tenth).not.toContain(LINGERING);
+
+            // Its first three replies open it; the fourth, with three before it, is calm again.
+            await playMany(story.id, chatId, 3);
+            expect(sceneLayer(t.gateway.textCalls('turn')[11])).toContain('only just moved');
+            const thirteenth = sceneLayer(t.gateway.textCalls('turn')[12]);
+            expect(thirteenth).toContain(CALM);
+            expect(thirteenth).not.toContain('only just moved');
         });
 
         it('Suggested replies and Write for me read the same lingering Scene line as the next turn', async () => {

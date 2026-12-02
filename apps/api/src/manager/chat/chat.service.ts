@@ -115,6 +115,7 @@ import { ReplaceRuleModelService } from '../../model/replace-rule/replace-rule.s
 import { SavedReplyModelService } from '../../model/saved-reply/saved-reply.service.js';
 import {
     buildTurnPrompt,
+    OPENING_REPLIES,
     PromptArc,
     PromptBelief,
     PromptBond,
@@ -2552,6 +2553,8 @@ function promptScene(story: StoryEntity, chat: ChatEntity, state: LedgerState, i
         replies,
         // The user's Move on brought the Chat here and no reply has been written in it (.scratch/scene-chapters/spec.md).
         chosenByUser: replies === 0 && latest?.movedBy === 'user' && latest.toSceneId === scene.id,
+        // The Judge just moved it here (.scratch/worn-topics-and-scene-openings/spec.md): the Characters start toward it.
+        justMovedOn: replies < OPENING_REPLIES && latest?.movedBy === 'judge' && latest.toSceneId === scene.id,
     };
 }
 

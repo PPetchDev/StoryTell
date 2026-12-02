@@ -19,7 +19,7 @@ import { factsBlock, PromptFacts } from '../details/facts.js';
 import { pressingBlock, PressingNote } from '../details/pressing.js';
 import { ChatItem, itemsBlock } from '../details/items.js';
 import { CardSecret, cardSecretLines, secretsBlock, StorySecret } from '../secrets/secrets.js';
-import { repeatedGestures, repeatedGesturesLine, repeatedPhrases, repeatedPhrasesLine } from '../speech/repeated-phrases.js';
+import { repeatedGestures, repeatedGesturesLine, repeatedPhrases, repeatedPhrasesLine, repeatedTopics, repeatedTopicsLine } from '../speech/repeated-phrases.js';
 import { estimateTokens } from './prompt-tokens.js';
 
 /**
@@ -73,7 +73,16 @@ export interface PromptScene {
      * (.scratch/scene-chapters/spec.md): the line asks the reply to carry the story there.
      */
     chosenByUser?: boolean;
+    /**
+     * The Judge has just moved the Chat into this Scene and it has fewer than `OPENING_REPLIES`
+     * replies (.scratch/worn-topics-and-scene-openings/spec.md): the line asks the Characters to
+     * start toward where it happens, instead of not hurrying.
+     */
+    justMovedOn?: boolean;
 }
+
+/** Below this many replies in a Scene the Judge moved into, the Scene is an opening Scene. */
+export const OPENING_REPLIES = 3;
 
 export interface PromptStory {
     setting: string;
@@ -496,8 +505,16 @@ function castCard(character: PromptCharacter): string {
 function sceneLayer(scene: PromptScene | null, identity: string): string {
     if (!scene) return `${PROMPT_LAYERS.scene}\nNo Scene — the story unfolds freely.`;
     if ((scene.replies ?? 0) >= LINGERING_REPLIES) return lingeringSceneLayer(scene, identity);
+    // An opening Scene (.scratch/worn-topics-and-scene-openings/spec.md) starts toward where it happens instead of not hurrying.
+    const opening = scene.justMovedOn === true && !scene.chosenByUser;
+    const calm = opening
+        ? ''
+        : " Don't hurry toward it: give the Scene room for many exchanges of everyday moments and the Characters' own wants first, and let the user's choices bring it about.";
     const moveOn = scene.moveOnCondition.trim()
-        ? `\nThis Scene moves on once: ${scene.moveOnCondition.trim().replace(/[.!]+$/, '')}. Let that happen naturally; never force it. Don't hurry toward it: give the Scene room for many exchanges of everyday moments and the Characters' own wants first, and let the user's choices bring it about.`
+        ? `\nThis Scene moves on once: ${scene.moveOnCondition.trim().replace(/[.!]+$/, '')}. Let that happen naturally; never force it.${calm}`
+        : '';
+    const start = opening
+        ? `\nThe story has only just moved into this Scene. If it is not yet where this Scene takes place, let the Characters, in character, start toward it in this reply: bring up what is coming, make plans, set a day or set out, without cutting short what is happening now. Never write ${identity}'s part of it.`
         : '';
     // Bond gates (.scratch/bond-axes/spec.md) steer without forcing: feelings grow only as the story earns them.
     const gates = scene.gates?.length
@@ -509,7 +526,7 @@ function sceneLayer(scene: PromptScene | null, identity: string): string {
     const chosen = scene.chosenByUser
         ? `\n${identity} has chosen to move the story on to this Scene. Let this reply bring the story there: bridge any time or distance it needs in a line or two of narration, then begin the Scene. Never write what ${identity} says or does.`
         : '';
-    return `${PROMPT_LAYERS.scene}: ${scene.name}\n${scene.situation}${chosen}${moveOn}${gates}`;
+    return `${PROMPT_LAYERS.scene}: ${scene.name}\n${scene.situation}${chosen}${start}${moveOn}${gates}`;
 }
 
 /**
@@ -937,7 +954,20 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
     // coming back to in other words (.scratch/cache-and-voices/spec.md), named just before the final instruction.
     const replies = input.history.filter((message) => message.role === 'assistant').map((message) => message.text);
     const names = [identity, ...input.story.characters.map((character) => character.name)];
-    const repeatLines = [repeatedPhrasesLine(repeatedPhrases(replies, names)), repeatedGesturesLine(repeatedGestures(replies, names))].filter(
+    // Worn topics (.scratch/worn-topics-and-scene-openings/spec.md) leave the story's own material alone.
+    const ownMaterial = [
+        input.scene?.situation ?? '',
+        input.scene?.moveOnCondition ?? '',
+        input.identity.description,
+        ...input.history.filter((message) => message.role === 'user').map((message) => message.text),
+        ...(input.userText ? [input.userText] : []),
+        ...input.story.characters.flatMap((character) => [character.personality, character.voice, ...character.exampleLines]),
+    ];
+    const repeatLines = [
+        repeatedPhrasesLine(repeatedPhrases(replies, names)),
+        repeatedGesturesLine(repeatedGestures(replies, names)),
+        repeatedTopicsLine(repeatedTopics(replies, names, ownMaterial)),
+    ].filter(
         (line): line is string => line !== null,
     );
     const repeats = repeatLines.length > 0 ? repeatLines.join('\n') : null;

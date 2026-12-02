@@ -264,5 +264,83 @@ export function repeatedGesturesLine(gestures: ReadonlyArray<readonly [string, s
     return `Gestures and poses already in several recent replies: ${gestures.map(([a, b]) => `${a} and ${b}`).join('; ')}. Leave them out of this reply entirely: don't write those words together, not even to say a pose is kept. Show the feeling another way, or leave it out.`;
 }
 
-/** What the Story so far trigger reserves for the two lines, which it can't know in advance. */
-export const REPEATS_RESERVE_TOKENS = 160;
+/**
+ * Worn topics (.scratch/worn-topics-and-scene-openings/spec.md): a word one Character's own speech
+ * brings up in `TOPIC_MIN_REPLIES` of the last `TOPIC_WINDOW` replies, told in other words each time
+ * so no run of words repeats. Live Chat 9 (2026-12-02): Aurelie's "ledger" in four replies in a row.
+ */
+export const TOPIC_WINDOW = 4;
+export const TOPIC_MIN_REPLIES = 3;
+export const TOPIC_MAX = 3;
+
+/** Words any speech is full of, which name no topic. */
+const SPEECH_FILLERS = new Set(
+    `really actually thank thanks sorry please maybe right sure think thought mean means meant just certainly perhaps
+    good fine better rather quite course mind need needs keep kept today tonight tomorrow morning evening going
+    things thing people person someone anyone everyone nobody somebody yours ours always never ever every
+    instead anyway already though although enough almost again also still else whole
+    four five seven eight nine eleven twelve twenty thirty forty fifty sixty seventy eighty ninety hundred thousand`.split(/\s+/),
+);
+
+/** A long -ly word ("technically", "honestly") is how someone talks, not what they talk about. */
+const isMannerWord = (word: string): boolean => word.length >= 7 && word.endsWith('ly');
+
+/** A worn topic: who keeps bringing it up, and the word as their newest reply wrote it. */
+export interface WornTopic {
+    speaker: string;
+    word: string;
+}
+
+/**
+ * The worn topics in `replies` (oldest first). `keep` is the story's own material (the Scene, the
+ * user's Messages, the Persona, the cards): a word stemmed from it is never named.
+ */
+export function repeatedTopics(replies: readonly string[], names: readonly string[] = [], keep: readonly string[] = []): WornTopic[] {
+    const recent = replies.slice(-TOPIC_WINDOW);
+    if (recent.length < TOPIC_MIN_REPLIES) return [];
+    const nameWords = new Set(names.flatMap((name) => name.toLowerCase().split(/\s+/)));
+    const stemsOf = (text: string): Map<string, string> => {
+        const stems = new Map<string, string>();
+        for (const raw of text.replace(/’/g, "'").split(/[^A-Za-z']+/)) {
+            const key = raw.replace(/^'+|'+$/g, '').toLowerCase().replace(/'s$/, '');
+            if (key.length < 4 || COMMON_WORDS.has(key) || SPEECH_FILLERS.has(key) || isMannerWord(key) || nameWords.has(key)) continue;
+            stems.set(stem(key), key);
+        }
+        return stems;
+    };
+    const kept = new Set(keep.flatMap((text) => [...stemsOf(text).keys()]));
+    const seen = new Map<string, { speaker: string; replies: number; word: string; newest: number }>();
+    recent.forEach((reply, at) => {
+        const bySpeaker = new Map<string, string[]>();
+        for (const line of reply.split('\n')) {
+            const match = /^\s*\**@([^:\n]{1,60}):(.*)$/.exec(line);
+            if (!match) continue;
+            const speaker = match[1].trim();
+            bySpeaker.set(speaker, [...(bySpeaker.get(speaker) ?? []), match[2].replace(/\*\([^)]*\)\*/g, ' ')]);
+        }
+        for (const [speaker, lines] of bySpeaker) {
+            for (const [stemmed, word] of stemsOf(lines.join(' '))) {
+                if (kept.has(stemmed)) continue;
+                const key = `${speaker}\n${stemmed}`;
+                const entry = seen.get(key);
+                seen.set(key, { speaker, replies: (entry?.replies ?? 0) + 1, word, newest: at });
+            }
+        }
+    });
+    return [...seen.values()]
+        .filter((entry) => entry.replies >= TOPIC_MIN_REPLIES)
+        .sort((a, b) => b.replies - a.replies || b.newest - a.newest)
+        .slice(0, TOPIC_MAX)
+        .map(({ speaker, word }) => ({ speaker, word }));
+}
+
+/** The line beside the repeated phrases naming the worn topics; null with none. */
+export function repeatedTopicsLine(topics: readonly WornTopic[]): string | null {
+    if (topics.length === 0) return null;
+    return topics
+        .map(({ speaker, word }) => `${speaker} has brought up "${word}" in several recent replies: leave it out of this reply, and let ${speaker} talk about something else.`)
+        .join(' ');
+}
+
+/** What the Story so far trigger reserves for the three lines (phrases, gestures, worn topics), which it can't know in advance. */
+export const REPEATS_RESERVE_TOKENS = 240;
