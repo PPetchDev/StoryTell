@@ -117,6 +117,10 @@ _Avoid_: Clone, fork, template
 One playthrough of a Story with its own message history; a Story can have many Chats, and a Chat can be reset to its start.
 _Avoid_: Session, playthrough, conversation, thread
 
+**Archived**:
+Put away but kept whole, and brought back at will. An archived Chat is left out of the Chat list and Continue, sends no Reach-outs and runs no Watch, and comes back when the user unarchives it or plays in it. An archived Memory is out of the prompt and listed apart until brought back.
+_Avoid_: Hidden, deleted, closed, finished (an Ending is reached, not archived)
+
 **Message**:
 One entry in a Chat's history: either what the user wrote, shown under the Role or Persona they wore at the time, or the AI's reply, which is narration and Characters' speech in order. A Chat begins with the Opening as its first Message. Editing a Message discards every Message after it.
 _Avoid_: Post, reply, bubble, entry
@@ -129,6 +133,10 @@ _Avoid_: Fork, checkpoint, clone, copy
 The user's own standing direction for one Chat ("keep it a slow burn"), read by the Narrator every turn. It directs; it is never a fact (a Memory) or a stage of the plot (a Scene).
 _Avoid_: Director's note, system note, instruction
 
+**Player's notebook**:
+The user's private notes for one Chat (theories, plans, things to remember), which no prompt ever reads. A Branch starts with a copy of it; a Reset leaves it alone.
+_Avoid_: Notes (alone), journal, Diary (a Diary is a Character's), Author's note (the Narrator reads that)
+
 **Nudge**:
 Asking the Narrator to give one Character a line in the next turn; a hint it may pass over, never a forced speaker.
 _Avoid_: Force talk, mention, ping
@@ -136,6 +144,10 @@ _Avoid_: Force talk, mention, ping
 **Cue**:
 A few words from the user to the Narrator for the next reply only ("make her angrier", "skip to the next morning"), given with a Message, a Continue or a Regenerate. It steers that one reply; it is never a Message, a fact or a standing direction, and nothing keeps it.
 _Avoid_: Instruction, direction, hint, OOC, prompt
+
+**Unsent text**:
+What the user has typed in a Chat's composer and not yet sent. Each Chat has its own, kept on the device it was typed on until it is sent or erased; it never sends itself and is not a Message until the user sends it.
+_Avoid_: Draft (a Reply version is never a draft, and Stories are drafted), pending message, queued message
 
 **Roll**:
 A d20 the app throws for one Message the user sends, when they ask for it, to decide whether what they attempt in it works: it succeeds on the number the Story's Difficulty sets or more, and a natural 20 and 1 are critical. A Roll made for one of the Role's Stats adds that Stat to the throw. The Roll stays with its Message, so every reply written to that Message reads the same one; the Narrator writes the outcome and never names the dice.
@@ -152,6 +164,10 @@ _Avoid_: Attribute, skill, ability score, trait
 **Sitting out**:
 A Character the user keeps out of a Chat's turns until bringing them back; the Narrator doesn't write them, but their Memories and Bonds stay as they were.
 _Avoid_: Mute, disable, remove
+
+**Met**:
+A Character the user has met in a Chat: one who speaks in, or is named in, one of its AI Messages, the Opening included. The user naming someone does not meet them. In a Chat that hides the unmet, the user's views of the cast show only met Characters; the Narrator always knows the whole cast.
+_Avoid_: Seen, unlocked, discovered, revealed (a Secret is revealed)
 
 **Write for me**:
 Asking the AI to write the user's next Message in English, as the Role or Persona they wear, from whatever is in the composer (Thai, notes, half a line) or from nothing; the result only fills the composer.
