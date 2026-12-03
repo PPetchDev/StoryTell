@@ -33,6 +33,15 @@ describe('Turn prompt: the gender rule and the reminder near the end', () => {
         expect(system).toContain('write it out explicitly and in sensory detail, at the pace of the scene; never summarise it, skip ahead or cut away');
     });
 
+    // docs/research/characters-common-sense-reactions.md: a flirt exposed in public laughed it off with no embarrassment at all.
+    it('has a Character feel first what anyone would, with their Personality deciding only what they do next, and not approve of Petch just for being Petch', () => {
+        const system = buildTurnPrompt(input()).messages[0].content;
+        expect(system).toContain('A Character is a person first and their Personality second.');
+        expect(system).toContain('they first feel what anyone would (a public humiliation stings');
+        expect(system).toContain('Who is watching matters');
+        expect(system).toContain('Liking Petch does not cancel that first feeling, and a Character does not approve of what Petch does just because Petch did it.');
+    });
+
     // Spec (prompt-evals, "Checks on a whole played Chat"): in every Chat played, a Character closed reply after reply pressing the user for one thing.
     it('has a Character ask for a thing once, take another subject as the answer for now, and not press for it reply after reply', () => {
         const system = buildTurnPrompt(input()).messages[0].content;

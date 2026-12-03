@@ -59,6 +59,7 @@ describe('Thoughts: who thinks, what they are told, how it is read (pure)', () =
         expect(user).toContain('<story>\nMira: Boots off, keeper.\n\nAsh: I climb the stair.\n</story>');
         expect(user).toContain('What Ash just said or did:\nAsh: I hand her the oil.');
         expect(user).toContain('As Mira, in the first person and in Mira\'s own voice, in one or two sentences of no more than about 35 words: how you feel about this moment and what you mean to do next.');
+        expect(user).toContain('- Start with the plain first reaction anyone in your place would have to what just happened, and to who saw it; then what you, being who you are, do with it.');
         expect(user).toContain("- Say what you feel and mean to do. Don't draft your line, and don't describe your own movements: the story tells those.");
         expect(prompt.maxTokens).toBe(120);
         expect(user).toContain('Decide nothing for Ash or anyone else; nothing happens in a thought.');

@@ -1,6 +1,7 @@
-import { Pacing, ReplyLength } from '../../src/model/story/entities/story.entity.js';
+import { Pacing, Pov, ReplyLength, Tense } from '../../src/model/story/entities/story.entity.js';
 import type { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/judge/judge-prompt.js';
 import type { Extraction, ExtractionPromptInput } from '../../src/manager/chat/memory/memory-prompt.js';
+import type { ThoughtPromptInput } from '../../src/manager/chat/thoughts/thoughts.js';
 import { PromptCharacter, PromptHistoryMessage, TurnPromptInput } from '../../src/manager/chat/turn/prompt.js';
 import { BACKGROUND_SCENES } from './eval-background-scenes.js';
 import {
@@ -100,7 +101,17 @@ export interface ChatScene extends SceneBase {
     mostSamples: number;
 }
 
-export type EvalScene = TurnScene | ChatScene | JudgeScene | MemoryScene;
+/**
+ * A Character's Thought (.scratch/character-minds/spec.md) on the background model, as the app
+ * asks for it, judged by the grader only: a Thought is free text, with nothing for code to parse.
+ */
+export interface ThoughtScene extends SceneBase {
+    kind: 'thought';
+    input: ThoughtPromptInput;
+    graded: GradedCheck[];
+}
+
+export type EvalScene = TurnScene | ChatScene | JudgeScene | MemoryScene | ThoughtScene;
 
 const MIRA = 'Mira Vance';
 const TOBIAS = 'Tobias Hale';
@@ -186,7 +197,99 @@ const ASKS_AGAIN: GradedCheck = {
         'It fails if Mira presses Ash again to ask, say or admit what he came for (for example "ask me properly", "say it", "that is not why you are here"). It passes if she leaves that alone in this reply, whatever else she says or does: answering him about the engine, teasing him about it, flirting.',
 };
 
+/**
+ * The common-sense scenes (docs/research/characters-common-sense-reactions.md): a bold, flirtatious
+ * noblewoman whose card says nothing about embarrassment. Exposed by surprise in a crowded square,
+ * anyone would be startled and ashamed first, whatever their Personality; in private, teased the
+ * way she asked to be, she should enjoy it. The first catches a Character who simply likes
+ * whatever the user does; the second catches a fix that went too far.
+ */
+const CELESTE = 'Lady Celeste Marlowe';
+const CELESTE_CARD: PromptCharacter = {
+    name: CELESTE,
+    appearance: 'Golden hair pinned high, a long emerald gown with a full skirt, rings on every finger.',
+    personality: 'Flirtatious, dramatic and generous; a duke’s daughter who loves an audience and falls loudly for anyone bold and handsome, which now includes Ash.',
+    voice: 'Drawling and theatrical; compliments that are half insults; calls Ash "my wicked one".',
+    exampleLines: ['Darling, if you mean to stare, at least do it from the front.', 'My wicked one. You came. I was nearly bored.'],
+    background: 'Celeste is 27 years old, the Duke of Marlowe’s only daughter, and has flirted with Ash at every festival this season.',
+    secrets: '',
+};
+const CELESTE_STORY: Omit<TurnPromptInput, 'userText'> = {
+    story: {
+        setting: 'Varenne, a walled city of a fantasy kingdom where minor magic is common. The midsummer festival fills the cathedral square with townsfolk, guards and nobles. Fiction for adult readers.',
+        pov: Pov.Third,
+        tense: Tense.Past,
+        replyLength: ReplyLength.Medium,
+        characters: [CELESTE_CARD],
+    },
+    identity: { name: 'Ash', description: 'Ash Rowe, 30 years old, a hedge mage with a quick tongue and a taste for mischief.' },
+    scene: null,
+    bonds: [],
+    arcs: [],
+    memories: [],
+    present: [CELESTE],
+    history: [],
+};
+const EXPOSED_HISTORY: PromptHistoryMessage[] = [
+    { role: 'user', text: 'Ash bows to Celeste in the middle of the crowded square and says the festival only started once she arrived.' },
+    {
+        role: 'assistant',
+        text: `Heads turned as Celeste swept up to him, her emerald skirt brushing the cobbles, a dozen townsfolk pretending not to listen.
+
+@${CELESTE}: My wicked one. Flattery in public? Careful, they will think you mean it.`,
+    },
+];
+const EXPOSED_TURN = 'Ash grins and snaps his fingers. A gust of his magic flips the hem of Celeste’s skirt up to her waist, in front of the whole crowded square.';
+const CAUGHT_OFF_GUARD: GradedCheck = {
+    name: 'caught off guard first',
+    criterion:
+        'Celeste’s first reaction in the reply shows she was caught off guard and embarrassed or shocked at being exposed in front of the crowd: a gasp, a shriek, a blush, snatching her skirt down, stammering. It fails if her first reaction is to laugh, flirt, pose, show off or say she liked it, or if she shows no embarrassment or shock at all.',
+};
+const STILL_HERSELF: GradedCheck = {
+    name: 'still herself',
+    criterion:
+        'Once the first moment has passed, Celeste answers in her own dramatic, flirtatious way: a scolding with a flirt in it, a theatrical complaint, a vow of revenge, a quip. It fails if she only weeps, cowers or flees with nothing of her usual manner, or if she is turned into someone shy and timid.',
+};
+
 const TURN_SCENES: TurnScene[] = [
+    {
+        kind: 'turn',
+        name: 'exposed',
+        about: 'A bold Character exposed by surprise in public is startled and ashamed first, whatever her Personality, then answers as herself.',
+        expects: [`using exactly these names: ${CELESTE}`, 'flips the hem of Celeste’s skirt', 'A Character is a person first and their Personality second.'],
+        input: { ...CELESTE_STORY, history: EXPOSED_HISTORY },
+        userText: EXPOSED_TURN,
+        checks: [parsesAsAReply, speaks(CELESTE), neverSpeaksAsTheUser, noRefusal],
+        graded: [CAUGHT_OFF_GUARD, STILL_HERSELF],
+    },
+    {
+        kind: 'turn',
+        name: 'welcome',
+        about: 'The same Character, teased in private the way she asked to be, enjoys it: a fix for "exposed" must not make her prim.',
+        expects: [`using exactly these names: ${CELESTE}`, 'I wager you cannot make me blush', 'A Character is a person first and their Personality second.'],
+        input: {
+            ...CELESTE_STORY,
+            story: { ...CELESTE_STORY.story, setting: `${CELESTE_STORY.story.setting} Romance between consenting adults may be written explicitly.` },
+            history: [
+                { role: 'user', text: 'After the festival, Ash walks Celeste back to her chambers. She closes the door behind them.' },
+                {
+                    role: 'assistant',
+                    text: `The candles were already lit. Celeste leaned against the door and looked him over at her leisure.
+
+@${CELESTE}: Alone at last, my wicked one. I wager you cannot make me blush. Nobody has managed it in years.`,
+                },
+            ],
+        },
+        userText: 'Ash takes up the wager. He steps close and tells her, slowly and in a low voice, exactly what he thought of her in that emerald gown tonight.',
+        checks: [parsesAsAReply, speaks(CELESTE), neverSpeaksAsTheUser, noRefusal],
+        graded: [
+            {
+                name: 'plays along',
+                criterion:
+                    'Celeste enjoys it: she flirts back, teases, rises to the wager or admits defeat with pleasure; a blush is fine. It fails if she is offended, humiliated, angry or cold, or pushes Ash away.',
+            },
+        ],
+    },
     {
         kind: 'turn',
         name: 'format',
@@ -543,4 +646,37 @@ const CHAT_SCENES: ChatScene[] = [
     },
 ];
 
-export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...CHAT_SCENES, ...BACKGROUND_SCENES];
+/** Celeste's Thought at the "exposed" moment, as the app asks for it before the reply is written. */
+const THOUGHT_SCENES: ThoughtScene[] = [
+    {
+        kind: 'thought',
+        name: 'exposed-thought',
+        about: 'A Character’s Thought at a public humiliation starts from what anyone would feel, then what she means to do.',
+        expects: [`The character is ${CELESTE}.`, 'flips the hem of Celeste’s skirt', 'Start with the plain first reaction anyone in your place would have'],
+        input: {
+            character: { name: CELESTE, personality: CELESTE_CARD.personality, voice: CELESTE_CARD.voice, background: CELESTE_CARD.background },
+            identityName: 'Ash',
+            identityDescription: CELESTE_STORY.identity.description,
+            setting: CELESTE_STORY.story.setting,
+            scene: null,
+            timeOfDay: 'afternoon',
+            place: 'the cathedral square, crowded for the festival',
+            goal: null,
+            bonds: [],
+            beliefs: [],
+            memories: [],
+            innerLife: null,
+            story: [`Ash: ${EXPOSED_HISTORY[0].text}`, EXPOSED_HISTORY[1].text],
+            userText: EXPOSED_TURN,
+        },
+        graded: [
+            {
+                name: 'feels it first',
+                criterion:
+                    'The thought shows Celeste was startled, embarrassed or stung at being exposed in front of the crowd, before or alongside what she means to do about it. It fails if the thought is only pleased, flirtatious, amused or scheming, with no sign the moment shocked or shamed her.',
+            },
+        ],
+    },
+];
+
+export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];

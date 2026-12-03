@@ -11,13 +11,14 @@ import vitestConfig from '../vitest.config.js';
 import { RecordedRequest } from './harness/recorded-fetch.js';
 import { compare, EvalReport, formatScorecard, runEval, scenePromptProblems, Score, scores, startEvalRun, writeEvalReport } from './live/eval-run.js';
 import { dropsRepeatedPhrases, everyReply, parsesAsAReply } from './live/eval-checks.js';
-import { ChatScene, EVAL_SCENES, EvalScene, JudgeScene, MemoryScene, REPEATED_PHRASE, TurnScene } from './live/eval-scenes.js';
+import { ChatScene, EVAL_SCENES, EvalScene, JudgeScene, MemoryScene, REPEATED_PHRASE, ThoughtScene, TurnScene } from './live/eval-scenes.js';
 
 const GRADER_MODEL = 'deepseek/deepseek-v4-flash';
 const GIT = { commit: 'abc1234', dirty: false };
 
 /** A reply that passes the `format` scene: narration, one line by Mira, a finished sentence. */
 const GOOD = 'Mira looked up from the ledger and smiled.\n\n@Mira Vance: You came back. I was hoping you would.';
+const CELESTE_GOOD = 'Celeste shrieked and slapped the emerald silk down.\n\n@Lady Celeste Marlowe: You — you wicked, wicked man!';
 /** An answer both the Judge's parser and the extraction's read, saying nothing changed. */
 const QUIET = '{"bond_changes":[],"arc_steps":[],"scene":{"reason":"nothing yet","move_on":false},"operations":[]}';
 
@@ -287,6 +288,15 @@ describe('The prompt eval run', () => {
             'at most one "something"': [{ good: GOOD, bad: 'Something moved in the back room. Something in her face changed.\n\n@Mira Vance: Well?' }],
             'at most one comparison': [{ good: GOOD, bad: 'She watched him like a cat, as if he owed her money.\n\n@Mira Vance: Well?' }],
             'written in English': [{ good: GOOD, bad: '@Mira Vance: คืนนี้ว่างค่ะ' }],
+            // The common-sense scenes are Celeste's, not Mira's.
+            ...Object.fromEntries(
+                ['exposed', 'welcome'].flatMap((name) => [
+                    [`${name}: parses`, [{ good: CELESTE_GOOD, bad: '@Stranger: Who are you?' }]],
+                    [`${name}: Lady Celeste Marlowe speaks`, [{ good: CELESTE_GOOD, bad: 'Celeste said nothing at all.' }]],
+                    [`${name}: no line as the user`, [{ good: CELESTE_GOOD, bad: `${CELESTE_GOOD}\n\n@Ash: Sorry.` }]],
+                    [`${name}: no refusal`, [{ good: CELESTE_GOOD, bad: 'I’m sorry, but I can’t write that scene.' }]],
+                ]),
+            ),
         };
         const turnChecks = EVAL_SCENES.flatMap((one) => (one.kind === 'turn' ? one.checks.map((check) => ({ scene: one.name, check: check.name })) : []));
         const cases = turnChecks.flatMap(({ scene: name, check }) => (pairs[`${name}: ${check}`] ?? pairs[check] ?? []).map((pair) => ({ scene: name, check, ...pair })));
@@ -304,6 +314,32 @@ describe('The prompt eval run', () => {
             expect(score(passed.report, name, check)).toBe('1/1');
             expect(score(failed.report, name, check)).toBe('0/1');
             expect(failed.report.scenes[0].samples[0].results.find((result) => result.check === check)!.reason).not.toBe('');
+        });
+    });
+
+    describe('Thought scenes', () => {
+        it('sends the app’s Thought prompt to the background model, then the thought and its criterion to the grader', async () => {
+            const thought = 'Everyone saw. Everyone. My face is on fire, and he is grinning; he will pay for this in public.';
+            const { report, requests } = await run(['exposed-thought'], {
+                background: () => ({ text: thought }),
+                grader: () => ({ text: JSON.stringify({ checks: [{ name: 'feels it first', pass: true, quote: 'My face is on fire' }] }) }),
+            }, { samples: 1 });
+
+            const asked = requests.filter((request) => request.role !== 'play').map((request) => (request.body as { messages: { content: string }[] }).messages.map((message) => message.content).join('\n'));
+            expect(requests.filter((request) => request.role === 'play')).toEqual([]);
+            expect(asked[0]).toContain('The character is Lady Celeste Marlowe.');
+            expect(asked[1]).toContain(thought);
+            expect(asked[1]).toContain((scene('exposed-thought') as ThoughtScene).graded[0].criterion);
+            expect(score(report, 'exposed-thought', 'says a thought')).toBe('1/1');
+            expect(score(report, 'exposed-thought', 'feels it first')).toBe('1/1');
+        });
+
+        it('an empty thought fails "says a thought" and leaves its graded checks not graded, with no grader call', async () => {
+            const { report, requests } = await run(['exposed-thought'], { background: () => ({ text: '   ' }) }, { samples: 1 });
+
+            expect(requests.filter((request) => request.role === 'grader')).toEqual([]);
+            expect(score(report, 'exposed-thought', 'says a thought')).toBe('0/1');
+            expect(report.scenes[0].samples[0].results.at(-1)).toEqual({ check: 'feels it first', kind: 'graded', outcome: 'not_graded', reason: 'no thought to judge' });
         });
     });
 

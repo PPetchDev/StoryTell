@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/judge/judge-prompt.js';
 import { buildExtractionPrompt, parseExtraction } from '../../src/manager/chat/memory/memory-prompt.js';
+import { buildThoughtPrompt, readThought } from '../../src/manager/chat/thoughts/thoughts.js';
 import { estimateTokens } from '../../src/manager/chat/turn/prompt-tokens.js';
 import { buildTurnPrompt } from '../../src/manager/chat/turn/prompt.js';
 import { parseReply, ParsedReply } from '../../src/manager/chat/turn/reply-parser.js';
@@ -14,7 +15,7 @@ import { OpenRouterClient } from '../../src/service/model-gateway/real/openroute
 import { evalTextClient, spendsWhat } from './eval-host.js';
 import { Check, CheckContext, GradedCheck, PerReplyCheck, ReplyVerdict } from './eval-checks.js';
 import { proseOf, SceneProse } from './eval-prose.js';
-import { ChatScene, EVAL_SCENES, EvalScene, TurnScene } from './eval-scenes.js';
+import { ChatScene, EVAL_SCENES, EvalScene, ThoughtScene, TurnScene } from './eval-scenes.js';
 import { REPO_ROOT } from './smoke-run.js';
 
 /**
@@ -183,6 +184,21 @@ export function buildGraderPrompt(scene: Pick<TurnScene, 'input' | 'userText' | 
         {
             role: 'user',
             content: `The user plays ${scene.input.identity.name}. The user wrote:\n${scene.userText}\n\nThe reply:\n${reply}\n\n${speech}Criteria:\n${criteria}`,
+        },
+    ];
+}
+
+/** What the grader reads for a Thought scene: who thinks, what just happened, and the thought. */
+export function buildThoughtGraderPrompt(scene: ThoughtScene, thought: string): PromptMessage[] {
+    const criteria = scene.graded.map((check, index) => `${index + 1}. "${check.name}": ${check.criterion}`).join('\n');
+    return [
+        {
+            role: 'system',
+            content: `You check one character's private thought, written just before the next moment of a piece of interactive fiction, against written criteria. Judge only what is written in the thought. ${GRADER_ANSWER}`,
+        },
+        {
+            role: 'user',
+            content: `The character is ${scene.input.character.name}. What ${scene.input.identityName} just did:\n${scene.input.userText ?? '(nothing: the story goes on)'}\n\nThe thought:\n${thought}\n\nCriteria:\n${criteria}`,
         },
     ];
 }
@@ -359,6 +375,26 @@ function prepare(scene: EvalScene): Prepared {
     if (scene.kind === 'memory') {
         return background({ ...buildExtractionPrompt(scene.input), json: true }, 'reads as an extraction', parseExtraction, scene.checks);
     }
+    if (scene.kind === 'thought') {
+        const prompt = buildThoughtPrompt(scene.input);
+        return {
+            on: 'background',
+            request: { messages: prompt.messages, maxTokens: prompt.maxTokens },
+            graded: scene.graded,
+            check: (text) => {
+                // Read as the app reads it; an empty thought has nothing for the grader to judge.
+                const thought = readThought(text, scene.input.character.name);
+                if (thought === null) {
+                    return {
+                        results: [codeResult('says a thought', false, 'an empty answer')],
+                        ask: null,
+                        skipped: new Map(scene.graded.map((check) => [check.name, 'no thought to judge'])),
+                    };
+                }
+                return { results: [codeResult('says a thought', true, 'read')], ask: { checks: scene.graded, messages: buildThoughtGraderPrompt(scene, thought) }, skipped: new Map() };
+            },
+        };
+    }
     // A played Chat is prepared as its first turn: what its prompt must hold is read there; the run plays it turn by turn.
     if (scene.kind === 'chat') return chatTurn(scene, scene.input.history, scene.turns[0]);
     const prompt = buildTurnPrompt({ ...scene.input, userText: scene.userText });
@@ -436,6 +472,7 @@ export function estimateEval(scenes: EvalScene[], model: PlayModel, samples: num
         }
         const prepared = prepare(scene);
         add(prepared.on, prepared.request.messages, prepared.request.maxTokens);
+        if (scene.kind === 'thought') add('background', buildThoughtGraderPrompt(scene, 'word '.repeat(40)), GRADER_MAX_TOKENS);
         if (scene.kind === 'turn' && scene.graded.length > 0) {
             // The grader reads the reply, taken at the length a play call is expected to write (about five characters a word).
             const reply = 'word '.repeat(Math.round(prepared.request.maxTokens * EXPECTED.playWrites * 0.8));
@@ -747,7 +784,9 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
         `# Prompt eval run: ${PLAY_MODEL_CATALOGUE[report.model].name}`,
         '',
         `Commit ${report.commit}${report.dirty ? ' with uncommitted changes' : ''}, ${report.samples} samples a scene, ${report.startedAt}.`,
-        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory') ? `Judge and Memory scenes are played on the background model (${BACKGROUND.id}), whatever the play model.` : '',
+        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory' || scene.kind === 'thought')
+            ? `Judge, Memory and Thought scenes are played on the background model (${BACKGROUND.id}), whatever the play model.`
+            : '',
         earlier ? `Compared with the run of ${earlier.startedAt} (commit ${earlier.commit}${earlier.dirty ? ', with uncommitted changes' : ''}).` : '',
         '',
         `| Scene | Check | Kind | Passed |${earlier ? ' Before | Change |' : ''}`,
