@@ -58,6 +58,18 @@ export class SignInService {
         return { account: null };
     }
 
+    /**
+     * The owner key from an Authorization header: the Owner when it is `Bearer <OWNER_API_KEY>`, else
+     * null. A key never sets or renews a cookie, and a wrong one counts as no sign-in at all.
+     */
+    checkOwnerKey(authorization: string | undefined): AccountEntity | null {
+        const expected = this.config.ownerApiKey;
+        const given = /^Bearer\s+(\S+)$/i.exec(authorization?.trim() ?? '')?.[1];
+        if (expected === undefined || given === undefined || !samePassword(given, expected)) return null;
+        const owner = this.accounts.owner;
+        return owner.active ? owner : null;
+    }
+
     /** The owner password: a new session for the Owner, or a typed error for a wrong password or a lockout. Null while sign-in is off. */
     signInOwner(password: string, now = Date.now()): string | null {
         if (this.key === null) return null;

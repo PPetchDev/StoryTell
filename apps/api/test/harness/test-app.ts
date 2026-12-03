@@ -57,6 +57,8 @@ export interface TestAppOptions {
     loginPassword?: string;
     /** .scratch/accounts/spec.md: keys sessions; required with `supabaseUrl`. */
     sessionSecret?: string;
+    /** Signs a request in as the Owner by `Authorization: Bearer`. Default: unset. */
+    ownerApiKey?: string;
     supabaseUrl?: string;
     ownerEmail?: string;
     /** What a fetch of the Supabase JWKS goes through. Default: a fetcher that fails every address. */
@@ -120,6 +122,7 @@ export async function startTestApp(options: TestAppOptions = {}): Promise<TestAp
                 host: '127.0.0.1',
                 loginPassword: options.loginPassword,
                 sessionSecret: options.sessionSecret,
+                ownerApiKey: options.ownerApiKey,
                 supabaseUrl: options.supabaseUrl,
                 ownerEmail: options.ownerEmail,
                 supabaseAnonKey: options.supabaseUrl ? 'anon-key-for-tests' : undefined,

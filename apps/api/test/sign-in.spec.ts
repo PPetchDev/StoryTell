@@ -163,3 +163,50 @@ describe('Sign-in: guessing is slowed down', () => {
         expect(locked.body.error.code).toBe('429.010.003');
     });
 });
+
+describe('Sign-in: owner key', () => {
+    const KEY = 'owner-key-for-scripts-0123456789abcdef';
+    let t: TestApp;
+
+    beforeAll(async () => {
+        t = await startTestApp({ loginPassword: PASSWORD, ownerApiKey: KEY });
+    });
+
+    afterAll(async () => {
+        await t.close();
+    });
+
+    it('refuses a key under 32 characters at start-up', () => {
+        expect(() => loadConfig({ ...base, OWNER_API_KEY: 'short-key' })).toThrow(/OWNER_API_KEY/);
+        expect(loadConfig({ ...base, OWNER_API_KEY: KEY }).ownerApiKey).toBe(KEY);
+    });
+
+    it('signs a request in as the Owner by Authorization: Bearer, with no cookie set', async () => {
+        const response = await t.http.get('/api/stories').set('Authorization', `Bearer ${KEY}`).expect(200);
+        expect(sessionCookie(response.headers['set-cookie'])).toBeUndefined();
+        const { body } = await t.http.get('/api/auth/status').set('Authorization', `Bearer ${KEY}`).expect(200);
+        expect(body).toMatchObject({ signedIn: true, account: { role: 'owner' } });
+    });
+
+    it('refuses a wrong key, a key without Bearer, and no key', async () => {
+        await t.http.get('/api/stories').set('Authorization', `Bearer ${KEY}x`).expect(401);
+        await t.http.get('/api/stories').set('Authorization', KEY).expect(401);
+        await t.http.get('/api/stories').expect(401);
+    });
+});
+
+describe('Sign-in: no owner key set', () => {
+    let t: TestApp;
+
+    beforeAll(async () => {
+        t = await startTestApp({ loginPassword: PASSWORD });
+    });
+
+    afterAll(async () => {
+        await t.close();
+    });
+
+    it('lets no Bearer key in', async () => {
+        await t.http.get('/api/stories').set('Authorization', 'Bearer owner-key-for-scripts-0123456789abcdef').expect(401);
+    });
+});

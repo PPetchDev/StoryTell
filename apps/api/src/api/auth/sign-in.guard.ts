@@ -35,7 +35,8 @@ export class SignInGuard implements CanActivate {
     async canActivate(context: ExecutionContext): Promise<boolean> {
         if (context.getType() !== 'http') return true;
         const request = context.switchToHttp().getRequest<AccountRequest>();
-        const session = await this.signIn.check(readCookies(request.headers.cookie, SESSION_COOKIE));
+        const keyed = this.signIn.checkOwnerKey(request.headers.authorization);
+        const session = keyed ? { account: keyed } : await this.signIn.check(readCookies(request.headers.cookie, SESSION_COOKIE));
         if (session.account) request.account = session.account;
         if (this.reflector.getAllAndOverride<boolean>(PUBLIC_ROUTE, [context.getHandler(), context.getClass()])) return true;
         if (!session.account) throw new SignInRequiredError();

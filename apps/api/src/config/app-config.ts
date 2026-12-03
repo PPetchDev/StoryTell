@@ -65,6 +65,8 @@ export abstract class AppConfig {
     abstract readonly loginPassword: string | undefined;
     /** Keys the session cookie (.scratch/accounts/spec.md: "Session cookie v2"). Unset: derived from `loginPassword`. */
     abstract readonly sessionSecret: string | undefined;
+    /** A key that signs a request in as the Owner when sent as `Authorization: Bearer <key>`, for scripts that write to the API without a browser. Unset: no key works. */
+    abstract readonly ownerApiKey: string | undefined;
     /** The Supabase project, e.g. https://abcd.supabase.co. Set: Members sign in through it. */
     abstract readonly supabaseUrl: string | undefined;
     /** The Owner Account's email; renames the placeholder the migration made. */
@@ -101,6 +103,8 @@ export const DEFAULT_VAPID_SUBJECT = 'https://storytell.invalid';
 export const LOGIN_PASSWORD_MIN = 12;
 /** Spec: "Session cookie v2". */
 export const SESSION_SECRET_MIN = 32;
+/** The owner key is a long random secret, never a word. */
+export const OWNER_API_KEY_MIN = 32;
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost']);
 
 export const DEFAULT_BACKGROUND_WAIT_MS = 8_000;
@@ -241,6 +245,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     if (sessionSecret !== undefined && sessionSecret.length < SESSION_SECRET_MIN) {
         throw new ConfigError(`SESSION_SECRET must be at least ${SESSION_SECRET_MIN} characters.`);
     }
+    const ownerApiKey = env.OWNER_API_KEY || undefined;
+    if (ownerApiKey !== undefined && ownerApiKey.length < OWNER_API_KEY_MIN) {
+        throw new ConfigError(`OWNER_API_KEY must be at least ${OWNER_API_KEY_MIN} characters.`);
+    }
     const supabaseUrl = env.SUPABASE_URL ? env.SUPABASE_URL.replace(/\/+$/, '') : undefined;
     if (supabaseUrl !== undefined && !/^https?:\/\/[^/]+$/.test(supabaseUrl)) {
         throw new ConfigError(`SUPABASE_URL must be the project URL, like https://abcd.supabase.co; got "${env.SUPABASE_URL}"`);
@@ -258,6 +266,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
         host,
         loginPassword,
         sessionSecret,
+        ownerApiKey,
         supabaseUrl,
         ownerEmail: env.OWNER_EMAIL || undefined,
         supabaseAnonKey: env.SUPABASE_ANON_KEY || undefined,
