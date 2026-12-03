@@ -128,6 +128,9 @@ test.describe('Characters message first', () => {
             await expect(reached).toContainText(LINE);
             await expect(reached).toContainText('A note slides under your door.');
             await expect(reached.locator('[data-reach-out-label]')).toHaveText('Mira messaged you while you were away');
+            // Read to the end before it came, so the Chat opens on it under its line (.scratch/pick-up-where-you-stopped/spec.md).
+            await expect(page.getByRole('separator', { name: '1 new reply' })).toBeInViewport();
+            await expect(reached).toBeInViewport();
             for (const width of [360, 320]) {
                 await page.setViewportSize({ width, height: 780 });
                 await noSideScroll(page, width);

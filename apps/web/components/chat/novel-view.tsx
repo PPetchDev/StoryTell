@@ -90,6 +90,10 @@ interface NovelViewProps {
     stage?: ChatStage | null;
     /** Brings the composer out while it is put away for reading (.scratch/novel-reading/spec.md); left out while it is out. */
     onWrite?(): void;
+    /** Opens at this Message's first step: the first reply that came while the user was away (.scratch/pick-up-where-you-stopped/spec.md). */
+    openAtMessage?: number | null;
+    /** A Message read to its end: its last step has been shown. */
+    onRead?(messageId: number): void;
 }
 
 /** Taps on these do their own thing and never step. */
@@ -116,7 +120,9 @@ export function NovelView(props: NovelViewProps) {
     /** Next was pressed past the last step that has arrived: the writing dots show until the next one comes. */
     const [waiting, setWaiting] = useState(false);
     const lastIndexRef = useRef(0);
-    let index = key === null ? openingStep(steps) : stepIndex(steps, key);
+    const opensAt = props.openAtMessage ?? null;
+    const firstNew = opensAt === null ? -1 : firstStepOf(steps, opensAt);
+    let index = key === null ? (firstNew >= 0 ? firstNew : openingStep(steps)) : stepIndex(steps, key);
     if (index < 0) index = Math.min(lastIndexRef.current, steps.length - 1);
     const step: NovelStep | undefined = steps[index];
     lastIndexRef.current = Math.max(index, 0);
@@ -128,6 +134,18 @@ export function NovelView(props: NovelViewProps) {
         setKey(target.key);
         setWaiting(false);
     };
+
+    // A Message's last step of text on show: it has been read to its end. A Snapshot after it is not
+    // part of the reading, so a reply is read without stepping onto its picture.
+    const after = steps[index + 1];
+    const readId =
+        step && step.messageId !== null && step.kind !== 'snapshot' && (after === undefined || after.messageId !== step.messageId || after.kind === 'snapshot')
+            ? step.messageId
+            : null;
+    const { onRead } = props;
+    useEffect(() => {
+        if (readId !== null) onRead?.(readId);
+    }, [readId, onRead]);
 
     // The key follows the step it resolved to: a streamed step becomes the stored one, so the position holds.
     useEffect(() => {

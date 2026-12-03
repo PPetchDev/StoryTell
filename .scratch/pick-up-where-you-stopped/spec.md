@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Spec: Pick up where you stopped reading
 

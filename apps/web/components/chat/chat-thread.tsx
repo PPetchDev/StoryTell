@@ -11,6 +11,7 @@ import {
     MouseEvent,
     PointerEvent,
     ReactNode,
+    RefObject,
     useEffect,
     useId,
     useLayoutEffect,
@@ -33,6 +34,7 @@ import { BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, Pe
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { Cast, Portraits } from '@/lib/character-colour';
 import { isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
+import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
 
@@ -742,10 +744,19 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             // At the Message the Visual novel view showed (its top), else the one the URL's hash names.
             const shown = openAt ? document.getElementById(messageAnchor(openAt.messageId)) : null;
             const hash = window.location.hash.slice(1);
-            const target = shown ?? (hash ? document.getElementById(hash) : null);
+            const hashed = hash ? document.getElementById(hash) : null;
+            const target = shown ?? hashed;
             if (target) {
                 target.scrollIntoView({ block: shown && !openAt?.mark ? 'start' : 'center' });
                 if (!shown || openAt?.mark) target.classList.add('message-target');
+                atEndRef.current = false;
+                openedAtRef.current = followKey;
+                return;
+            }
+            // Else at the replies that came while the user was away, under their line (.scratch/pick-up-where-you-stopped/spec.md).
+            const line = document.getElementById(NEW_REPLIES_ID);
+            if (line) {
+                line.scrollIntoView({ block: 'start' });
                 atEndRef.current = false;
                 openedAtRef.current = followKey;
                 return;
@@ -877,6 +888,10 @@ interface ChatThreadProps {
     openAt?: OpenAt | null;
     /** Each reply's cost while "Show cost per reply" is on (.scratch/cost-view/spec.md); null while it is off. */
     costs?: ReplyCosts | null;
+    /** The replies that came while the user was away, under their line; null when none did. */
+    newReplies?: NewReplies | null;
+    /** A Message read to its end: its bottom edge has been in view (.scratch/pick-up-where-you-stopped/spec.md). */
+    onRead?(messageId: number): void;
 }
 
 type Handlers = Pick<
@@ -894,6 +909,7 @@ interface MessageListProps {
     snapshots: ChatSnapshots;
     thaiReadings: ThaiReadings;
     costs: ReplyCosts | null;
+    newReplies: NewReplies | null;
     tapped: number | null;
     /** The Message that is the thread's tab stop. */
     tabStop: number | null;
@@ -932,6 +948,7 @@ const MessageList = memo(function MessageList({
     snapshots,
     thaiReadings,
     costs,
+    newReplies,
     tapped,
     tabStop,
     keysHintId,
@@ -951,8 +968,9 @@ const MessageList = memo(function MessageList({
         const isTapped = canEdit && !withRow && tapped === message.id;
         const reading = now?.messageId === message.id ? now : null;
         return (
+            <Fragment key={message.id}>
+            {newReplies?.firstId === message.id && <NewRepliesLine count={newReplies.count} />}
             <MessageView
-                key={message.id}
                 message={message}
                 cast={cast}
                 portraits={portraits}
@@ -977,9 +995,73 @@ const MessageList = memo(function MessageList({
                 cost={costs?.get(message.id) ?? null}
                 handlers={handlers}
             />
+            </Fragment>
         );
     });
 });
+
+/** "3 new replies" above the first reply that came while the user was away. */
+function NewRepliesLine({ count }: { count: number }) {
+    const label = newRepliesLabel(count);
+    return (
+        <div id={NEW_REPLIES_ID} role="separator" aria-label={label} className="mb-4 flex scroll-mt-2 items-center gap-3 text-sm font-semibold text-accent">
+            <span className="h-px flex-1 bg-current opacity-40" aria-hidden="true" />
+            <span aria-hidden="true">{label}</span>
+            <span className="h-px flex-1 bg-current opacity-40" aria-hidden="true" />
+        </div>
+    );
+}
+
+/**
+ * Reports the newest Message whose bottom edge is inside the thread's view, a few times a second
+ * while the thread scrolls or grows (.scratch/pick-up-where-you-stopped/spec.md, "Read").
+ */
+function useReadMessages(threadRef: RefObject<HTMLElement | null>, contentRef: RefObject<HTMLDivElement | null>, onRead: ((messageId: number) => void) | undefined) {
+    const onReadRef = useRef(onRead);
+    useLayoutEffect(() => {
+        onReadRef.current = onRead;
+    });
+    useEffect(() => {
+        const thread = threadRef.current;
+        const content = contentRef.current;
+        if (!thread || !content) return;
+        let timer = 0;
+        const check = () => {
+            timer = 0;
+            const bottom = thread.getBoundingClientRect().bottom;
+            const articles = thread.querySelectorAll<HTMLElement>('article[data-message-id]');
+            for (let i = articles.length - 1; i >= 0; i--) {
+                if (articles[i].getBoundingClientRect().bottom <= bottom + 2) {
+                    onReadRef.current?.(Number(articles[i].dataset.messageId));
+                    return;
+                }
+            }
+        };
+        const schedule = () => {
+            if (timer === 0) timer = window.setTimeout(check, 250);
+        };
+        // Leaving the page (a phone putting the app away) saves at once, not 250ms later.
+        const flush = (event: Event) => {
+            if ((event.type === 'pagehide' || document.visibilityState === 'hidden') && timer !== 0) {
+                window.clearTimeout(timer);
+                check();
+            }
+        };
+        thread.addEventListener('scroll', schedule, { passive: true });
+        document.addEventListener('visibilitychange', flush);
+        window.addEventListener('pagehide', flush);
+        const observer = new ResizeObserver(schedule);
+        observer.observe(content);
+        schedule();
+        return () => {
+            window.clearTimeout(timer);
+            thread.removeEventListener('scroll', schedule);
+            document.removeEventListener('visibilitychange', flush);
+            window.removeEventListener('pagehide', flush);
+            observer.disconnect();
+        };
+    }, [threadRef, contentRef]);
+}
 
 /**
  * The Chat's Messages in order, as their own scroll area between the top bar and the composer.
@@ -987,7 +1069,7 @@ const MessageList = memo(function MessageList({
  * the others, and Tab again goes on to that Message's controls and then the composer.
  */
 export function ChatThread(props: ChatThreadProps) {
-    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null } =
+    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null, newReplies = null } =
         props;
     // ↺ Again replaces the reply in place: it leaves the thread while the writing indicator shows.
     const shown = useMemo(() => (replacing === null ? messages : messages.filter((message) => message.id !== replacing)), [messages, replacing]);
@@ -997,6 +1079,7 @@ export function ChatThread(props: ChatThreadProps) {
     // A growing reply is followed by the size observer, and only while the user is at the end.
     const streaming = writing && replySoFar !== null && replySoFar.length > 0;
     const { threadRef, contentRef } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt);
+    useReadMessages(threadRef, contentRef, props.onRead);
     const storySize = { '--story-size': STORY_TEXT_SIZE[useTextSize()] } as CSSProperties;
     const [tapped, setTapped] = useTappedMessage(canEdit);
     const keysHintId = useId();
@@ -1059,6 +1142,7 @@ export function ChatThread(props: ChatThreadProps) {
                     snapshots={snapshots}
                     thaiReadings={thaiReadings}
                     costs={costs}
+                    newReplies={newReplies}
                     tapped={tapped}
                     tabStop={tabStop}
                     keysHintId={keysHintId}

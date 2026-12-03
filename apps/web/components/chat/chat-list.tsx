@@ -8,6 +8,7 @@ import { BranchIcon, ChevronRightIcon, EndingIcon } from '@/components/icons';
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi, ChatListItem, formatWhen } from '@/lib/chat';
+import { forgetReadingPlace } from '@/lib/reading-place';
 import { forgetUnsentText } from '@/lib/unsent-text';
 
 /** Why a write failed, in words; null when it was the connection, which the app reports itself. */
@@ -101,6 +102,7 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
         try {
             await chatApi.remove(storyId, chatId);
             forgetUnsentText(chatId);
+            forgetReadingPlace(chatId);
             setChats((current) => current.filter((chat) => chat.id !== chatId));
         } catch (caught) {
             setError(failure(caught, reportUnreachable));

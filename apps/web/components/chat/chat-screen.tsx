@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { EMOTION_LABEL, type FaceEmotion } from '@/lib/expressions';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ChatBackdrop } from '@/components/chat/backdrop';
 import { BookmarksProvider, useChatBookmarks } from '@/components/chat/bookmarks';
@@ -50,6 +50,7 @@ import { announce } from '@/components/announcer';
 import { COLUMN } from '@/components/chat/chat-classes';
 import { applyReplaceRules, onMineRules } from '@/lib/replace-rules';
 import { useUnsentText } from '@/lib/unsent-text';
+import { NewReplies, newRepliesSince, readReadingPlace, saveReadingPlace } from '@/lib/reading-place';
 import { ReadAloudProvider, useReadAloudPlayer } from './read-aloud';
 import { ShownTextProvider } from './shown-text';
 import { useWatch, WatchBand, WatchSheet } from './watch';
@@ -247,6 +248,28 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
 
     // The composer's text is kept on this device as the Chat's Unsent text; a Branch's handed-off text wins.
     useUnsentText(initial.id, draft, setDraft);
+
+    // Where the user stopped reading (.scratch/pick-up-where-you-stopped/spec.md): what came after it, read
+    // once on opening, opens both views and heads it with "N new replies" in the thread until a turn runs.
+    const [newReplies, setNewReplies] = useState<NewReplies | null>(() => newRepliesSince(initial.messages, readReadingPlace(initial.id)));
+    const orderRef = useRef<number[]>(initial.messages.map((message) => message.id));
+    useEffect(() => {
+        orderRef.current = chat.messages.map((message) => message.id);
+    }, [chat.messages]);
+    const markRead = useCallback((messageId: number) => saveReadingPlace(initial.id, messageId, orderRef.current), [initial.id]);
+    // The Visual novel view opens at the first reply after the place as it stands when the view opens, so
+    // switching from the thread never goes back to replies already read there.
+    const novelOpensAt = useMemo(
+        () => (novel ? (newRepliesSince(chat.messages, readReadingPlace(initial.id))?.firstId ?? null) : null),
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- worked out once each time the view opens
+        [novel],
+    );
+    /** A Send, Continue or Regenerate: everything before the user's own turn counts as read. */
+    const readAll = () => {
+        setNewReplies(null);
+        const newest = orderRef.current[orderRef.current.length - 1];
+        if (newest !== undefined) markRead(newest);
+    };
 
     // While the last reply's background calls run, re-read the Chat until they settle.
     useEffect(() => {
@@ -540,6 +563,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             return;
         }
         setDraft('');
+        readAll();
         // A send stops Watch: the API stops it before the send runs (.scratch/watch-mode/spec.md), so here it is only let go.
         if (watching) watch.detach();
         // Inside the tap, so iOS lets the reply play by itself later.
@@ -586,6 +610,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     /** ▶ (spec: "Continue"): a turn with no User Message. A failed one stores nothing, so ▶ again is the way on. */
     const continueStory = () => {
         if (writing || busy || watching || blocked || chat.awaitingReply) return;
+        readAll();
         player.unlock();
         void runTurn((stream) => chatApi.continue(chat.storyId, chat.id, stream, { nudge, cue }));
     };
@@ -598,6 +623,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      */
     const again = (messageId: number, withCue: string | null = cue) => {
         if (writing || busy || watching || blocked) return;
+        readAll();
         stopReading(messageId);
         player.unlock();
         setReplacing(messageId);
@@ -884,6 +910,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     onPosition={onNovelPosition}
                     stage={chat.stage ?? null}
                     onWrite={writeOpen ? undefined : () => setWriteOpen(true)}
+                    openAtMessage={novelOpensAt}
+                    onRead={markRead}
                 />
             ) : (
             <ChatThread
@@ -910,6 +938,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 thaiReadings={thaiReadings}
                 openAt={threadAt}
                 costs={replyCosts}
+                newReplies={newReplies}
+                onRead={markRead}
             />
             )}
             </ReadAloudProvider>
