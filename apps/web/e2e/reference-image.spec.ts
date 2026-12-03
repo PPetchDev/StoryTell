@@ -166,3 +166,62 @@ test('picks the face for the chat picture, which the Chat then shows, and Reset 
         await request.delete(FAKE);
     }
 });
+
+test('the chat picture sheet stays on top of the Expression tiles on a wide screen, where the Reference image column is sticky', async ({ page, request }) => {
+    const { storyId, characterId } = await createStoryWithMira(request);
+    await request.delete(FAKE);
+    await request.post(`${FAKE}/image`, { data: { kind: 'reference_image', replies: [{}, {}, {}] } });
+    const round = await (await request.post(`/api/stories/${storyId}/characters/${characterId}/reference-image/candidates`)).json();
+    await request.put(`/api/stories/${storyId}/characters/${characterId}/reference-image`, {
+        data: { candidateId: round.candidates[0].id },
+    });
+
+    try {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto(`/stories/${storyId}?tab=characters`);
+        const mira = await openCard(page, 'Character 1');
+        // One Expression, so its tile is a round picture like the Chat picture's.
+        const happyTile = mira.getByRole('button', { name: /^Happy Expression/ });
+        await happyTile.click();
+        const png = await page.evaluate(() => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 200;
+            canvas.height = 300;
+            const context = canvas.getContext('2d')!;
+            context.fillStyle = '#ffc46b';
+            context.fillRect(0, 0, 200, 300);
+            return canvas.toDataURL('image/png').split(',')[1];
+        });
+        await mira.getByLabel('Picture for Happy').setInputFiles({ name: 'happy.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+        await expect(happyTile.locator('img')).toHaveCount(1);
+
+        // The Reference image column is sticky on a wide screen (its own stacking context), and the sheet opens from inside it.
+        const picture = page.getByRole('group', { name: 'Chat picture of Mira' });
+        expect(await picture.evaluate((group) => getComputedStyle(group.closest('fieldset')!).position)).toBe('sticky');
+        await picture.getByRole('button', { name: 'Pick the face' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Chat picture of Mira' });
+        await expect(sheet.getByRole('slider', { name: 'Zoom' })).toBeVisible();
+
+        // Bring the Expression tiles under the sheet, then every round picture of the page that lies
+        // under it must be covered by it: the user saw the tiles drawn over the sheet's picture and sliders.
+        const covered = await page.evaluate(() => {
+            const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Chat picture of Mira"]')!;
+            const grid = document.querySelector<HTMLElement>('ul[aria-label="Everyday feelings"]')!;
+            window.scrollBy(0, grid.getBoundingClientRect().top - window.innerHeight / 2);
+            const box = panel.getBoundingClientRect();
+            return [...document.querySelectorAll<HTMLElement>('span.rounded-full.overflow-hidden')]
+                .filter((round) => !panel.contains(round))
+                .map((round) => round.getBoundingClientRect())
+                .filter((r) => r.width > 0)
+                .map((r) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))
+                .filter(({ x, y }) => x > box.left && x < box.right && y > box.top && y < box.bottom)
+                .map(({ x, y }) => panel.contains(document.elementFromPoint(x, y)));
+        });
+        // At least one tile is under the sheet, or the check proves nothing.
+        expect(covered.length).toBeGreaterThan(0);
+        expect(covered.every(Boolean)).toBe(true);
+    } finally {
+        await request.delete(`/api/stories/${storyId}`);
+        await request.delete(FAKE);
+    }
+});

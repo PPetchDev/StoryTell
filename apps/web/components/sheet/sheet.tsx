@@ -1,8 +1,26 @@
 'use client';
 
-import { PointerEvent, ReactNode, RefObject, useCallback, useEffect, useRef } from 'react';
+import { PointerEvent, ReactNode, RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 
 import { CloseIcon } from '@/components/icons';
+
+const noSubscription = () => () => {};
+
+/**
+ * Puts a layer that covers the page (a sheet, a dialog) at the end of <body>, out of the card that
+ * opens it. Left inside, an ancestor that makes its own stacking context (the Reference image column
+ * is sticky on a wide screen) caps its z-index there, and the round pictures later in the page were
+ * drawn over it. Nothing on the server or during hydration; the layer opens after that.
+ */
+export function OverPage({ children }: { children: ReactNode }) {
+    const inBrowser = useSyncExternalStore(
+        noSubscription,
+        () => true,
+        () => false,
+    );
+    return inBrowser ? createPortal(children, document.body) : null;
+}
 
 /** Everything Tab can land on (audit L39: a summary, a tabindex and contenteditable count too). */
 const FOCUSABLE = [
@@ -209,7 +227,7 @@ interface SheetProps {
  * focus moves into it on open and back on close. A `modeless` sheet leaves the page usable instead.
  */
 export function Sheet({ modeless, ...props }: SheetProps) {
-    return modeless ? <ModelessSheet {...props} /> : <ModalSheet {...props} />;
+    return <OverPage>{modeless ? <ModelessSheet {...props} /> : <ModalSheet {...props} />}</OverPage>;
 }
 
 /** The panel's look, shared by both kinds: it scrolls on its own and never scrolls the page (L2). */

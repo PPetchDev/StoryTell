@@ -2,7 +2,7 @@
 
 import { useId, useRef } from 'react';
 
-import { useModalFocus } from './sheet';
+import { OverPage, useModalFocus } from './sheet';
 
 interface ConfirmDialogProps {
     /** The question, which is also the dialog's name. */
@@ -20,7 +20,15 @@ interface ConfirmDialogProps {
  * screen with Cancel and the danger button. Focus starts on Cancel, the safe choice; tapping
  * the dimmed page or Escape cancels.
  */
-export function ConfirmDialog({ question, confirmLabel, onCancel, onConfirm, plain = false }: ConfirmDialogProps) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
+    return (
+        <OverPage>
+            <ConfirmCard {...props} />
+        </OverPage>
+    );
+}
+
+function ConfirmCard({ question, confirmLabel, onCancel, onConfirm, plain = false }: ConfirmDialogProps) {
     const panel = useRef<HTMLDivElement>(null);
     const cancel = useRef<HTMLButtonElement>(null);
     const titleId = useId();
