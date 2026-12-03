@@ -29,11 +29,13 @@ import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/
 import { MessageThoughts } from '@/components/chat/message-thoughts';
 import { ReplyCostLine } from '@/components/chat/reply-cost';
 import { RevealedSecretCards } from '@/components/chat/secret-reveals';
+import { useShownText } from '@/components/chat/shown-text';
 import { ReplyCost, ReplyCosts } from '@/lib/reply-cost';
-import { BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, UndoIcon } from '@/components/icons';
+import { BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, QuoteIcon, UndoIcon } from '@/components/icons';
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { Cast, Portraits } from '@/lib/character-colour';
 import { isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
+import { BroughtLine, messageLines } from '@/lib/bring-back';
 import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
@@ -140,6 +142,16 @@ function BranchAction({ onBranch }: { onBranch(): void }) {
         <button type="button" className={ACTION} onClick={onBranch}>
             <BranchIcon size={16} className={ACTION_ICON} />
             Branch
+        </button>
+    );
+}
+
+/** ❝ Bring back (.scratch/bring-a-line-back/spec.md): just before ⑂ Branch, in the action row and under a tapped Message. */
+function BringBackAction({ onBringBack }: { onBringBack(): void }) {
+    return (
+        <button type="button" className={ACTION} onClick={onBringBack}>
+            <QuoteIcon size={16} className={ACTION_ICON} />
+            Bring back
         </button>
     );
 }
@@ -312,6 +324,7 @@ interface ActionRowProps {
     onEdit(): void;
     onSnapshot(): void;
     onBranch(): void;
+    onBringBack(): void;
     /** ‹ n/m ›; null while the reply has only one version. */
     versions: VersionSwitchProps | null;
     /** ▶ Read aloud, after the existing actions; null while this Message is the one being read. */
@@ -324,9 +337,9 @@ interface ActionRowProps {
 
 /**
  * Under the newest AI Message while no turn is in flight (spec: "Action row"). ‹ n/m › goes
- * first when the reply has versions, then ↺ Again, never on the Opening; ▶ Read aloud, ไทย, then ⑂ Branch last.
+ * first when the reply has versions, then ↺ Again, never on the Opening; ▶ Read aloud, ไทย, 🔖 Bookmark, ❝ Bring back, then ⑂ Branch last.
  */
-function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, versions, read, thai, bookmark }: ActionRowProps) {
+function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, versions, read, thai, bookmark }: ActionRowProps) {
     const items: OverflowItem[] = [];
     if (versions) items.push({ key: 'versions', node: <VersionSwitch {...versions} /> });
     if (onAgain) {
@@ -353,6 +366,7 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, versions, read, thai
     if (read) items.push({ key: 'read', node: read });
     items.push({ key: 'thai', node: thai });
     items.push({ key: 'bookmark', node: bookmark });
+    items.push({ key: 'bring-back', node: <BringBackAction onBringBack={onBringBack} /> });
     items.push({ key: 'branch', node: <BranchAction onBranch={onBranch} /> });
     return <OverflowActions label="Message actions" className="mt-2" items={items} />;
 }
@@ -527,6 +541,9 @@ const MessageView = memo(function MessageView({
 
     const edit = () => handlers.onEdit(message.id);
     const branch = () => handlers.onBranch(message.id);
+    // Its lines as the thread shows them, read when the action is tapped.
+    const shownText = useShownText();
+    const bringBack = () => handlers.onBringBack(message.id, messageLines(message, shownText));
     /** ▶ Read aloud for an AI Message, unless it is the one being read (its controls show instead). */
     const read = message.kind === 'ai' && readable && !beingRead ? <ReadAloudAction messageId={message.id} /> : null;
     // Only the newest reply has Reply versions, and they change only while no turn or write is in flight.
@@ -541,6 +558,7 @@ const MessageView = memo(function MessageView({
                 onEdit={edit}
                 onSnapshot={handlers.onSnapshot}
                 onBranch={branch}
+                onBringBack={bringBack}
                 versions={versions ? { versions, onVersion: (version) => handlers.onVersion(message.id, version) } : null}
                 read={read}
                 thai={<ThaiReadingAction message={message} readings={readings} />}
@@ -555,6 +573,7 @@ const MessageView = memo(function MessageView({
         if (read) items.push({ key: 'read', node: read });
         items.push({ key: 'thai', node: <ThaiReadingAction message={message} readings={readings} /> });
         items.push({ key: 'bookmark', node: <BookmarkAction messageId={message.id} /> });
+        items.push({ key: 'bring-back', node: <BringBackAction onBringBack={bringBack} /> });
         items.push({ key: 'branch', node: <BranchAction onBranch={branch} /> });
         tools = <OverflowActions label="Message tools" className={message.kind === 'user' ? 'mt-1.5 justify-end' : 'mt-1.5'} items={items} />;
     }
@@ -876,6 +895,8 @@ interface ChatThreadProps {
     onEdit(messageId: number): void;
     /** ⑂ Branch: a new Chat from this Message. */
     onBranch(messageId: number): void;
+    /** ❝ Bring back: a Message's lines, to quote one into the Cue (.scratch/bring-a-line-back/spec.md). */
+    onBringBack(messageId: number, lines: BroughtLine[]): void;
     onSave(message: Message, text: string): void;
     onCancelEdit(): void;
     /** 📷 in the action row: a Snapshot of the latest AI Message. */
@@ -896,7 +917,7 @@ interface ChatThreadProps {
 
 type Handlers = Pick<
     ChatThreadProps,
-    'onAgain' | 'onVersion' | 'onEdit' | 'onBranch' | 'onSave' | 'onCancelEdit' | 'onSnapshot' | 'onOpenSnapshot' | 'onDismissSnapshot'
+    'onAgain' | 'onVersion' | 'onEdit' | 'onBranch' | 'onBringBack' | 'onSave' | 'onCancelEdit' | 'onSnapshot' | 'onOpenSnapshot' | 'onDismissSnapshot'
 >;
 
 interface MessageListProps {
@@ -1102,6 +1123,10 @@ export function ChatThread(props: ChatThreadProps) {
                 latest.current.onEdit(id);
             },
             onBranch: (id) => latest.current.onBranch(id),
+            onBringBack: (id, lines) => {
+                setTapped(null);
+                latest.current.onBringBack(id, lines);
+            },
             onSave: (message, text) => latest.current.onSave(message, text),
             onCancelEdit: () => latest.current.onCancelEdit(),
             onSnapshot: () => latest.current.onSnapshot(),

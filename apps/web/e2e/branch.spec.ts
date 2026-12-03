@@ -94,10 +94,10 @@ test('⑂ Branch on an earlier reply opens "Chat 1 (branch)" ending on it, and t
         const replies = page.getByRole('article', { name: 'AI reply' });
         await expect(replies).toHaveCount(2);
 
-        // An earlier reply shows ✎ Edit · ▶ Read aloud · ไทย · 🔖 Bookmark · ⑂ Branch once tapped, ⑂ last (integration: "Message actions").
+        // An earlier reply shows ✎ Edit · ▶ Read aloud · ไทย · 🔖 Bookmark · ❝ Bring back · ⑂ Branch once tapped, ⑂ last (integration: "Message actions").
         await replies.first().tap();
         const tools = replies.first().getByRole('group', { name: 'Message tools' });
-        expect(await actionNames(tools)).toEqual(['Edit', 'Read aloud', 'ไทย', 'Bookmark', 'Branch']);
+        expect(await actionNames(tools)).toEqual(['Edit', 'Read aloud', 'ไทย', 'Bookmark', 'Bring back', 'Branch']);
         await tapBranch(tools);
 
         const branchId = await openedChat(page, played);
@@ -236,13 +236,13 @@ test('while the Story is unplayable a tapped User Message offers ⑂ Branch alon
         await page.goto(`/stories/${played.storyId}/chats/${played.chatId}`);
         const said = page.getByRole('article', { name: 'Ash said' }).first();
         await said.tap();
-        expect(await actionNames(said.getByRole('group', { name: 'Message tools' }))).toEqual(['Edit', 'ไทย', 'Bookmark', 'Branch']);
+        expect(await actionNames(said.getByRole('group', { name: 'Message tools' }))).toEqual(['Edit', 'ไทย', 'Bookmark', 'Bring back', 'Branch']);
 
         await request.patch(`/api/stories/${played.storyId}`, { data: { setting: '' } });
         await page.reload();
         await said.tap();
         const tools = said.getByRole('group', { name: 'Message tools' });
-        expect(await actionNames(tools)).toEqual(['ไทย', 'Bookmark', 'Branch']);
+        expect(await actionNames(tools)).toEqual(['ไทย', 'Bookmark', 'Bring back', 'Branch']);
         await tapBranch(tools);
 
         await openedChat(page, played);

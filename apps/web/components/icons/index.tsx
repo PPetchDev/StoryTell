@@ -87,6 +87,8 @@ export const BranchIcon = icon(
         <path d="M6 7v10M18 9c0 5-6 4-11.2 8.5" />
     </>,
 );
+/** ❝ Bring a line back (.scratch/bring-a-line-back/spec.md): a quote mark. */
+export const QuoteIcon = icon('QuoteIcon', <path d="M10 7H6a2 2 0 0 0-2 2v3h5v5H5M20 7h-4a2 2 0 0 0-2 2v3h5v5h-4" />);
 /** 🔍 Search a Chat (.scratch/chat-search/spec.md). */
 export const SearchIcon = icon(
     'SearchIcon',

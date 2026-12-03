@@ -14,6 +14,7 @@ import { ChatComposer } from '@/components/chat/chat-composer';
 import { ChatThread, OpenAt, PendingLine } from '@/components/chat/chat-thread';
 import { ChatTopBar } from '@/components/chat/chat-top-bar';
 import { ChatGlance } from '@/components/chat/chat-glance';
+import { BringBackSheet } from '@/components/chat/bring-back-sheet';
 import { CueSheet } from '@/components/chat/cue-sheet';
 import { FindSheet, FindTab } from '@/components/chat/find-sheet';
 import { FactsSheet } from '@/components/chat/facts-sheet';
@@ -50,6 +51,7 @@ import { announce } from '@/components/announcer';
 import { COLUMN } from '@/components/chat/chat-classes';
 import { applyReplaceRules, onMineRules } from '@/lib/replace-rules';
 import { useUnsentText } from '@/lib/unsent-text';
+import { bringBackCue, BroughtCue, BroughtLine } from '@/lib/bring-back';
 import { NewReplies, newRepliesSince, readReadingPlace, saveReadingPlace } from '@/lib/reading-place';
 import { ReadAloudProvider, useReadAloudPlayer } from './read-aloud';
 import { ShownTextProvider } from './shown-text';
@@ -172,6 +174,31 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      */
     const [cue, setCue] = useState<string | null>(null);
     const [cueSheet, setCueSheet] = useState(false);
+    /** Bring back (.scratch/bring-a-line-back/spec.md): the lines to choose from, then what the Cue sheet opens with. */
+    const [bringBackLines, setBringBackLines] = useState<BroughtLine[] | null>(null);
+    const [broughtCue, setBroughtCue] = useState<BroughtCue | null>(null);
+    // The Message a line came from: its Bring back button goes with its tools, so focus goes back to the Message.
+    const broughtFrom = useRef<number | null>(null);
+    const focusBroughtFrom = () => {
+        const id = broughtFrom.current;
+        broughtFrom.current = null;
+        if (id !== null) refocus(() => document.getElementById(`message-${id}`));
+    };
+    const openCueWith = (line: BroughtLine) => {
+        setBringBackLines(null);
+        setBroughtCue(bringBackCue(cue ?? '', line));
+        setCueSheet(true);
+    };
+    const bringBack = (messageId: number, lines: BroughtLine[]) => {
+        broughtFrom.current = messageId;
+        if (lines.length === 1) openCueWith(lines[0]);
+        else if (lines.length > 1) setBringBackLines(lines);
+    };
+    const closeCueSheet = () => {
+        setCueSheet(false);
+        setBroughtCue(null);
+        focusBroughtFrom();
+    };
     // The Facts panel (.scratch/facts-panel/spec.md), opened from the Scene strip.
     const [factsSheet, setFactsSheet] = useState(false);
     // The Items sheet (.scratch/story-items/spec.md), opened from the Scene strip too.
@@ -930,6 +957,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onVersion={chooseVersion}
                 onEdit={startEdit}
                 onBranch={branchFrom}
+                onBringBack={bringBack}
                 onSave={saveEdit}
                 onCancelEdit={() => setEditing(null)}
                 onSnapshot={() => setSnapshotSheet({ hint: '' })}
@@ -1054,18 +1082,29 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             {cueSheet && (
                 <CueSheet
                     cue={cue ?? ''}
+                    brought={broughtCue}
                     canAgain={againTarget !== null}
                     onSet={(text) => {
                         setCue(text === '' ? null : text);
-                        setCueSheet(false);
+                        closeCueSheet();
                         announce(text === '' ? 'Cue cleared.' : 'Cue set for the next reply.');
                     }}
                     onAgain={(text) => {
                         setCue(text);
-                        setCueSheet(false);
+                        closeCueSheet();
                         if (againTarget !== null) again(againTarget, text);
                     }}
-                    onClose={() => setCueSheet(false)}
+                    onClose={closeCueSheet}
+                />
+            )}
+            {bringBackLines && (
+                <BringBackSheet
+                    lines={bringBackLines}
+                    onPick={openCueWith}
+                    onClose={() => {
+                        setBringBackLines(null);
+                        focusBroughtFrom();
+                    }}
                 />
             )}
 
