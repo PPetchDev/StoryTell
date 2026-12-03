@@ -10,7 +10,7 @@ import { buildTurnPrompt } from '../../src/manager/chat/turn/prompt.js';
 import { parseReply, ParsedReply } from '../../src/manager/chat/turn/reply-parser.js';
 import { BACKGROUND_MODEL, PLAY_MODEL_CATALOGUE, PLAY_MODELS, PlayModel, PromptMessage, SamplerValues } from '../../src/service/model-gateway/model-gateway.js';
 import { FetchLike } from '../../src/service/model-gateway/real/http.js';
-import { backgroundSamplers, TEXT_MODELS } from '../../src/service/model-gateway/real/model-table.js';
+import { backgroundSamplers, TEXT_MODELS, TextModelSpec, ThinkingEffort } from '../../src/service/model-gateway/real/model-table.js';
 import { OpenRouterClient } from '../../src/service/model-gateway/real/openrouter-client.js';
 import { evalTextClient, spendsWhat } from './eval-host.js';
 import { Check, CheckContext, GradedCheck, PerReplyCheck, ReplyVerdict } from './eval-checks.js';
@@ -99,7 +99,20 @@ export interface EvalCall {
     cachedTokens: number | null;
     costUsd: number;
     error: string | null;
+    /** How long the call took, start to last token, in milliseconds. */
+    ms?: number;
+    /** Of the completion tokens, those spent thinking, where the host says. */
+    reasoningTokens?: number;
 }
+
+/** A run whose models think first (`--think`), and the model Thoughts go to (`--thought-model`). */
+export interface EvalThinking {
+    effort: ThinkingEffort | null;
+    thoughtModel: PlayModel | null;
+}
+
+/** Room for thinking on top of what the answer itself may run to, so a model that thinks long is not cut off. */
+export const THINKING_EXTRA_TOKENS = 8_000;
 
 export interface EvalReport {
     startedAt: string;
@@ -107,6 +120,8 @@ export interface EvalReport {
     commit: string;
     dirty: boolean;
     model: PlayModel;
+    /** Set when the run's models thought first (`--think`, `--thought-model`). */
+    thinking?: EvalThinking;
     samples: number;
     capUsd: number;
     totalUsd: number;
@@ -378,7 +393,7 @@ function prepare(scene: EvalScene): Prepared {
     if (scene.kind === 'thought') {
         const prompt = buildThoughtPrompt(scene.input);
         return {
-            on: 'background',
+            on: 'play',
             request: { messages: prompt.messages, maxTokens: prompt.maxTokens },
             graded: scene.graded,
             check: (text) => {
@@ -491,6 +506,40 @@ async function inParallel(limit: number, jobs: (() => Promise<void>)[]): Promise
     await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, jobs.length)) }, worker));
 }
 
+const THINKING_EFFORTS: readonly ThinkingEffort[] = ['low', 'medium', 'high'];
+
+function isThinking(effort: string): effort is ThinkingEffort {
+    return (THINKING_EFFORTS as readonly string[]).includes(effort);
+}
+
+/**
+ * The model a call goes to. Play calls are the play model; Thought calls too, as in the app, or the
+ * run's Thought model; both think first at the run's effort. Judge, Memory and grader calls are
+ * never changed, so a thinking run is scored by the same grader as any other.
+ */
+export function callSpec(model: PlayModel, role: EvalCall['role'], mind: boolean, thinking?: EvalThinking): TextModelSpec {
+    if (role !== 'play') return BACKGROUND;
+    const base = TEXT_MODELS[mind && thinking?.thoughtModel ? thinking.thoughtModel : model];
+    return thinking?.effort ? { ...base, reasoning: { effort: thinking.effort } } : base;
+}
+
+/** The average call time of a role, in seconds, and the reasoning tokens spent, for the scorecard. */
+function timingLine(calls: EvalCall[]): string | null {
+    const timed = calls.filter((call) => call.ms !== undefined && call.error === null);
+    if (timed.length === 0) return null;
+    const roles = (['play', 'background'] as const)
+        .map((role) => {
+            const of = timed.filter((call) => call.role === role);
+            if (of.length === 0) return null;
+            const average = of.reduce((sum, call) => sum + call.ms!, 0) / of.length / 1000;
+            const slowest = Math.max(...of.map((call) => call.ms!)) / 1000;
+            const reasoning = of.reduce((sum, call) => sum + (call.reasoningTokens ?? 0), 0);
+            return `${role} ${average.toFixed(1)} s on average (slowest ${slowest.toFixed(1)} s)${reasoning > 0 ? `, ${Math.round(reasoning / of.length)} reasoning tokens a call` : ''}`;
+        })
+        .filter(Boolean);
+    return roles.length > 0 ? `Time: ${roles.join('; ')}.` : null;
+}
+
 export async function runEval(options: {
     scenes: EvalScene[];
     model: PlayModel;
@@ -502,6 +551,8 @@ export async function runEval(options: {
     /** What the same command already spent on another model: it counts toward the cap, not this report's total. */
     spentUsd?: number;
     git?: { commit: string; dirty: boolean };
+    /** The Characters' calls (play, and Thoughts) think first, and Thoughts may go to a play model; Judge, Memory and the grader are left as they are. */
+    thinking?: EvalThinking;
 }): Promise<EvalReport> {
     const problems = scenePromptProblems(options.scenes);
     if (problems.length > 0) throw new EvalRunRefused(problems.join('\n'));
@@ -516,23 +567,28 @@ export async function runEval(options: {
         stoppedAtCap: false,
         scenes: [],
         calls: [],
+        ...(options.thinking ? { thinking: options.thinking } : {}),
     };
     const playPrice = PLAY_MODEL_CATALOGUE[options.model].priceUsdPerMillion;
     const spentBefore = options.spentUsd ?? 0;
     /** The worst case of the calls now in flight: they have not billed yet, and could each cost this. */
     let inFlightUsd = 0;
 
-    const send = async (scene: string, role: EvalCall['role'], request: ModelRequest): Promise<{ text: string | null; error: string | null }> => {
+    const send = async (scene: string, role: EvalCall['role'], request: ModelRequest, mind = false): Promise<{ text: string | null; error: string | null }> => {
+        const spec = callSpec(options.model, role, mind, options.thinking);
+        if (options.thinking?.effort && role === 'play') {
+            request = { ...request, maxTokens: request.maxTokens + THINKING_EXTRA_TOKENS };
+        }
         const worst = worstCaseUsd(role === 'play' ? playPrice : BACKGROUND_PRICE_USD_PER_MILLION, request.messages, request.maxTokens);
         // Once one call would not fit, the run is over: nothing later is sent, so a parallel run stops as a sequential one does.
         if (report.stoppedAtCap || spentBefore + report.totalUsd + inFlightUsd + worst > report.capUsd) {
             report.stoppedAtCap = true;
             throw new CapReached();
         }
-        const spec = role === 'play' ? TEXT_MODELS[options.model] : BACKGROUND;
         const call: EvalCall = { scene, role, model: spec.id, finishReason: null, promptTokens: 0, completionTokens: 0, cachedTokens: null, costUsd: 0, error: null };
         let text: string | null = null;
         inFlightUsd += worst;
+        const started = Date.now();
         try {
             const result = await options.client.chat({ model: spec, ...request });
             text = result.text;
@@ -542,11 +598,13 @@ export async function runEval(options: {
                 completionTokens: result.completionTokens,
                 cachedTokens: result.cachedTokens ?? null,
                 costUsd: result.costUsd,
+                ...(result.reasoningTokens ? { reasoningTokens: result.reasoningTokens } : {}),
             });
         } catch (error) {
             call.error = (error as Error).message;
         } finally {
             inFlightUsd -= worst;
+            call.ms = Date.now() - started;
         }
         report.totalUsd = Math.round((report.totalUsd + call.costUsd) * 1e9) / 1e9;
         report.calls.push(call);
@@ -555,7 +613,7 @@ export async function runEval(options: {
 
     /** One sample of a scene: the call, the code checks, then one grader call for its graded checks. */
     const playOnce = async (scene: EvalScene, prepared: Prepared, keep: (sample: EvalSample) => void): Promise<void> => {
-        const answer = await send(scene.name, prepared.on === 'play' ? 'play' : 'background', prepared.request);
+        const answer = await send(scene.name, prepared.on === 'play' ? 'play' : 'background', prepared.request, scene.kind === 'thought');
         if (answer.text === null) return keep({ text: null, error: answer.error, results: [] });
         const checked = prepared.check(answer.text);
         const sample: EvalSample = { text: answer.text, error: null, results: checked.results };
@@ -784,9 +842,11 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
         `# Prompt eval run: ${PLAY_MODEL_CATALOGUE[report.model].name}`,
         '',
         `Commit ${report.commit}${report.dirty ? ' with uncommitted changes' : ''}, ${report.samples} samples a scene, ${report.startedAt}.`,
-        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory' || scene.kind === 'thought')
-            ? `Judge, Memory and Thought scenes are played on the background model (${BACKGROUND.id}), whatever the play model.`
+        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory')
+            ? `Judge and Memory scenes are played on the background model (${BACKGROUND.id}), whatever the play model.`
             : '',
+        report.thinking?.effort ? `The Characters thought first at ${report.thinking.effort} effort.` : '',
+        report.thinking?.thoughtModel ? `Thoughts ran on ${PLAY_MODEL_CATALOGUE[report.thinking.thoughtModel].name}.` : '',
         earlier ? `Compared with the run of ${earlier.startedAt} (commit ${earlier.commit}${earlier.dirty ? ', with uncommitted changes' : ''}).` : '',
         '',
         `| Scene | Check | Kind | Passed |${earlier ? ' Before | Change |' : ''}`,
@@ -799,6 +859,7 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
         '',
         `Total $${report.totalUsd.toFixed(5)} of a $${report.capUsd.toFixed(2)} cap, in ${report.calls.length} calls${report.stoppedAtCap ? ' (stopped at the cap: the scorecard is not complete)' : ''}.`,
         ...(cache ? [cache] : []),
+        ...(timingLine(report.calls) ? [timingLine(report.calls)!] : []),
         ...proseLines(report, earlier),
     ];
     const failures = report.scenes.flatMap((scene) =>
@@ -893,7 +954,7 @@ export function gitState(): { commit: string; dirty: boolean } {
 }
 
 /** What the command asked for, read from `env` alone: no key, no network. Refuses what it cannot read. */
-function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: PlayModel[]; samples: number; parallel: number } {
+function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: PlayModel[]; samples: number; parallel: number; thinking?: EvalThinking } {
     const all = EVAL_SCENES.map((scene) => scene.name);
     const named = (env.EVAL_SCENES ?? '')
         .split(',')
@@ -911,7 +972,13 @@ function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; 
     if (!Number.isInteger(samples) || samples < 1 || samples > 10) throw new EvalRunRefused('Samples is a whole number from 1 to 10.');
     const parallel = env.EVAL_PARALLEL ? Number(env.EVAL_PARALLEL) : EVAL_PARALLEL;
     if (!Number.isInteger(parallel) || parallel < 1 || parallel > 8) throw new EvalRunRefused('Parallel calls is a whole number from 1 to 8.');
+    const effort = env.EVAL_THINK || null;
+    if (effort !== null && !isThinking(effort)) throw new EvalRunRefused(`Think is one of ${THINKING_EFFORTS.join(', ')}.`);
+    const thoughtModel = env.EVAL_THOUGHT_MODEL || null;
+    if (thoughtModel !== null && !playable.includes(thoughtModel as PlayModel)) throw new EvalRunRefused(`Unknown Thought model "${thoughtModel}". Name one of ${playable.join(', ')}.`);
+    const thinking = effort || thoughtModel ? { effort: effort as ThinkingEffort | null, thoughtModel: thoughtModel as PlayModel | null } : undefined;
     return {
+        ...(thinking ? { thinking } : {}),
         scenes: named.includes('all') ? EVAL_SCENES : EVAL_SCENES.filter((scene) => named.includes(scene.name)),
         models: model === 'all' ? playable : [model as PlayModel],
         samples,
@@ -919,9 +986,9 @@ function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; 
     };
 }
 
-/** The scenes a model of the command plays: every scene on the first, and only the turns on the rest, as nothing else uses the play model. */
+/** The scenes a model of the command plays: every scene on the first, and only those of the play model (turns, Chats, Thoughts) on the rest. */
 function scenesFor(scenes: EvalScene[], index: number): EvalScene[] {
-    return index === 0 ? scenes : scenes.filter((scene) => scene.kind === 'turn' || scene.kind === 'chat');
+    return index === 0 ? scenes : scenes.filter((scene) => scene.kind === 'turn' || scene.kind === 'chat' || scene.kind === 'thought');
 }
 
 /** What the command would send and cost, in a sentence: said when it refuses for the spend flag. */
@@ -938,7 +1005,8 @@ function costSentence(request: ReturnType<typeof asked>): string {
  * The gate: no spend flag, no run. Then the scenes, the model and the key, and only then the
  * network. `env` carries EVAL_SPEND ("yes"), EVAL_SCENES (names, comma-separated, or "all"),
  * EVAL_MODEL (a play model, or "all" for each of them side by side; GLM-5.3 when unset),
- * EVAL_SAMPLES, EVAL_PARALLEL, EVAL_AGAINST ("last" or a report's path) and OPENROUTER_API_KEY.
+ * EVAL_SAMPLES, EVAL_PARALLEL, EVAL_AGAINST ("last" or a report's path), EVAL_THINK (low, medium
+ * or high: the Characters think first), EVAL_THOUGHT_MODEL (a play model for Thoughts) and OPENROUTER_API_KEY.
  */
 export async function startEvalRun(
     env: Record<string, string | undefined>,
@@ -972,7 +1040,7 @@ export async function startEvalRun(
     for (const [index, model] of request.models.entries()) {
         const scenes = scenesFor(request.scenes, index);
         if (scenes.length === 0) continue;
-        const report = await runEval({ scenes, model, samples: request.samples, concurrency: request.parallel, spentUsd, client, git });
+        const report = await runEval({ scenes, model, samples: request.samples, concurrency: request.parallel, spentUsd, client, git, thinking: request.thinking });
         spentUsd += report.totalUsd;
         const saved = savedReports(deps.reportDir);
         const files = writeEvalReport(report, deps.reportDir, earlier[index], saved);

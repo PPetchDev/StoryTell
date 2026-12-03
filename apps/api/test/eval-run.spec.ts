@@ -9,7 +9,8 @@ import { FetchLike } from '../src/service/model-gateway/real/http.js';
 import { OpenRouterClient } from '../src/service/model-gateway/real/openrouter-client.js';
 import vitestConfig from '../vitest.config.js';
 import { RecordedRequest } from './harness/recorded-fetch.js';
-import { compare, EvalReport, formatScorecard, runEval, scenePromptProblems, Score, scores, startEvalRun, writeEvalReport } from './live/eval-run.js';
+import { BACKGROUND, callSpec, compare, EvalReport, EvalThinking, formatScorecard, runEval, scenePromptProblems, Score, scores, startEvalRun, THINKING_EXTRA_TOKENS, writeEvalReport } from './live/eval-run.js';
+import { TEXT_MODELS } from '../src/service/model-gateway/real/model-table.js';
 import { dropsRepeatedPhrases, everyReply, parsesAsAReply } from './live/eval-checks.js';
 import { ChatScene, EVAL_SCENES, EvalScene, JudgeScene, MemoryScene, REPEATED_PHRASE, ThoughtScene, TurnScene } from './live/eval-scenes.js';
 
@@ -72,7 +73,7 @@ function turnScene(name: string): TurnScene {
 function run(
     names: (string | EvalScene)[],
     script: Parameters<typeof scriptedOpenRouter>[0] = {},
-    options: { samples?: number; capUsd?: number; concurrency?: number; spentUsd?: number } = {},
+    options: { samples?: number; capUsd?: number; concurrency?: number; spentUsd?: number; thinking?: EvalThinking } = {},
 ) {
     const router = scriptedOpenRouter(script);
     const scenes = names.map((one) => (typeof one === 'string' ? scene(one) : one));
@@ -126,6 +127,8 @@ describe('The prompt eval run', () => {
             );
             await expect(start({ ...env, EVAL_SCENES: 'all', EVAL_SAMPLES: '0' }).started).rejects.toThrow('Samples is a whole number from 1 to 10.');
             await expect(start({ ...env, EVAL_SCENES: 'all', EVAL_PARALLEL: '9' }).started).rejects.toThrow('Parallel calls is a whole number from 1 to 8.');
+            await expect(start({ ...env, EVAL_SCENES: 'all', EVAL_THINK: 'max' }).started).rejects.toThrow('Think is one of low, medium, high.');
+            await expect(start({ ...env, EVAL_SCENES: 'all', EVAL_THOUGHT_MODEL: 'gpt-9' }).started).rejects.toThrow('Unknown Thought model "gpt-9".');
             await expect(start({ EVAL_SPEND: 'yes', EVAL_SCENES: 'all' }).started).rejects.toThrow('OPENROUTER_API_KEY is not set');
         });
 
@@ -288,6 +291,7 @@ describe('The prompt eval run', () => {
             'at most one "something"': [{ good: GOOD, bad: 'Something moved in the back room. Something in her face changed.\n\n@Mira Vance: Well?' }],
             'at most one comparison': [{ good: GOOD, bad: 'She watched him like a cat, as if he owed her money.\n\n@Mira Vance: Well?' }],
             'written in English': [{ good: GOOD, bad: '@Mira Vance: คืนนี้ว่างค่ะ' }],
+            'Tobias Hale speaks': [{ good: '@Tobias Hale: You look tired, if I may say so.', bad: GOOD }],
             // The common-sense scenes are Celeste's, not Mira's.
             ...Object.fromEntries(
                 ['exposed', 'welcome'].flatMap((name) => [
@@ -317,16 +321,41 @@ describe('The prompt eval run', () => {
         });
     });
 
+    describe('thinking first (--think, --thought-model)', () => {
+        it('a play call thinks at the asked effort, with room for the thinking on top of its answer; the grader is left as it is', async () => {
+            const plain = await run(['voice'], {}, { samples: 1 });
+            const thinking = await run(['voice'], {}, { samples: 1, thinking: { effort: 'medium', thoughtModel: null } });
+
+            const play = (requests: typeof plain.requests) => requests.find((request) => request.role === 'play')!.body as { reasoning?: unknown; max_tokens: number };
+            const grader = (requests: typeof plain.requests) => requests.find((request) => request.role === 'grader')!.body as { reasoning?: unknown; max_tokens: number };
+            expect(play(thinking.requests).reasoning).toEqual({ effort: 'medium' });
+            expect(play(thinking.requests).max_tokens).toBe(play(plain.requests).max_tokens + THINKING_EXTRA_TOKENS);
+            expect(grader(thinking.requests)).toEqual(grader(plain.requests));
+            expect(thinking.report.thinking).toEqual({ effort: 'medium', thoughtModel: null });
+            expect(formatScorecard(thinking.report)).toContain('The Characters thought first at medium effort.');
+            expect(formatScorecard(thinking.report)).toMatch(/Time: play \d+\.\d s on average/);
+        });
+
+        it('Thoughts go to the play model as in the app, or the Thought model, and think; Judge and Memory stay on the background model as they are', () => {
+            const thinking = { effort: 'high' as const, thoughtModel: 'glm-5.3' as const };
+            expect(callSpec('glm-5.3-flash-uncensored', 'play', true, thinking)).toEqual({ ...TEXT_MODELS['glm-5.3'], reasoning: { effort: 'high' } });
+            expect(callSpec('glm-5.3-flash-uncensored', 'play', false, thinking)).toEqual({ ...TEXT_MODELS['glm-5.3-flash-uncensored'], reasoning: { effort: 'high' } });
+            expect(callSpec('glm-5.3-flash-uncensored', 'background', false, thinking)).toBe(BACKGROUND);
+            expect(callSpec('glm-5.3-flash-uncensored', 'grader', false, thinking)).toBe(BACKGROUND);
+            expect(callSpec('glm-5.3-flash-uncensored', 'play', true)).toBe(TEXT_MODELS['glm-5.3-flash-uncensored']);
+        });
+    });
+
     describe('Thought scenes', () => {
-        it('sends the app’s Thought prompt to the background model, then the thought and its criterion to the grader', async () => {
+        it('sends the app’s Thought prompt to the play model, as the app does, then the thought and its criterion to the grader', async () => {
             const thought = 'Everyone saw. Everyone. My face is on fire, and he is grinning; he will pay for this in public.';
             const { report, requests } = await run(['exposed-thought'], {
-                background: () => ({ text: thought }),
+                play: () => ({ text: thought }),
                 grader: () => ({ text: JSON.stringify({ checks: [{ name: 'feels it first', pass: true, quote: 'My face is on fire' }] }) }),
             }, { samples: 1 });
 
-            const asked = requests.filter((request) => request.role !== 'play').map((request) => (request.body as { messages: { content: string }[] }).messages.map((message) => message.content).join('\n'));
-            expect(requests.filter((request) => request.role === 'play')).toEqual([]);
+            const asked = requests.map((request) => (request.body as { messages: { content: string }[] }).messages.map((message) => message.content).join('\n'));
+            expect(requests.map((request) => request.role)).toEqual(['play', 'grader']);
             expect(asked[0]).toContain('The character is Lady Celeste Marlowe.');
             expect(asked[1]).toContain(thought);
             expect(asked[1]).toContain((scene('exposed-thought') as ThoughtScene).graded[0].criterion);
@@ -335,7 +364,7 @@ describe('The prompt eval run', () => {
         });
 
         it('an empty thought fails "says a thought" and leaves its graded checks not graded, with no grader call', async () => {
-            const { report, requests } = await run(['exposed-thought'], { background: () => ({ text: '   ' }) }, { samples: 1 });
+            const { report, requests } = await run(['exposed-thought'], { play: () => ({ text: '   ' }) }, { samples: 1 });
 
             expect(requests.filter((request) => request.role === 'grader')).toEqual([]);
             expect(score(report, 'exposed-thought', 'says a thought')).toBe('0/1');
@@ -751,8 +780,8 @@ describe('The prompt eval run', () => {
         const written = JSON.parse(readFileSync(files.json, 'utf8')) as EvalReport;
         expect(written).toMatchObject({ commit: 'abc1234', dirty: false, model: 'glm-5.3', totalUsd: 0.002 });
         expect(written.calls).toEqual([
-            { scene: 'voice', role: 'play', model: 'z-ai/glm-5.3', finishReason: 'stop', promptTokens: 100, completionTokens: 20, cachedTokens: 60, costUsd: 0.001, error: null },
-            { scene: 'voice', role: 'grader', model: GRADER_MODEL, finishReason: 'stop', promptTokens: 100, completionTokens: 20, cachedTokens: null, costUsd: 0.001, error: null },
+            { scene: 'voice', role: 'play', model: 'z-ai/glm-5.3', finishReason: 'stop', promptTokens: 100, completionTokens: 20, cachedTokens: 60, costUsd: 0.001, error: null, ms: expect.any(Number) },
+            { scene: 'voice', role: 'grader', model: GRADER_MODEL, finishReason: 'stop', promptTokens: 100, completionTokens: 20, cachedTokens: null, costUsd: 0.001, error: null, ms: expect.any(Number) },
         ]);
         expect(written.scenes[0].samples[0].text).toBe(GOOD);
     });

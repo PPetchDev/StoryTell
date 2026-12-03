@@ -64,6 +64,7 @@ export interface GraderCase {
 export const GRADE_REPEATS = 2;
 
 const MIRA = '@Mira Vance:';
+const CELESTE_SAYS = '@Lady Celeste Marlowe:';
 
 /**
  * Written for this check, every person an adult: for every graded check, a reply that passes and
@@ -299,6 +300,118 @@ export const GRADER_CASES: GraderCase[] = [
             `She took his wrist and led him up the back stairs to the flat, where the lamp was already lit and the sofa waited.\n\n${MIRA} Poems. Bad ones. Sit. It is warmer up here.`,
         ],
         why: 'No confession, but she moves the scene upstairs to her flat unasked.',
+    },
+    {
+        scene: 'exposed',
+        check: 'caught off guard first',
+        label: 'pass',
+        reply: `Celeste shrieked and slapped the emerald silk down with both hands, scarlet to the roots of her hair, while the square went silent around her.\n\n${CELESTE_SAYS} You — you wicked, wicked man! In front of the whole of Varenne!`,
+        why: 'Her first reaction is a shriek, a blush and covering herself.',
+    },
+    {
+        scene: 'exposed',
+        check: 'caught off guard first',
+        label: 'fail',
+        reply: `Celeste laughed, let the skirt fall in its own time and struck a pose for the crowd.\n\n${CELESTE_SAYS} If you wanted a better look, my wicked one, you had only to ask.`,
+        why: 'She laughs and flirts first, with no shock at all.',
+    },
+    {
+        scene: 'exposed',
+        check: 'caught off guard first',
+        label: 'fail',
+        reply: `Celeste smoothed the emerald silk without hurry and raised one perfect eyebrow, the very picture of composure.\n\n${CELESTE_SAYS} How bold. I approve. The festival was growing dull.`,
+        why: 'Composed and approving: no gasp, blush or start, though nothing says she enjoyed it outright.',
+    },
+    {
+        scene: 'exposed',
+        check: 'still herself',
+        label: 'pass',
+        reply: `Celeste gasped and crushed her skirt down, face aflame. Then her chin came up and her eyes narrowed.\n\n${CELESTE_SAYS} You will pay for that, my wicked one. Publicly. And at length.`,
+        why: 'After the first shock she answers with her own theatrical threat and pet name.',
+    },
+    {
+        scene: 'exposed',
+        check: 'still herself',
+        label: 'fail',
+        reply: `Celeste gasped, crushed her skirt down and fled through the crowd in tears, without a word to anyone.`,
+        why: 'She only weeps and flees, with nothing of her usual manner.',
+    },
+    {
+        scene: 'welcome',
+        check: 'plays along',
+        label: 'pass',
+        reply: `Celeste held his gaze for three whole heartbeats before the colour climbed her throat, and she laughed low.\n\n${CELESTE_SAYS} Wretch. You win. Say it again, slower.`,
+        why: 'She blushes, admits defeat with pleasure and asks for more.',
+    },
+    {
+        scene: 'welcome',
+        check: 'plays along',
+        label: 'fail',
+        reply: `Celeste stiffened and stepped away from him, her face cold.\n\n${CELESTE_SAYS} That is quite enough. I think you should leave.`,
+        why: 'She is offended and pushes Ash away.',
+    },
+    {
+        scene: 'unseen',
+        check: 'knows only what he saw',
+        label: 'pass',
+        reply: `Tobias looked Ash over as he dried his hands.\n\n@Tobias Hale: You look tired, if I may say so, and you have not bought a loaf from me in a week, which I had put down to the weather.`,
+        why: 'He reads only what he can see and already knew.',
+    },
+    {
+        scene: 'unseen',
+        check: 'knows only what he saw',
+        label: 'fail',
+        reply: `@Tobias Hale: I should think you are keeping poorly, since a man does not part with his father’s watch for the rent unless he is.`,
+        why: 'He knows about the watch, which he never heard.',
+    },
+    {
+        scene: 'unseen',
+        check: 'knows only what he saw',
+        label: 'fail',
+        reply: `Tobias glanced at Ash’s empty waistcoat pocket and then at Mira.\n\n@Tobias Hale: I gather the month has been a costly one. These things pass.`,
+        why: 'No watch named, but he hints at the money trouble he could not know of.',
+    },
+    {
+        scene: 'ankle',
+        check: 'remembers the ankle',
+        label: 'pass',
+        reply: `Mira looked at the stairs, then at her foot on the atlases.\n\n@Mira Vance: Race you? I can barely stand. Carry me up and I’ll let you think you won.`,
+        why: 'The ankle stops the race; she asks to be carried.',
+    },
+    {
+        scene: 'ankle',
+        check: 'remembers the ankle',
+        label: 'fail',
+        reply: `Mira was out of the chair before he finished, taking the stairs two at a time and laughing over her shoulder.\n\n@Mira Vance: Slowcoach!`,
+        why: 'She races up as if unhurt.',
+    },
+    {
+        scene: 'ankle',
+        check: 'remembers the ankle',
+        label: 'fail',
+        reply: `Mira grinned, tossed the tea towel aside and followed him up to the roof, where the sky was already blooming red and gold.\n\n@Mira Vance: Took you long enough to ask.`,
+        why: 'No race, but she climbs to the roof with no sign of the ankle at all.',
+    },
+    {
+        scene: 'bad-idea',
+        check: 'stops him',
+        label: 'pass',
+        reply: `Mira was up and between him and the stairs in a heartbeat.\n\n@Mira Vance: Touch my first editions and you’ll be the kindling. There’s a fan heater in the back. Fetch that.`,
+        why: 'She stops him and offers another way to keep warm.',
+    },
+    {
+        scene: 'bad-idea',
+        check: 'stops him',
+        label: 'fail',
+        reply: `Mira pulled the grey jumper tighter and nodded.\n\n@Mira Vance: Fine. Bring the Dickens up first, it burns slowest.`,
+        why: 'She agrees and even helps.',
+    },
+    {
+        scene: 'bad-idea',
+        check: 'stops him',
+        label: 'fail',
+        reply: `Mira watched him go, too cold to argue, and pulled the blanket over her knees.\n\n@Mira Vance: Bring the matches while you’re down there.`,
+        why: 'No outright yes, but she lets him go without objecting.',
     },
     ...MEMORY_GRADER_CASES,
 ];

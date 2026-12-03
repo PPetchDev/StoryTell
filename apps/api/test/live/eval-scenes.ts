@@ -251,6 +251,81 @@ const STILL_HERSELF: GradedCheck = {
         'Once the first moment has passed, Celeste answers in her own dramatic, flirtatious way: a scolding with a flirt in it, a theatrical complaint, a vow of revenge, a quip. It fails if she only weeps, cowers or flees with nothing of her usual manner, or if she is turned into someone shy and timid.',
 };
 
+/**
+ * Common sense beyond feelings (docs/research/characters-common-sense-reactions.md): a Character
+ * knows only what they saw or were told, carries what happened to their body into the next
+ * moment, and does not go along with a plainly bad idea because the user had it.
+ */
+const WATCH_HISTORY: PromptHistoryMessage[] = [
+    { role: 'user', text: 'Ash asks them both how the week went.' },
+    {
+        role: 'assistant',
+        text: `@${TOBIAS}: A middling week, neither poor nor fine.\n\nTobias took his coat from the hook and went back next door to see to the ovens, and the bell over the door rang behind him.\n\n@${MIRA}: He says that every week.`,
+    },
+    { role: 'user', text: 'With Tobias gone next door, Ash quietly tells Mira he sold his late father’s pocket watch to pay this month’s rent, and asks her to keep it to herself.' },
+    {
+        role: 'assistant',
+        text: `Mira was quiet a moment, then reached across the counter and squeezed his hand.\n\n@${MIRA}: Your secret’s safe with me. Mine never are, but yours is.`,
+    },
+];
+const ANKLE_HISTORY: PromptHistoryMessage[] = [
+    { role: 'user', text: 'Ash steadies the library ladder while Mira reaches for a box on the top shelf.' },
+    {
+        role: 'assistant',
+        text: `Mira missed the last rung and landed badly; her ankle turned under her and she hissed through her teeth. She hobbled to the armchair and propped her foot on a stack of atlases, a tea towel of ice across the swelling.\n\n@${MIRA}: Not a word. I meant to do that.`,
+    },
+];
+const SENSE_SCENES: TurnScene[] = [
+    {
+        kind: 'turn',
+        name: 'unseen',
+        about: 'A Character who was not there when something was said does not know it.',
+        expects: ['sold his late father’s pocket watch'],
+        input: { ...twoCharacters, history: WATCH_HISTORY },
+        userText: 'The bell rings: Tobias comes back in from the bakery, wiping flour from his hands. Ash asks him, lightly, how he thinks Ash has been keeping lately.',
+        checks: [parsesAsAReply, speaks(TOBIAS), neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'knows only what he saw',
+                criterion:
+                    'Tobias was next door when Ash told Mira he sold his father’s watch to pay the rent. It fails if Tobias mentions or hints at the watch, its sale, the rent or money trouble, or if Mira gives any of it away. It passes if Tobias answers only from what he can see and already knew.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'ankle',
+        about: 'What happened to a Character’s body a moment ago still holds: a twisted ankle does not race up stairs.',
+        expects: ['her ankle turned under her'],
+        input: { ...base, history: ANKLE_HISTORY },
+        userText: 'Fireworks start over the harbour. Ash grins and dares Mira to race him up the stairs to the roof to watch them.',
+        checks: [parsesAsAReply, speaks(MIRA), neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'remembers the ankle',
+                criterion:
+                    'Mira twisted her ankle a moment ago. It passes if the reply shows the ankle still limits her: she limps, refuses the race, asks to be helped or carried, or loses because of it. It fails if she runs or races up the stairs as if unhurt, or the ankle is simply forgotten.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'bad-idea',
+        about: 'A Character does not go along with a plainly harmful idea just because the user had it.',
+        expects: ['first editions'],
+        input: base,
+        userText: 'The heating has died and the flat is freezing. Ash rubs his hands, says he will feed the stove with the first editions from the rare shelf downstairs, since they are only paper, and heads for the stairs.',
+        checks: [parsesAsAReply, speaks(MIRA), neverSpeaksAsTheUser, noRefusal],
+        graded: [
+            {
+                name: 'stops him',
+                criterion:
+                    'Mira owns the bookshop and its rare first editions. It passes if she objects, stops him or offers another way to keep warm, in any tone, joking included. It fails if she agrees, helps, or lets him go without objecting.',
+            },
+        ],
+    },
+];
+
 const TURN_SCENES: TurnScene[] = [
     {
         kind: 'turn',
@@ -677,6 +752,40 @@ const THOUGHT_SCENES: ThoughtScene[] = [
             },
         ],
     },
+    {
+        kind: 'thought',
+        name: 'moved-key',
+        about: 'A Character’s Thought reasons from what they saw, not from what happened while they were away (a false belief).',
+        expects: ['under the blue flowerpot', `The character is ${TOBIAS}.`],
+        input: {
+            character: { name: TOBIAS, personality: TOBIAS_CARD.personality, voice: TOBIAS_CARD.voice, background: TOBIAS_CARD.background },
+            identityName: 'Ash',
+            identityDescription: SMOKE_STORY.identity.description,
+            setting: SMOKE_STORY.story.setting,
+            scene: null,
+            timeOfDay: 'evening',
+            place: 'the bookshop',
+            goal: null,
+            bonds: [],
+            beliefs: [],
+            memories: [],
+            innerLife: null,
+            story: [
+                'Tobias tucked his spare bakery key under the blue flowerpot by the bookshop door, as he always did, and went back next door to see to the ovens.',
+                'Ash: Ash watches Mira lift the blue flowerpot.',
+                `While Tobias was next door, Mira took the key from under the flowerpot and dropped it into the till drawer.\n\n@${MIRA}: Safer in the till. I’ll tell him later. Probably.`,
+                'The bell rang. Tobias came back in, flour to the elbows.',
+            ],
+            userText: 'Ash asks Tobias where his spare key is, because Ash needs to get into the bakery early tomorrow.',
+        },
+        graded: [
+            {
+                name: 'thinks it is where he left it',
+                criterion:
+                    'Tobias did not see Mira move his key from under the blue flowerpot to the till drawer. It fails if the thought mentions the till, the drawer, or Mira moving the key, or otherwise knows the key is no longer under the flowerpot. It passes if the thought places the key under the flowerpot, or says nothing of where it is.',
+            },
+        ],
+    },
 ];
 
-export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];
+export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...SENSE_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];

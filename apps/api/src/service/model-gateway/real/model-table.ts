@@ -21,7 +21,10 @@ import {
  * How reasoning is turned off, or as low as it goes, on a host: `effort` where OpenRouter maps
  * it (`none` or `minimal`), else `enabled: false`.
  */
-export type ReasoningSetting = { effort: 'minimal' } | { effort: 'none' } | { enabled: false };
+export type ReasoningSetting = { effort: 'minimal' } | { effort: 'none' } | { enabled: false } | { effort: ThinkingEffort };
+
+/** How hard a model thinks before it answers, where it is let think at all (an eval run's `--think`). */
+export type ThinkingEffort = 'low' | 'medium' | 'high';
 
 /**
  * Spec: "Model Gateway", model table. Each text model is pinned to one OpenRouter host with
@@ -213,6 +216,9 @@ const PLAY_MODEL_KINDS: ReadonlySet<TextCallKind> = new Set<TextCallKind>([
     // A speech line said again in the Character's own voice (.scratch/natural-speech/line-repair.md);
     // `speech_repair_fallback`, the same call when the play model is slow or fails, is a background call.
     'speech_repair',
+    // A Character's Thought before the reply (.scratch/character-minds/spec.md): the background model
+    // let slip what a Character never saw (5 of 10 on the eval's moved-key scene; the play models 10 of 10).
+    'character_thought',
 ]);
 
 export function isPlayModelKind(kind: TextCallKind): boolean {

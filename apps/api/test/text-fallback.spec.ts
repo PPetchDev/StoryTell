@@ -90,6 +90,18 @@ afterEach(() => {
 });
 
 describe('Text chain (contract)', () => {
+    it('thinks a Character’s Thought on the play model the Owner chose, not the background model, without the turn’s Sampling', async () => {
+        const { fetchImpl, sent } = scripted([openRouterReply('I left it under the blue pot.')]);
+        const { gateway, records } = gatewayUnderTest(fetchImpl, { settings: { playModel: 'glm-5.3', samplers: { 'glm-5.3': { temperature: 1.3 } } } });
+
+        const thought = await gateway.completeText({ kind: 'character_thought', messages: [{ role: 'user', content: 'Think.' }] });
+
+        expect(thought).toMatchObject({ text: 'I left it under the blue pot.', model: 'glm-5.3' });
+        expect(records).toEqual([expect.objectContaining({ kind: 'character_thought', model: 'glm-5.3' })]);
+        expect(sent[0].body).toMatchObject({ model: 'z-ai/glm-5.3' });
+        expect(sent[0].body).not.toHaveProperty('temperature');
+    });
+
     it('sends a turn OpenRouter refuses for credit to Venice, with the same messages, records Venice, and says why', async () => {
         const logged = warnings();
         const { fetchImpl, sent } = scripted([OPENROUTER_OUT, veniceReply('@Mira: Fine.')]);
