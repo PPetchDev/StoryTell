@@ -87,6 +87,9 @@ export type CallKind =
     | 'dub_translation'
     | 'diary_entry'
     | 'character_thought'
+    | 'scene_note'
+    | 'reply_check'
+    | 'reply_rewrite'
     | 'speech_repair'
     | 'speech_repair_fallback'
     | 'reach_out'
@@ -126,6 +129,9 @@ export const CALL_KIND_LABEL: Record<CallKind, string> = {
     dub_translation: 'Japanese dub translations',
     diary_entry: 'Diary entries',
     character_thought: 'Character thoughts',
+    scene_note: 'Scene notes',
+    reply_check: 'Reply checks',
+    reply_rewrite: 'Replies written again',
     speech_repair: 'Speech repairs',
     speech_repair_fallback: 'Speech repairs (fallback)',
     reach_out: 'Characters messaging first',

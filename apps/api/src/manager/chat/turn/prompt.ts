@@ -174,6 +174,8 @@ export interface TurnPromptInput {
     diaries?: PromptDiary[];
     /** Each Character's Thought before this reply (.scratch/character-minds/spec.md); none, or left out, and the prompt is as before. */
     thoughts?: PromptThought[];
+    /** What still holds right now, noted before this reply (.scratch/characters-think-first/spec.md); null, or left out, and the prompt is as before. */
+    sceneNote?: string | null;
     /** What Characters away from the moment did lately (.scratch/meanwhile/spec.md); none, or left out, and the prompt is as before. */
     meanwhiles?: PromptMeanwhile[];
     /**
@@ -353,6 +355,16 @@ export function thoughtsBlock(thoughts: readonly PromptThought[] | undefined): s
     return `What the Characters are thinking right now, each knowing only what they know:
 ${thoughts.map((thought) => `- ${thought.characterName}: ${thought.text}`).join('\n')}
 Let each speak and act from their own thought, in their own way, as far as the moment allows; you decide what actually happens. A thought is private: nobody else hears it, and nothing in it has happened.`;
+}
+
+/**
+ * The Scene note in the turn's trailing message, before the Thoughts (.scratch/characters-think-first/spec.md):
+ * what the story has already set up that this moment must keep to. Null with none.
+ */
+export function sceneNoteBlock(note: string | null | undefined): string | null {
+    if (!note) return null;
+    return `As the story has set things up, this still holds right now; keep to it:
+${note}`;
 }
 
 /** What a Character away from the moment did lately (.scratch/meanwhile/spec.md): it has happened. */
@@ -989,6 +1001,7 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
                 ? [repeats, epilogueFinalInstruction(identity)]
                 : [
                       meanwhileBlock(input.meanwhiles),
+                      sceneNoteBlock(input.sceneNote),
                       thoughtsBlock(input.thoughts),
                       suddenEventBlock(input.suddenEvent, identity),
                       rollBlock(input.roll, identity),

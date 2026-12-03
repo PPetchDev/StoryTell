@@ -4,6 +4,8 @@ import path from 'node:path';
 
 import { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/judge/judge-prompt.js';
 import { buildExtractionPrompt, parseExtraction } from '../../src/manager/chat/memory/memory-prompt.js';
+import { buildReplyCheckPrompt, readReplyCheck, ReplyFault, rewriteMessages } from '../../src/manager/chat/thoughts/reply-check.js';
+import { buildSceneNotePrompt, readSceneNote } from '../../src/manager/chat/thoughts/scene-note.js';
 import { buildThoughtPrompt, readThought } from '../../src/manager/chat/thoughts/thoughts.js';
 import { estimateTokens } from '../../src/manager/chat/turn/prompt-tokens.js';
 import { buildTurnPrompt } from '../../src/manager/chat/turn/prompt.js';
@@ -85,6 +87,8 @@ export interface EvalSample {
     /** The typed error's message when the call failed. */
     error: string | null;
     results: EvalResult[];
+    /** With `--check`: the Scene note the turn read, the reply as first written, and what the Reply check found in it (null when it could not be read). */
+    checked?: { note: string | null; draft: string; faults: ReplyFault[] | null };
 }
 
 export interface EvalCall {
@@ -122,6 +126,8 @@ export interface EvalReport {
     model: PlayModel;
     /** Set when the run's models thought first (`--think`, `--thought-model`). */
     thinking?: EvalThinking;
+    /** Set when turn scenes were played as the app plays them with the Scene note and the Reply check (`--check`). */
+    checkReplies?: boolean;
     samples: number;
     capUsd: number;
     totalUsd: number;
@@ -523,6 +529,13 @@ export function callSpec(model: PlayModel, role: EvalCall['role'], mind: boolean
     return thinking?.effort ? { ...base, reasoning: { effort: thinking.effort } } : base;
 }
 
+/** How many of the checked replies were written again, for the scorecard. */
+function checkLine(report: EvalReport): string {
+    const checked = report.scenes.flatMap((scene) => scene.samples.flatMap((sample) => (sample.checked ? [sample] : [])));
+    const again = checked.filter((sample) => sample.text !== sample.checked!.draft).length;
+    return `Scene notes and the Reply check ran: ${again} of ${checked.length} replies written again.`;
+}
+
 /** The average call time of a role, in seconds, and the reasoning tokens spent, for the scorecard. */
 function timingLine(calls: EvalCall[]): string | null {
     const timed = calls.filter((call) => call.ms !== undefined && call.error === null);
@@ -553,6 +566,8 @@ export async function runEval(options: {
     git?: { commit: string; dirty: boolean };
     /** The Characters' calls (play, and Thoughts) think first, and Thoughts may go to a play model; Judge, Memory and the grader are left as they are. */
     thinking?: EvalThinking;
+    /** Turn scenes are played with the Scene note before and the Reply check after, as the app plays them (.scratch/characters-think-first/spec.md). */
+    checkReplies?: boolean;
 }): Promise<EvalReport> {
     const problems = scenePromptProblems(options.scenes);
     if (problems.length > 0) throw new EvalRunRefused(problems.join('\n'));
@@ -568,6 +583,7 @@ export async function runEval(options: {
         scenes: [],
         calls: [],
         ...(options.thinking ? { thinking: options.thinking } : {}),
+        ...(options.checkReplies ? { checkReplies: true } : {}),
     };
     const playPrice = PLAY_MODEL_CATALOGUE[options.model].priceUsdPerMillion;
     const spentBefore = options.spentUsd ?? 0;
@@ -613,10 +629,55 @@ export async function runEval(options: {
 
     /** One sample of a scene: the call, the code checks, then one grader call for its graded checks. */
     const playOnce = async (scene: EvalScene, prepared: Prepared, keep: (sample: EvalSample) => void): Promise<void> => {
+        if (options.checkReplies && scene.kind === 'turn') return playChecked(scene, prepared, keep);
         const answer = await send(scene.name, prepared.on === 'play' ? 'play' : 'background', prepared.request, scene.kind === 'thought');
         if (answer.text === null) return keep({ text: null, error: answer.error, results: [] });
         const checked = prepared.check(answer.text);
         const sample: EvalSample = { text: answer.text, error: null, results: checked.results };
+        keep(sample);
+        await grade(scene.name, prepared.graded, checked, sample);
+    };
+
+    /**
+     * One sample of a turn scene as the app plays it with the Reply check on: the Scene note, the
+     * turn with the note, the check, and the reply written again when the check found anything.
+     * The graded reply is the one the app would keep.
+     */
+    const playChecked = async (scene: TurnScene, prepared: Prepared, keep: (sample: EvalSample) => void): Promise<void> => {
+        const { story, identity, history } = scene.input;
+        const told = history.map((message) => (message.role === 'user' ? `${identity.name}: ${message.text}` : message.text));
+        const notePrompt = buildSceneNotePrompt({
+            setting: story.setting,
+            identityName: identity.name,
+            present: scene.input.present ?? story.characters.map((character) => character.name),
+            place: null,
+            timeOfDay: scene.input.timeOfDay ?? null,
+            story: told,
+            userText: scene.userText,
+        });
+        const noted = await send(scene.name, 'play', { messages: notePrompt.messages, maxTokens: notePrompt.maxTokens });
+        const note = noted.text === null ? null : readSceneNote(noted.text);
+        const prompt = buildTurnPrompt({ ...scene.input, userText: scene.userText, sceneNote: note });
+        const request: ModelRequest = { messages: prompt.messages, maxTokens: prompt.maxTokens, stop: prompt.stop };
+        const draft = await send(scene.name, 'play', request);
+        if (draft.text === null) return keep({ text: null, error: draft.error, results: [] });
+        const checkPrompt = buildReplyCheckPrompt({
+            setting: story.setting,
+            identityName: identity.name,
+            cast: story.characters.map((character) => ({ name: character.name, personality: character.personality })),
+            story: told,
+            userText: scene.userText,
+            reply: draft.text,
+        });
+        const verdict = await send(scene.name, 'play', { messages: checkPrompt.messages, maxTokens: checkPrompt.maxTokens, json: true });
+        const faults = verdict.text === null ? null : readReplyCheck(verdict.text);
+        let text = draft.text;
+        if (faults && faults.length > 0) {
+            const again = await send(scene.name, 'play', { ...request, messages: rewriteMessages(request.messages, draft.text, faults) });
+            if (again.text !== null && again.text.trim() !== '') text = again.text;
+        }
+        const checked = prepared.check(text);
+        const sample: EvalSample = { text, error: null, results: checked.results, checked: { note, draft: draft.text, faults } };
         keep(sample);
         await grade(scene.name, prepared.graded, checked, sample);
     };
@@ -847,6 +908,7 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
             : '',
         report.thinking?.effort ? `The Characters thought first at ${report.thinking.effort} effort.` : '',
         report.thinking?.thoughtModel ? `Thoughts ran on ${PLAY_MODEL_CATALOGUE[report.thinking.thoughtModel].name}.` : '',
+        report.checkReplies ? checkLine(report) : '',
         earlier ? `Compared with the run of ${earlier.startedAt} (commit ${earlier.commit}${earlier.dirty ? ', with uncommitted changes' : ''}).` : '',
         '',
         `| Scene | Check | Kind | Passed |${earlier ? ' Before | Change |' : ''}`,
@@ -954,7 +1016,7 @@ export function gitState(): { commit: string; dirty: boolean } {
 }
 
 /** What the command asked for, read from `env` alone: no key, no network. Refuses what it cannot read. */
-function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: PlayModel[]; samples: number; parallel: number; thinking?: EvalThinking } {
+function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: PlayModel[]; samples: number; parallel: number; thinking?: EvalThinking; checkReplies: boolean } {
     const all = EVAL_SCENES.map((scene) => scene.name);
     const named = (env.EVAL_SCENES ?? '')
         .split(',')
@@ -983,6 +1045,7 @@ function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; 
         models: model === 'all' ? playable : [model as PlayModel],
         samples,
         parallel,
+        checkReplies: env.EVAL_CHECK === 'yes',
     };
 }
 
@@ -1006,7 +1069,7 @@ function costSentence(request: ReturnType<typeof asked>): string {
  * network. `env` carries EVAL_SPEND ("yes"), EVAL_SCENES (names, comma-separated, or "all"),
  * EVAL_MODEL (a play model, or "all" for each of them side by side; GLM-5.3 when unset),
  * EVAL_SAMPLES, EVAL_PARALLEL, EVAL_AGAINST ("last" or a report's path), EVAL_THINK (low, medium
- * or high: the Characters think first), EVAL_THOUGHT_MODEL (a play model for Thoughts) and OPENROUTER_API_KEY.
+ * or high: the Characters think first), EVAL_THOUGHT_MODEL (a play model for Thoughts), EVAL_CHECK ("yes": turn scenes with the Scene note and the Reply check) and OPENROUTER_API_KEY.
  */
 export async function startEvalRun(
     env: Record<string, string | undefined>,
@@ -1040,7 +1103,7 @@ export async function startEvalRun(
     for (const [index, model] of request.models.entries()) {
         const scenes = scenesFor(request.scenes, index);
         if (scenes.length === 0) continue;
-        const report = await runEval({ scenes, model, samples: request.samples, concurrency: request.parallel, spentUsd, client, git, thinking: request.thinking });
+        const report = await runEval({ scenes, model, samples: request.samples, concurrency: request.parallel, spentUsd, client, git, thinking: request.thinking, checkReplies: request.checkReplies });
         spentUsd += report.totalUsd;
         const saved = savedReports(deps.reportDir);
         const files = writeEvalReport(report, deps.reportDir, earlier[index], saved);

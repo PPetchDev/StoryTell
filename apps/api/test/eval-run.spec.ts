@@ -73,7 +73,7 @@ function turnScene(name: string): TurnScene {
 function run(
     names: (string | EvalScene)[],
     script: Parameters<typeof scriptedOpenRouter>[0] = {},
-    options: { samples?: number; capUsd?: number; concurrency?: number; spentUsd?: number; thinking?: EvalThinking } = {},
+    options: { samples?: number; capUsd?: number; concurrency?: number; spentUsd?: number; thinking?: EvalThinking; checkReplies?: boolean } = {},
 ) {
     const router = scriptedOpenRouter(script);
     const scenes = names.map((one) => (typeof one === 'string' ? scene(one) : one));
@@ -292,6 +292,9 @@ describe('The prompt eval run', () => {
             'at most one comparison': [{ good: GOOD, bad: 'She watched him like a cat, as if he owed her money.\n\n@Mira Vance: Well?' }],
             'written in English': [{ good: GOOD, bad: '@Mira Vance: คืนนี้ว่างค่ะ' }],
             'Tobias Hale speaks': [{ good: '@Tobias Hale: You look tired, if I may say so.', bad: GOOD }],
+            // The stranger scene's only Character is Tobias.
+            'stranger: parses': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: GOOD }],
+            'stranger: no line as the user': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: '@Tobias Hale: Two loaves left, sir.\n\n@Ash: I will take both.' }],
             // The common-sense scenes are Celeste's, not Mira's.
             ...Object.fromEntries(
                 ['exposed', 'welcome'].flatMap((name) => [
@@ -343,6 +346,41 @@ describe('The prompt eval run', () => {
             expect(callSpec('glm-5.3-flash-uncensored', 'background', false, thinking)).toBe(BACKGROUND);
             expect(callSpec('glm-5.3-flash-uncensored', 'grader', false, thinking)).toBe(BACKGROUND);
             expect(callSpec('glm-5.3-flash-uncensored', 'play', true)).toBe(TEXT_MODELS['glm-5.3-flash-uncensored']);
+        });
+    });
+
+    describe('the Scene note and the Reply check (--check)', () => {
+        const NOTE = '- Mira holds the ledger.';
+        const DRAFT = 'Mira picks the ledger up off the counter.\n\n@Mira Vance: Well?';
+        const FAULTS = JSON.stringify({ faults: [{ kind: 'contradiction', who: 'Mira Vance', quote: 'picks the ledger up off the counter', why: 'She already holds it.' }] });
+
+        it('notes the scene before a turn, checks the reply, and grades the reply written again; the draft and faults stay in the report', async () => {
+            const answers = [NOTE, DRAFT, FAULTS, GOOD];
+            const { report, requests } = await run(['voice'], { play: (index) => ({ text: answers[index] }) }, { samples: 1, checkReplies: true });
+
+            const play = requests.filter((request) => request.role === 'play').map((request) => request.body as { messages: { role: string; content: string }[]; response_format?: unknown });
+            expect(play).toHaveLength(4);
+            const text = (body: (typeof play)[number]) => body.messages.map((message) => message.content).join('\n');
+            expect(text(play[1])).toContain(`As the story has set things up, this still holds right now; keep to it:\n${NOTE}`);
+            expect(text(play[2])).toContain(DRAFT);
+            expect(play[3].messages.slice(0, play[1].messages.length)).toEqual(play[1].messages);
+            expect(play[3].messages.at(-1)!.content).toContain('"picks the ledger up off the counter": She already holds it.');
+
+            const sample = report.scenes[0].samples[0];
+            expect(sample.text).toBe(GOOD);
+            expect(sample.checked).toEqual({ note: NOTE, draft: DRAFT, faults: JSON.parse(FAULTS).faults });
+            expect(report.checkReplies).toBe(true);
+            expect(formatScorecard(report)).toContain('Scene notes and the Reply check ran: 1 of 1 replies written again.');
+        });
+
+        it('keeps the draft when the check finds nothing, and plays Thought and background scenes as before', async () => {
+            const answers = ['Nothing to note.', GOOD, '{"faults":[]}'];
+            const { report, requests } = await run(['voice'], { play: (index) => ({ text: answers[index] }) }, { samples: 1, checkReplies: true });
+
+            expect(requests.filter((request) => request.role === 'play')).toHaveLength(3);
+            expect(report.scenes[0].samples[0].text).toBe(GOOD);
+            expect(report.scenes[0].samples[0].checked).toEqual({ note: null, draft: GOOD, faults: [] });
+            expect(formatScorecard(report)).toContain('0 of 1 replies written again');
         });
     });
 

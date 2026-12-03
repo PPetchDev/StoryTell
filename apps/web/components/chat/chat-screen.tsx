@@ -780,6 +780,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onSetAutoDiary={(on) => void runWrite(() => chatApi.setAutoDiary(chat.storyId, chat.id, on))}
                 onSetDressStage={(on) => void runWrite(() => chatApi.setDressStage(chat.storyId, chat.id, on))}
                 onSetCharacterThoughts={(on) => void runWrite(() => chatApi.setCharacterThoughts(chat.storyId, chat.id, on))}
+                onSetCheckReplies={(on) => void runWrite(() => chatApi.setCheckReplies(chat.storyId, chat.id, on))}
                 onSetCharactersLive={(on) => void runWrite(() => chatApi.setCharactersLive(chat.storyId, chat.id, on))}
                 onSetSittingOut={(characterIds) =>
                     void runWrite(() => chatApi.setSittingOut(chat.storyId, chat.id, characterIds))

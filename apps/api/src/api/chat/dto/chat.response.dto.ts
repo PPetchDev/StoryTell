@@ -619,6 +619,9 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
     @ApiProperty({ description: 'Whether each Character thinks on their own before a reply. On by default.' })
     characterThoughts: boolean;
 
+    @ApiProperty({ description: 'Whether each reply is checked before it is shown, and written once more when it has a mistake (.scratch/characters-think-first/spec.md). On by default; on, the reply is not streamed.' })
+    checkReplies: boolean;
+
     @ApiProperty({ description: 'Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). On by default.' })
     charactersLive: boolean;
 

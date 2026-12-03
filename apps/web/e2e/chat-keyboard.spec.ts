@@ -18,7 +18,10 @@ async function playableChat(request: APIRequestContext): Promise<{ storyId: numb
     await request.delete('/api/testing/fake-gateway');
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     expect(chat.ok()).toBe(true);
-    return { storyId, chatId: (await chat.json()).id as number };
+    const chatId = (await chat.json()).id as number;
+    // Streamed as written: the Reply check, on by default, shows only the checked reply.
+    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { checkReplies: false } });
+    return { storyId, chatId };
 }
 
 /** Scripts turn replies, each with a judge and an extraction that change nothing. */

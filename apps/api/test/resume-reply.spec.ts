@@ -75,6 +75,8 @@ describe('Resuming a reply', () => {
         await t.http.post(`/api/stories/${storyId}/characters`).send({ name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short sentences.' }).expect(201);
         const chat = await t.http.post(`/api/stories/${storyId}/chats`).expect(201);
         const chatId = chat.body.id as number;
+        // Streamed as written: the Reply check, on by default, shows only the checked reply.
+        await t.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ checkReplies: false }).expect(200);
         return { storyId, chatId, base: `/api/stories/${storyId}/chats/${chatId}` };
     }
 

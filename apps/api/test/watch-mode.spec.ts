@@ -119,8 +119,8 @@ describe('Watch mode', () => {
         const chat = await t.http.post(`/api/stories/${storyId}/chats`).expect(201);
         const chatId = chat.body.id as number;
         const base = `/api/stories/${storyId}/chats/${chatId}`;
-        // No Thoughts or Diary entries: each reply makes exactly the turn, the Judge and Memory calls.
-        await t.http.patch(base).send({ characterThoughts: false, autoDiary: false }).expect(200);
+        // No Thoughts, Scene note, Reply check or Diary entries: each reply makes exactly the turn, the Judge and Memory calls, as it is written.
+        await t.http.patch(base).send({ characterThoughts: false, autoDiary: false, checkReplies: false }).expect(200);
         return { storyId, chatId, base };
     }
 

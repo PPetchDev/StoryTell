@@ -225,6 +225,10 @@ export class ChatModelService {
         await this.chats.update({ id: chatId }, { characterThoughts });
     }
 
+    async setCheckReplies(chatId: number, checkReplies: boolean): Promise<void> {
+        await this.chats.update({ id: chatId }, { checkReplies });
+    }
+
     /** The Thoughts kept with these Messages, in order. */
     async findThoughts(messageIds: number[]): Promise<MessageThoughtEntity[]> {
         if (messageIds.length === 0) return [];

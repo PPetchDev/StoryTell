@@ -68,6 +68,11 @@ export class UpdateChatRequestBodyDTO implements ChatFields {
     @IsBoolean()
     characterThoughts?: boolean;
 
+    @ApiPropertyOptional({ description: 'Whether each reply is checked for continuity mistakes before it is shown, and written once more when it has any (.scratch/characters-think-first/spec.md).' })
+    @IsOptional()
+    @IsBoolean()
+    checkReplies?: boolean;
+
     @ApiPropertyOptional({ description: 'Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). Off, no new Meanwhile is written.' })
     @IsOptional()
     @IsBoolean()

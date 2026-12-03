@@ -26,6 +26,7 @@
 //   npm run eval:live -- all --spend --host nanogpt      (text on NanoGPT's Weekly allowance, $0 a call; OpenRouter by default)
 //   npm run eval:live -- all --spend --think medium      (the play model and the Thoughts think first: low, medium or high)
 //   npm run eval:live -- exposed-thought --spend --thought-model glm-5.3   (Thoughts on a play model instead of the background model)
+//   npm run eval:live -- ankle dark --spend --check   (turn scenes with the Scene note before and the Reply check after, as the app plays them)
 //
 // The copies come from scripts/export-chat.mjs (repo root) into .data/eval-inputs/, with the plan of checks beside them.
 // The full report, with the played text, lands under .data/eval-runs/ (gitignored).
@@ -59,6 +60,7 @@ const child = spawn('npx', ['vitest', 'run', '--config', 'vitest.live.config.ts'
         EVAL_PARALLEL: options['--parallel'] ?? '',
         EVAL_THINK: options['--think'] ?? '',
         EVAL_THOUGHT_MODEL: options['--thought-model'] ?? '',
+        EVAL_CHECK: args.includes('--check') ? 'yes' : '',
         EVAL_MEMORY: args.includes('--memory') ? 'yes' : '',
         EVAL_GRADE: args.includes('--label-sheet') ? 'sheet' : args.includes('--grade') ? 'yes' : '',
         EVAL_LABELS: options['--labels'] ? path.resolve(options['--labels']) : '',

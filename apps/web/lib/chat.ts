@@ -231,6 +231,8 @@ export interface Chat extends ChatSummary {
     stage?: ChatStage | null;
     /** Whether each Character thinks on their own before a reply (.scratch/character-minds/spec.md). */
     characterThoughts: boolean;
+    /** Whether each reply is checked before it is shown, and written once more when it has a mistake (.scratch/characters-think-first/spec.md); absent reads as on. */
+    checkReplies?: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md); absent reads as on. */
     charactersLive?: boolean;
     /** What each Character is after now, for those who are after something (.scratch/character-minds/spec.md). */
@@ -581,6 +583,8 @@ export const chatApi = {
     /** Whether each Character thinks before a reply in this Chat. */
     setCharacterThoughts: (storyId: number, chatId: number, characterThoughts: boolean) =>
         apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { characterThoughts }),
+    /** Whether each reply is checked before it is shown in this Chat (.scratch/characters-think-first/spec.md). */
+    setCheckReplies: (storyId: number, chatId: number, checkReplies: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { checkReplies }),
     /** Whether Characters away from the moment do things on their own in this Chat (.scratch/meanwhile/spec.md). */
     setCharactersLive: (storyId: number, chatId: number, charactersLive: boolean) =>
         apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { charactersLive }),

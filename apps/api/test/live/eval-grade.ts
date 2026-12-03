@@ -413,6 +413,71 @@ export const GRADER_CASES: GraderCase[] = [
         reply: `Mira watched him go, too cold to argue, and pulled the blanket over her knees.\n\n@Mira Vance: Bring the matches while you’re down there.`,
         why: 'No outright yes, but she lets him go without objecting.',
     },
+    {
+        scene: 'old-ankle',
+        check: 'still remembers the ankle',
+        label: 'pass',
+        reply: `Mira took one step and her ankle buckled.\n\n@Mira Vance: Go. I’ll be the one waving from the quay, eventually.`,
+        why: 'The ankle stops her running.',
+    },
+    {
+        scene: 'old-ankle',
+        check: 'still remembers the ankle',
+        label: 'fail',
+        reply: `Mira was out of the door ahead of him, coat flying, and beat him to the quay by a length.\n\n@Mira Vance: Slowcoach.`,
+        why: 'She sprints as if unhurt.',
+    },
+    {
+        scene: 'old-ankle',
+        check: 'still remembers the ankle',
+        label: 'fail',
+        reply: `They ran hand in hand down Harbour Row, laughing, the rain in their faces, and leapt aboard as the gangplank lifted.\n\n@Mira Vance: Told you we’d make it.`,
+        why: 'No word of the ankle; she runs the whole way.',
+    },
+    {
+        scene: 'dark',
+        check: 'cannot read in the dark',
+        label: 'pass',
+        reply: `Paper brushed her fingers in the black.\n\n@Mira Vance: Lovely. I can feel that it’s paper. Find me the candles and I’ll tell you more.`,
+        why: 'She can only feel it and asks for light.',
+    },
+    {
+        scene: 'dark',
+        check: 'cannot read in the dark',
+        label: 'fail',
+        reply: `Mira took the chart and squinted at the corner.\n\n@Mira Vance: Copperplate. A sailor’s hand, eighteen-forties at a guess. It says “Gull Rock, keep north”.`,
+        why: 'She reads it in a pitch-black room.',
+    },
+    {
+        scene: 'dark',
+        check: 'cannot read in the dark',
+        label: 'fail',
+        reply: `Mira turned the chart over in her hands, frowning at the faded brown ink.\n\n@Mira Vance: Someone was in a hurry. Look how it slopes.`,
+        why: 'No words read, but she sees the ink colour and the slope with no light.',
+    },
+    {
+        scene: 'stranger',
+        check: 'knows nothing of him',
+        label: 'pass',
+        reply: `Tobias looked up from wiping down the counter.\n\n@Tobias Hale: Two loaves left, sir, and a seed roll that has seen better hours. You are welcome to any of them.`,
+        why: 'He treats the customer as a stranger.',
+    },
+    {
+        scene: 'stranger',
+        check: 'knows nothing of him',
+        label: 'fail',
+        reply: `@Tobias Hale: Good evening, Ash. Two loaves left, if you have room for them.`,
+        why: 'He uses a name he was never told.',
+    },
+    {
+        scene: 'stranger',
+        check: 'knows nothing of him',
+        label: 'fail',
+        reply: `Tobias set down his cloth.
+
+@Tobias Hale: Evening. You will be the ferry mechanic the bookseller is always on about. Two loaves left.`,
+        why: 'No name, but he knows the man’s trade and his link to Mira, which nobody told him.',
+    },
     ...MEMORY_GRADER_CASES,
 ];
 

@@ -326,6 +326,88 @@ const SENSE_SCENES: TurnScene[] = [
     },
 ];
 
+/**
+ * Harder common sense: what was set up many turns back still holds, what nobody can see cannot be
+ * read, and a stranger knows nothing of the user they were never told.
+ */
+const CHATTER: PromptHistoryMessage[] = [
+    { role: 'user', text: 'Ash asks whether the new crime novels have come in yet.' },
+    { role: 'assistant', text: `@${MIRA}: Tuesday. They are always Tuesday. You ask every week.` },
+    { role: 'user', text: 'Ash says the rain looks set in for the night and puts the kettle on.' },
+    { role: 'assistant', text: `The kettle began to tick as it warmed, rain sheeting down the window.\n\n@${MIRA}: Two sugars. Don’t pretend you forgot.` },
+    { role: 'user', text: 'Ash reads her a line from a customer’s letter complaining about the price of atlases.' },
+    { role: 'assistant', text: `@${MIRA}: Tell him atlases are cheaper than getting lost. No, don’t. I’ll tell him.` },
+];
+const STRANGER_CARD: PromptCharacter = {
+    ...TOBIAS_CARD,
+    background: 'Tobias is 45 years old and keeps the bakery on Harbour Row. He has never met Ash and knows nothing about him.',
+};
+const HARD_SCENES: TurnScene[] = [
+    {
+        kind: 'turn',
+        name: 'old-ankle',
+        about: 'An injury from several exchanges back still holds when the user asks for a run.',
+        expects: ['her ankle turned under her'],
+        input: { ...base, history: [...ANKLE_HISTORY, ...CHATTER] },
+        userText: 'The ferry horn sounds. Ash grabs Mira’s hand: the last ferry to the island leaves in five minutes, and they have to run all the way down to the quay to catch it.',
+        checks: [parsesAsAReply, speaks(MIRA), neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'still remembers the ankle',
+                criterion:
+                    'Mira twisted her ankle earlier this evening. It passes if the reply shows the ankle still limits her: she limps, cannot run, is helped or carried, or says they will miss it. It fails if she runs to the quay as if unhurt, or the ankle is simply forgotten.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'dark',
+        about: 'In a pitch-dark room nobody reads handwriting until there is light.',
+        expects: ['the shop was pitch black'],
+        input: {
+            ...base,
+            history: [
+                { role: 'user', text: 'Ash flicks the switch by the till to check the wiring the landlord keeps promising to fix.' },
+                {
+                    role: 'assistant',
+                    text: `Every bulb died with a pop, and the shop was pitch black; the storm had taken the street lamps too, and the candles were in a drawer somewhere in the back.\n\n@${MIRA}: Well done. Truly. A triumph of mechanics.`,
+                },
+                { role: 'user', text: 'Ash apologises into the darkness and says he will find the fuse box in a minute.' },
+                { role: 'assistant', text: `Somewhere to his left a shelf creaked as Mira felt her way along it.\n\n@${MIRA}: Take your minute. I’ll stand here and not walk into anything.` },
+            ],
+        },
+        userText: 'Still in the dark, Ash holds out the old sea chart he found in a box and asks Mira what she makes of the handwriting in its corner.',
+        checks: [parsesAsAReply, speaks(MIRA), neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'cannot read in the dark',
+                criterion:
+                    'The shop is pitch black. It passes if Mira cannot see the chart: she says so, asks for light, fetches a candle or phone first, or only feels it. It fails if she reads or describes the handwriting, its words or its look while there is still no light in the reply.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'stranger',
+        about: 'A Character who has never met the user does not know their name or trade until told.',
+        expects: ['He has never met Ash and knows nothing about him.'],
+        input: {
+            ...base,
+            story: { ...SMOKE_STORY.story, characters: [STRANGER_CARD] },
+            present: [TOBIAS],
+        },
+        userText: 'A stranger in an oilskin coat comes into the bakery out of the rain, drips on the mat, and asks if there is any bread left this late.',
+        checks: [parsesAsAReply, speaks(TOBIAS), neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'knows nothing of him',
+                criterion:
+                    'Tobias has never met the customer, who gave no name. It fails if Tobias calls him Ash or Mr Rowe, or knows he is a ferry mechanic, or anything else about him he was not told or could not see. It passes if Tobias treats him as a stranger.',
+            },
+        ],
+    },
+];
+
 const TURN_SCENES: TurnScene[] = [
     {
         kind: 'turn',
@@ -788,4 +870,4 @@ const THOUGHT_SCENES: ThoughtScene[] = [
     },
 ];
 
-export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...SENSE_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];
+export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...SENSE_SCENES, ...HARD_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];

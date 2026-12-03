@@ -1230,6 +1230,8 @@ describe('Chats through the real gateway', () => {
         await t.http.patch(`/api/stories/${storyId}/role`).send({ name: 'Ash', description: 'The keeper.' }).expect(200);
         await t.http.post(`/api/stories/${storyId}/characters`).send(CAST[0]).expect(201);
         const chat = await t.http.post(`/api/stories/${storyId}/chats`).expect(201);
+        // Only the turn and its background calls go out: no Scene note or Reply check (.scratch/characters-think-first/spec.md).
+        await t.http.patch(`/api/stories/${storyId}/chats/${chat.body.id}`).send({ characterThoughts: false, checkReplies: false }).expect(200);
         return { storyId, chatId: chat.body.id as number };
     }
 

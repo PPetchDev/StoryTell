@@ -379,7 +379,7 @@ describe('Sitting out: the API', () => {
         const awayBack = await callsOf(away.id);
         const plainBack = await callsOf(plain.id);
         // A turn also asks each Character in the moment for a Thought (.scratch/character-minds/spec.md, tested in character-minds.spec.ts); this test is about the other calls.
-        expect(awayBack.map((call) => call.kind).filter((kind) => kind !== 'character_thought')).toEqual(['judge', 'memory_extraction', 'turn']);
+        expect(awayBack.map((call) => call.kind).filter((kind) => !['character_thought', 'scene_note', 'reply_check'].includes(kind))).toEqual(['judge', 'memory_extraction', 'turn']);
         expect(awayBack.some((call) => call.messages.some((message) => /sitting out/i.test(message.content)))).toBe(false);
         expect(awayBack).toEqual(plainBack);
         expect((await getChat(storyId, away.id)).messages.at(-1)!.parts).toEqual((await getChat(storyId, plain.id)).messages.at(-1)!.parts);
@@ -403,6 +403,8 @@ describe('Sitting out: the API', () => {
         const { storyId, miraId, kaiId } = await createStory();
         const chat = await createChat(storyId);
         await setSittingOut(storyId, chat.id, [miraId]).expect(200);
+        // Streamed as written: the Reply check, on by default, shows only the checked reply.
+        await t.http.patch(`/api/stories/${storyId}/chats/${chat.id}`).send({ checkReplies: false }).expect(200);
         t.gateway.scriptText('turn', { text: MIRA_REPLY, pieceSize: 3, pieceDelayMs: 2 });
         t.gateway.scriptText('judge', NO_CHANGE);
         t.gateway.scriptText('memory_extraction', NO_OPS);

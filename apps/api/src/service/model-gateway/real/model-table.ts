@@ -219,6 +219,11 @@ const PLAY_MODEL_KINDS: ReadonlySet<TextCallKind> = new Set<TextCallKind>([
     // A Character's Thought before the reply (.scratch/character-minds/spec.md): the background model
     // let slip what a Character never saw (5 of 10 on the eval's moved-key scene; the play models 10 of 10).
     'character_thought',
+    // The Scene note, the Reply check and the rewrite (.scratch/characters-think-first/spec.md): they read
+    // the story the way the reply does, and the rewrite is the reply.
+    'scene_note',
+    'reply_check',
+    'reply_rewrite',
 ]);
 
 export function isPlayModelKind(kind: TextCallKind): boolean {
@@ -230,7 +235,7 @@ export function isPlayModelKind(kind: TextCallKind): boolean {
  * drafting, the Story assistant and field rewrites stay on host defaults: their JSON and
  * structured answers were tuned there.
  */
-const SAMPLED_KINDS: ReadonlySet<TextCallKind> = new Set<TextCallKind>(['turn', 'suggested_replies', 'write_for_me', 'diary_entry', 'book_chapter']);
+const SAMPLED_KINDS: ReadonlySet<TextCallKind> = new Set<TextCallKind>(['turn', 'reply_rewrite', 'suggested_replies', 'write_for_me', 'diary_entry', 'book_chapter']);
 
 export function isSampledKind(kind: TextCallKind): boolean {
     return SAMPLED_KINDS.has(kind);

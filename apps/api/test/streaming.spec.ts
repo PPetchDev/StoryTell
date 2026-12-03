@@ -80,6 +80,8 @@ describe('Streaming replies', () => {
             .send({ name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short sentences.' })
             .expect(201);
         const chat = await t.http.post(`/api/stories/${storyId}/chats`).expect(201);
+        // Streamed as it is written: the Reply check, on by default, shows only the checked reply (tested below).
+        await t.http.patch(`/api/stories/${storyId}/chats/${chat.body.id}`).send({ checkReplies: false }).expect(200);
         return { storyId, chatId: chat.body.id as number, miraId: mira.body.id as number };
     }
 
@@ -190,6 +192,20 @@ describe('Streaming replies', () => {
             ]);
             expect(parts[parts.length - 1]).toEqual(reply.parts);
             expect((await getChat(storyId, chatId)).messages[2].parts).toEqual(reply.parts);
+        });
+
+        it('with the Reply check on, shows nothing of the reply until it is checked: one parts event, the stored reply', async () => {
+            const { storyId, chatId } = await playableChat();
+            await t.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ checkReplies: true }).expect(200);
+            t.gateway.scriptText('turn', { text: REPLY, pieceSize: 6, pieceDelayMs: 5 });
+            t.gateway.scriptText('reply_check', '{"faults":[]}');
+            scriptBackground();
+
+            const { events } = await streamTurn('POST', `/api/stories/${storyId}/chats/${chatId}/messages`, { text: 'Evening.' });
+
+            expect(events.map((event) => event.event).filter((name) => name !== 'start')).toEqual(['parts', 'done']);
+            const done = events.at(-1)!.data as Chat;
+            expect(partsEvents(events)[0]).toEqual(done.messages.at(-1)!.parts);
         });
 
         it('never shows an unfinished @Name: line as narration first', async () => {
@@ -490,6 +506,7 @@ describe('Streaming replies', () => {
             await real.http.patch(`/api/stories/${storyId}/role`).send({ name: 'Ash', description: 'The keeper.' }).expect(200);
             await real.http.post(`/api/stories/${storyId}/characters`).send({ name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short sentences.' }).expect(201);
             const chatId = (await real.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
+            await real.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ checkReplies: false, characterThoughts: false }).expect(200);
 
             const saved = origin;
             origin = realOrigin;

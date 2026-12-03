@@ -136,7 +136,7 @@ describe('The Judge tags each line a Character speaks', () => {
         expect(calls[0].messages[0].content).toContain('Expression rule:');
         expect(calls[0].maxTokens).toBe(1630); // 90 for the pressing notes, 700, 200 for the line tags, 220 for the Place, weather and outfits, 160 for the Established facts, 120 for the Now notes and 140 for the Items
         // A turn also asks each Character in the moment for a Thought (.scratch/character-minds/spec.md, tested in character-minds.spec.ts); this test is about the other calls.
-        expect(t.gateway.textCalls().map((call) => call.kind).filter((kind) => kind !== 'character_thought').sort()).toEqual(['judge', 'memory_extraction', 'turn']);
+        expect(t.gateway.textCalls().map((call) => call.kind).filter((kind) => !['character_thought', 'scene_note', 'reply_check'].includes(kind)).sort()).toEqual(['judge', 'memory_extraction', 'turn']);
     });
 
     it('drops tags for lines that are not there, and leaves an untagged line null', async () => {

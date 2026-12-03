@@ -101,6 +101,7 @@ import { SpeechRepairManagerService } from './speech/speech-repair.service.js';
 import { repeatedOpenings } from './speech/repeated-openings.js';
 import { repairLogLine, spokenPart } from './speech/speech-repair.js';
 import { thinkers, ThoughtPromptInput } from './thoughts/thoughts.js';
+import { ReplyFault } from './thoughts/reply-check.js';
 import type { MessageThoughtEntity } from '../../model/chat/entities/message-thought.entity.js';
 import { renderUser } from './memory/render-user.js';
 import { autoDiaryWriters, diariesInPlay, DIARY_AFTER_THE_ENDING, diaryMoment, storySince } from './diary/diary.js';
@@ -283,6 +284,8 @@ export interface ChatDetail extends ChatSummary {
     stage: ChatStage | null;
     /** Whether each Character thinks before a reply in this Chat (.scratch/character-minds/spec.md). */
     characterThoughts: boolean;
+    /** Whether each reply is checked before it is shown (.scratch/characters-think-first/spec.md). */
+    checkReplies: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). */
     charactersLive: boolean;
     /** Entries are being written by themselves right now: the Chat screen re-reads until they are done. */
@@ -433,11 +436,18 @@ export interface ChatFields {
     autoDiary?: boolean;
     /** Whether each Character thinks before a reply (.scratch/character-minds/spec.md). */
     characterThoughts?: boolean;
+    /** Whether each reply is checked before it is shown (.scratch/characters-think-first/spec.md). */
+    checkReplies?: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). */
     charactersLive?: boolean;
     /** Whether the stage is dressed as the story goes (.scratch/dressed-stage/spec.md). */
     dressStage?: boolean;
 }
+/** The story so far as it was told, oldest first, the user's lines under the name they play. */
+function toldLines(history: PromptHistoryMessage[], identityName: string): string[] {
+    return history.map((message) => (message.role === 'user' ? `${identityName}: ${message.text}` : message.text));
+}
+
 @Injectable()
 export class ChatManagerService {
     private readonly logger = new Logger(ChatManagerService.name);
@@ -854,7 +864,7 @@ export class ChatManagerService {
         const bonds = currentBonds(state.bondChanges);
         const innerLives = promptDiaries(story, chat, context.entries);
         const nameOf = (id: number | null): string | null => (id === null ? identity.name : (story.characters.find((character) => character.id === id)?.name ?? null));
-        const told = context.history.map((message) => (message.role === 'user' ? `${identity.name}: ${message.text}` : message.text));
+        const told = toldLines(context.history, identity.name);
         const thoughts = await Promise.all(
             who.map(async (member) => {
                 const character = story.characters.find((candidate) => candidate.id === member.id)!;
@@ -886,6 +896,79 @@ export class ChatManagerService {
             }),
         );
         return thoughts.filter((thought): thought is { characterId: number; name: string; text: string } => thought !== null);
+    }
+
+    /**
+     * The Scene note (.scratch/characters-think-first/spec.md): what still holds right now, read from
+     * the latest of the story, for the reply to keep to. A failed or late note is dropped and logged.
+     */
+    private async noteScene(
+        story: StoryEntity,
+        chat: ChatEntity,
+        context: { identity: WornIdentity; state: LedgerState; history: PromptHistoryMessage[]; userText: string | null },
+    ): Promise<string | null> {
+        const { note, error } = await this.thinker.noteScene(
+            {
+                setting: story.setting,
+                identityName: context.identity.name,
+                present: inLatestExchange(story, chat, context.userText),
+                place: currentDetails(context.state.detailChanges).place,
+                timeOfDay: chat.timeOfDay,
+                story: toldLines(context.history, context.identity.name),
+                userText: context.userText,
+            },
+            { storyId: story.id, chatId: chat.id },
+        );
+        if (error !== null) this.logger.warn(`Chat ${chat.id}: the Scene note dropped: ${error}`);
+        return note;
+    }
+
+    /**
+     * The Reply check (.scratch/characters-think-first/spec.md): the reply read against the story
+     * for continuity mistakes and, when it has any, written once more with them named. A check or
+     * rewrite that fails or is late leaves the reply as written. What was found is logged, so the
+     * check can be judged on live.
+     */
+    private async checkAndRewrite(
+        story: StoryEntity,
+        chat: ChatEntity,
+        context: { identity: WornIdentity; history: PromptHistoryMessage[]; userText: string | null; sittingOut: CastName[] },
+        request: TextCompletionRequest,
+        draft: TextCompletionResult,
+        /** The user's Stop: neither call is waited on once it comes, and the turn then stores nothing. */
+        signal?: AbortSignal,
+    ): Promise<TextCompletionResult> {
+        const out = new Set(context.sittingOut.map((character) => character.id));
+        const { faults, error } = await this.thinker.checkReply(
+            {
+                setting: story.setting,
+                identityName: context.identity.name,
+                cast: story.characters.filter((character) => !out.has(character.id)).map((character) => ({ name: character.name, personality: character.personality })),
+                story: toldLines(context.history, context.identity.name),
+                userText: context.userText,
+                reply: draft.text,
+            },
+            { storyId: story.id, chatId: chat.id },
+            signal,
+        );
+        if (signal?.aborted) throw new TurnStoppedError();
+        if (faults === null) {
+            this.logger.warn(`Chat ${chat.id}: the Reply check dropped: ${error}`);
+            return draft;
+        }
+        if (faults.length === 0) {
+            this.logger.log(`Chat ${chat.id}: the Reply check found nothing`);
+            return draft;
+        }
+        const found = faults.map((fault: ReplyFault) => ({ kind: fault.kind, who: fault.who, quote: fault.quote, why: fault.why }));
+        const again = await this.thinker.rewrite(request, draft.text, faults, signal);
+        if (signal?.aborted) throw new TurnStoppedError();
+        if (again.result === null) {
+            this.logger.warn(`Chat ${chat.id}: the Reply check found ${JSON.stringify(found)}; the rewrite failed (${again.error}), kept as written`);
+            return draft;
+        }
+        this.logger.log(`Chat ${chat.id}: the Reply check found ${JSON.stringify(found)}; written again ${JSON.stringify({ written: draft.text, kept: again.result.text })}`);
+        return again.result;
     }
 
     /**
@@ -1271,6 +1354,10 @@ export class ChatManagerService {
         if (fields.characterThoughts !== undefined) {
             chat.characterThoughts = fields.characterThoughts;
             await this.chatModel.setCharacterThoughts(chat.id, chat.characterThoughts);
+        }
+        if (fields.checkReplies !== undefined) {
+            chat.checkReplies = fields.checkReplies;
+            await this.chatModel.setCheckReplies(chat.id, chat.checkReplies);
         }
         if (fields.charactersLive !== undefined) {
             chat.charactersLive = fields.charactersLive;
@@ -2074,8 +2161,12 @@ export class ChatManagerService {
         if (query) this.logger.debug(memorySearchLogLine(story.id, chat.id, choice));
         const memoryRecord: TurnMemoryRecord = { used: memoriesUsedOf(choice), query };
         // Each Character in the moment thinks first, from only what they know (.scratch/character-minds/spec.md). Never on an Epilogue.
-        const thoughts =
-            asEpilogue || !chat.characterThoughts ? [] : await this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut });
+        // And, beside them, a note of what still holds right now (.scratch/characters-think-first/spec.md, "Scene note"), under the same setting.
+        const thinking = !asEpilogue && chat.characterThoughts;
+        const [thoughts, sceneNote] = await Promise.all([
+            thinking ? this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut }) : [],
+            thinking ? this.noteScene(story, chat, { identity, state, history, userText }) : null,
+        ]);
         // What a Character pressed the user for in the newest reply, told once; only a turn with a Message of the user's reads it.
         const pressingRead = userText === null ? [] : pressingOf(state.detailChanges, newestAiMessage(chat)?.id ?? null, story.characters);
         const prompt = buildTurnPrompt({
@@ -2115,6 +2206,7 @@ export class ChatManagerService {
             face: userText !== null ? pickedFaceOf(chat.messages[chat.messages.length - 1]) : null,
             epilogue: asEpilogue ? promptEpilogue(endingState(story.endings ?? [], state.endingsReached)) : null,
             thoughts: thoughts.map((thought) => ({ characterName: thought.name, text: thought.text })),
+            sceneNote,
             // What Characters away from the moment did lately (.scratch/meanwhile/spec.md): not on an Epilogue.
             meanwhiles: asEpilogue ? [] : promptMeanwhiles(story, chat, meanwhileRows, userText),
             watch,
@@ -2134,9 +2226,12 @@ export class ChatManagerService {
             servedFor: { storyId: story.id, chatId: chat.id },
         };
         const options = { sittingOut: sittingOut.map((character) => character.id) };
-        const result = stream
-            ? await this.streamReply(request, story.characters, identity.name, options, stream)
+        // The Reply check (.scratch/characters-think-first/spec.md): with it on, nothing of the reply shows until it is checked.
+        const checking = chat.checkReplies && !asEpilogue;
+        const draft = stream
+            ? await this.streamReply(request, story.characters, identity.name, options, stream, checking)
             : await this.gateway.completeText(request);
+        const result = checking ? await this.checkAndRewrite(story, chat, { identity, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
 
         const reply = parseReply(result.text, story.characters, identity.name, options);
         for (const name of reply.unknownSpeakers) {
@@ -2237,6 +2332,8 @@ export class ChatManagerService {
         identityName: string,
         options: ParseOptions,
         stream: TurnStream,
+        /** Started, but nothing shown until the reply is checked: only the final parts are sent. */
+        quiet = false,
     ): Promise<TextCompletionResult> {
         if (stream.signal.aborted) throw new TurnStoppedError();
         const guard = new AbortController();
@@ -2251,7 +2348,7 @@ export class ChatManagerService {
                 if (release.userLine) guard.abort();
                 if (release.text !== released) {
                     released = release.text;
-                    stream.onParts(parseReply(released, cast, identityName, options).parts);
+                    if (!quiet) stream.onParts(parseReply(released, cast, identityName, options).parts);
                 }
             },
         });
@@ -2481,6 +2578,7 @@ export class ChatManagerService {
             endingSuggestions: (story.endings ?? []).some(endingReady) ? null : chat.endingSuggestions,
             autoDiary: chat.autoDiary,
             characterThoughts: chat.characterThoughts,
+            checkReplies: chat.checkReplies,
             charactersLive: chat.charactersLive,
             dressStage: chat.dressStage,
             stage: await chatStage(this.stageModel, story, chat, details, detailChanges),

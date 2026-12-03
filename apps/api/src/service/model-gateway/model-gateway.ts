@@ -114,6 +114,11 @@ export type TextCallKind =
     | 'dub_translation'
     | 'diary_entry'
     | 'character_thought'
+    // What still holds in the scene, noted before the reply; the reply checked for continuity
+    // mistakes before it is shown, and written once more when it has any (.scratch/characters-think-first/spec.md).
+    | 'scene_note'
+    | 'reply_check'
+    | 'reply_rewrite'
     | 'speech_repair'
     | 'speech_repair_fallback'
     // A Character messaging the user first (.scratch/reach-outs/spec.md): a background-model call.

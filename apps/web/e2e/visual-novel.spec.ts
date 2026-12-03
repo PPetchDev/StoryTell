@@ -411,6 +411,7 @@ test.describe('while playing', () => {
         });
         await request.delete(FAKE);
         const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
+        await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { checkReplies: false } });
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await toggle(page);
         await expect(view(page).text).toHaveText('The lamp went out an hour ago.');

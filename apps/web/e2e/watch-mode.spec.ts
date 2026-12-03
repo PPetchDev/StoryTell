@@ -19,7 +19,7 @@ async function createChat(request: APIRequestContext): Promise<{ storyId: number
     await request.post(`/api/stories/${storyId}/characters`, { data: { name: 'Tomas', appearance: 'Short.', personality: 'Lazy.', voice: 'Grumbles.' } });
     const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
     // Each reply makes exactly its turn, Judge and Memory calls.
-    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { characterThoughts: false, autoDiary: false } });
+    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { characterThoughts: false, autoDiary: false, checkReplies: false } });
     return { storyId, chatId };
 }
 

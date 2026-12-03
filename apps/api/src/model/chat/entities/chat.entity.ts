@@ -166,6 +166,13 @@ export class ChatEntity {
     characterThoughts: boolean;
 
     /**
+     * Whether each reply is checked for continuity mistakes before it is shown, and written once
+     * more when it has any (.scratch/characters-think-first/spec.md). On by default; a Branch copies it.
+     */
+    @Column({ name: 'check_replies', type: 'boolean', default: true })
+    checkReplies: boolean;
+
+    /**
      * Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md).
      * On by default; the user turns it off or on, a Branch copies it, Reset keeps it.
      */
