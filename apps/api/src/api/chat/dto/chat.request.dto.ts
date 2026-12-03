@@ -6,6 +6,7 @@ import { IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLen
 import type { ChatFields } from '../../../manager/chat/chat.service.js';
 import { CUE_MAX } from '../../../manager/chat/turn/prompt.js';
 import { NOW_MAX } from '../../../manager/chat/details/now-notes.js';
+import { CONDITION_MAX } from '../../../manager/chat/details/conditions.js';
 import { FACT_TEXT_MAX, FACT_TOPIC_MAX } from '../../../manager/chat/details/facts.js';
 import { ITEM_ENDS, ITEM_HOLDER_MAX, ITEM_HOW_MAX, ITEM_NAME_MAX, ItemEnd } from '../../../manager/chat/details/items.js';
 import { WRITE_FOR_ME_DRAFT_MAX } from '../../../manager/chat/write-for-me/write-for-me-prompt.js';
@@ -158,6 +159,21 @@ export class SetNowNoteRequestBodyDTO {
     })
     @IsString()
     @MaxLength(NOW_MAX)
+    text: string;
+}
+
+export class SetConditionRequestBodyDTO {
+    @ApiProperty({ type: Number, nullable: true, description: "The Character whose Condition it is; null for the user's own." })
+    @IsOptional()
+    @IsInt()
+    characterId: number | null;
+
+    @ApiProperty({
+        maxLength: CONDITION_MAX,
+        description: 'How they are now in body or senses (.scratch/scene-state/spec.md), as a short phrase. Trimmed; whitespace only clears it.',
+    })
+    @IsString()
+    @MaxLength(CONDITION_MAX)
     text: string;
 }
 

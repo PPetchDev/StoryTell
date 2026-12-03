@@ -11,6 +11,7 @@ import {
     DawnIcon,
     DiceIcon,
     EveningIcon,
+    FaceIcon,
     IconProps,
     MorningIcon,
     NightIcon,
@@ -36,6 +37,10 @@ interface SceneStripProps {
     weather?: string | null;
     /** What the Characters are wearing now (CONTEXT.md, "Outfit"), for those the story has shown. */
     outfits?: Chat['outfits'];
+    /** How the user and each Character are now in body or senses (.scratch/scene-state/spec.md); `characterId` null is the user. */
+    conditions?: Chat['conditions'];
+    /** Opens the Conditions sheet; without it, the strip has no Conditions row. */
+    onOpenConditions?(): void;
     /** The Story's Scenes, which hold each one's goal; empty while the Story can't be read. */
     scenes: Scene[];
     /** The Story's Characters, to name a Scene's Bond gates; empty while the Story can't be read. */
@@ -84,6 +89,8 @@ export function SceneStrip({
     place = null,
     weather = null,
     outfits = [],
+    conditions = [],
+    onOpenConditions,
     scenes,
     characters = [],
     factCount = 0,
@@ -105,6 +112,11 @@ export function SceneStrip({
     // Only the Characters the Story still has, under their names.
     const wearing = outfits.flatMap((entry) => {
         const name = characters.find((character) => character.id === entry.characterId)?.name;
+        return name ? [{ ...entry, name }] : [];
+    });
+    // The user's as "You", then the Characters the Story still has, under their names.
+    const how = (conditions ?? []).flatMap((entry) => {
+        const name = entry.characterId === null ? 'You' : characters.find((character) => character.id === entry.characterId)?.name;
         return name ? [{ ...entry, name }] : [];
     });
     return (
@@ -173,6 +185,15 @@ export function SceneStrip({
                             {entry.outfit}
                         </span>
                     ))}
+                {/* How each is now in body or senses (.scratch/scene-state/spec.md), once opened: a line each. */}
+                {open &&
+                    how.map((entry) => (
+                        <span key={entry.characterId ?? 'you'} className="min-w-0 flex-[1_0_100%] [overflow-wrap:anywhere]" data-condition>
+                            <FaceIcon size={14} className={STRIP_ICON} />
+                            <span className="font-semibold text-text">{entry.name}</span> <span className="sr-only">{entry.characterId === null ? 'are' : 'is'} </span>
+                            {entry.condition}
+                        </span>
+                    ))}
                 {/* What the user's part is good at (.scratch/judge-rolls/spec.md), once opened: one line, wrapping. */}
                 {open && stats.length > 0 && (
                     <span className="min-w-0 flex-[1_0_100%] [overflow-wrap:anywhere]" data-stats>
@@ -214,6 +235,21 @@ export function SceneStrip({
                 >
                     <span>
                         <span className="font-semibold text-text">Established facts</span> · {factCount === 0 ? 'none yet' : factCount}
+                    </span>
+                    <ChevronRightIcon size={16} className="shrink-0" />
+                </button>
+            )}
+            {/* And how each is now, in a sheet to fix them (.scratch/scene-state/spec.md). */}
+            {open && onOpenConditions && (
+                <button
+                    type="button"
+                    className="bare-button flex min-h-11 basis-full items-center justify-between gap-2 border-t border-line px-2 text-left text-sm text-muted cursor-pointer focus-ring-inset"
+                    aria-haspopup="dialog"
+                    onClick={onOpenConditions}
+                    data-open-conditions
+                >
+                    <span>
+                        <span className="font-semibold text-text">Conditions</span> · {how.length === 0 ? 'none' : how.length}
                     </span>
                     <ChevronRightIcon size={16} className="shrink-0" />
                 </button>

@@ -10,6 +10,7 @@ import {
     CreateChatRequestBodyDTO,
     SendMessageRequestBodyDTO,
     SetAuthorsNoteRequestBodyDTO,
+    SetConditionRequestBodyDTO,
     SetNowNoteRequestBodyDTO,
     SetFactRequestBodyDTO,
     SetItemRequestBodyDTO,
@@ -115,6 +116,13 @@ export class ChatApiController {
         @Body() body: SetNowNoteRequestBodyDTO,
     ): Promise<ChatResponseBodyDTO> {
         return this.chatManager.setNowNote(storyId, chatId, characterId, body.text);
+    }
+
+    /** Sets the user's own Condition for themselves or one Character (.scratch/scene-state/spec.md); whitespace only clears it. Never rolled back. */
+    @Put(':chatId/conditions')
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    setCondition(@Id('storyId') storyId: number, @Id('chatId') chatId: number, @Body() body: SetConditionRequestBodyDTO): Promise<ChatResponseBodyDTO> {
+        return this.chatManager.setCondition(storyId, chatId, body.characterId ?? null, body.text);
     }
 
     /** Sets the user's own Established fact for a topic (.scratch/facts-panel/spec.md); whitespace only deletes it. Never rolled back. */

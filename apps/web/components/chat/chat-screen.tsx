@@ -19,6 +19,7 @@ import { CueSheet } from '@/components/chat/cue-sheet';
 import { FindSheet, FindTab } from '@/components/chat/find-sheet';
 import { FactsSheet } from '@/components/chat/facts-sheet';
 import { ItemsSheet } from '@/components/chat/items-sheet';
+import { ConditionsSheet } from '@/components/chat/conditions-sheet';
 import { MemoryDrawer } from '@/components/chat/memory-drawer';
 import { NovelRequest, NovelView } from '@/components/chat/novel-view';
 import { PersonaPictures } from '@/components/chat/persona-pictures';
@@ -203,6 +204,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [factsSheet, setFactsSheet] = useState(false);
     // The Items sheet (.scratch/story-items/spec.md), opened from the Scene strip too.
     const [itemsSheet, setItemsSheet] = useState(false);
+    const [conditionsSheet, setConditionsSheet] = useState(false);
     /** The Chapters sheet, with Move on (.scratch/scene-chapters/spec.md). */
     const [chaptersOpen, setChaptersOpen] = useState(false);
     /** Lore from this Chat (.scratch/lore-from-chat/spec.md): its sheet asks as it opens. */
@@ -813,6 +815,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     place={chat.place}
                     weather={chat.weather}
                     outfits={chat.outfits}
+                    conditions={chat.conditions}
+                    onOpenConditions={() => setConditionsSheet(true)}
                     stats={stats}
                     scenes={scenes}
                     characters={characters}
@@ -1153,6 +1157,22 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                         }
                     }}
                     onClose={() => setItemsSheet(false)}
+                />
+            )}
+            {conditionsSheet && (
+                <ConditionsSheet
+                    conditions={chat.conditions ?? []}
+                    characters={characters}
+                    onSave={async (characterId, text) => {
+                        try {
+                            setChat(await chatApi.setCondition(chat.storyId, chat.id, characterId, text));
+                            return null;
+                        } catch (caught) {
+                            if (caught instanceof ApiUnreachableError) reportUnreachable();
+                            return caught instanceof ApiError ? caught.message : 'Something went wrong.';
+                        }
+                    }}
+                    onClose={() => setConditionsSheet(false)}
                 />
             )}
             {snapshotSheet && (

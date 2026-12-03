@@ -243,6 +243,11 @@ export interface Chat extends ChatSummary {
     facts?: ChatFact[];
     /** The Chat's Items (.scratch/story-items/spec.md), held and gone, in the order first recorded; `holder` is `{user}` for the user. */
     items?: ChatItem[];
+    /**
+     * How the user (`characterId` null) and each Character are now in body or senses
+     * (.scratch/scene-state/spec.md): the user's first, then the cast's in cast order.
+     */
+    conditions?: ChatCondition[];
     /** Entries are being written by themselves right now: the Chat screen re-reads until they are done. */
     diaryWriting: boolean;
     /** Each Character's newest Diary entry: a new one is shown as a toast. */
@@ -486,6 +491,17 @@ export const FACT_TOPIC_MAX = 60;
 export const FACT_TEXT_MAX = 120;
 export const FACTS_MAX = 40;
 
+/** How one person is now in body or senses (.scratch/scene-state/spec.md); `characterId` null is the user. */
+export interface ChatCondition {
+    characterId: number | null;
+    condition: string;
+    /** The user set it themselves. */
+    byUser: boolean;
+}
+
+/** The longest a Condition may be (mirrors CONDITION_MAX in apps/api/src/manager/chat/details/conditions.ts). */
+export const CONDITION_MAX = 120;
+
 /** How an Item ended (CONTEXT.md, "Item"). */
 export type ItemEnd = 'used' | 'lost' | 'destroyed';
 
@@ -603,6 +619,9 @@ export const chatApi = {
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/facts`, { topic, fact }),
     /** Sets, ends or deletes the user's own Item (.scratch/story-items/spec.md). */
     setItem: (storyId: number, chatId: number, change: ItemChange) => apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/items`, change),
+    /** Sets or clears the user's own Condition for themselves (`characterId` null) or one Character (.scratch/scene-state/spec.md). */
+    setCondition: (storyId: number, chatId: number, characterId: number | null, text: string) =>
+        apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/conditions`, { characterId, text }),
     /** Replaces who is sitting out, read from the next turn on; an empty list brings everyone back. */
     setSittingOut: (storyId: number, chatId: number, characterIds: number[]) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/sitting-out`, { characterIds }),

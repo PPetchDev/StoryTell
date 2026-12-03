@@ -382,6 +382,18 @@ export class ChatNowNoteDTO {
     note: string;
 }
 
+/** How one person is now in body or senses (.scratch/scene-state/spec.md). */
+export class ChatConditionDTO {
+    @ApiProperty({ type: Number, nullable: true, description: "The Character's id; null for the user." })
+    characterId: number | null;
+
+    @ApiProperty({ description: 'A short phrase, such as "left ankle twisted, cannot run".' })
+    condition: string;
+
+    @ApiProperty({ description: 'The user set it themselves.' })
+    byUser: boolean;
+}
+
 /** One Established fact of the Chat (.scratch/facts-panel/spec.md). */
 export class ChatFactDTO {
     @ApiProperty({ description: `What it is about, such as "Nara's age".` })
@@ -662,6 +674,9 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
 
     @ApiProperty({ type: () => ChatItemDTO, isArray: true, description: 'The Items, held and gone, in the order they were first recorded.' })
     items: ChatItemDTO[];
+
+    @ApiProperty({ type: () => ChatConditionDTO, isArray: true, description: "How the user and each Character are now in body or senses: the user's first, then the cast's in cast order." })
+    conditions: ChatConditionDTO[];
 
     @ApiProperty({ description: 'The worn identity, under which the next User Message shows.' })
     identityName: string;

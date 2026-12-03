@@ -36,6 +36,11 @@ export enum DetailKind {
      * (.scratch/reply-repair/spec.md), as `Character: what for`; read by the next turn only.
      */
     Pressing = 'pressing',
+    /**
+     * How the user (no Character) or one Character is right now in body or senses
+     * (.scratch/scene-state/spec.md); an empty value clears it.
+     */
+    Condition = 'condition',
 }
 
 /**

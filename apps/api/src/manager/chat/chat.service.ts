@@ -146,6 +146,8 @@ import { DetailKind } from '../../model/ledger/entities/detail-change.entity.js'
 import { FACTS_MAX, factsState, promptFacts, userFactChange } from './details/facts.js';
 import { pressingOf } from './details/pressing.js';
 import { currentItems, ItemEnd, ITEMS_MAX, itemsState, userItemChange } from './details/items.js';
+import { ChatCondition, currentConditions, PromptCondition, promptConditions, tidyCondition } from './details/conditions.js';
+import { keptStateBlock } from './thoughts/kept-state.js';
 import { secretsState, StorySecret, storySecrets } from './secrets/secrets.js';
 import { castNowNotes, currentNowNotes, tidyNow } from './details/now-notes.js';
 import type { PromptNowNote } from './details/now-notes.js';
@@ -226,6 +228,11 @@ export interface ChatDetail extends ChatSummary {
     facts: Array<{ topic: string; fact: string; byUser: boolean }>;
     /** The Chat's Items (.scratch/story-items/spec.md), held and gone, in the order first recorded; `holder` is `{user}` for the user. */
     items: Array<{ name: string; holder: string; how: string; end: ItemEnd | null; byUser: boolean }>;
+    /**
+     * How the user (`characterId` null) and each Character are now in body or senses
+     * (.scratch/scene-state/spec.md): the user's first, then the cast's in cast order; `byUser` when the user set it.
+     */
+    conditions: Array<{ characterId: number | null; condition: string; byUser: boolean }>;
     /** The worn identity's name, under which the next User Message shows. */
     identityName: string;
     /** The worn Persona; null while the Chat wears its Story's Role. */
@@ -916,6 +923,8 @@ export class ChatManagerService {
                 timeOfDay: chat.timeOfDay,
                 story: toldLines(context.history, context.identity.name),
                 userText: context.userText,
+                // What the Chat keeps, however long ago the story set it (.scratch/scene-state/spec.md).
+                kept: keptStateFor(story, chat, context.state, context.identity.name),
             },
             { storyId: story.id, chatId: chat.id },
         );
@@ -932,7 +941,7 @@ export class ChatManagerService {
     private async checkAndRewrite(
         story: StoryEntity,
         chat: ChatEntity,
-        context: { identity: WornIdentity; history: PromptHistoryMessage[]; userText: string | null; sittingOut: CastName[] },
+        context: { identity: WornIdentity; state: LedgerState; history: PromptHistoryMessage[]; userText: string | null; sittingOut: CastName[] },
         request: TextCompletionRequest,
         draft: TextCompletionResult,
         /** The user's Stop: neither call is waited on once it comes, and the turn then stores nothing. */
@@ -947,6 +956,7 @@ export class ChatManagerService {
                 story: toldLines(context.history, context.identity.name),
                 userText: context.userText,
                 reply: draft.text,
+                kept: keptStateFor(story, chat, context.state, context.identity.name),
             },
             { storyId: story.id, chatId: chat.id },
             signal,
@@ -1403,6 +1413,21 @@ export class ChatManagerService {
     async setAuthorsNote(storyId: number, chatId: number, text: string): Promise<ChatDetail> {
         const { chat } = await this.load(storyId, chatId);
         await this.chatModel.setAuthorsNote(chat.id, text.trim());
+        return this.getChat(storyId, chatId);
+    }
+
+    /**
+     * .scratch/scene-state/spec.md: the user's own Condition for themselves (`characterId` null) or
+     * one Character, tidied as the Judge's are; whitespace only clears it. Tied to no Message, so no
+     * rewind takes it away; current until a later judgement changes it. Like the Now note it takes no turn lock.
+     */
+    async setCondition(storyId: number, chatId: number, characterId: number | null, text: string): Promise<ChatDetail> {
+        const { story, chat } = await this.load(storyId, chatId);
+        if (characterId !== null && !story.characters.some((character) => character.id === characterId)) throw new CharacterNotFoundError();
+        const value = tidyCondition(text);
+        const current = currentConditions(await this.ledger.detailChangesOf(chat.id)).find((entry) => entry.characterId === characterId)?.condition;
+        // Clearing what is not there, or writing what is, changes nothing.
+        if (value === '' ? current !== undefined : current !== value) await this.ledger.setUserCondition(chat.id, characterId, value);
         return this.getChat(storyId, chatId);
     }
 
@@ -2185,6 +2210,8 @@ export class ChatManagerService {
             pressing: pressingRead,
             // Who holds what (.scratch/story-items/spec.md), after the facts.
             items: currentItems(state.detailChanges),
+            // How each person is now in body or senses (.scratch/scene-state/spec.md), after the Items.
+            conditions: conditionsFor(story, state, identity.name),
             // What each Character may now tell, and what they have told (.scratch/secret-reveals/spec.md).
             secrets: promptSecrets(story, chat, state),
             lore: promptLore(story),
@@ -2231,7 +2258,7 @@ export class ChatManagerService {
         const draft = stream
             ? await this.streamReply(request, story.characters, identity.name, options, stream, checking)
             : await this.gateway.completeText(request);
-        const result = checking ? await this.checkAndRewrite(story, chat, { identity, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
+        const result = checking ? await this.checkAndRewrite(story, chat, { identity, state, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
 
         const reply = parseReply(result.text, story.characters, identity.name, options);
         for (const name of reply.unknownSpeakers) {
@@ -2394,6 +2421,7 @@ export class ChatManagerService {
             details: detailsFor(story, chat, state),
             facts: promptFacts(state.detailChanges, newest?.id ?? null),
             items: currentItems(state.detailChanges),
+            conditions: conditionsFor(story, state, identity.name),
             secrets: promptSecrets(story, chat, state),
             lore: promptLore(story),
             hasDocuments: hasDocumentPassages(story),
@@ -2536,6 +2564,7 @@ export class ChatManagerService {
             nowNotes: castNowNotes(currentNowNotes(detailChanges), story.characters).map(({ characterId, note }) => ({ characterId, note })),
             facts: factsState(detailChanges).facts,
             items: itemsState(detailChanges).items,
+            conditions: chatConditions(currentConditions(detailChanges), story.characters),
             identityName: identity.name,
             personaId: identity.personaId,
             roleName: fillPlaceholders(story.role.name, story.openingQuestions, chat.openingAnswers),
@@ -2862,6 +2891,37 @@ function withThaiReadings(
  * null for none. Checked before anything is stored: an id outside the cast is
  * `CharacterNotFoundError`, a Character sitting out is `NudgeSittingOutError`.
  */
+/** The Conditions as the Chat's response shows them: the user's first, then the cast's in cast order; one gone from the cast is left out. */
+function chatConditions(current: readonly ChatCondition[], cast: readonly { id: number }[]): ChatDetail['conditions'] {
+    return [null, ...cast.map((member) => member.id)].flatMap((characterId) => {
+        const held = current.find((entry) => entry.characterId === characterId);
+        return held ? [{ characterId, condition: held.condition, byUser: held.byUser }] : [];
+    });
+}
+
+/** How the user and each Character are now (.scratch/scene-state/spec.md), under their names, the user's first. */
+function conditionsFor(story: StoryEntity, state: LedgerState, identityName: string): PromptCondition[] {
+    return promptConditions(currentConditions(state.detailChanges), story.characters, identityName);
+}
+
+/**
+ * What the Chat keeps of the story's state, as one block for the Scene note and the Reply check
+ * (.scratch/scene-state/spec.md); null when nothing is kept.
+ */
+function keptStateFor(story: StoryEntity, chat: ChatEntity, state: LedgerState, identityName: string): string | null {
+    const details = promptDetails(currentDetails(state.detailChanges), story.characters);
+    return keptStateBlock({
+        identityName,
+        place: details.place,
+        timeOfDay: chat.timeOfDay,
+        weather: details.weather,
+        outfits: details.outfits,
+        conditions: conditionsFor(story, state, identityName),
+        items: currentItems(state.detailChanges),
+        facts: factsState(state.detailChanges).facts.map(({ topic, fact }) => ({ topic, fact })),
+    });
+}
+
 /** The Chat's Place, Weather and Outfits as the prompts name them (.scratch/info-box/spec.md), with how long ago the Place was noted (.scratch/cache-and-voices/spec.md). */
 function detailsFor(story: StoryEntity, chat: ChatEntity, state: LedgerState) {
     return {

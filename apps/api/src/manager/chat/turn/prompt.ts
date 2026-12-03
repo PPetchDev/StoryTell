@@ -18,6 +18,7 @@ import { EPILOGUE_MIN_TOKENS, epilogueFinalInstruction, epilogueInstruction, Pro
 import { factsBlock, PromptFacts } from '../details/facts.js';
 import { pressingBlock, PressingNote } from '../details/pressing.js';
 import { ChatItem, itemsBlock } from '../details/items.js';
+import { conditionsBlock, PromptCondition } from '../details/conditions.js';
 import { CardSecret, cardSecretLines, secretsBlock, StorySecret } from '../secrets/secrets.js';
 import { repeatedGestures, repeatedGesturesLine, repeatedPhrases, repeatedPhrasesLine, repeatedTopics, repeatedTopicsLine } from '../speech/repeated-phrases.js';
 import { estimateTokens } from './prompt-tokens.js';
@@ -290,6 +291,11 @@ export interface TurnPromptInput {
      * right after the Established facts. None, null or left out sends no block.
      */
     items?: ChatItem[] | null;
+    /**
+     * How the user and each Character are now in body or senses (.scratch/scene-state/spec.md), read
+     * in the trailing blocks right after the Items; never on an Epilogue. None, null or left out sends no block.
+     */
+    conditions?: PromptCondition[] | null;
     /**
      * The Secrets each Character may now tell and those already told (.scratch/secret-reveals/spec.md),
      * read in the trailing blocks after the Established facts. None, null or left out sends no block.
@@ -993,6 +999,8 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
         // Only on a turn the user sent a Message with: on a Continue, Watch or Epilogue the user said nothing to be an answer.
         input.userText === null ? null : pressingBlock(input.pressing, identity),
         itemsBlock(input.items, identity),
+        // An Epilogue may run weeks or years past the ending: a twisted ankle from that night does not hold there.
+        epilogue ? null : conditionsBlock(input.conditions),
         secretsBlock(input.secrets, identity),
         // With none of the turn's own lines, exactly the reminder and the final instruction as before.
         [

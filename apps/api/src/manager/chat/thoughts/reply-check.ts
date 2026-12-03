@@ -34,6 +34,8 @@ export interface ReplyCheckInput {
     story: string[];
     userText: string | null;
     reply: string;
+    /** What the Chat keeps of the story's state (kept-state.ts); null or left out without any. */
+    kept?: string | null;
 }
 
 function newestThatFit(items: string[], budget: number): string[] {
@@ -68,6 +70,9 @@ export function buildReplyCheckPrompt(input: ReplyCheckInput): { messages: Promp
         input.setting.trim() ? `Setting: ${input.setting.trim().slice(0, 1_200)}` : null,
         `The user plays ${identity}.`,
         cast ? `Characters:\n${cast}` : null,
+        input.kept
+            ? `What the Chat records as true now, however long ago the story set it. A reply that contradicts the kept state, and is not explained by the user's turn, has a fault: "ignored_state" for a Condition, the Place or the dark; "contradiction" for an Item, an Outfit or a fact. Say in "why" what the kept state says.\n<kept_state>\n${input.kept}\n</kept_state>`
+            : null,
         `<story_so_far>\n${newestThatFit(input.story, REPLY_CHECK_STORY_TOKENS).join('\n\n')}${input.userText !== null ? `\n\n${identity}: ${input.userText.trim()}` : ''}\n</story_so_far>`,
         `<reply>\n${input.reply}\n</reply>`,
     ]

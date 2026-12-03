@@ -21,6 +21,7 @@ import { applyDetails, currentDetails, judgeDetailsSection, placeAge } from '../
 import { applyFacts, factsState, judgeFactsSection } from '../details/facts.js';
 import { applyPressing, judgePressingSection } from '../details/pressing.js';
 import { applyNow, currentNowNotes, judgeNowSection } from '../details/now-notes.js';
+import { applyConditions, currentConditions, judgeConditionsSection, readJudgedConditionsFrom, withConditionsJudge } from '../details/conditions.js';
 import { applyItems, itemsState, judgeItemsSection, readJudgedItemsFrom, withItemsJudge } from '../details/items.js';
 import { applyEnding, ENDING_SUGGEST_AFTER_REPLIES, endingState, judgeEndingSection } from '../ending/ending.js';
 import { AUTHOR_MODEL } from '../../../model/chat/entities/message.entity.js';
@@ -192,6 +193,8 @@ export class JudgeManagerService {
             // The Items before this reply (.scratch/story-items/spec.md), read the same way, with the names the user deleted.
             const itemsBefore = itemsState(state.detailChanges.filter((change) => change.messageId !== message.id));
             const items = itemsBefore.items.map(({ name, holder, how, end }) => ({ name, holder, how, end }));
+            // How each person is now in body or senses before this reply (.scratch/scene-state/spec.md), read the same way.
+            const conditions = currentConditions(state.detailChanges.filter((change) => change.messageId !== message.id));
             // The Chat's Ending before this reply (.scratch/endings/spec.md), read the same way: only one not yet reached is asked about.
             const endings = endingState(
                 story.endings ?? [],
@@ -227,7 +230,7 @@ export class JudgeManagerService {
                 sittingOut,
             });
             // Items go on before the made-up events (.scratch/story-items/spec.md): their shape on every call, their section last but for a new event's.
-            const prompt = withAiEvents(withItemsJudge(buildJudgePrompt({
+            const prompt = withAiEvents(withConditionsJudge(withItemsJudge(buildJudgePrompt({
                 cast: story.characters.map((character) => ({
                     name: character.name,
                     personality: character.personality,
@@ -273,7 +276,7 @@ export class JudgeManagerService {
                 rollOfferSection: offering.section,
                 ...(secretsShape ? { secretsShape, secretsSection: judgeSecretsSection(secrets.offered) } : {}),
                 ...(askFace ? { userFace: true } : {}),
-            }), judgeItemsSection(items)), aiEvents);
+            }), judgeItemsSection(items)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id))), aiEvents);
 
             // .scratch/scene-decisions/spec.md: whether the Scene's condition has happened is asked of a
             // decision model, alongside the Judge, reading what the Judge reads; never in free play, in a
@@ -371,7 +374,9 @@ export class JudgeManagerService {
                 { current: items, identityName, cast: detailsCast.map((member) => member.name), userText: userText ?? '', clearedByUser: itemsBefore.clearedByUser },
                 readJudgedItemsFrom(result.text),
             );
-            for (const reason of [...applied.rejected, ...stepped.rejected, ...detailed.rejected, ...noted.rejected, ...ended.rejected, ...facted.rejected, ...pressed.rejected, ...itemed.rejected]) {
+            // The Judge extracts the Condition changes; the code decides what is taken (.scratch/scene-state/spec.md).
+            const conditioned = applyConditions({ current: conditions, cast: detailsCast, sittingOut, identityName }, readJudgedConditionsFrom(result.text));
+            for (const reason of [...applied.rejected, ...stepped.rejected, ...detailed.rejected, ...noted.rejected, ...ended.rejected, ...facted.rejected, ...pressed.rejected, ...itemed.rejected, ...conditioned.rejected]) {
                 this.logger.log(`Chat ${chat.id}, Message ${message.id}: judge item dropped: ${reason}`);
             }
             if (applied.passedBy !== null && applied.scene) {
@@ -382,7 +387,7 @@ export class JudgeManagerService {
             // Written with the rest of the judgement, in its one transaction, never after it. Without
             // Expressions the parts are not touched, so the record is exactly as before.
             const emotions = tagLines ? emotionsOfParts(message.parts, judgement.expressions) : undefined;
-            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}) });
+            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}) });
             if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
             // The place, light, outfits and line emotions are settled: dress the stage (.scratch/dressed-stage/spec.md).
             this.stage.dress(story.id, chat.id);

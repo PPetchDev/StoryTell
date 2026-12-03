@@ -28,6 +28,8 @@ export interface SceneNoteInput {
     story: string[];
     /** What the user just said or did; null on a Continue. */
     userText: string | null;
+    /** What the Chat keeps of the story's state (kept-state.ts); null or left out without any. */
+    kept?: string | null;
 }
 
 function newestThatFit(items: string[], budget: number): string[] {
@@ -53,6 +55,7 @@ export function buildSceneNotePrompt(input: SceneNoteInput): { messages: PromptM
         .join('\n\n');
     const user = [
         `In the moment: ${input.present.length > 0 ? input.present.join(', ') : 'nobody but the user'}. The user plays ${identity}.${where.length > 0 ? ` ${where.join(' ')}` : ''}`,
+        input.kept ? `What the Chat records as true now, however long ago the story set it. Your note may repeat any of it that bears on this moment:\n<kept_state>\n${input.kept}\n</kept_state>` : null,
         `The latest of the story, as it was told. Lines labelled "${identity}:" are ${identity}'s own.\n<story>\n${newestThatFit(input.story, SCENE_NOTE_STORY_TOKENS).join('\n\n')}\n</story>`,
         input.userText !== null ? `What ${identity} just said or did:\n${identity}: ${input.userText.trim()}` : null,
         `Write a short note of what still holds right now that the next moment must keep to, in at most ${SCENE_NOTE_LINES} lines, each starting "- ":

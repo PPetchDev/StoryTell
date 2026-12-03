@@ -9,6 +9,7 @@ import { judgeFactsSection } from '../src/manager/chat/details/facts.js';
 import { judgePressingSection } from '../src/manager/chat/details/pressing.js';
 import { NOW_RULE } from '../src/manager/chat/details/now-notes.js';
 import { judgeItemsSection } from '../src/manager/chat/details/items.js';
+import { judgeConditionsSection } from '../src/manager/chat/details/conditions.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
 /** The rule line that closes the judge's Place, weather and outfits section (.scratch/info-box/spec.md): the same words every turn. */
@@ -332,7 +333,7 @@ describe('The Bond, Arc and Scene judge, the ledger and the dashboard', () => {
             expect(lastAi(played).judge).toEqual({ status: 'done', error: null });
             const calls = t.gateway.textCalls('judge');
             expect(calls).toHaveLength(1);
-            expect(calls[0]).toMatchObject({ kind: 'judge', json: true, maxTokens: 1430, servedFor: { storyId: story.id, chatId: chat.id } });
+            expect(calls[0]).toMatchObject({ kind: 'judge', json: true, maxTokens: 1530, servedFor: { storyId: story.id, chatId: chat.id } });
             expect(calls[0].messages.map((message) => message.role)).toEqual(['system', 'user']);
             expect(calls[0].messages[0].content).toContain('At most one change per Bond per turn.');
             expect(calls[0].messages[1].content).toBe(`# Cast
@@ -386,7 +387,9 @@ Mira: nothing yet
 Kai: nothing yet
 ${NOW_RULE}
 
-${judgeItemsSection([])}`);
+${judgeItemsSection([])}
+
+${judgeConditionsSection([], [{ id: 1, name: 'Mira' }, { id: 2, name: 'Kai' }], 'Ash', [])}`);
         });
 
         it('applies a judgement: the Bond change, Arc step and Scene advance are recorded with their events, before and after, and the causing Message', async () => {

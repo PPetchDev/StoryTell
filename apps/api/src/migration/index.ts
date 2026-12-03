@@ -74,6 +74,7 @@ import { ReplyRecords1764570000000 } from './1764570000000-ReplyRecords.js';
 import { Meanwhile1764580000000 } from './1764580000000-Meanwhile.js';
 import { RoleCutout1764590000000 } from './1764590000000-RoleCutout.js';
 import { CheckReplies1764600000000 } from './1764600000000-CheckReplies.js';
+import { Conditions1764610000000 } from './1764610000000-Conditions.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -177,4 +178,5 @@ export const migrations = [
     Meanwhile1764580000000,
     RoleCutout1764590000000,
     CheckReplies1764600000000,
+    Conditions1764610000000,
 ];

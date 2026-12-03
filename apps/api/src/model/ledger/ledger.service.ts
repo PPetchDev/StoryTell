@@ -392,6 +392,14 @@ export class LedgerModelService {
     }
 
     /**
+     * The user's own Condition for themselves (`characterId` null) or one Character
+     * (.scratch/scene-state/spec.md): tied to no Message, like a Now note; "" clears it.
+     */
+    async setUserCondition(chatId: number, characterId: number | null, value: string): Promise<void> {
+        await this.detailChanges.save(this.detailChanges.create({ chatId, kind: DetailKind.Condition, characterId, value, messageId: null }));
+    }
+
+    /**
      * The user's own Established fact (.scratch/facts-panel/spec.md), `topic: fact`, or `topic: ` to
      * delete it: a detail record tied to no Message, like the user's Now note, so no rewind takes it away.
      */

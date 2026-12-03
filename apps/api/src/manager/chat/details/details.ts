@@ -21,6 +21,8 @@ export const DETAIL_MAX: Record<DetailKind, number> = {
     [DetailKind.Item]: 400,
     // A pressing note keeps its own limit (pressing.ts); this entry only completes the record.
     [DetailKind.Pressing]: 190,
+    // A Condition keeps its own limit (conditions.ts); this entry only completes the record.
+    [DetailKind.Condition]: 120,
 };
 
 /** A recorded change, oldest first in a list. */

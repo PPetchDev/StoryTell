@@ -275,11 +275,15 @@ _Avoid_: Location, setting, scene, map
 
 **Weather**:
 What the weather is doing in a Chat's story right now, in a few words, or none until the story shows it; kept and taken back as the Place is.
-_Avoid_: Climate, conditions
+_Avoid_: Climate, weather conditions
 
 **Outfit**:
 What a Character is wearing right now in one Chat, in a short phrase, set when the story first describes it or changes it; none until then. It is the moment's clothes, where a Character's Appearance is how they usually look, and Snapshots draw the Character in it.
 _Avoid_: Costume, clothes, skin, look
+
+**Condition**:
+How the user or one Character is right now in body or senses, in one Chat, in a short phrase ("left ankle twisted, cannot run", "soaked and shivering"), in a way that limits or changes what they can do or notice; none until the story shows one, and cleared when the story ends it. It lasts minutes to days: never a feeling, never clothes (the Outfit), and never a lasting change to someone's life (a Now note). The Narrator keeps to it; the user can change or clear it, and a reply taken back takes its change back.
+_Avoid_: Status, debuff, state
 
 **Bond**:
 A Character's feelings toward the user or toward another Character within one Chat, which change as the story unfolds: a short label and description in words, and a level on each of four **Bond axes** — Trust, Affection, Desire and Tension. In play they show only through how the Character behaves; the user can look at them, and how they moved over time, but never edit them, and never sees a level as a number.
