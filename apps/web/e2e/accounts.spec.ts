@@ -120,3 +120,41 @@ test('an email not on the People list is told so', async ({ browser }) => {
     expect((await refused.json()).error.message).toContain("isn't on this Storytell's People list");
     await context.close();
 });
+
+test('signing out leaves no Unsent text on the device (.scratch/keep-a-half-written-message/spec.md)', async ({ page }) => {
+    const signIn = async () => {
+        await page.goto('/settings');
+        await page.getByRole('button', { name: 'Owner password' }).click();
+        await page.getByLabel('Owner password').fill(OWNER_PASSWORD);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    };
+    await signIn();
+    const created = await page.request.post('/api/stories', { data: { title: 'The Lighthouse' } });
+    expect(created.ok()).toBe(true);
+    const storyId = (await created.json()).id as number;
+    try {
+        await page.request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse, 1890s.', opening: 'The lamp went out.\n\n@Mira: Boots off.' } });
+        await page.request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
+        await page.request.post(`/api/stories/${storyId}/characters`, {
+            data: { name: 'Mira', appearance: 'Tall.', personality: 'Guarded.', voice: 'Short sentences.' },
+        });
+        const chatId = (await (await page.request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
+        const box = page.getByRole('form', { name: 'Composer' }).getByRole('textbox', { name: 'Write as Ash' });
+
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        await box.fill('A theory about Mira');
+        await page.reload();
+        await expect(box).toHaveValue('A theory about Mira');
+
+        await page.goto('/settings');
+        await page.getByRole('region', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
+        await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
+        await signIn();
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        await expect(box).toBeVisible();
+        await expect(box).toHaveValue('');
+    } finally {
+        await page.request.delete(`/api/stories/${storyId}`);
+    }
+});

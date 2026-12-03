@@ -4,6 +4,7 @@ import { FormEvent, ReactNode, useEffect, useId, useState } from 'react';
 
 import { AccountContext, SignInStatus, useAccount } from '@/lib/account';
 import { ApiError, apiFetch, apiSend, SIGNED_OUT_EVENT } from '@/lib/api';
+import { forgetAllUnsentText } from '@/lib/unsent-text';
 import { continueWithGoogle, finishRedirect, returningFromGoogle, signInWithEmail } from '@/lib/supabase-sign-in';
 
 /** A sign-in failure, said plainly: the API's own message when it gave one. */
@@ -234,6 +235,8 @@ export function SignOutSetting() {
 
     const signOut = async () => {
         setBusy(true);
+        // Unsent text is the user's own words: none of it is left on a device signed out of.
+        forgetAllUnsentText();
         try {
             await apiSend('POST', '/auth/logout');
         } finally {

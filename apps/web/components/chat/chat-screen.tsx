@@ -49,6 +49,7 @@ import { RoleStat, Scene, Story } from '@/lib/story';
 import { announce } from '@/components/announcer';
 import { COLUMN } from '@/components/chat/chat-classes';
 import { applyReplaceRules, onMineRules } from '@/lib/replace-rules';
+import { useUnsentText } from '@/lib/unsent-text';
 import { ReadAloudProvider, useReadAloudPlayer } from './read-aloud';
 import { ShownTextProvider } from './shown-text';
 import { useWatch, WatchBand, WatchSheet } from './watch';
@@ -243,6 +244,9 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         setRollback(`Branched from ${handoff.from}.`);
         if (handoff.draft !== null) setDraft(handoff.draft);
     }, [initial.id]);
+
+    // The composer's text is kept on this device as the Chat's Unsent text; a Branch's handed-off text wins.
+    useUnsentText(initial.id, draft, setDraft);
 
     // While the last reply's background calls run, re-read the Chat until they settle.
     useEffect(() => {

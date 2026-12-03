@@ -213,7 +213,12 @@ test("⑂ on a User Message opens the Branch on the reply before it, with that t
         const calls = (await (await request.get('/api/testing/fake-gateway/calls')).json()).calls as Array<{ request: { kind: string } }>;
         expect(calls.filter((call) => call.request?.kind === 'turn')).toHaveLength(2);
 
-        // A reload does not put the draft back a second time.
+        // The handed-off text is now the Branch's Unsent text (.scratch/keep-a-half-written-message/spec.md),
+        // so a reload keeps it; erased, it stays erased, as the handoff is not put back a second time.
+        await page.reload();
+        await expect(page.getByRole('heading', { name: 'Chat 1 (branch)' })).toBeVisible();
+        await expect(page.getByRole('textbox', { name: 'Write as Ash' })).toHaveValue('Where is the lamp room?');
+        await page.getByRole('textbox', { name: 'Write as Ash' }).fill('');
         await page.reload();
         await expect(page.getByRole('heading', { name: 'Chat 1 (branch)' })).toBeVisible();
         await expect(page.getByRole('textbox', { name: 'Write as Ash' })).toHaveValue('');
