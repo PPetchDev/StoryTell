@@ -1145,7 +1145,9 @@ export function ChatThread(props: ChatThreadProps) {
             ref={threadRef}
             data-thread=""
             data-can-tap={canEdit ? '' : undefined}
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+            // No browser scroll anchoring: the thread follows its end itself. A checked reply lands whole, and anchoring on
+            // the writing line moved the thread by a few pixels, a scroll that read as leaving the end, so it stopped following.
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
             style={storySize}
             aria-label="Messages"
             onFocus={(event) => {

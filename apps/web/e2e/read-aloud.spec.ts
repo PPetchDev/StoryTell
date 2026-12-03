@@ -352,11 +352,13 @@ test.describe('Read replies aloud', () => {
         const at = labels.findIndex((label) => label.startsWith('Read replies aloud'));
         expect(labels[at - 1]).toMatch(/^Who's in this Chat/);
         expect(
-            labels.slice(at + 1).map((label) => label.replace(/^(Suggest an ending|Characters keep diaries|Characters think for themselves|Characters live their own lives|Characters message first|Dress the stage|Watch the story|End the story|Reset Chat).*$/, '$1')),
+            labels.slice(at + 1).map((label) => label.replace(/^(Suggest an ending|Characters keep diaries|Characters think for themselves|Check each reply|Characters live their own lives|Characters message first|Dress the stage|Watch the story|End the story|Reset Chat).*$/, '$1')),
         ).toEqual([
             'Suggest an ending',
             'Characters keep diaries',
             'Characters think for themselves',
+            // .scratch/characters-think-first/spec.md
+            'Check each reply',
             // .scratch/meanwhile/spec.md
             'Characters live their own lives',
             // .scratch/reach-outs/spec.md
