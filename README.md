@@ -97,14 +97,19 @@ from the kind and Settings, and writes one `usage_record` row per answered call.
 
 | Kind | Model | Host | Request settings |
 |---|---|---|---|
-| turn, story_draft, field_rewrite, story_assistant, suggested_replies | play model from Settings: GLM-5.3 (default) or DeepSeek V4 Pro | DeepInfra via OpenRouter | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
-| judge, memory_extraction, snapshot_prompt | DeepSeek V4 Flash | DeepInfra via OpenRouter | `reasoning: {enabled: false}`, `response_format: json_object` when asked |
+| turn, story_draft, field_rewrite, story_assistant, suggested_replies, write_for_me, diary_entry, book_chapter, speech_repair, character_thought, scene_note, reply_check, reply_rewrite | play model from Settings: GLM-5.3 (default), DeepSeek V4 Pro or GLM-5.3 Flash Uncensored (NanoGPT only) | the `TEXT_HOSTS` chain (below); on OpenRouter, DeepInfra | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
+| every other text kind (background calls): judge, memory_extraction, snapshot_prompt, the summaries, meanwhile, reach_out, … | DeepSeek V4 Flash | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `reasoning: {enabled: false}`, `response_format: json_object` when asked |
 | snapshot_image | Snapshot model from Settings: `seedream-v4-edit` (default, $0.05), `seedream-v5-pro-edit` ($0.06, +$0.00345 per reference image past the first) or `qwen-edit-uncensored` ($0.04) | Venice `POST /image/multi-edit` | up to 3 reference images, `aspect_ratio: "2:3"`, `safe_mode: false` |
 | reference_image | `qwen-image-3` ($0.04 at 1K or 2K) | Venice `POST /image/generate` | `aspect_ratio: "2:3"`, `resolution: "2K"`, `safe_mode: false` |
 | dictation | `whisper-large-v3` ($0.0001 per audio second, list price; Venice pool) | Venice `POST /audio/transcriptions` | multipart `file`, `model: openai/whisper-large-v3`, `language` (`th` or `en`), `response_format: json` |
 
-- The gateway never switches model or host. A 429 or 503 is retried up to 3 times on the same
-  host with backoff (`Retry-After` honoured); anything else fails with a typed error.
+- The gateway never switches model. Text goes along a chain of hosts set by `TEXT_HOSTS`, a
+  comma-separated list from `openrouter`, `venice`, `free` and `nanogpt` (for example
+  `nanogpt,openrouter`); unset, the one host `TEXT_HOST` names, `openrouter` by default. A host
+  out of credit is passed over for a while and the call goes to the next; a busy NanoGPT moves
+  the call on once. `NANOGPT_API_KEY` is the key for NanoGPT's subscription.
+- A 429 or 503 is retried up to 3 times on the same host with backoff (`Retry-After` honoured);
+  anything else fails with a typed error.
 - Error mapping: OpenRouter 402 or "would exceed your available credits" → out of text credit;
   moderation flags and `content_filter` → refusal; Venice 402 → out of image credit; Venice 422,
   `x-venice-is-blurred` or `x-venice-is-content-violation` → refusal.
@@ -151,6 +156,35 @@ unless the request confirmed removals; the client confirms through
 without another model call. The answer carries each applied change with its old value, which
 is all the Undo in the editor's Assistant panel needs: nothing about the conversation or the
 Undos is persisted, and the panel opens empty every time.
+
+### Around each reply
+
+A turn makes a few play-model calls besides the reply itself
+([.scratch/characters-think-first/spec.md](.scratch/characters-think-first/spec.md),
+[.scratch/scene-state/spec.md](.scratch/scene-state/spec.md)):
+
+- **Thoughts** (`character_thought`), under the Chat setting "Characters think for themselves":
+  each Character present thinks before the reply, from only what they saw. What happened while
+  they were away is unknown to them.
+- **Scene note** (`scene_note`), beside the Thoughts and under the same setting: at most five lines
+  of what still holds right now (who holds what, an injury or the dark, who was not told), read
+  by the Narrator. It is dropped when it fails or takes longer than 12 s.
+- **Reply check** (`reply_check`, then `reply_rewrite`), under "Check each reply", on by default:
+  the reply is read for slips against the story and, when it has any, written once more with them
+  named. A failed or late check or rewrite keeps the reply as written. With it on, a streamed
+  turn shows only the checked reply, so the reply lands in one piece.
+
+The Scene note and the Reply check also read what the Chat keeps (`thoughts/kept-state.ts`, at
+most about 800 tokens): the Place, Time of day and Weather, each person's Outfit and Condition,
+the Items with who holds them (and how gone ones ended), and the Established facts. So a fact set
+long before the replies they read still counts.
+
+A **Condition** is how someone is right now in body or senses ("left ankle twisted, cannot run"),
+at most 120 characters, one per person, the user included. The Judge records, changes and clears
+Conditions as the story shows them (at most three changes a turn), the Narrator reads them after
+the Items in every turn but an Epilogue, and the Scene strip shows them. The user changes or
+clears one in the Conditions sheet (`PUT /api/stories/:storyId/chats/:chatId/conditions` with
+`{ characterId | null, text }`); an Again or an edit of a later reply never takes that away.
 
 ### Migrations
 
@@ -353,7 +387,9 @@ live runs and what health answers.
 If the commits going live change a prompt builder (the turn prompt, the Judge, Memory extraction,
 Story so far, Line repair) and no prompt eval run measured that exact commit with a clean tree, it
 stops and names the files. Run the eval first (`npm run eval:live -w apps/api -- all --spend
---samples 3`; it spends credit), or go ahead on purpose with `npm run vm:deploy -- --unmeasured`.
+--samples 3 --host nanogpt`; on NanoGPT's Weekly allowance it costs nothing, while without
+`--host` it goes to OpenRouter and spends credit), or go ahead on purpose with
+`npm run vm:deploy -- --unmeasured`.
 It never starts an eval run itself.
 
 By hand, the same steps:
@@ -523,6 +559,19 @@ Tests run one at a time because some stop and restart the shared API
 (`apps/web/e2e/harness/api-server.ts`). The report is written to `apps/web/playwright-report/`.
 To run two suites at once (two worktrees, say), give the second one its own ports:
 `E2E_WEB_PORT=3151 E2E_API_PORT=4151 npm run test:e2e`.
+
+The whole suite takes about 16 minutes this way. To share it out, run it in shards, each a
+whole stack of its own (PostgreSQL, API and Next.js on ports 3301/4301, 3311/4311, …):
+
+```bash
+node apps/web/scripts/e2e-shards.mjs                 # 3 shards, about 8 minutes
+node apps/web/scripts/e2e-shards.mjs --shards 2      # each stack takes about 2 GB
+node apps/web/scripts/e2e-shards.mjs --of 5 --first 4 --shards 2   # shards 4 and 5 of 5, on a second computer
+```
+
+Each shard's output is in `apps/web/e2e-shards/shard-<n>.log`. Run the suite from a worktree
+outside this checkout when `npm run dev` is up here: the dev Next.js watches nested worktrees
+and reloads under the tests.
 
 Browser tests can script and inspect the fake through test-only routes, mounted only when
 `MODEL_GATEWAY=fake`:
