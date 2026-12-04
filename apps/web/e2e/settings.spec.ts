@@ -88,3 +88,24 @@ test('Snapshot model: Wan 2.7 on the Alibaba plan, at 1K or 2K with no price, fi
         await request.put('/api/settings', { data: { imageModel: 'seedream-v4-edit', snapshotSize: '1K' } });
     }
 });
+
+// Picture rating: 16+ by default, saved at once, and the note says what it means.
+test('Picture rating: 16+ by default, 18+ saves, on a 360px phone', async ({ page, request }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/settings');
+    const rating = page.getByLabel('Picture rating');
+    await expect(rating).toHaveValue('16+');
+    await expect(page.getByText('Snapshots stay at fanservice, with no nudity, unless the story itself turns explicit.')).toBeVisible();
+
+    try {
+        await rating.selectOption('18+');
+        await expect(page.getByText('Snapshots may show whatever the scene does.')).toBeVisible();
+        await expect(page.getByRole('status').filter({ hasText: /Sav|save/ })).toHaveText('Saved');
+
+        await page.reload();
+        await expect(page.getByLabel('Picture rating')).toHaveValue('18+');
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    } finally {
+        await request.put('/api/settings', { data: { pictureRating: '16+' } });
+    }
+});

@@ -2,7 +2,8 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { PLAY_MODELS, SAMPLER_PARAMS, SNAPSHOT_MODELS, SNAPSHOT_SIZES } from '../../../service/model-gateway/model-gateway.js';
 
-import type { SettingsResponse } from '../../../model/settings/entities/settings.entity.js';
+import { PICTURE_RATINGS } from '../../../model/settings/entities/settings.entity.js';
+import type { PictureRating, SettingsResponse } from '../../../model/settings/entities/settings.entity.js';
 import type {
     PlayModel,
     PlaySamplers,
@@ -20,6 +21,9 @@ export class SettingsDTO implements SettingsResponse {
 
     @ApiProperty({ description: 'How large Snapshots are drawn.', enum: SNAPSHOT_SIZES })
     snapshotSize: SnapshotSize;
+
+    @ApiProperty({ description: 'How far a Snapshot may go: 16+ (fanservice at most unless the story is explicit) or 18+.', enum: PICTURE_RATINGS })
+    pictureRating: PictureRating;
 
     @ApiProperty({ description: 'Low-credit threshold for the text pool, percent of its cap.' })
     textLowCreditPercent: number;

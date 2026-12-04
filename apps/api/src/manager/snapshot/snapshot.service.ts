@@ -22,6 +22,7 @@ import { SnapshotEntity, SnapshotResponse } from '../../model/snapshot/entities/
 import { SnapshotModelService } from '../../model/snapshot/snapshot.service.js';
 import { PushAlertsManagerService } from '../push/push-alerts.service.js';
 import { SettingsModelService } from '../../model/settings/settings.service.js';
+import type { PictureRating } from '../../model/settings/entities/settings.entity.js';
 import { snapshotListPrice } from '../../service/model-gateway/real/model-table.js';
 import { CharacterEntity } from '../../model/story/entities/character.entity.js';
 import { StoryEntity } from '../../model/story/entities/story.entity.js';
@@ -169,7 +170,9 @@ export class SnapshotManagerService {
         await this.requireImageCredit();
 
         const trimmed = hint.trim();
-        const scene = await this.writeScene(story, chat, message.id, trimmed);
+        // One read: the scene, its image prompt and its price all follow the same Settings.
+        const settings = await this.settingsModel.get();
+        const scene = await this.writeScene(story, chat, message.id, trimmed, settings.pictureRating);
         const inFrame: SnapshotPromptCharacter[] = scene.inFrame.map((character) => ({ characterId: character.id, name: character.name }));
         const held: HeldPrompt = {
             id: randomBytes(8).toString('hex'),
@@ -178,9 +181,9 @@ export class SnapshotManagerService {
             hint: trimmed,
             text: scene.text,
             inFrame,
-            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, (character) => character.referenceImagePath !== null),
+            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, (character) => character.referenceImagePath !== null, settings.pictureRating),
             // A Wan Snapshot is paid by the Alibaba plan; its Venice fallback is priced when it happens.
-            priceUsd: (await this.drawsOnAlibaba()) ? 0 : snapshotListPrice(await this.settingsModel.get(), scene.inFrame.filter((character) => character.referenceImagePath !== null).length),
+            priceUsd: this.drawsOnAlibabaWith(settings) ? 0 : snapshotListPrice(settings, scene.inFrame.filter((character) => character.referenceImagePath !== null).length),
             plan: { inFrameIds: inFrame.map((character) => character.characterId), pieceLabels: scene.pieceLabels, moment: momentText(message) },
             writtenAt: Date.now(),
         };
@@ -328,7 +331,7 @@ export class SnapshotManagerService {
             references.push(reference);
             readable.add(character.id);
         }
-        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => readable.has(character.id));
+        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => readable.has(character.id), (await this.settingsModel.get()).pictureRating);
         const result = await this.gateway.generateImage({
             kind: 'snapshot_image',
             prompt,
@@ -374,6 +377,7 @@ export class SnapshotManagerService {
         pieceLabels: Record<string, string> | null,
         hint: string,
         hasReference: (character: CharacterEntity) => boolean,
+        pictureRating: PictureRating,
     ): string {
         let references = 0;
         const drawn: InFrameCharacter[] = inFrame.map((character) => ({
@@ -388,6 +392,7 @@ export class SnapshotManagerService {
             pieceLabels,
             hint,
             inFrame: drawn,
+            pictureRating,
         });
     }
 
@@ -397,6 +402,7 @@ export class SnapshotManagerService {
         chat: ChatEntity,
         messageId: number,
         hint: string,
+        pictureRating: PictureRating,
     ): Promise<{ text: string; inFrame: CharacterEntity[]; pieceLabels: Record<string, string> | null }> {
         const index = chat.messages.findIndex((message) => message.id === messageId);
         if (index < 0) throw new MessageNotFoundError();
@@ -445,6 +451,7 @@ export class SnapshotManagerService {
             messages: snapshotPromptMessages({
                 identity,
                 pov: story.pov,
+                pictureRating,
                 setting: story.setting,
                 imageStyle: story.imageStyle,
                 cast: cast.map((character) => ({
@@ -490,7 +497,11 @@ export class SnapshotManagerService {
 
     /** Whether Snapshots go to Wan 2.7 now: it is the Settings model and an Alibaba key is set. */
     private async drawsOnAlibaba(): Promise<boolean> {
-        return (await this.settingsModel.get()).imageModel === ALIBABA_SNAPSHOT_MODEL && this.gateway.alibabaAvailable();
+        return this.drawsOnAlibabaWith(await this.settingsModel.get());
+    }
+
+    private drawsOnAlibabaWith(settings: { imageModel: string }): boolean {
+        return settings.imageModel === ALIBABA_SNAPSHOT_MODEL && this.gateway.alibabaAvailable();
     }
 
     private findJob(chatId: number, jobId: string): HeldJob {

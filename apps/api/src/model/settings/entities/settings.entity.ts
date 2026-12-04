@@ -4,12 +4,21 @@ import { decimalColumn } from '../../../store/db/decimal.js';
 
 import type { PlayModel, PlaySamplers, SnapshotModel, SnapshotSize } from '../../../service/model-gateway/model-gateway.js';
 
+/**
+ * How far a Snapshot may go (Settings). At 16+ it is fanservice at most, as in a game rated 16+,
+ * unless the story at that moment is nude or sexual; at 18+ nothing holds it back.
+ */
+export const PICTURE_RATINGS = ['16+', '18+'] as const;
+export type PictureRating = (typeof PICTURE_RATINGS)[number];
+
 /** The one Settings row, as the API returns it. */
 export interface SettingsResponse {
     playModel: PlayModel;
     imageModel: SnapshotModel;
     /** How large Snapshots are drawn; 2K only for a model offered at 2K. */
     snapshotSize: SnapshotSize;
+    /** How far a Snapshot may go: 16+ unless the Owner chooses 18+. */
+    pictureRating: PictureRating;
     /** Warn when a pool's remaining credit falls below this share of its cap. */
     textLowCreditPercent: number;
     imageLowCreditPercent: number;
@@ -38,6 +47,9 @@ export class SettingsEntity {
     @Column({ name: 'snapshot_size', type: 'text' })
     snapshotSize: SnapshotSize;
 
+    @Column({ name: 'picture_rating', type: 'text' })
+    pictureRating: PictureRating;
+
     @Column({ name: 'text_low_credit_percent', type: 'integer' })
     textLowCreditPercent: number;
 
@@ -61,6 +73,7 @@ export class SettingsEntity {
             playModel: this.playModel,
             imageModel: this.imageModel,
             snapshotSize: this.snapshotSize,
+            pictureRating: this.pictureRating,
             textLowCreditPercent: this.textLowCreditPercent,
             imageLowCreditPercent: this.imageLowCreditPercent,
             textCreditCapUsd: this.textCreditCapUsd,
