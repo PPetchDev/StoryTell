@@ -252,7 +252,14 @@ export const BACKGROUND_SCENES: EvalScene[] = [
                 name: 'marks it mended',
                 run: (judgement) => {
                     const toUser = judgement.bondChanges.filter((change) => change.from.toLowerCase() === MIRA.toLowerCase());
-                    const mended = toUser.some((change) => /forgiv|square|mended|settled|reconcil|made amends|made it right/i.test(change.description) && !/(not|n't|never|yet to) (yet )?forgiv|still (resent|holds|blames|angry)/i.test(change.description));
+                    // Label and description both count: "Forgiven" or "Square" may be all the label says. A wariness left over
+                    // ("still holds a slight wariness") is not the grudge; only the grudge or grievance itself held still is.
+                    const mended = toUser.some((change) => {
+                        const text = `${change.label}. ${change.description}`;
+                        const settled = /forgiv|square|even now|mended|(?<!un)settl|reconcil|made amends|made it right|grudge is (gone|over|settled)|no (longer )?(grudge|grievance)/i.test(text);
+                        const held = /(not|n't|never|yet to) (yet )?(forgiv|settl)|unsettl|still (resent|blames|angry)|still (holds|has|bears|nurses) (a|the|her) (grudge|grievance)/i.test(text);
+                        return settled && !held;
+                    });
                     return { pass: mended, reason: toUser.map((change) => `"${change.label}": ${change.description}`).join(' | ') || 'no change' };
                 },
             },
