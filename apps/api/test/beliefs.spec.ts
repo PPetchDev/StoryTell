@@ -131,6 +131,19 @@ describe('Beliefs', () => {
         expect((await t.http.get(`/api/stories/${storyId}/chats/${chatId}/memories`).expect(200)).body.beliefs).toEqual(next.beliefs);
     });
 
+    // .scratch/open-matters-in-bonds/spec.md: the Judge reads the active Beliefs, so a Bond keeps one open until the truth comes out.
+    it('shows the Judge the active Beliefs, and not one given up', async () => {
+        const { storyId, chatId, chat } = await deceived();
+        const lastJudgeUser = () => t.gateway.textCalls('judge').at(-1)!.messages.find((message) => message.role === 'user')!.content;
+
+        await play(storyId, chatId, 'Nara, sit with me.', '@Nara: For a moment.');
+        expect(lastJudgeUser()).toContain('# Beliefs\n- Nara believes: Petch is a wandering herder.');
+
+        await play(storyId, chatId, 'Nara sees the seal on my ring.', '@Nara: You lied to me, my lord.', [{ op: 'give_up', belief: chat.beliefs[0].id, because: 'she saw the seal' }]);
+        await play(storyId, chatId, 'Nara, forgive me.', '@Nara: Perhaps.');
+        expect(lastJudgeUser()).not.toContain('# Beliefs');
+    });
+
     it("doesn't tell the Narrator the Belief of a Character who isn't present", async () => {
         const { storyId, chatId } = await deceived();
 

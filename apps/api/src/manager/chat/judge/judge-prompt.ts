@@ -15,6 +15,7 @@ import { JudgedNow, NOW_EXTRA_TOKENS, readJudgedNow } from '../details/now-notes
 import { ReplyPart } from '../turn/reply-parser.js';
 import { JudgedRollOffer, readJudgedRollOffer, ROLL_OFFER_EXTRA_TOKENS } from '../roll-offer/roll-offer.js';
 import { readJudgedSecrets, SECRETS_EXTRA_TOKENS } from '../secrets/secrets.js';
+import { renderUser } from '../memory/render-user.js';
 
 /**
  * The Bond, Arc, Scene and Time of day judge's prompt and output (spec: "Background judge"), from the turn
@@ -50,6 +51,11 @@ export interface JudgePromptInput {
     /** The worn identity's name. The judge refers to the user as "user". */
     identityName: string;
     bonds: JudgeBond[];
+    /**
+     * The cast's active Beliefs, read-only, so a Bond keeps one open until the story shows the truth
+     * (.scratch/open-matters-in-bonds/spec.md). `{user}` is written as the worn identity's name. None or left out: no section.
+     */
+    beliefs?: { characterName: string; text: string }[];
     arcs: JudgeArc[];
     /** `gatesOnly`: the Scene has Bond gates and no condition, so the app alone decides (.scratch/bond-axes/spec.md). */
     scene: {
@@ -168,7 +174,7 @@ export const EMOTION_MEANINGS: Record<Emotion, string> = {
 const SYSTEM = `You track hidden feelings (Bonds) and lasting personality changes (Arcs) for Characters in an interactive story. You judge only what CHANGED in the latest exchange.
 
 Bond rules:
-- A Bond is directional: one Character's feelings toward the user ("user") or toward another Character. Shape: a 1–3 word English label plus a 1–2 sentence description, and a level on four axes:
+- A Bond is directional: one Character's feelings toward the user ("user") or toward another Character. Shape: a 1–3 word English label plus a 1–3 sentence description, and a level on four axes:
 ${BOND_AXES.map((axis) => `  ${bondAxisScale(axis)}`).join('\n')}
 - Bonds shift GRADUALLY. Expect NO change on most turns — a normal conversation, flirting, or a feeling simply growing a little stronger is not a new label.
 - Change a Bond's label only when the feeling changes in KIND (e.g. suspicion → trust, desire → betrayal), or on a major event (betrayal, rescue, confession, first intimacy, a serious threat). Never just rephrase or intensify the current label.
@@ -179,6 +185,7 @@ ${BOND_AXES.map((axis) => `  ${bondAxisScale(axis)}`).join('\n')}
 - Only Characters who witnessed the event, or plausibly learned of it, can change.
 - Create a new pair only where real feelings have formed.
 - Every change must cite the event in the latest exchange that caused it.
+- What is still unsettled between two people stays in the description: a grievance, a debt, either way, a promise not yet kept, and a Belief the Character holds about the other (see # Beliefs) stay open until an event in the story settles them: an apology accepted, the debt repaid, the promise kept or broken for good, the truth shown. Time and friendly turns settle nothing. A new description must still name every open matter of the one before it, beside how the feeling stands now, in plain sentences, never as a list or heading. Name only matters the story or the Bond already holds; never invent one. A change that settles one says in its cause what settled it, and the description then leaves it out. Never put a Secret's content in a description.
 
 Arc rules:
 - An Arc step is a lasting change to a Character's personality. It needs a SIGNIFICANT event you can cite and is far rarer than a Bond change — a Character gets perhaps one to three steps in a whole Chat.
@@ -294,6 +301,14 @@ export function numberedReplyText(parts: ReplyPart[]): string {
         .join('\n\n');
 }
 
+/** "# Beliefs" after the Bonds, one line a Belief; empty when there are none, so the prompt is as before. */
+function beliefsSection(input: JudgePromptInput): string {
+    const beliefs = input.beliefs ?? [];
+    if (beliefs.length === 0) return '';
+    const lines = beliefs.map((belief) => `- ${belief.characterName} believes: ${renderUser(belief.text, input.identityName)}`);
+    return `\n# Beliefs\n${lines.join('\n')}\n`;
+}
+
 function buildJudgePromptCore(input: JudgePromptInput): { messages: PromptMessage[]; maxTokens: number } {
     const cast = input.cast
         .map(
@@ -321,7 +336,7 @@ The user plays ${input.identityName} (refer to them as "user").
 
 # Current Bonds
 ${bonds}
-
+${beliefsSection(input)}
 # Arc steps so far
 ${arcs}
 

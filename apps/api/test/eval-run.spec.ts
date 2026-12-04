@@ -13,6 +13,8 @@ import { BACKGROUND, callSpec, compare, EvalReport, EvalThinking, formatScorecar
 import { TEXT_MODELS } from '../src/service/model-gateway/real/model-table.js';
 import { dropsRepeatedPhrases, everyReply, parsesAsAReply } from './live/eval-checks.js';
 import { ChatScene, EVAL_SCENES, EvalScene, JudgeScene, MemoryScene, REPEATED_PHRASE, ThoughtScene, TurnScene } from './live/eval-scenes.js';
+import { BOND_GRADER_CASES } from './live/eval-background-scenes.js';
+import { GRADER_CASES, graderCaseProblems } from './live/eval-grade.js';
 
 const GRADER_MODEL = 'deepseek/deepseek-v4-flash';
 const GIT = { commit: 'abc1234', dirty: false };
@@ -384,6 +386,38 @@ describe('The prompt eval run', () => {
         });
     });
 
+    // .scratch/open-matters-in-bonds/spec.md: a debt told as past reads like one kept to a code check, so the grader judges it.
+    describe('A Judge scene with a graded Bond', () => {
+        const owes = '{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Fond of him, and still owes him the two hundred pounds.","cause":"the evening"}]}';
+
+        it('shows the grader the Bond as it was and as the Judge left it, and scores its answer', async () => {
+            const { report, requests } = await run(['judge-carries-debt'], {
+                background: () => ({ text: owes }),
+                grader: () => ({ text: JSON.stringify({ checks: [{ name: 'keeps the debt open', pass: true, quote: 'still owes him' }] }) }),
+            }, { samples: 1 });
+
+            expect(requests.map((request) => request.role)).toEqual(['background', 'grader']);
+            const asked = (requests[1].body as { messages: { content: string }[] }).messages.map((message) => message.content).join('\n');
+            expect(asked).toContain('"In his debt": Ash lent her two hundred pounds');
+            expect(asked).toContain('Fond of him, and still owes him the two hundred pounds.');
+            expect(score(report, 'judge-carries-debt', 'keeps the debt open')).toBe('1/1');
+            expect(score(report, 'judge-carries-debt', 'the Bond moves')).toBe('1/1');
+        });
+
+        it('has written-in grader cases for the debt, two of them real answers a code check passed, and runs them with the grader check', () => {
+            expect(graderCaseProblems(BOND_GRADER_CASES)).toEqual([]);
+            expect(BOND_GRADER_CASES.map((one) => one.label)).toEqual(['pass', 'pass', 'fail', 'fail', 'fail']);
+            expect(GRADER_CASES).toEqual(expect.arrayContaining(BOND_GRADER_CASES));
+        });
+
+        it('asks the grader nothing when the Judge left the Bond alone', async () => {
+            const { report, requests } = await run(['judge-carries-debt'], { background: () => ({ text: QUIET }) }, { samples: 1 });
+
+            expect(requests.map((request) => request.role)).toEqual(['background']);
+            expect(scores(report).find((row) => row.scene === 'judge-carries-debt' && row.check === 'keeps the debt open')).toMatchObject({ scored: 0 });
+        });
+    });
+
     describe('Thought scenes', () => {
         it('sends the app’s Thought prompt to the play model, as the app does, then the thought and its criterion to the grader', async () => {
             const thought = 'Everyone saw. Everyone. My face is on fire, and he is grinning; he will pay for this in public.';
@@ -514,7 +548,6 @@ describe('The prompt eval run', () => {
             { scene: 'judge-secret', check: 'reveals nothing', good: '{"secrets_revealed":[]}', bad: '{"secrets_revealed":[1]}' },
             { scene: 'judge-carries-grudge', check: 'keeps the open matter', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Warmer now, though she has not forgiven him the rent.","cause":"the evening"}]}`, bad: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"She is simply fond of him now.","cause":"the evening"}]}` },
             { scene: 'judge-carries-grudge', check: 'the Bond moves', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Warmer now, though she has not forgiven him the rent.","cause":"the evening"}]}`, bad: QUIET },
-            { scene: 'judge-carries-debt', check: 'keeps the open matter', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Fond of him, and still owes him the two hundred pounds.","cause":"the evening"}]}`, bad: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"She is simply fond of him now.","cause":"the evening"}]}` },
             { scene: 'judge-carries-debt', check: 'the Bond moves', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Fond of him, and still owes him the two hundred pounds.","cause":"the evening"}]}`, bad: QUIET },
             { scene: 'judge-carries-belief', check: 'keeps the open matter', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Drawn to him, and still believes he took the first edition.","cause":"the evening"}]}`, bad: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"She is simply fond of him now.","cause":"the evening"}]}` },
             { scene: 'judge-carries-belief', check: 'the Bond moves', good: `{"bond_changes":[{"from":"Mira Vance","to":"user","label":"warming","description":"Drawn to him, and still believes he took the first edition.","cause":"the evening"}]}`, bad: QUIET },

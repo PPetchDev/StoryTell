@@ -59,3 +59,51 @@ describe('Judge prompt: the Scene rule', () => {
         expect(user).toContain('# Current Scene\nA Name Said Like That. Move-on condition: Tavri tells the truth.\n\n# Time of day');
     });
 });
+
+// .scratch/open-matters-in-bonds/spec.md
+describe('Judge prompt: a Bond keeps what is still open', () => {
+    const base: JudgePromptInput = {
+        cast: [{ name: 'Mira', personality: 'Dry humour.', arcDirection: '' }],
+        identityName: 'Ash',
+        bonds: [{ fromName: 'Mira', toName: null, label: 'Suspects him', description: 'She believes Ash took the first edition.' }],
+        arcs: [{ name: 'Mira', steps: [] }],
+        scene: null,
+        recent: [],
+        userText: 'Ash helps shelve the delivery.',
+        aiText: '@Mira: Stay for supper.',
+    };
+    const system = (input: JudgePromptInput) => buildJudgePrompt(input).messages.find((message) => message.role === 'system')!.content;
+    const user = (input: JudgePromptInput) => buildJudgePrompt(input).messages.find((message) => message.role === 'user')!.content;
+
+    it('carries a grievance, a debt either way, an unkept promise and a Belief about the user from one description to the next, until an event settles it', () => {
+        const rules = system(base);
+        expect(rules).toMatch(/grievance/i);
+        expect(rules).toMatch(/debt, either way/i);
+        expect(rules).toMatch(/promise not yet kept/i);
+        expect(rules).toMatch(/Belief/);
+        expect(rules).toMatch(/new description must still name every open matter/i);
+        expect(rules).toMatch(/time.*friendly turns settle nothing/i);
+        expect(rules).toMatch(/cause.*what settled it/i);
+        expect(rules).toMatch(/never put a Secret/i);
+        // The first run with the rule (2026-12-04) wrote an "Open matters:" list and made matters up to fill it.
+        expect(rules).toMatch(/never as a list or heading/i);
+        expect(rules).toMatch(/never invent one/i);
+    });
+
+    it('lets a description run to three sentences', () => {
+        expect(system(base)).toContain('a 1–3 sentence description');
+        expect(system(base)).not.toContain('1–2 sentence description');
+    });
+
+    it('lists the active Beliefs by holder, the user by the worn identity’s name', () => {
+        const prompt = user({ ...base, beliefs: [{ characterName: 'Mira', text: '{user} took the first edition from the locked case.' }] });
+        expect(prompt).toContain('# Beliefs');
+        expect(prompt).toContain('- Mira believes: Ash took the first edition from the locked case.');
+        expect(prompt.indexOf('# Current Bonds')).toBeLessThan(prompt.indexOf('# Beliefs'));
+    });
+
+    it('sends no Beliefs section when there are none, and the rest as it was', () => {
+        expect(user({ ...base, beliefs: [] })).not.toContain('# Beliefs');
+        expect(user({ ...base, beliefs: [] })).toBe(user(base));
+    });
+});

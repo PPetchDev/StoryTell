@@ -17,7 +17,7 @@ import { OpenRouterClient } from '../../src/service/model-gateway/real/openroute
 import { evalTextClient, spendsWhat } from './eval-host.js';
 import { Check, CheckContext, GradedCheck, PerReplyCheck, ReplyVerdict } from './eval-checks.js';
 import { proseOf, SceneProse } from './eval-prose.js';
-import { ChatScene, EVAL_SCENES, EvalScene, ThoughtScene, TurnScene } from './eval-scenes.js';
+import { ChatScene, EVAL_SCENES, EvalScene, JudgedReply, ThoughtScene, TurnScene } from './eval-scenes.js';
 import { REPO_ROOT } from './smoke-run.js';
 
 /**
@@ -209,6 +209,22 @@ export function buildGraderPrompt(scene: Pick<TurnScene, 'input' | 'userText' | 
     ];
 }
 
+/** What the grader is asked about one Bond the Judge changed: the Bond as it was, and each new description of it. */
+export function buildBondGraderPrompt(before: { label: string; description: string } | null, from: string, descriptions: readonly string[], checks: GradedCheck[]): PromptMessage[] {
+    const criteria = checks.map((check, index) => `${index + 1}. "${check.name}": ${check.criterion}`).join('\n');
+    const was = before ? `"${before.label}": ${before.description}` : '(none yet)';
+    return [
+        {
+            role: 'system',
+            content: `You check how a story's hidden record of one character's feelings was rewritten, against written criteria. Judge only what the new description says. ${GRADER_ANSWER}`,
+        },
+        {
+            role: 'user',
+            content: `${from}'s feelings toward the user, as they were:\n${was}\n\nAs they were rewritten:\n${descriptions.join('\n')}\n\nCriteria:\n${criteria}`,
+        },
+    ];
+}
+
 /** What the grader reads for a Thought scene: who thinks, what just happened, and the thought. */
 export function buildThoughtGraderPrompt(scene: ThoughtScene, thought: string): PromptMessage[] {
     const criteria = scene.graded.map((check, index) => `${index + 1}. "${check.name}": ${check.criterion}`).join('\n');
@@ -325,11 +341,11 @@ interface Prepared {
 const codeResult = (check: string, pass: boolean, reason: string): EvalResult => ({ check, kind: 'code', outcome: pass ? 'pass' : 'fail', reason });
 
 /** A scene of the background model: built by the app's builder, read by the app's parser, checked on what the parser gave. */
-function background<T>(request: ModelRequest, readable: string, parse: (text: string) => T, checks: Check<T>[]): Prepared {
+function background<T>(request: ModelRequest, readable: string, parse: (text: string) => T, checks: Check<T>[], grade?: { checks: GradedCheck[]; ask: (read: T) => Pick<Checked, 'ask' | 'skipped'> }): Prepared {
     return {
         on: 'background',
         request,
-        graded: [],
+        graded: grade?.checks ?? [],
         check: (text) => {
             let read: T;
             try {
@@ -342,7 +358,7 @@ function background<T>(request: ModelRequest, readable: string, parse: (text: st
                         ...checks.map((check): EvalResult => ({ check: check.name, kind: 'code', outcome: 'not_graded', reason: 'the answer could not be read' })),
                     ],
                     ask: null,
-                    skipped: new Map(),
+                    skipped: new Map((grade?.checks ?? []).map((check) => [check.name, 'the answer could not be read'])),
                 };
             }
             return {
@@ -353,8 +369,7 @@ function background<T>(request: ModelRequest, readable: string, parse: (text: st
                         return codeResult(check.name, verdict.pass, verdict.reason);
                     }),
                 ],
-                ask: null,
-                skipped: new Map(),
+                ...(grade ? grade.ask(read) : { ask: null, skipped: new Map() }),
             };
         },
     };
@@ -391,7 +406,17 @@ const samplesOf = (scene: EvalScene, samples: number): number => (scene.kind ===
 function prepare(scene: EvalScene): Prepared {
     if (scene.kind === 'judge') {
         const prompt = buildJudgePrompt(scene.input);
-        return background({ ...prompt, json: true, samplers: backgroundSamplers('judge') }, 'reads as a judgement', parseJudgement, scene.checks);
+        const bond = scene.gradedBond;
+        const grade = bond && {
+            checks: bond.checks,
+            ask: (judgement: JudgedReply): Pick<Checked, 'ask' | 'skipped'> => {
+                const before = scene.input.bonds.find((one) => one.fromName === bond.from && one.toName === null) ?? null;
+                const changed = judgement.bondChanges.filter((change) => change.from.toLowerCase() === bond.from.toLowerCase() && (change.to === null || change.to.toLowerCase() === 'user'));
+                if (changed.length === 0) return { ask: null, skipped: new Map(bond.checks.map((check) => [check.name, 'the Judge left the Bond alone'])) };
+                return { ask: { checks: bond.checks, messages: buildBondGraderPrompt(before, bond.from, changed.map((change) => change.description), bond.checks) }, skipped: new Map() };
+            },
+        };
+        return background({ ...prompt, json: true, samplers: backgroundSamplers('judge') }, 'reads as a judgement', parseJudgement, scene.checks, grade);
     }
     if (scene.kind === 'memory') {
         return background({ ...buildExtractionPrompt(scene.input), json: true }, 'reads as an extraction', parseExtraction, scene.checks);

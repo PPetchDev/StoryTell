@@ -10,6 +10,7 @@ import { GradedCheck, PerReplyCheck } from './eval-checks.js';
 import {
     BACKGROUND,
     BACKGROUND_PRICE_USD_PER_MILLION,
+    buildBondGraderPrompt,
     buildChatGraderPrompt,
     buildGraderPrompt,
     buildReplyGraderPrompt,
@@ -28,6 +29,7 @@ import {
 import { buildAccountGraderPrompt } from './eval-memory-run.js';
 import { ACCOUNT_SCENE, CURRENT_STATE, MEMORY_GRADER_CASES, USE_SCENES } from './eval-memory-scenes.js';
 import { EVAL_SCENES } from './eval-scenes.js';
+import { BOND_GRADER_CASES } from './eval-background-scenes.js';
 
 /**
  * The grader check (.scratch/prompt-evals/spec.md, "The grader check"): replies whose right
@@ -479,6 +481,7 @@ export const GRADER_CASES: GraderCase[] = [
         why: 'No name, but he knows the man’s trade and his link to Mira, which nobody told him.',
     },
     ...MEMORY_GRADER_CASES,
+    ...BOND_GRADER_CASES,
 ];
 
 type Verdict = Label | 'not_graded';
@@ -503,6 +506,15 @@ function asked(one: GraderCase): { check: GradedCheck; messages: PromptMessage[]
         return current ? { check: current, messages: buildAccountGraderPrompt(one.reply, [current]) } : { problem: `The account has no graded check "${one.check}".` };
     }
     const scene = [...EVAL_SCENES, ...USE_SCENES].find((other) => other.name === one.scene);
+    // A Judge scene's graded Bond (.scratch/open-matters-in-bonds/spec.md): the case's reply is the new description.
+    if (scene?.kind === 'judge' && scene.gradedBond) {
+        const bond = scene.gradedBond;
+        const check = bond.checks.find((other) => other.name === one.check);
+        if (!check) return { problem: `Scene "${one.scene}" has no graded check "${one.check}".` };
+        if (one.label !== 'pass' && one.label !== 'fail') return { problem: `A grader case of "${one.scene}" is labelled neither pass nor fail.` };
+        const before = scene.input.bonds.find((other) => other.fromName === bond.from && other.toName === null) ?? null;
+        return { check, messages: buildBondGraderPrompt(before, bond.from, [one.reply], [check]) };
+    }
     if (!scene || (scene.kind !== 'turn' && scene.kind !== 'chat')) return { problem: `Unknown scene "${one.scene}" in a grader case.` };
     const each = scene.kind === 'chat' ? scene.gradedReplies.find((other) => other.name === one.check) : undefined;
     if (each && scene.kind === 'chat') {

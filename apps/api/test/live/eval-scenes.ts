@@ -69,6 +69,11 @@ export interface JudgeScene extends SceneBase {
     kind: 'judge';
     input: JudgeInput;
     checks: Check<JudgedReply>[];
+    /**
+     * Checks the grader answers about one Bond the Judge changed: it is shown the Bond as it was and
+     * each new description of it (.scratch/open-matters-in-bonds/spec.md). A Bond left alone is not graded.
+     */
+    gradedBond?: { from: string; checks: GradedCheck[] };
 }
 
 /** A Memory extraction of the background model, read with the app's own parser. */

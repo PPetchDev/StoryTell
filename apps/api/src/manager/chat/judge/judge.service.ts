@@ -8,6 +8,7 @@ import { ChatEntity } from '../../../model/chat/entities/chat.entity.js';
 import { BackgroundStatus, MessageEntity, MessageKind } from '../../../model/chat/entities/message.entity.js';
 import { BondChangeEntity } from '../../../model/ledger/entities/bond-change.entity.js';
 import { LedgerModelService } from '../../../model/ledger/ledger.service.js';
+import { BeliefModelService } from '../../../model/memory/belief.service.js';
 import { StoryEntity } from '../../../model/story/entities/story.entity.js';
 import { RoleStat } from '../../../model/story/entities/role.entity.js';
 import { ModelGateway } from '../../../service/model-gateway/model-gateway.js';
@@ -32,6 +33,7 @@ import { buildJudgePrompt, JUDGE_CONTEXT_MESSAGES, parseJudgement } from './judg
 import { applyRollOffer, judgeRollOfferSection, rollOfferAllowed } from '../roll-offer/roll-offer.js';
 import { StageManagerService } from '../stage/stage.service.js';
 import { applySecretReveals, hasLevelledSecret, judgeSecretsSection, secretsState, storySecrets } from '../secrets/secrets.js';
+import { choiceBeliefs } from '../memory/beliefs.js';
 
 /** What a send found when it looked at the previous AI Message's judge. */
 export interface SettledBackground {
@@ -80,6 +82,7 @@ export class JudgeManagerService {
         private readonly config: AppConfig,
         private readonly stage: StageManagerService,
         private readonly yourFaces: YourFaceModelService,
+        private readonly beliefModel: BeliefModelService,
     ) {
         this.runs = new BackgroundRuns(config.backgroundRetryMs);
     }
@@ -142,6 +145,8 @@ export class JudgeManagerService {
 
             const state = await this.ledger.state(chat.id);
             const bonds = currentBonds(state.bondChanges);
+            // The active Beliefs, read-only, so a Bond keeps one open until the truth comes out (.scratch/open-matters-in-bonds/spec.md).
+            const beliefs = choiceBeliefs(story, await this.beliefModel.findByChat(chat.id)).map(({ characterName, text }) => ({ characterName, text }));
             const scene = story.scenes.find((candidate) => candidate.id === chat.currentSceneId) ?? null;
             const nextScene = scene ? (story.scenes[story.scenes.indexOf(scene) + 1] ?? null) : null;
             // Up to and including the judged reply (.scratch/scene-flow/spec.md); null in free play.
@@ -245,6 +250,7 @@ export class JudgeManagerService {
                         ? [{ fromName, toName, label: bond.label, description: bond.description, levels: bond.levels() }]
                         : [];
                 }),
+                beliefs,
                 arcs: story.characters.map((character) => ({
                     name: character.name,
                     steps: state.arcSteps.filter((step) => step.characterId === character.id).map((step) => step.step),
