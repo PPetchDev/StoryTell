@@ -9,6 +9,8 @@ import {
 } from '../../../service/model-gateway/model-gateway.js';
 
 import type { PlayModel, SnapshotModel, SnapshotSize } from '../../../service/model-gateway/model-gateway.js';
+import { PICTURE_RATINGS } from '../../../model/settings/entities/settings.entity.js';
+import type { PictureRating } from '../../../model/settings/entities/settings.entity.js';
 
 /** Every field is optional; only the ones sent change. */
 export class UpdateSettingsRequestBodyDTO {
@@ -32,6 +34,14 @@ export class UpdateSettingsRequestBodyDTO {
     @IsOptional()
     @IsIn(SNAPSHOT_SIZES)
     snapshotSize?: SnapshotSize;
+
+    @ApiPropertyOptional({
+        description: 'How far a Snapshot may go: at 16+ fanservice at most unless the story at that moment is nude or sexual; at 18+ nothing holds it back.',
+        enum: PICTURE_RATINGS,
+    })
+    @IsOptional()
+    @IsIn(PICTURE_RATINGS)
+    pictureRating?: PictureRating;
 
     @ApiPropertyOptional({
         description: 'Warn when remaining text credit is at or below this percent of the text cap.',

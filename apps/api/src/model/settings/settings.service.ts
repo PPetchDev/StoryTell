@@ -21,6 +21,7 @@ export type SettingsPatch = Partial<
         | 'playModel'
         | 'imageModel'
         | 'snapshotSize'
+        | 'pictureRating'
         | 'textLowCreditPercent'
         | 'imageLowCreditPercent'
         | 'textCreditCapUsd'
@@ -33,6 +34,7 @@ export const DEFAULT_SETTINGS: SettingsPatch = {
     playModel: DEFAULT_PLAY_MODEL,
     imageModel: DEFAULT_SNAPSHOT_MODEL,
     snapshotSize: DEFAULT_SNAPSHOT_SIZE,
+    pictureRating: '16+',
     textLowCreditPercent: 20,
     imageLowCreditPercent: 20,
     textCreditCapUsd: 22,

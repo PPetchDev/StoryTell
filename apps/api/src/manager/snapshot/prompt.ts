@@ -3,6 +3,7 @@ import { MAX_REFERENCE_IMAGES, PromptMessage } from '../../service/model-gateway
 import { loreEntryText, PromptLoreEntry } from '../chat/lore/lore-select.js';
 import { DEFAULT_IMAGE_STYLE } from '../reference-image/prompt.js';
 import { Pov } from '../../model/story/entities/story.entity.js';
+import type { PictureRating } from '../../model/settings/entities/settings.entity.js';
 
 /**
  * The Snapshot's two prompts (spec: "Snapshot flow"). Pure logic over plain inputs: the
@@ -32,6 +33,8 @@ export interface SnapshotPromptInput {
     identity: { name: string; description: string };
     /** The Story's person, which the scene is written in; second person when left out, as a new Story is. */
     pov?: Pov;
+    /** How far the picture may go (Settings); 18+ (no rule) when left out. */
+    pictureRating?: PictureRating;
     setting: string;
     /** The Story's art style, which the writer strips down to how the image is drawn. */
     imageStyle: string;
@@ -62,6 +65,12 @@ const SCENE_PERSON: Record<Pov, (name: string) => string> = {
     [Pov.Third]: (name) => `Write "scene" in the third person: ${name} by name ("${name} stands by the door"), never "I" or "you".`,
 };
 
+/** At 16+ the writer keeps an ordinary moment to fanservice; a moment the story makes explicit is drawn as it is. */
+const WRITER_RATING_16 =
+    '- Picture rating 16+: keep the image suggestive at most, as in a game rated 16+. Revealing outfits, swimwear, lingerie, steam and a low neckline are fine; nobody is nude and no sexual act is shown. Only when the story at this moment has someone nude or a sexual act may the scene show it.';
+/** The same for the image model, which otherwise undresses a bath or a bedroom on its own. */
+const IMAGE_RATING_16 = 'Rated 16+: nobody is nude and no sexual act is shown, unless the scene above describes it.';
+
 export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessage[] {
     const name = input.identity.name;
     // The template lists this Story's own pieces: given a fixed example, the writer copied it.
@@ -74,7 +83,7 @@ export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessag
 
 Rules:
 - Point of view: the camera is ${name}'s eyes. Never show ${name}: at most a glimpse at the edge of the frame, such as hands, forearms or sleeves.
-- ${SCENE_PERSON[input.pov ?? Pov.Second](name)}
+- ${SCENE_PERSON[input.pov ?? Pov.Second](name)}${input.pictureRating === '16+' ? `\n${WRITER_RATING_16}` : ''}
 - Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names. An empty list is fine for a place with nobody in it.
 - Everyone shown is a fictional adult with an adult face and body; describe nobody in words that make them read as a child.
 - Describe the moment concretely: the place, the light, each Character's pose, expression and action, and what each one is wearing right now. Always name the clothing; take it from the story so far, else from the Appearance.
@@ -235,6 +244,8 @@ export function snapshotImagePrompt(input: {
     /** The writer's labels for the art style pieces; null or left out keeps the whole style. */
     pieceLabels?: Record<string, string> | null;
     inFrame: InFrameCharacter[];
+    /** How far the picture may go (Settings); 18+ (no line) when left out. */
+    pictureRating?: PictureRating;
 }): string {
     const style = drawingStyle(input.imageStyle, input.pieceLabels ?? null);
     const lines = [
@@ -242,6 +253,7 @@ export function snapshotImagePrompt(input: {
             `The camera is at ${input.identityName}'s eyes, so no head, hair, back or shoulder of ${input.identityName} is in the foreground.`,
         input.scene,
     ];
+    if (input.pictureRating === '16+') lines.push(IMAGE_RATING_16);
     if (input.hint && input.hint.trim() !== '') {
         lines.push(`The user asked for this image: ${input.hint.trim()}. Where the scene above differs, follow this.`);
     }

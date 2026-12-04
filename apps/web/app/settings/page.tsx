@@ -20,7 +20,7 @@ import { TextSizeSetting } from '@/components/text-size-setting';
 import { ReplyCostSetting } from '@/components/reply-cost-setting';
 import { ThemeSetting } from '@/components/theme-setting';
 import { apiSend } from '@/lib/api';
-import { ImageModelOption, ModelOption, PlayModelOption, Settings, SettingsResponse, SnapshotSize } from '@/lib/types';
+import { ImageModelOption, ModelOption, PictureRating, PlayModelOption, Settings, SettingsResponse, SnapshotSize } from '@/lib/types';
 import { useLaterError } from '@/lib/use-settled';
 
 type ModelKey = 'playModel' | 'imageModel';
@@ -205,6 +205,7 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
         imageModel: initial.settings.imageModel,
     });
     const [snapshotSize, setSnapshotSize] = useState<SnapshotSize>(initial.settings.snapshotSize);
+    const [pictureRating, setPictureRating] = useState<PictureRating>(initial.settings.pictureRating);
     const imageOption = initial.imageModels.find((option) => option.id === models.imageModel);
     const playOption = initial.playModels.find((option) => option.id === models.playModel);
 
@@ -221,6 +222,11 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
     const changeSnapshot = (imageModel: string, size: SnapshotSize) => {
         setSnapshotSize(size);
         autosave.queue('settings.snapshot', saveSetting({ imageModel, snapshotSize: size }), keepTyped);
+    };
+
+    const changeRating = (rating: PictureRating) => {
+        setPictureRating(rating);
+        autosave.queue('settings.pictureRating', saveSetting({ pictureRating: rating }), keepTyped);
     };
 
     const numberField = (key: NumberKey, id: string, label: string, kind: keyof typeof NUMBER_KINDS) => (
@@ -293,6 +299,23 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
                                     This model draws at 1K only.
                                 </p>
                             )}
+                        </div>
+                        <div className="field">
+                            <label htmlFor="picture-rating">Picture rating</label>
+                            <select
+                                id="picture-rating"
+                                value={pictureRating}
+                                aria-describedby="picture-rating-note"
+                                onChange={(event) => changeRating(event.target.value as PictureRating)}
+                            >
+                                <option value="16+">16+</option>
+                                <option value="18+">18+</option>
+                            </select>
+                            <p id="picture-rating-note" className="muted">
+                                {pictureRating === '16+'
+                                    ? 'Snapshots stay at fanservice, with no nudity, unless the story itself turns explicit.'
+                                    : 'Snapshots may show whatever the scene does.'}
+                            </p>
                         </div>
                     </section>
 

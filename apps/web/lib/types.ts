@@ -6,6 +6,8 @@ export interface Settings {
     playModel: string;
     imageModel: string;
     snapshotSize: SnapshotSize;
+    /** How far a Snapshot may go: fanservice at most at 16+ unless the story is explicit. */
+    pictureRating: PictureRating;
     textLowCreditPercent: number;
     imageLowCreditPercent: number;
     textCreditCapUsd: number;
@@ -36,6 +38,7 @@ export interface ModelOption {
 
 /** How large Snapshots are drawn. */
 export type SnapshotSize = '1K' | '2K';
+export type PictureRating = '16+' | '18+';
 
 export interface ImageModelOption extends ModelOption {
     /** The sizes the model draws at, smallest first, each with the list price of one Snapshot. */
