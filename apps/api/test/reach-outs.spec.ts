@@ -304,6 +304,29 @@ describe('Reach-outs (HTTP)', () => {
         for (const story of [storyId, other.storyId]) await t.http.delete(`/api/stories/${story}`).set('Cookie', owner).expect(204);
     });
 
+    it('sends nothing while the Chat is archived, keeps the setting, and sends once it is unarchived', async () => {
+        const { storyId, chatId } = await playableChat();
+        await play(storyId, chatId, 'Hello.');
+        await setHours(storyId, chatId, 6).expect(200);
+        await t.http.post(`${chatPath(storyId, chatId)}/archive`).set('Cookie', owner).expect(200);
+
+        expect(await tick(daytime(Date.now() + 7 * HOUR))).toEqual([]);
+        expect(t.gateway.textCalls('reach_out')).toHaveLength(0);
+        expect((await t.http.get(`${chatPath(storyId, chatId)}/reach-out`).set('Cookie', owner).expect(200)).body).toEqual({ afterHours: 6 });
+
+        await t.http.post(`${chatPath(storyId, chatId)}/unarchive`).set('Cookie', owner).expect(200);
+        t.gateway.scriptText('reach_out', { text: REACH, model: 'deepseek-v4-flash' });
+        const [sent] = await tick(daytime(Date.now() + 7 * HOUR));
+        expect(sent).toEqual({ chatId, messageId: expect.any(Number) });
+
+        // Writing the Reach-out again is a turn too: it unarchives.
+        await t.http.post(`${chatPath(storyId, chatId)}/archive`).set('Cookie', owner).expect(200);
+        t.gateway.scriptText('reach_out', { text: 'A knock.\n\n@Mira: Are you awake?', model: 'deepseek-v4-flash' });
+        const regenerated = await t.http.post(`${chatPath(storyId, chatId)}/messages/${sent.messageId}/regenerate`).set('Cookie', owner).expect(200);
+        expect(regenerated.body.archivedAt).toBeNull();
+        await t.http.delete(`/api/stories/${storyId}`).set('Cookie', owner).expect(204);
+    });
+
     it('Regenerate writes a Reach-out again from the same Character, as a Reply version, with no alert and no Judge', async () => {
         const { storyId, chatId, mira } = await playableChat();
         await play(storyId, chatId, 'Hello.');

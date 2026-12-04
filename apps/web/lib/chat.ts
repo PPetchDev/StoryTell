@@ -16,6 +16,8 @@ export interface ChatSummary {
     title: string;
     createdAt: string;
     lastPlayedAt: string;
+    /** When the Chat was archived (.scratch/archive-a-chat/spec.md); null while it is not. */
+    archivedAt: string | null;
 }
 
 /** A Chat as a Story's Chat list shows it (mirrors ChatListItemDTO). */
@@ -32,8 +34,16 @@ export interface ChatListItem extends ChatSummary {
 
 /** A Story's Chats, and the Endings they have found between them (mirrors ListChatsResponseBodyDTO). */
 export interface ChatListResponse {
+    /** The Chats that are not archived. */
     chats: ChatListItem[];
+    /** How many of the Story's Chats are archived (.scratch/archive-a-chat/spec.md). */
+    archivedCount: number;
     endings: { total: number; found: Array<{ id: number; name: string }> };
+}
+
+/** A Story's archived Chats, newest archived first (mirrors ArchivedChatsResponseBodyDTO). */
+export interface ArchivedChatsResponse {
+    chats: ChatListItem[];
 }
 
 /** The Ending a Chat reached, as the Chat screen shows it (mirrors ChatEndingDTO). */
@@ -698,6 +708,10 @@ export const chatApi = {
         apiSend<BranchedChat>('POST', `/stories/${storyId}/chats/${chatId}/messages/${messageId}/branch`),
     /** Clears every Message and copies the current Opening in again. */
     reset: (storyId: number, chatId: number) => apiSend<Chat>('POST', `/stories/${storyId}/chats/${chatId}/reset`),
+    /** Puts the Chat away, kept whole (.scratch/archive-a-chat/spec.md); refused while a reply is written. */
+    archive: (storyId: number, chatId: number) => apiSend<Chat>('POST', `/stories/${storyId}/chats/${chatId}/archive`),
+    /** Brings an archived Chat back into the Chat list. */
+    unarchive: (storyId: number, chatId: number) => apiSend<Chat>('POST', `/stories/${storyId}/chats/${chatId}/unarchive`),
     /** Runs the failed Bond, Arc and Scene judge of the latest AI Message again. Answers with the dashboard. */
     retryJudge: (storyId: number, chatId: number, messageId: number) =>
         apiSend<ChatDashboard>('POST', `/stories/${storyId}/chats/${chatId}/messages/${messageId}/judge`),

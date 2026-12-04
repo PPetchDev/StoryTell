@@ -6,6 +6,7 @@ import {
     ChatBond,
     ChatDashboard,
     ChatDetail,
+    ArchivedChatList,
     ChatList,
     ChatListItem,
     DashboardBackground,
@@ -57,6 +58,9 @@ export class ChatSummaryDTO implements ChatSummary {
 
     @ApiProperty({ description: 'When a turn last completed in it (ISO 8601).' })
     lastPlayedAt: string;
+
+    @ApiProperty({ type: String, nullable: true, description: 'When it was archived (ISO 8601); null while it is not (.scratch/archive-a-chat/spec.md).' })
+    archivedAt: string | null;
 }
 
 export class BranchedFromDTO {
@@ -121,11 +125,20 @@ export class EndingsFoundDTO {
 }
 
 export class ListChatsResponseBodyDTO implements ChatList {
-    @ApiProperty({ type: [ChatListItemDTO], description: 'Most recently played first.' })
+    @ApiProperty({ type: [ChatListItemDTO], description: 'The Chats that are not archived, most recently played first.' })
     chats: ChatListItemDTO[];
+
+    @ApiProperty({ description: "How many of the Story's Chats are archived (.scratch/archive-a-chat/spec.md)." })
+    archivedCount: number;
 
     @ApiProperty({ type: EndingsFoundDTO, description: "The Story's Endings found so far (.scratch/endings/spec.md)." })
     endings: EndingsFoundDTO;
+}
+
+/** A Story's archived Chats (.scratch/archive-a-chat/spec.md). */
+export class ArchivedChatsResponseBodyDTO implements ArchivedChatList {
+    @ApiProperty({ type: [ChatListItemDTO], description: 'Newest archived first.' })
+    chats: ChatListItemDTO[];
 }
 
 /** A Persona's picture, for the user's lines written as it (.scratch/persona-image/spec.md). */

@@ -66,10 +66,11 @@ export class ChatModelService {
         return this.chats.find({ where: { storyId }, order: { lastPlayedAt: 'DESC', id: 'DESC' } });
     }
 
-    /** Each Story's most recently played Chat, one per Story that has any. */
+    /** Each Story's most recently played Chat that is not archived, one per Story that has any. */
     findNewestPlayedPerStory(): Promise<ChatEntity[]> {
         return this.chats
             .createQueryBuilder('chat')
+            .where('chat.archived_at IS NULL')
             .distinctOn(['chat.story_id'])
             .orderBy('chat.story_id')
             .addOrderBy('chat.last_played_at', 'DESC')
@@ -158,6 +159,11 @@ export class ChatModelService {
 
     async touchPlayed(chatId: number): Promise<void> {
         await this.chats.update({ id: chatId }, { lastPlayedAt: () => 'now()' });
+    }
+
+    /** Archives the Chat at the database's now, or unarchives it (.scratch/archive-a-chat/spec.md). */
+    async setArchived(chatId: number, archived: boolean): Promise<void> {
+        await this.chats.update({ id: chatId }, { archivedAt: archived ? () => 'now()' : null });
     }
 
     async deleteChat(chatId: number): Promise<void> {

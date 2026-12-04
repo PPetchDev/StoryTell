@@ -12,7 +12,7 @@ import { forgetReadingPlace } from '@/lib/reading-place';
 import { forgetUnsentText } from '@/lib/unsent-text';
 
 /** Why a write failed, in words; null when it was the connection, which the app reports itself. */
-function failure(caught: unknown, reportUnreachable: () => void): string | null {
+export function failure(caught: unknown, reportUnreachable: () => void): string | null {
     if (caught instanceof ApiUnreachableError) {
         reportUnreachable();
         return null;
@@ -73,10 +73,27 @@ function RenameForm({ title, onSave, onCancel }: { title: string; onSave(title: 
     );
 }
 
-/** The Chats of one Story: open, rename, or delete after confirming. */
-export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; initial: ChatListItem[]; emptyFocus?(): HTMLElement | null }) {
+/**
+ * The Chats of one Story: open, rename, archive (one tap, with Undo) or delete after confirming.
+ * Ends with a link to the archived ones while there are any (.scratch/archive-a-chat/spec.md).
+ */
+export function ChatList({
+    storyId,
+    initial,
+    initialArchivedCount = 0,
+    emptyFocus,
+}: {
+    storyId: number;
+    initial: ChatListItem[];
+    initialArchivedCount?: number;
+    emptyFocus?(): HTMLElement | null;
+}) {
     const { reportUnreachable } = useConnection();
     const [chats, setChats] = useState(initial);
+    const [archivedCount, setArchivedCount] = useState(initialArchivedCount);
+    /** The Chat just archived, and where it stood, for Undo. */
+    const [justArchived, setJustArchived] = useState<{ chat: ChatListItem; at: number } | null>(null);
+    const undoButton = useRef<HTMLButtonElement>(null);
     const [renaming, setRenaming] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const list = useRef<HTMLUListElement>(null);
@@ -109,6 +126,53 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
         }
     };
 
+    const archive = async (chat: ChatListItem) => {
+        setError(null);
+        try {
+            await chatApi.archive(storyId, chat.id);
+            const at = chats.findIndex((item) => item.id === chat.id);
+            setChats((current) => current.filter((item) => item.id !== chat.id));
+            setArchivedCount((count) => count + 1);
+            setJustArchived({ chat, at });
+            // Focus stays near: on Undo, which is where the Chat went.
+            requestAnimationFrame(() => undoButton.current?.focus());
+        } catch (caught) {
+            setError(failure(caught, reportUnreachable));
+        }
+    };
+
+    const undoArchive = async () => {
+        if (!justArchived) return;
+        const { chat, at } = justArchived;
+        setError(null);
+        try {
+            await chatApi.unarchive(storyId, chat.id);
+            setChats((current) => [...current.slice(0, at), chat, ...current.slice(at)]);
+            setArchivedCount((count) => Math.max(0, count - 1));
+            setJustArchived(null);
+            requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-chat-id="${chat.id}"] a`)?.focus());
+        } catch (caught) {
+            setError(failure(caught, reportUnreachable));
+        }
+    };
+
+    const archivedNotice = justArchived && (
+        <p role="status" className="notice flex flex-wrap items-center gap-x-2" data-archived-notice>
+            <span className="min-w-0 [overflow-wrap:anywhere]">Archived “{justArchived.chat.title}”</span>
+            <button ref={undoButton} type="button" className="button button-quiet button-small" onClick={() => void undoArchive()}>
+                Undo
+            </button>
+        </p>
+    );
+
+    const archivedLink = archivedCount > 0 && (
+        <p className="mt-4 mb-0">
+            <Link href={`/stories/${storyId}/chats/archived`} className="text-sm font-semibold" data-archived-link>
+                Archived ({archivedCount})
+            </Link>
+        </p>
+    );
+
     /** After a delete, focus goes to the Chat that took its place, or the one before it (audit H2). */
     const focusAfter = (chatId: number) => {
         const at = chats.findIndex((chat) => chat.id === chatId);
@@ -119,7 +183,21 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
             emptyFocus?.();
     };
 
-    if (chats.length === 0) return <p className="muted">No Chats yet. Start one to play this Story.</p>;
+    if (chats.length === 0) {
+        // Every Chat archived: only the way to them (.scratch/archive-a-chat/spec.md, story 19).
+        return (
+            <>
+                {error && (
+                    <p role="alert" className="turn-error">
+                        {error}
+                    </p>
+                )}
+                {archivedNotice}
+                {archivedCount === 0 && <p className="muted">No Chats yet. Start one to play this Story.</p>}
+                {archivedLink}
+            </>
+        );
+    }
 
     return (
         <>
@@ -128,6 +206,7 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
                     {error}
                 </p>
             )}
+            {archivedNotice}
             <ul ref={list} className="m-0 grid list-none gap-3.5 p-0" aria-label="Chats">
                 {chats.map((chat) => (
                     <li key={chat.id} data-chat-id={chat.id} className="rounded-lg bg-surface px-4 pt-3 pb-4">
@@ -181,6 +260,9 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
                             >
                                 Rename
                             </button>
+                            <button type="button" className="button button-quiet button-small" onClick={() => void archive(chat)} aria-label={`Archive ${chat.title}`}>
+                                Archive
+                            </button>
                             <ConfirmButton
                                 label="Delete"
                                 ariaLabel={`Delete ${chat.title}`}
@@ -194,6 +276,7 @@ export function ChatList({ storyId, initial, emptyFocus }: { storyId: number; in
                     </li>
                 ))}
             </ul>
+            {archivedLink}
         </>
     );
 }

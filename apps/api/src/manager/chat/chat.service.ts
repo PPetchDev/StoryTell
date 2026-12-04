@@ -166,9 +166,17 @@ export interface ChatListItem extends ChatSummary {
     ending: { id: number | null; name: string } | null;
 }
 
+/** A Story's archived Chats, newest archived first (.scratch/archive-a-chat/spec.md). */
+export interface ArchivedChatList {
+    chats: ChatListItem[];
+}
+
 /** A Story's Chats, and how many of its Endings they have found between them. */
 export interface ChatList {
+    /** The Chats that are not archived. */
     chats: ChatListItem[];
+    /** How many of the Story's Chats are archived (.scratch/archive-a-chat/spec.md). */
+    archivedCount: number;
     endings: {
         /** How many Endings the Story has that can be reached. */
         total: number;
@@ -511,7 +519,43 @@ export class ChatManagerService {
         private readonly imageStore: ImageStoreService,
     ) {}
 
+    /** The Story's Chats that are not archived, most recently played first, with how many are (.scratch/archive-a-chat/spec.md). */
     async listChats(storyId: number): Promise<ChatList> {
+        const { items, endings } = await this.chatListItems(storyId);
+        return {
+            chats: items.filter((item) => item.archivedAt === null),
+            archivedCount: items.filter((item) => item.archivedAt !== null).length,
+            endings,
+        };
+    }
+
+    /** The Story's archived Chats, newest archived first (.scratch/archive-a-chat/spec.md). */
+    async listArchivedChats(storyId: number): Promise<ArchivedChatList> {
+        const { items } = await this.chatListItems(storyId);
+        return { chats: items.filter((item) => item.archivedAt !== null).sort((a, b) => b.archivedAt!.localeCompare(a.archivedAt!) || b.id - a.id) };
+    }
+
+    /**
+     * Archives the Chat (.scratch/archive-a-chat/spec.md): it leaves the Chat list and the Continue
+     * row and sends no Reach-outs, with everything in it kept. Refused while a turn is in flight; a
+     * running Watch is stopped before this is called, as for Delete.
+     */
+    async archiveChat(storyId: number, chatId: number): Promise<ChatDetail> {
+        const { chat } = await this.load(storyId, chatId);
+        if (this.inFlight.has(chat.id)) throw new TurnInProgressError();
+        if (chat.archivedAt === null) await this.chatModel.setArchived(chat.id, true);
+        return this.getChat(storyId, chatId);
+    }
+
+    /** Brings an archived Chat back into the Chat list, its own settings as they were. */
+    async unarchiveChat(storyId: number, chatId: number): Promise<ChatDetail> {
+        const { chat } = await this.load(storyId, chatId);
+        if (chat.archivedAt !== null) await this.chatModel.setArchived(chat.id, false);
+        return this.getChat(storyId, chatId);
+    }
+
+    /** Every Chat of the Story as a list item, archived or not, and the Endings they found between them. */
+    private async chatListItems(storyId: number): Promise<{ items: ChatListItem[]; endings: ChatList['endings'] }> {
         const story = await this.loadStory(storyId);
         const chats = await this.chatModel.findByStory(storyId);
         const latest = await this.chatModel.findLatestMessages(chats.map((chat) => chat.id));
@@ -535,7 +579,7 @@ export class ChatManagerService {
             };
         });
         return {
-            chats: items,
+            items,
             endings: {
                 total: endings.filter((ending) => endingReady(ending) || foundIds.has(ending.id)).length,
                 found: endings.filter((ending) => foundIds.has(ending.id)).map((ending) => ({ id: ending.id, name: endingName(ending) })),
@@ -1626,6 +1670,8 @@ export class ChatManagerService {
         if (!setting) return skip('it is off');
         if (inQuietHours(now)) return skip('quiet hours');
         const { story, chat: loaded } = await this.load(storyId, chatId);
+        // .scratch/archive-a-chat/spec.md: the setting stays, paused while the Chat is archived.
+        if (loaded.archivedAt !== null) return skip('the Chat is archived');
         if (!reachOutCheck(reachOutMessages(loaded), loaded.lastPlayedAt, setting, now).due) return skip('not due');
         if (this.inFlight.has(loaded.id)) return skip('a turn is running');
         if (!playableStatus(story).playable) return skip('the Story is not playable');
@@ -1640,6 +1686,8 @@ export class ChatManagerService {
 
         return this.writingTurn(loaded.id, async () => {
             const chat = await this.reload(loaded.id);
+            // Archived while the background calls were waited for: still nobody writes.
+            if (chat.archivedAt !== null) return skip('the Chat is archived');
             const check = reachOutCheck(reachOutMessages(chat), chat.lastPlayedAt, setting, now);
             if (!check.due) return skip(check.why);
             const state = await this.ledger.state(chat.id);
@@ -1747,6 +1795,7 @@ export class ChatManagerService {
      * as the Message's new Reply version; another when they are gone or sitting out. No alert.
      */
     private async rewriteReachOut(story: StoryEntity, chat: ChatEntity, replacing: MessageEntity, stream?: TurnStream): Promise<void> {
+        await this.unarchiveToPlay(chat);
         const state = await this.ledger.state(chat.id);
         const wrote = replacing.parts.find((part) => part.characterId !== null)?.characterId ?? null;
         const same = story.characters.find((character) => character.id === wrote && !chat.sittingOutIds().includes(character.id));
@@ -2140,6 +2189,7 @@ export class ChatManagerService {
         /** A step of Watch (.scratch/watch-mode/spec.md): the watch instruction, and no reply alert. */
         watch = false,
     ): Promise<void> {
+        await this.unarchiveToPlay(chat);
         // An Epilogue written again (Regenerate) is written as one again.
         const asEpilogue = epilogue || replacing?.epilogue === true;
         // The calls this turn makes before its Message exists go to it once stored (.scratch/cost-view/spec.md).
@@ -2431,6 +2481,13 @@ export class ChatManagerService {
             present: inLatestExchange(story, chat, null),
             sittingOut: sittingOutOf(story, chat).map((character) => character.name),
         };
+    }
+
+    /** A Chat being played is never hidden (.scratch/archive-a-chat/spec.md): any turn unarchives it first. */
+    private async unarchiveToPlay(chat: ChatEntity): Promise<void> {
+        if (chat.archivedAt === null) return;
+        await this.chatModel.setArchived(chat.id, false);
+        chat.archivedAt = null;
     }
 
     /** Holds the Chat's turn lock while `work` runs; a second send meanwhile is refused. */

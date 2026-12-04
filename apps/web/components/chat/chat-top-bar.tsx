@@ -424,6 +424,8 @@ interface ChatTopBarProps {
     onSetCheckReplies(on: boolean): void;
     onSetCharactersLive(on: boolean): void;
     onReset(): void;
+    /** Archives the Chat (.scratch/archive-a-chat/spec.md): out of the Chat list, kept whole; the screen then says so. */
+    onArchive(): void;
     /** Asks for the story's Epilogue (.scratch/endings/spec.md); the menu asks first. */
     onEndStory(): void;
     /** Whether an Epilogue can be asked for now: not blocked, no Message waiting for its reply, and the newest reply is not one. */
@@ -475,6 +477,7 @@ export function ChatTopBar({
     onSetCheckReplies,
     onSetCharactersLive,
     onReset,
+    onArchive,
     onEndStory,
     canEndStory,
     onWatch,
@@ -816,7 +819,11 @@ export function ChatTopBar({
                                 </button>
                                 {/* A Character messages the user first after a while away (.scratch/reach-outs/spec.md): off by default. */}
                                 <MenuButton onClick={() => setMenu('reach')} title={reachOutSummary(reachOutHours)}>
-                                    <MenuText label="Characters message first" sub={reachOutSummary(reachOutHours)} />
+                                    {/* Archived, the setting stays but nobody writes (.scratch/archive-a-chat/spec.md). */}
+                                    <MenuText
+                                        label="Characters message first"
+                                        sub={chat.archivedAt && reachOutHours ? `${reachOutSummary(reachOutHours)} · paused while archived` : reachOutSummary(reachOutHours)}
+                                    />
                                 </MenuButton>
                                 {/* The stage follows the story (.scratch/dressed-stage/spec.md): off by default, since it draws. */}
                                 <button
@@ -845,6 +852,12 @@ export function ChatTopBar({
                                 <MenuButton onClick={choose(() => setEnding(true))} disabled={busy || !canEndStory}>
                                     <MenuText label="End the story" sub="The Narrator writes an epilogue from here" />
                                 </MenuButton>
+                                {/* .scratch/archive-a-chat/spec.md: one tap, no question; the band on the screen brings it back. */}
+                                {!chat.archivedAt && (
+                                    <MenuButton onClick={choose(onArchive)} disabled={busy}>
+                                        <MenuText label="Archive" sub="Out of the Chat list, everything kept" />
+                                    </MenuButton>
+                                )}
                                 <MenuButton danger onClick={choose(() => setConfirming(true))} disabled={busy || !chat.playable}>
                                     <MenuText label="Reset Chat" sub="Start again from the Opening" danger />
                                 </MenuButton>

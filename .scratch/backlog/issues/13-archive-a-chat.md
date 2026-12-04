@@ -1,7 +1,7 @@
 # Archive a Chat
 
 Type: task
-Status: ready-for-agent
+Status: done
 Needs: no model
 
 ## The idea

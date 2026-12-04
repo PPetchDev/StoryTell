@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Spec: Archive a Chat
 
@@ -92,3 +92,12 @@ A Chat can be **archived**: hidden from the Chat list and the Continue row, with
 ## Further Notes
 
 Delete already stops a Watch; Archive reuses that. The Continue row reads the Story list's newest-played Chat per Story, so skipping archived Chats in that one query covers both Home and the Story cards.
+
+## Built (2026-12-04)
+
+- The Chat has an `archived_at` column (migration ArchivedChats). Archive and Unarchive are POSTs on the Chat; `GET /stories/:id/chats/archived` lists the archived ones; the Chat list carries `archivedCount`.
+- Any turn unarchives the Chat first: Send, Retry, Continue, Epilogue, a Watch step, Regenerate, and a Reach-out written again.
+- Reach-outs skip an archived Chat in the due query, before the turn lock, and again inside it after the Chat is read again.
+- Archive in the Chat list is one tap with an "Archived · Undo" notice; it stays until the page changes, so Undo is not timed away. From the Chat menu, the band's Unarchive is the way back, with no separate notice.
+- The list's Archive button is not disabled during a reply written elsewhere: the API answers with a conflict and the list shows it.
+- A refused Archive has still stopped a running Watch, as the Watch stop runs before the handler, the same as Delete.

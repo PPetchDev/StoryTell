@@ -27,6 +27,7 @@ import { SceneStrip } from '@/components/chat/scene-strip';
 import { ChaptersSheet } from '@/components/chat/chapters-sheet';
 import { LoreSuggestionsSheet } from '@/components/chat/lore-suggestions-sheet';
 import { RecapCard } from '@/components/chat/recap-card';
+import { ArchivedBand } from '@/components/chat/archived-band';
 import { RollOfferBand } from '@/components/chat/roll-offer-band';
 import { SuddenEventBanner, suddenEventAnnouncement } from '@/components/chat/sudden-event-banner';
 import { EventProposalCard, eventProposalAnnouncement } from '@/components/chat/event-proposal-card';
@@ -791,6 +792,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 canEndStory={canEndStory}
                 onWatch={() => setWatchSheet(true)}
                 canWatch={canWatch}
+                onArchive={() => void runWrite(() => chatApi.archive(chat.storyId, chat.id))}
                 onReset={() => {
                     player.stop();
                     askNovel('opening');
@@ -1021,24 +1023,30 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 }}
                 rollStat={roll ? rollStat : null}
                 rollOfferBand={
-                    // The Judge's Roll offer (.scratch/judge-rolls/spec.md): gone once taken, while a reply is written, or with a failed turn.
-                    chat.rollOffer && !roll && !writing && !watching && !chat.awaitingReply ? (
-                        <RollOfferBand
-                            offer={chat.rollOffer}
-                            target={chat.rollTarget}
-                            busy={busy}
-                            onTake={() => {
-                                const offered = chat.rollOffer;
-                                if (!offered) return;
-                                setRoll(true);
-                                setRollStat(offered.stat);
-                                announce(
-                                    `The dice will decide your next message: ${chat.rollTarget} or more succeeds${offered.stat ? `, ${signedStat(offered.stat.bonus)} ${offered.stat.name}` : ''}.`,
-                                );
-                            }}
-                            onDismiss={() => void runWrite(() => chatApi.dismissRollOffer(chat.storyId, chat.id))}
-                        />
-                    ) : null
+                    <>
+                        {/* .scratch/archive-a-chat/spec.md: an archived Chat says so; sending unarchives it too. */}
+                        {chat.archivedAt && !writing && (
+                            <ArchivedBand busy={busy} onUnarchive={() => void runWrite(() => chatApi.unarchive(chat.storyId, chat.id))} />
+                        )}
+                        {/* The Judge's Roll offer (.scratch/judge-rolls/spec.md): gone once taken, while a reply is written, or with a failed turn. */}
+                        {chat.rollOffer && !roll && !writing && !watching && !chat.awaitingReply ? (
+                            <RollOfferBand
+                                offer={chat.rollOffer}
+                                target={chat.rollTarget}
+                                busy={busy}
+                                onTake={() => {
+                                    const offered = chat.rollOffer;
+                                    if (!offered) return;
+                                    setRoll(true);
+                                    setRollStat(offered.stat);
+                                    announce(
+                                        `The dice will decide your next message: ${chat.rollTarget} or more succeeds${offered.stat ? `, ${signedStat(offered.stat.bonus)} ${offered.stat.name}` : ''}.`,
+                                    );
+                                }}
+                                onDismiss={() => void runWrite(() => chatApi.dismissRollOffer(chat.storyId, chat.id))}
+                            />
+                        ) : null}
+                    </>
                 }
                 watching={watching}
                 watchBand={<WatchBand control={watch} />}

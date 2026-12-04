@@ -20,6 +20,7 @@ import {
     WriteForMeRequestBodyDTO,
 } from './dto/chat.request.dto.js';
 import {
+    ArchivedChatsResponseBodyDTO,
     BranchResponseBodyDTO,
     ChatDashboardResponseBodyDTO,
     ChatResponseBodyDTO,
@@ -66,6 +67,13 @@ export class ChatApiController {
     @ApiCreatedResponse({ type: ChatResponseBodyDTO })
     create(@Id('storyId') storyId: number, @Body() body: CreateChatRequestBodyDTO): Promise<ChatResponseBodyDTO> {
         return this.chatManager.createChat(storyId, body?.answers);
+    }
+
+    /** The Story's archived Chats, newest archived first (.scratch/archive-a-chat/spec.md). */
+    @Get('archived')
+    @ApiOkResponse({ type: ArchivedChatsResponseBodyDTO })
+    archived(@Id('storyId') storyId: number): Promise<ArchivedChatsResponseBodyDTO> {
+        return this.chatManager.listArchivedChats(storyId);
     }
 
     @Get(':chatId')
@@ -158,6 +166,26 @@ export class ChatApiController {
         @Body() body: SetSittingOutRequestBodyDTO,
     ): Promise<ChatResponseBodyDTO> {
         return this.chatManager.setSittingOut(storyId, chatId, body.characterIds);
+    }
+
+    /**
+     * Archives the Chat (.scratch/archive-a-chat/spec.md): out of the Chat list and the Continue row,
+     * no Reach-outs, everything kept. A running Watch stops first; refused while a turn is written.
+     */
+    @Post(':chatId/archive')
+    @StopsWatch()
+    @HttpCode(200)
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    archive(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatResponseBodyDTO> {
+        return this.chatManager.archiveChat(storyId, chatId);
+    }
+
+    /** Brings an archived Chat back into the Chat list, as it was. */
+    @Post(':chatId/unarchive')
+    @HttpCode(200)
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    unarchive(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatResponseBodyDTO> {
+        return this.chatManager.unarchiveChat(storyId, chatId);
     }
 
     @Delete(':chatId')

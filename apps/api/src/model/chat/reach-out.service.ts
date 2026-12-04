@@ -50,10 +50,10 @@ export class ReachOutModelService {
     }
 
     /**
-     * The Chats a tick tries at `now`, oldest play first: the setting on, the Account active, the user
-     * has written in it, no Reach-out after their newest Message, the time away up, and the absence
-     * not claimed, or claimed by one failed attempt over an hour ago. Every other rule is checked by
-     * the Chat manager, under the turn lock.
+     * The Chats a tick tries at `now`, oldest play first: the setting on, the Chat not archived, the
+     * Account active, the user has written in it, no Reach-out after their newest Message, the time
+     * away up, and the absence not claimed, or claimed by one failed attempt over an hour ago. Every
+     * other rule is checked by the Chat manager, under the turn lock.
      */
     async due(now: Date, limit: number): Promise<DueReachOut[]> {
         const rows: Array<{ chat_id: number; story_id: number; user_id: number }> = await this.dataSource.query(
@@ -69,6 +69,7 @@ export class ReachOutModelService {
                  FROM "message" m WHERE m."chat_id" = c."id"
              ) newest
              WHERE NOT u."disabled" AND NOT u."removed"
+               AND c."archived_at" IS NULL
                AND newest."user_message_id" IS NOT NULL
                AND NOT EXISTS (
                    SELECT 1 FROM "message" ro WHERE ro."chat_id" = c."id" AND ro."reach_out" AND ro."position" > newest."user_position"

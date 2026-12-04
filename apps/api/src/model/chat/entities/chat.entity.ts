@@ -30,6 +30,8 @@ export interface ChatSummary {
     title: string;
     createdAt: string;
     lastPlayedAt: string;
+    /** When the Chat was archived (.scratch/archive-a-chat/spec.md); null while it is not. */
+    archivedAt: string | null;
 }
 
 /**
@@ -57,6 +59,14 @@ export class ChatEntity {
 
     @Column({ name: 'last_played_at', type: 'timestamptz', default: () => 'now()' })
     lastPlayedAt: Date;
+
+    /**
+     * When the Chat was put away (.scratch/archive-a-chat/spec.md): out of the Chat list and the
+     * Continue row, no Reach-outs, everything kept. Null while it is not; any turn clears it, and a
+     * Branch never copies it.
+     */
+    @Column({ name: 'archived_at', type: 'timestamptz', nullable: true })
+    archivedAt: Date | null;
 
     @Column({ name: 'current_scene_id', type: 'integer', nullable: true })
     currentSceneId: number | null;
@@ -207,6 +217,7 @@ export class ChatEntity {
             title: this.title,
             createdAt: this.createdAt.toISOString(),
             lastPlayedAt: this.lastPlayedAt.toISOString(),
+            archivedAt: this.archivedAt?.toISOString() ?? null,
         };
     }
 }

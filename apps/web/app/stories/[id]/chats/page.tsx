@@ -142,7 +142,7 @@ export default function ChatsPage({ params }: { params: Promise<{ id: string }> 
                     {chats.data.endings.found.length > 0 && `: ${chats.data.endings.found.map((ending) => ending.name).join(', ')}`}
                 </p>
             )}
-            <ChatList storyId={storyId} initial={chats.data.chats} emptyFocus={() => heading.current} />
+            <ChatList storyId={storyId} initial={chats.data.chats} initialArchivedCount={chats.data.archivedCount} emptyFocus={() => heading.current} />
         </main>
     );
 }
