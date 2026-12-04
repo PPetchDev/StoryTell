@@ -89,6 +89,7 @@ import { ReachOuts1764410000010 } from './1764410000010-ReachOuts.js';
 import { ChatRecap1764420000001 } from './1764420000001-ChatRecap.js';
 import { BookChapters1764430000010 } from './1764430000010-BookChapters.js';
 import { StoryItems1764440000010 } from './1764440000010-StoryItems.js';
+import { HardLimits1764650000000 } from './1764650000000-HardLimits.js';
 
 // Listed by hand, oldest first, so migrations load the same way from compiled JS, the
 // TypeORM CLI and Vitest. Add every new migration here.
@@ -185,4 +186,5 @@ export const migrations = [
     ArchivedChats1764620000000,
     HideUnmet1764630000000,
     PlayersNotebook1764640000000,
+    HardLimits1764650000000,
 ];

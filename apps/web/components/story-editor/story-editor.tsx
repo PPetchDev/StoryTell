@@ -76,6 +76,7 @@ import { EDITOR_CARD, FoldingCard, isCardFolded, NOTE, openAdded, openCard } fro
 import { SavedReplyList } from '@/components/saved-replies/saved-reply-list';
 import { storySavedReplies } from '@/lib/saved-replies';
 import { ReplaceRuleList } from '@/components/replace-rules/replace-rule-list';
+import { HardLimitsBox } from '@/components/hard-limits/hard-limits-box';
 import { storyReplaceRules } from '@/lib/replace-rules';
 import { SceneCard } from './scene-card';
 import { EndingCard } from './ending-card';
@@ -882,6 +883,14 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         store={storyReplaceRules(storyId, applyStatus)}
                                         autosave={autosave}
                                         saveKey="replaceRules.story"
+                                    />
+                                </FoldingCard>
+                                <FoldingCard foldKey={`hard-limits:${storyId}`} label="Hard limits" title="Hard limits" fieldPrefixes={[]}>
+                                    <p className={NOTE}>Holds in every Chat of this Story, on top of your account-wide limits.</p>
+                                    <HardLimitsBox
+                                        label="Hard limits"
+                                        initial={story.hardLimits}
+                                        onSave={(value) => queue('style.hardLimits', () => storyApi.update(storyId, { hardLimits: value }), applyStatus)}
                                     />
                                 </FoldingCard>
                             </>

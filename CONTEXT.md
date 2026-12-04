@@ -108,7 +108,7 @@ The picture the author chooses for a Story, shown on its card on Home and at the
 _Avoid_: Thumbnail, banner, key art
 
 **Duplicate**:
-Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Opening questions, style, Narration voice and Backdrop choice, Role, Characters with their Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
+Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Opening questions, style, Narration voice and Backdrop choice, Role, Characters with their Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, its Hard limits, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
 _Avoid_: Clone, fork, template
 
 ## Playing
@@ -132,6 +132,10 @@ _Avoid_: Fork, checkpoint, clone, copy
 **Author's note**:
 The user's own standing direction for one Chat ("keep it a slow burn"), read by the Narrator every turn. It directs; it is never a fact (a Memory) or a stage of the plot (a Scene).
 _Avoid_: Director's note, system note, instruction
+
+**Hard limits**:
+Things the user forbids the Narrator to write, set once for the Account and optionally for one Story, read in every Chat's turn without retyping: the Account's hold in every Story it owns, a Story's only in its own Chats, on top of the Account's. They forbid; they are never a direction for one Chat (an Author's note), a fact (a Memory), a stage of the plot (a Scene), or a change to what is only shown (a Replace rule).
+_Avoid_: Ban list, negative prompt, filter, content warning
 
 **Player's notebook**:
 The user's private notes for one Chat (theories, plans, things to remember), which no prompt ever reads. A Branch starts with a copy of it; a Reset leaves it alone.

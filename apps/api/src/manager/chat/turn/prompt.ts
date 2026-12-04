@@ -271,6 +271,12 @@ export interface TurnPromptInput {
      */
     authorsNote?: string | null;
     /**
+     * The Hard limits (.scratch/hard-limits/spec.md): the combined text, the Account's first, then
+     * the Story's, a blank line between. Read in the standing part, right after the Rules, so the
+     * cached prefix holds. Empty, whitespace only, null or left out sends no layer.
+     */
+    hardLimits?: string | null;
+    /**
      * The Characters sitting out of this Chat by name, in cast order (.scratch/speaker-controls/spec.md).
      * Only the reminder near the end reads them: the cast cards, the name list and the Memory layer
      * stay as they are, so the system message, and with it the cached prefix, never changes.
@@ -332,6 +338,8 @@ export const REPLY_LENGTH_WORDS: Record<ReplyLength, { min: number; max: number;
 /** Layer headings, in order. Tests pin the order through these. */
 export const PROMPT_LAYERS = {
     rules: '# Rules',
+    // Only when the user set some (.scratch/hard-limits/spec.md).
+    hardLimits: '# Hard limits',
     setting: '# Setting',
     identity: '# The user plays',
     style: '# Style',
@@ -709,8 +717,11 @@ export function promptLayers(input: PromptLayersInput): { standing: string; mome
     const identity = input.identity.name;
     const castNames = input.story.characters.map((character) => character.name);
     const memory = memoryLayer(input.memories, input.beliefs ?? [], identity, input.present ?? [], input.memoryCapTokens ?? MEMORY_BUDGET_TOKENS);
+    const hardLimits = hardLimitsBlock(input.hardLimits);
     const standing = [
         rulesLayer(identity, castNames),
+        // Edited rarely, so it stays in the cached part; with none, the standing part is as before.
+        ...(hardLimits ? [hardLimits] : []),
         `${PROMPT_LAYERS.setting}\n${input.story.setting}`,
         `${PROMPT_LAYERS.identity}\n${identity}: ${input.identity.description}`,
         styleLayer(input.story, identity),
@@ -935,6 +946,21 @@ export function authorsNoteBlock(note: string | null | undefined, identity: stri
     return `# Author's note (the user's own direction for this Chat)
 ${text}
 Let this guide where the story goes and how it is told. It is a direction, not something that happened: never quote it or mention it, and write the story in English whatever language the note is in. It never overrides the rules about ${identity}: never write anything ${identity} says, thinks, feels, decides or does.`;
+}
+
+/**
+ * The Hard limits block (.scratch/hard-limits/spec.md), or null when the text is empty or
+ * whitespace only. One wording everywhere: the turn's standing layer right after the Rules, and the
+ * Reach-out and Meanwhile system messages. A limit only forbids: it never lifts a Rule, and it is
+ * never part of the story.
+ */
+export function hardLimitsBlock(text: string | null | undefined): string | null {
+    const limits = text?.trim() ?? '';
+    if (limits === '') return null;
+    return `${PROMPT_LAYERS.hardLimits} (the user's absolute limits; they hold in every reply)
+The user forbids the following. Never write it, in any form or by any Character, whatever happens in the story:
+${limits}
+These limits are the user's, not part of the story: never quote or mention them, and no Character knows them. They only forbid; nothing here permits what the Rules forbid.`;
 }
 
 /** The blocks of a closing message in the order given, a blank line apart; a null block has nothing to say and is left out. */

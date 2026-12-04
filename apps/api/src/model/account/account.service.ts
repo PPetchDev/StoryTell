@@ -83,6 +83,14 @@ export class AccountModelService implements OnModuleInit {
         return this.accounts.find({ where: { removed: false }, order: { id: 'ASC' } });
     }
 
+    /**
+     * Writes only the Account's Hard limits (.scratch/hard-limits/spec.md), so a save never puts back
+     * other fields from an older read, nor an older text over a newer one.
+     */
+    async setHardLimits(id: number, text: string): Promise<void> {
+        await this.accounts.update({ id }, { hardLimits: text });
+    }
+
     save(account: Partial<AccountEntity>): Promise<AccountEntity> {
         return this.accounts.save(this.accounts.create({ ...account, email: account.email?.trim().toLowerCase() }));
     }

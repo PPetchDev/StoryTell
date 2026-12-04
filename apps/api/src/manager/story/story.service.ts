@@ -127,6 +127,8 @@ export interface StoryFields {
     backdrop?: Backdrop;
     /** Whether the Judge may offer a Roll (.scratch/judge-rolls/spec.md). */
     rollOffers?: boolean;
+    /** The Story's Hard limits (.scratch/hard-limits/spec.md); trimmed when saved, blank means none. */
+    hardLimits?: string;
 }
 
 export interface RoleFields {
@@ -366,7 +368,9 @@ export class StoryManagerService {
             'dubNarrationVoice',
             'backdrop',
             'rollOffers',
+            'hardLimits',
         ]);
+        if (fields.hardLimits !== undefined) story.hardLimits = fields.hardLimits.trim();
         await this.storyModel.saveStory(story);
         return this.reload(storyId);
     }

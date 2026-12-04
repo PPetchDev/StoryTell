@@ -586,6 +586,9 @@ export class StoryResponseBodyDTO implements StoryDetail {
     @ApiProperty({ description: "Whether the Judge may offer a Roll at a key moment (.scratch/judge-rolls/spec.md)." })
     rollOffers: boolean;
 
+    @ApiProperty({ description: "The Story's Hard limits (.scratch/hard-limits/spec.md), trimmed; empty when none." })
+    hardLimits: string;
+
     @ApiProperty({ description: 'True when `missing` is empty.' })
     playable: boolean;
 

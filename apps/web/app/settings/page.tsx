@@ -9,6 +9,7 @@ import { STICKY_HEADER } from '@/components/settings/sticky-header';
 import { Autosave, useAutosave } from '@/components/story-editor/autosave';
 import { SamplingFold } from '@/components/settings/sampling-fold';
 import { AppSavedRepliesCard } from '@/components/saved-replies/app-saved-replies-card';
+import { AppHardLimitsCard } from '@/components/hard-limits/app-hard-limits-card';
 import { AppReplaceRulesCard } from '@/components/replace-rules/app-replace-rules-card';
 import { SaveStatus } from '@/components/story-editor/save-status';
 import { PeopleCard } from '@/components/settings/people-card';
@@ -241,6 +242,7 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
             <SettingsGroup id="settings-writing" title="Your writing" note="For every Story you play, wherever you sign in.">
                 <AppSavedRepliesCard autosave={autosave} />
                 <AppReplaceRulesCard autosave={autosave} />
+                <AppHardLimitsCard autosave={autosave} />
             </SettingsGroup>
 
             {/* The Owner chooses the Models, Sampling and credit settings for everyone (.scratch/accounts/spec.md). */}

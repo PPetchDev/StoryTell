@@ -1,5 +1,11 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
+/**
+ * The longest Hard limits text per scope, the Account's or a Story's (.scratch/hard-limits/spec.md,
+ * "Length cap"): the Author's note cap. Checked on the raw sent text, before it is trimmed.
+ */
+export const HARD_LIMITS_MAX = 1000;
+
 export enum AccountRole {
     Owner = 'owner',
     Member = 'member',
@@ -34,6 +40,13 @@ export class AccountEntity {
 
     @Column({ type: 'boolean', default: false })
     removed: boolean;
+
+    /**
+     * The Account's Hard limits (.scratch/hard-limits/spec.md): read in every turn of every Story it
+     * owns; trimmed when saved, empty means none.
+     */
+    @Column({ name: 'hard_limits', type: 'text', default: '' })
+    hardLimits: string;
 
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;

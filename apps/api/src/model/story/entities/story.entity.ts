@@ -162,6 +162,8 @@ export interface StoryResponse extends StorySummary {
     backdrop: Backdrop;
     /** Whether the Judge may offer a Roll at a key moment (.scratch/judge-rolls/spec.md). */
     rollOffers: boolean;
+    /** Its Hard limits (.scratch/hard-limits/spec.md); empty when none. */
+    hardLimits: string;
 }
 
 @Entity('story')
@@ -235,6 +237,13 @@ export class StoryEntity {
     /** Whether the Judge may offer a Roll at a key moment (.scratch/judge-rolls/spec.md); on by default. */
     @Column({ name: 'roll_offers', type: 'boolean', default: true })
     rollOffers: boolean;
+
+    /**
+     * The Story's Hard limits (.scratch/hard-limits/spec.md): read in every turn of its Chats, on top
+     * of the Account's; trimmed when saved, empty means none.
+     */
+    @Column({ name: 'hard_limits', type: 'text', default: '' })
+    hardLimits: string;
 
     // The Cover is at most one of the next three (CHECK chk_story_one_cover); see cover().
     // Written only by StoryModelService.setCover(); saveStory() writes the authored fields alone,
@@ -357,6 +366,7 @@ export class StoryEntity {
             dubNarrationVoice: this.dubNarrationVoice ?? null,
             backdrop: this.backdrop,
             rollOffers: this.rollOffers ?? true,
+            hardLimits: this.hardLimits ?? '',
         };
     }
 

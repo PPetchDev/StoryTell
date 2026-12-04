@@ -372,6 +372,8 @@ export interface Story {
     savedReplies: SavedReply[];
     /** The Story's own Replace rules, in order; they run after the app-wide ones. */
     replaceRules: ReplaceRule[];
+    /** What the Narrator never writes in this Story's Chats, on top of the Account's (.scratch/hard-limits/spec.md). */
+    hardLimits: string;
     /** Null while the author has chosen none. */
     cover: StoryCover | null;
     /** The voice narration is read aloud in; null for the default (.scratch/read-aloud/spec.md). */
@@ -390,7 +392,12 @@ export interface Story {
     updatedAt: string;
 }
 
-export type StoryFields = Partial<Pick<Story, 'title' | 'setting' | 'opening' | 'narrationVoice' | 'readAloudLanguage' | 'dubNarrationVoice' | 'backdrop' | 'rollOffers'> & Style>;
+export type StoryFields = Partial<Pick<Story, 'title' | 'setting' | 'opening' | 'narrationVoice' | 'readAloudLanguage' | 'dubNarrationVoice' | 'backdrop' | 'rollOffers'> & Style> & { hardLimits?: string };
+
+/** GET and PUT /hard-limits: the current Account's Hard limits, empty when none. */
+export interface HardLimitsAnswer {
+    hardLimits: string;
+}
 
 /** The language Read aloud speaks (.scratch/japanese-dub/spec.md). */
 export type ReadAloudLanguage = 'english' | 'japanese';

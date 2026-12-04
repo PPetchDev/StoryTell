@@ -151,7 +151,7 @@ export class StoryModelService {
      */
     async duplicate(source: StoryEntity, title: string): Promise<{ storyId: number; characterIds: Map<number, number> }> {
         return this.dataSource.transaction(async (manager) => {
-            const { setting, opening, openingQuestions, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, readAloudLanguage, dubNarrationVoice } = source;
+            const { setting, opening, openingQuestions, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, readAloudLanguage, dubNarrationVoice, hardLimits } = source;
             const story = await manager.save(
                 manager.create(StoryEntity, {
                     title,
@@ -173,6 +173,8 @@ export class StoryModelService {
                     rollOffers: source.rollOffers ?? true,
                     // The author's switch (.scratch/ai-events/spec.md); the events a Chat made up stay with that Chat.
                     aiEvents: source.aiEvents,
+                    // The Story's Hard limits (.scratch/hard-limits/spec.md); the Account's already hold in the copy.
+                    hardLimits: hardLimits ?? '',
                     userId: this.accounts.currentId(),
                 }),
             );
@@ -288,10 +290,10 @@ export class StoryModelService {
      * writer, and a whole-entity save from an older read would put an older Cover back.
      */
     async saveStory(story: StoryEntity): Promise<void> {
-        const { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice } = story;
+        const { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits } = story;
         await this.stories.update(
             { id: story.id },
-            { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, updatedAt: () => 'now()' },
+            { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits, updatedAt: () => 'now()' },
         );
     }
 

@@ -1,7 +1,7 @@
 import { bondLevelsInWords } from '../../../model/ledger/bond-axes.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
 import { ThoughtBond } from '../thoughts/thoughts.js';
-import { estimateTokens } from '../turn/prompt.js';
+import { estimateTokens, hardLimitsBlock } from '../turn/prompt.js';
 
 /**
  * Meanwhile (.scratch/meanwhile/spec.md): what a Character who is not in the moment does on their
@@ -96,6 +96,11 @@ export interface MeanwhilePromptInput {
     /** The latest of the story, oldest first, each Message as the Transcript lays it out. */
     story: string[];
     actors: MeanwhileActor[];
+    /**
+     * The Hard limits (.scratch/hard-limits/spec.md), the Account's then the Story's; empty, null or
+     * left out sends no block, and the prompt is as before.
+     */
+    hardLimits?: string | null;
 }
 
 export interface MeanwhilePrompt {
@@ -166,6 +171,8 @@ export function buildMeanwhilePrompt(input: MeanwhilePromptInput): MeanwhileProm
         'You write what characters of an ongoing piece of interactive fiction for adult readers do on their own while the story is elsewhere. Everyone in the story is an adult.',
         input.setting.trim() ? `Setting: ${input.setting.trim()}` : null,
         "Each character knows only what is in their own block. Never let one act on what is in another's.",
+        // Before the actors' blocks: the limits hold over every one of them.
+        hardLimitsBlock(input.hardLimits),
         ...input.actors.map(actorBlock),
     ]
         .filter((block): block is string => block !== null)

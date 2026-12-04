@@ -1,7 +1,7 @@
 import { BOND_AXES, BondLevels, bondLevelsInWords } from '../../../model/ledger/bond-axes.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
 import { CastName, parseReply, ReplyPart } from '../turn/reply-parser.js';
-import { estimateTokens } from '../turn/prompt.js';
+import { estimateTokens, hardLimitsBlock } from '../turn/prompt.js';
 
 /**
  * Reach-outs (.scratch/reach-outs/spec.md): a Character messages the user first, after the user has
@@ -89,6 +89,11 @@ export interface ReachOutPromptInput {
     story: string[];
     /** Whole hours since the user was last in the Chat. */
     hoursAway: number;
+    /**
+     * The Hard limits (.scratch/hard-limits/spec.md), the Account's then the Story's; empty, null or
+     * left out sends no block, and the prompt is as before.
+     */
+    hardLimits?: string | null;
 }
 
 /** The newest of `items` that fit `budget` tokens, oldest first; the newest is always kept. */
@@ -147,6 +152,7 @@ export function buildReachOutPrompt(input: ReachOutPromptInput): { messages: Pro
         'You write one character of an ongoing piece of interactive fiction for adult readers. Every character is an adult.',
         input.setting.trim() ? `Setting: ${input.setting.trim()}` : null,
         writerBlock(input),
+        hardLimitsBlock(input.hardLimits),
     ]
         .filter((block): block is string => block !== null)
         .join('\n\n');

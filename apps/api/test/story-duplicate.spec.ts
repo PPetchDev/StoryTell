@@ -36,6 +36,7 @@ interface Story {
         characterId: number | null;
     } | null;
     playable: boolean;
+    hardLimits: string;
 }
 
 const OPENING = `Rain hammers the gallery windows.
@@ -57,6 +58,8 @@ function authored(story: Story) {
         setting: story.setting,
         opening: story.opening,
         style: story.style,
+        // .scratch/hard-limits/spec.md: the Story's own Hard limits come along.
+        hardLimits: story.hardLimits,
         role: { name: story.role.name, description: story.role.description },
         characters: story.characters.map(({ id: _id, referenceImagePath: _path, ...rest }) => rest),
         startingBonds: story.startingBonds.map((bond) => ({
@@ -112,7 +115,15 @@ describe('Duplicate Story', () => {
         const id = created.body.id as number;
         await t.http
             .patch(`/api/stories/${id}`)
-            .send({ setting: 'A lighthouse on a storm-cut island.', opening: OPENING, pov: 'first', tense: 'present', replyLength: 'long', imageStyle: 'Ink wash' })
+            .send({
+                setting: 'A lighthouse on a storm-cut island.',
+                opening: OPENING,
+                pov: 'first',
+                tense: 'present',
+                replyLength: 'long',
+                imageStyle: 'Ink wash',
+                hardLimits: 'Keep the drowned sailors offstage.',
+            })
             .expect(200);
         await t.http.patch(`/api/stories/${id}/role`).send({ name: 'Ash', description: 'The new keeper.' }).expect(200);
         await t.http
@@ -166,6 +177,7 @@ describe('Duplicate Story', () => {
         expect(copy.id).not.toBe(source.id);
         expect(copy.title).toBe('The Lighthouse (copy)');
         expect(authored(copy)).toEqual(authored(source));
+        expect(copy.hardLimits).toBe('Keep the drowned sailors offstage.');
         expect(copy.playable).toBe(true);
         // New rows, not the source's.
         expect(copy.role.id).not.toBe(source.role.id);

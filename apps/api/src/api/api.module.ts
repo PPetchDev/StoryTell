@@ -21,6 +21,7 @@ import { PersonaApiModule } from './persona/persona.module.js';
 import { PushApiModule } from './push/push.module.js';
 import { ReachOutApiModule } from './reach-out/reach-out.module.js';
 import { SavedReplyApiModule } from './saved-reply/saved-reply.module.js';
+import { HardLimitsApiModule } from './hard-limits/hard-limits.module.js';
 import { ReplaceRuleApiModule } from './replace-rule/replace-rule.module.js';
 import { ReferenceImageApiModule } from './reference-image/reference-image.module.js';
 import { SettingsApiModule } from './settings/settings.module.js';
@@ -58,6 +59,7 @@ import { VoiceApiModule } from './voice/voice.module.js';
         PeopleApiModule,
         SavedReplyApiModule,
         ReplaceRuleApiModule,
+        HardLimitsApiModule,
         SnapshotApiModule,
         BackupApiModule,
         PushApiModule,

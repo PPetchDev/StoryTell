@@ -68,6 +68,7 @@ import { SettingsModelService } from '../../model/settings/settings.service.js';
 import { StoryEntity } from '../../model/story/entities/story.entity.js';
 import { GaugeDirection } from '../../model/story/entities/sudden-event.entity.js';
 import { StoryModelService } from '../../model/story/story.service.js';
+import { AccountModelService } from '../../model/account/account.service.js';
 import {
     DictationLanguage,
     ModelGateway,
@@ -525,6 +526,7 @@ export class ChatManagerService {
         private readonly stageManager: StageManagerService,
         private readonly stageModel: StageModelService,
         private readonly imageStore: ImageStoreService,
+        private readonly accounts: AccountModelService,
     ) {}
 
     /** The Story's Chats that are not archived, most recently played first, with how many are (.scratch/archive-a-chat/spec.md). */
@@ -1349,6 +1351,7 @@ export class ChatManagerService {
                     innerLife: innerLives.find((line) => line.characterName === character.name)?.text ?? null,
                     thought: thoughts.filter((thought) => thought.characterId === character.id).at(-1)?.text ?? null,
                 })),
+                hardLimits: await this.hardLimitsFor(story),
             },
             // Its cost is the reply's (.scratch/cost-view/spec.md).
             { storyId: story.id, chatId: chat.id, messageId: at.id },
@@ -1787,6 +1790,7 @@ export class ChatManagerService {
             storySoFar: chat.storySoFar ? renderUser(chat.storySoFar, identity.name) : null,
             story: promptHistory(chat.messages).map((message) => (message.role === 'user' ? `${identity.name}: ${message.text}` : message.text)),
             hoursAway,
+            hardLimits: await this.hardLimitsFor(story),
         });
         stream?.onStart();
         const result = await this.gateway.completeText({
@@ -2228,6 +2232,8 @@ export class ChatManagerService {
             }));
         const identity: WornIdentity = wornIdentity(story, chat);
         const sittingOut = sittingOutOf(story, chat);
+        // The Hard limits as the turn starts (.scratch/hard-limits/spec.md): a text saved while it is written applies from the next turn.
+        const hardLimits = await this.hardLimitsFor(story);
         const [state, memories, held, entries, meanwhileRows] = await Promise.all([
             this.ledger.state(chat.id),
             this.memoryModel.findByChat(chat.id),
@@ -2292,6 +2298,7 @@ export class ChatManagerService {
             documentPassages: documents.passages,
             hasDocuments: documents.hasDocuments,
             authorsNote: chat.authorsNote,
+            hardLimits,
             history,
             userText,
             present: inLatestExchange(story, chat, userText),
@@ -2462,13 +2469,14 @@ export class ChatManagerService {
      */
     private async promptLayersFor(story: StoryEntity, chat: ChatEntity): Promise<PromptLayersInput> {
         const newest = newestAiMessage(chat);
-        const [state, memories, held, query, entries] = await Promise.all([
+        const [state, memories, held, query, entries, hardLimits] = await Promise.all([
             this.ledger.state(chat.id),
             this.memoryModel.findByChat(chat.id),
             this.beliefModel.findByChat(chat.id),
             // The last turn's query: the same choice, with no search call of its own (.scratch/memory-by-meaning/spec.md).
             newest ? this.chatModel.contextQueryOf(newest.id) : null,
             this.ledger.diaryEntriesOf(chat.id),
+            this.hardLimitsFor(story),
         ]);
         const beliefs = choiceBeliefs(story, held);
         const identity = wornIdentity(story, chat);
@@ -2500,9 +2508,24 @@ export class ChatManagerService {
             // A Story that may make up events (.scratch/ai-events/spec.md) keeps the same room for the block.
             hasSuddenEvents: (story.suddenEvents ?? []).some(eventReady) || story.aiEvents === true,
             authorsNote: chat.authorsNote,
+            hardLimits,
             present: inLatestExchange(story, chat, null),
             sittingOut: sittingOutOf(story, chat).map((character) => character.name),
         };
+    }
+
+    /**
+     * The Hard limits a prompt on this Story reads (.scratch/hard-limits/spec.md): the Account's,
+     * then the Story's, a blank line between, each trimmed and only when non-empty. Read by the
+     * Story's owner, not the current Account, so a Member's Story and background work read the right
+     * one. Empty when neither has any.
+     */
+    private async hardLimitsFor(story: StoryEntity): Promise<string> {
+        const account = await this.accounts.findById(story.userId);
+        return [account?.hardLimits ?? '', story.hardLimits ?? '']
+            .map((text) => text.trim())
+            .filter((text) => text !== '')
+            .join('\n\n');
     }
 
     /** A Chat being played is never hidden (.scratch/archive-a-chat/spec.md): any turn unarchives it first. */

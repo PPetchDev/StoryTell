@@ -32,6 +32,7 @@ import {
     StoryFields,
 } from '../../../manager/story/story.service.js';
 import { OPENING_QUESTION_TEXT_MAX } from '../../../manager/story/opening-questions.js';
+import { HARD_LIMITS_MAX } from '../../../model/account/entities/account.entity.js';
 import { BOND_AXES, BOND_AXIS_RANGE } from '../../../model/ledger/bond-axes.js';
 import type { BondAxis } from '../../../model/ledger/bond-axes.js';
 import { LORE_GROUP_MAX, LORE_SECONDARY_MODES, LORE_TIMED_MAX } from '../../../model/story/entities/lore-entry.entity.js';
@@ -133,6 +134,16 @@ export class StoryRequestBodyDTO implements StoryFields {
     @ValidateIf((_body, value) => value !== undefined)
     @IsBoolean()
     rollOffers?: boolean;
+
+    @ApiPropertyOptional({
+        maxLength: HARD_LIMITS_MAX,
+        description:
+            "The Story's Hard limits (.scratch/hard-limits/spec.md): what the Narrator must never write in its Chats, on top of the Account's. The cap is on the text as sent; it is trimmed when saved, and blank means none.",
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(HARD_LIMITS_MAX)
+    hardLimits?: string;
 }
 
 /** One of a Role's Stats (.scratch/judge-rolls/spec.md); the manager checks the rules across the list. */
