@@ -2,11 +2,12 @@ import { UnparseableOutputError } from '../../errors/model-gateway.errors.js';
 import { MAX_REFERENCE_IMAGES, PromptMessage } from '../../service/model-gateway/model-gateway.js';
 import { loreEntryText, PromptLoreEntry } from '../chat/lore/lore-select.js';
 import { DEFAULT_IMAGE_STYLE } from '../reference-image/prompt.js';
+import { Pov } from '../../model/story/entities/story.entity.js';
 
 /**
  * The Snapshot's two prompts (spec: "Snapshot flow"). Pure logic over plain inputs: the
  * manager gathers them. A V4 Flash call writes the scene and picks who is in frame; the
- * image prompt is then put together here, so the rules that must always hold (first person,
+ * image prompt is then put together here, so the rules that must always hold (the camera at the player's eyes,
  * at most 3 Characters, fictional adults, every in-frame Character's Appearance restated)
  * never depend on the small model remembering them.
  */
@@ -29,6 +30,8 @@ export interface SnapshotCastMember {
 export interface SnapshotPromptInput {
     /** The worn identity: whose eyes the camera is. Its description is the only user detail there is. */
     identity: { name: string; description: string };
+    /** The Story's person, which the scene is written in; second person when left out, as a new Story is. */
+    pov?: Pov;
     setting: string;
     /** The Story's art style, which the writer strips down to how the image is drawn. */
     imageStyle: string;
@@ -49,6 +52,16 @@ export interface SnapshotPromptInput {
     lore?: PromptLoreEntry[];
 }
 
+/**
+ * The scene is shown to the player before it is drawn, so it speaks in the Story's own person,
+ * as the Narrator does. Told nothing, the writer wrote "I stand…" in second-person Stories.
+ */
+const SCENE_PERSON: Record<Pov, (name: string) => string> = {
+    [Pov.First]: (name) => `Write "scene" in the first person: ${name} is "I" ("I stand by the door"), never "you" and never by name.`,
+    [Pov.Second]: (name) => `Write "scene" in the second person: ${name} is "you" ("You stand by the door"), never "I" and never by name.`,
+    [Pov.Third]: (name) => `Write "scene" in the third person: ${name} by name ("${name} stands by the door"), never "I" or "you".`,
+};
+
 export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessage[] {
     const name = input.identity.name;
     // The template lists this Story's own pieces: given a fixed example, the writer copied it.
@@ -60,7 +73,8 @@ export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessag
     const system = `You write the scene for one image of the latest moment of an interactive story. The image is seen through the eyes of ${name}, the character the user plays.
 
 Rules:
-- First person: the camera is ${name}'s eyes. Never show ${name}: at most a glimpse at the edge of the frame, such as hands, forearms or sleeves.
+- Point of view: the camera is ${name}'s eyes. Never show ${name}: at most a glimpse at the edge of the frame, such as hands, forearms or sleeves.
+- ${SCENE_PERSON[input.pov ?? Pov.Second](name)}
 - Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names. An empty list is fine for a place with nobody in it.
 - Everyone shown is a fictional adult with an adult face and body; describe nobody in words that make them read as a child.
 - Describe the moment concretely: the place, the light, each Character's pose, expression and action, and what each one is wearing right now. Always name the clothing; take it from the story so far, else from the Appearance.

@@ -444,6 +444,7 @@ export class SnapshotManagerService {
             kind: 'snapshot_prompt',
             messages: snapshotPromptMessages({
                 identity,
+                pov: story.pov,
                 setting: story.setting,
                 imageStyle: story.imageStyle,
                 cast: cast.map((character) => ({
