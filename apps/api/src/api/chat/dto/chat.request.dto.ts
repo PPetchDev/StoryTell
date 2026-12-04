@@ -243,6 +243,19 @@ export class SetAuthorsNoteRequestBodyDTO {
     text: string;
 }
 
+/** .scratch/players-notebook/spec.md: room for a long story's notes. */
+export const NOTEBOOK_MAX = 8_000;
+
+export class SetNotebookRequestBodyDTO {
+    @ApiProperty({
+        maxLength: NOTEBOOK_MAX,
+        description: "The Chat's Player's notebook: the user's private notes, which no prompt ever reads. Trimmed; whitespace only clears it.",
+    })
+    @IsString()
+    @MaxLength(NOTEBOOK_MAX)
+    text: string;
+}
+
 export class SetSittingOutRequestBodyDTO {
     @ApiProperty({
         type: [Number],

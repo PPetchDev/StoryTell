@@ -284,6 +284,8 @@ export interface ChatDetail extends ChatSummary {
     personaExpressions: Array<{ personaId: number; expressions: ExpressionResponse[] }>;
     /** The Author's note (.scratch/authors-note/spec.md); empty when there is none. */
     authorsNote: string;
+    /** The Player's notebook (.scratch/players-notebook/spec.md): never passed to a prompt builder; empty when there is none. */
+    notebook: string;
     /** Read replies aloud (.scratch/read-aloud/spec.md, "Auto-read"); off by default. */
     autoRead: boolean;
     /**
@@ -1467,6 +1469,16 @@ export class ChatManagerService {
     async setAuthorsNote(storyId: number, chatId: number, text: string): Promise<ChatDetail> {
         const { chat } = await this.load(storyId, chatId);
         await this.chatModel.setAuthorsNote(chat.id, text.trim());
+        return this.getChat(storyId, chatId);
+    }
+
+    /**
+     * .scratch/players-notebook/spec.md: the user's private notes for this Chat, trimmed. No turn
+     * lock, as for the Author's note, and no prompt builder ever receives them.
+     */
+    async setNotebook(storyId: number, chatId: number, text: string): Promise<ChatDetail> {
+        const { chat } = await this.load(storyId, chatId);
+        await this.chatModel.setNotebook(chat.id, text.trim());
         return this.getChat(storyId, chatId);
     }
 
@@ -2670,6 +2682,7 @@ export class ChatManagerService {
                     : null,
             branchedFrom: source ? { chatId: source.id, title: source.title, messageId: chat.branchedFromMessageId } : null,
             authorsNote: chat.authorsNote,
+            notebook: chat.notebook,
             autoRead: chat.autoRead,
             endingSuggestions: (story.endings ?? []).some(endingReady) ? null : chat.endingSuggestions,
             autoDiary: chat.autoDiary,

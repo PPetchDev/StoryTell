@@ -44,11 +44,12 @@ test("setting a Character sitting out from the Chat menu shows on the row, survi
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const row = await whoRow(page);
         await expect(row).toContainText('Everyone is in');
-        // After Author's note, as the integration notes order the new rows.
+        // After Author's note and the Notebook (.scratch/players-notebook/spec.md), as the integration notes order the new rows.
         const rows = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button');
         const labels = await rows.allInnerTexts();
         const at = (label: RegExp) => labels.findIndex((text) => label.test(text));
-        expect(at(/^Who's in this Chat/)).toBe(at(/^Author's note/) + 1);
+        expect(at(/^Notebook/)).toBe(at(/^Author's note/) + 1);
+        expect(at(/^Who's in this Chat/)).toBe(at(/^Notebook/) + 1);
         await row.tap();
 
         const sheet = page.getByRole('dialog', { name: "Who's in this Chat" });

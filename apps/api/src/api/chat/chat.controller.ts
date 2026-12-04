@@ -10,6 +10,7 @@ import {
     CreateChatRequestBodyDTO,
     SendMessageRequestBodyDTO,
     SetAuthorsNoteRequestBodyDTO,
+    SetNotebookRequestBodyDTO,
     SetConditionRequestBodyDTO,
     SetNowNoteRequestBodyDTO,
     SetFactRequestBodyDTO,
@@ -112,6 +113,17 @@ export class ChatApiController {
         @Body() body: SetAuthorsNoteRequestBodyDTO,
     ): Promise<ChatResponseBodyDTO> {
         return this.chatManager.setAuthorsNote(storyId, chatId, body.text);
+    }
+
+    /** Sets the Player's notebook (.scratch/players-notebook/spec.md): private notes no prompt reads; whitespace only clears it. */
+    @Put(':chatId/notebook')
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    setNotebook(
+        @Id('storyId') storyId: number,
+        @Id('chatId') chatId: number,
+        @Body() body: SetNotebookRequestBodyDTO,
+    ): Promise<ChatResponseBodyDTO> {
+        return this.chatManager.setNotebook(storyId, chatId, body.text);
     }
 
     /** Sets the user's own Now note for one Character (.scratch/growing-cards/spec.md); whitespace only clears it. Never rolled back. */

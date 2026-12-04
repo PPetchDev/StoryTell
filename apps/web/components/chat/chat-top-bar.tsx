@@ -12,9 +12,11 @@ import { ConfirmDialog } from '@/components/sheet/confirm-dialog';
 import { Sheet } from '@/components/sheet/sheet';
 import { Cast, characterColour, Portraits } from '@/lib/character-colour';
 import { bookHref } from '@/lib/book';
-import { Chat, messageHref } from '@/lib/chat';
+import { Chat, chatApi, messageHref } from '@/lib/chat';
 import { PersonaList } from '@/lib/persona';
 import { NotMetYet } from '@/components/chat/not-met-yet';
+import { NOTEBOOK_MAX, NotebookForm, notebookSummary } from '@/components/chat/notebook-form';
+import { useAutosave } from '@/components/story-editor/autosave';
 import { ReachOutForm } from '@/components/chat/reach-out-form';
 import { reachOutApi, ReachOutHours, reachOutSummary } from '@/lib/reach-out';
 
@@ -415,6 +417,8 @@ interface ChatTopBarProps {
     onRename(title: string): void;
     /** Saves the Author's note; an empty text clears it. */
     onSetAuthorsNote(text: string): void;
+    /** The Player's notebook as the API saved it, so the Chat holds it without being read again. */
+    onNotebookSaved(notebook: string): void;
     /** Saves who is sitting out, the whole set at once. */
     onSetSittingOut(characterIds: number[]): void;
     /** Turns Read replies aloud on or off. */
@@ -478,6 +482,7 @@ export function ChatTopBar({
     onOpenMemory,
     onRename,
     onSetAuthorsNote,
+    onNotebookSaved,
     onSetSittingOut,
     onSetAutoRead,
     onSetEndingSuggestions,
@@ -500,7 +505,29 @@ export function ChatTopBar({
     novelToggleRef,
     onOpenFind,
 }: ChatTopBarProps) {
-    const [menu, setMenu] = useState<'closed' | 'menu' | 'rename' | 'note' | 'who' | 'reach'>('closed');
+    const [menu, setMenu] = useState<'closed' | 'menu' | 'rename' | 'note' | 'notebook' | 'who' | 'reach'>('closed');
+    // The Player's notebook saves itself (.scratch/players-notebook/spec.md); the autosave lives here,
+    // past the sheet, so a save sent as the sheet closes still lands in the Chat.
+    const notebookSave = useAutosave();
+    const [notebookDraft, setNotebookDraft] = useState<string | null>(null);
+    const notebookText = notebookDraft ?? chat.notebook;
+    const typeNotebook = (text: string) => {
+        setNotebookDraft(text);
+        // Past the cap the API would refuse it: kept here, and saved once it is short enough.
+        if (text.length > NOTEBOOK_MAX) {
+            notebookSave.cancel('notebook');
+            return;
+        }
+        notebookSave.queue(
+            'notebook',
+            () => chatApi.setNotebook(chat.storyId, chat.id, text),
+            (saved) => {
+                onNotebookSaved(saved.notebook);
+                // Typing since keeps its own draft until its own save lands.
+                setNotebookDraft((draft) => (draft === text ? null : draft));
+            },
+        );
+    };
     // "Characters message first" (.scratch/reach-outs/spec.md): read each time the menu opens.
     const [reachOutHours, setReachOutHours] = useState<ReachOutHours | undefined>(undefined);
     const menuOpen = menu !== 'closed';
@@ -594,6 +621,8 @@ export function ChatTopBar({
                             ? 'Rename Chat'
                             : menu === 'note'
                               ? "Author's note"
+                              : menu === 'notebook'
+                                ? 'Notebook'
                               : menu === 'who'
                                 ? "Who's in this Chat"
                                 : menu === 'reach'
@@ -619,6 +648,8 @@ export function ChatTopBar({
                             }}
                             onCancel={close}
                         />
+                    ) : menu === 'notebook' ? (
+                        <NotebookForm value={notebookText} autosave={notebookSave} onChange={typeNotebook} />
                     ) : menu === 'reach' ? (
                         <ReachOutForm
                             storyId={chat.storyId}
@@ -724,6 +755,10 @@ export function ChatTopBar({
                                 )}
                                 <MenuButton onClick={() => setMenu('note')} disabled={busy} title={note}>
                                     <MenuText label="Author's note" sub={note} />
+                                </MenuButton>
+                                {/* .scratch/players-notebook/spec.md: private notes no prompt reads; the quiet line says it has some. */}
+                                <MenuButton onClick={() => setMenu('notebook')} title={notebookSummary(notebookText)}>
+                                    <MenuText label="Notebook" sub={notebookSummary(notebookText)} />
                                 </MenuButton>
                                 <MenuButton onClick={() => setMenu('who')} title={sittingOut}>
                                     <MenuText label="Who's in this Chat" sub={sittingOut} />

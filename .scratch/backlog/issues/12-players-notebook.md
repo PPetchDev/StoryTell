@@ -1,7 +1,7 @@
 # Player's notebook
 
 Type: task
-Status: ready-for-agent
+Status: done
 Needs: no model
 
 ## The idea

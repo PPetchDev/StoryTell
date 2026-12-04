@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Spec: Player's notebook
 
@@ -75,3 +75,10 @@ Each Chat gets a **Player's notebook**: free text that only the user reads. The 
 ## Further Notes
 
 The Author's note is the nearest prior art: a per-Chat text with its own endpoint, copied by a Branch. The notebook mirrors it in every way except that no prompt builder may receive it.
+
+## Built (2026-12-04)
+
+- The Chat has a `notebook` text column (migration PlayersNotebook), empty for every Chat to begin with. `PUT /stories/:id/chats/:chatId/notebook` takes `{ text }`, trims it and answers the Chat detail, which carries `notebook`. The request validation caps it at 8,000 characters, checked before the trim (as for the Author's note), so 8,000 characters plus surrounding spaces is refused.
+- No prompt builder reads it. The builders that take the whole Chat entity, as they already do for the Author's note, pick named fields and never the notebook. The API test puts a marker word in the notebook and checks every recorded model call of a send, a Continue, the Judge, Memory extraction, Suggested replies and Write for me. Diaries, Thoughts, checked replies, Story so far, Snapshots, Meanwhile, Reach-outs and the Book are not run in that test.
+- A Branch copies it. Reset keeps it, and deleting the Chat removes it.
+- Web: a "Notebook" row in the Chat menu, right after "Author's note". Its quiet line says only "Has notes" or "Empty: notes only you read", never the notes' words. The sheet saves itself a moment after typing stops, through the Story editor's autosave hook kept in the top bar so a save sent as the sheet closes still lands. It shows Saving/Saved and the line "The AI never reads this." A counter shows from 7,000 characters. Past 8,000 nothing is cut: it says how many characters over and holds the save until the notes are short enough.

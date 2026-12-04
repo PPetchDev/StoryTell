@@ -140,6 +140,13 @@ export class ChatEntity {
     authorsNote: string;
 
     /**
+     * The Player's notebook (.scratch/players-notebook/spec.md): the user's private notes for this
+     * Chat, trimmed; empty means none. No prompt ever reads it. Reset keeps it, a Branch copies it.
+     */
+    @Column({ name: 'notebook', type: 'text', default: '' })
+    notebook: string;
+
+    /**
      * Read replies aloud (.scratch/read-aloud/spec.md, "Auto-read"): new replies of turns started
      * in a tab play by themselves there. Off by default; Reset keeps it, a Branch copies it.
      */

@@ -783,6 +783,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onSetAuthorsNote={(text) =>
                     void runWrite(() => chatApi.setAuthorsNote(chat.storyId, chat.id, text))
                 }
+                onNotebookSaved={(notebook) => setChat((current) => ({ ...current, notebook }))}
                 onSetAutoRead={(autoRead) => void runWrite(() => chatApi.setAutoRead(chat.storyId, chat.id, autoRead))}
                 onSetEndingSuggestions={(on) => void runWrite(() => chatApi.setEndingSuggestions(chat.storyId, chat.id, on))}
                 onSetAutoDiary={(on) => void runWrite(() => chatApi.setAutoDiary(chat.storyId, chat.id, on))}

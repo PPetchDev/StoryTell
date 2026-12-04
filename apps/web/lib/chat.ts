@@ -310,6 +310,8 @@ export interface Chat extends ChatSummary {
     branchedFrom: { chatId: number; title: string; messageId: number | null } | null;
     /** The Author's note: the user's standing direction for this Chat; empty when there is none. */
     authorsNote: string;
+    /** The Player's notebook (.scratch/players-notebook/spec.md): the user's private notes, which no prompt reads. */
+    notebook: string;
     /** Read replies aloud: new replies of turns started in this tab play by themselves. Off by default. */
     autoRead: boolean;
     /** The ids of the Characters sitting out of this Chat's turns, in cast order; empty when everyone is in. */
@@ -627,6 +629,9 @@ export const chatApi = {
     /** Sets the Author's note, read from the next turn on; an empty text clears it. */
     setAuthorsNote: (storyId: number, chatId: number, text: string) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/authors-note`, { text }),
+    /** Saves the Player's notebook (.scratch/players-notebook/spec.md), trimmed; no prompt ever reads it. */
+    setNotebook: (storyId: number, chatId: number, text: string) =>
+        apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/notebook`, { text }),
     /** Sets the user's own Now note for one Character (.scratch/growing-cards/spec.md); an empty text clears it. */
     setNowNote: (storyId: number, chatId: number, characterId: number, text: string) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/characters/${characterId}/now`, { text }),

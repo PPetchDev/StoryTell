@@ -273,6 +273,10 @@ export class ChatModelService {
         await this.chats.update({ id: chatId }, { authorsNote });
     }
 
+    async setNotebook(chatId: number, notebook: string): Promise<void> {
+        await this.chats.update({ id: chatId }, { notebook });
+    }
+
     /** Replaces the Characters sitting out of a Chat with `characterIds`, in one transaction. */
     async setSittingOut(chatId: number, characterIds: number[]): Promise<void> {
         await this.dataSource.transaction(async (manager) => {

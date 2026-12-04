@@ -90,6 +90,8 @@ async function copyChat(manager: EntityManager, sourceChatId: number, through: n
         personaId: source.personaId,
         // The user's own direction, not story state: copied as it stands now (.scratch/authors-note/spec.md).
         authorsNote: source.authorsNote,
+        // The user's private notes, copied as they stand now (.scratch/players-notebook/spec.md).
+        notebook: source.notebook,
         // A setting, not story state: copied as it stands (.scratch/read-aloud/spec.md, "Auto-read").
         autoRead: source.autoRead,
         // Whether the user waved suggested Endings away (.scratch/endings/spec.md): the Branch keeps their choice.
