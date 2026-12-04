@@ -43,7 +43,23 @@ const ProfileContext = createContext<{
     setChat(chat: DiaryChat | null): void;
     setSecrets(secrets: Secrets): void;
     setLately(lately: Secrets): void;
+    /** The Characters the Chat on screen has not met while it hides them: their profiles do not open. */
+    setUnmet(unmet: readonly number[]): void;
 } | null>(null);
+
+/**
+ * Tells the profiles which Characters the Chat on screen hides as not met yet
+ * (.scratch/hide-characters-not-met/spec.md), so their profiles cannot be opened. Their portraits
+ * beside their lines still show.
+ */
+export function useProfileUnmet(unmet: readonly number[]): void {
+    const setUnmet = useContext(ProfileContext)?.setUnmet;
+    const key = unmet.join(',');
+    useEffect(() => {
+        setUnmet?.(key === '' ? [] : key.split(',').map(Number));
+        return () => setUnmet?.([]);
+    }, [key, setUnmet]);
+}
 
 /** The Secrets the Chat on screen has revealed, in the order they came out, by Character id (.scratch/secret-reveals/spec.md). */
 type Secrets = Readonly<Record<number, readonly string[]>>;
@@ -189,7 +205,11 @@ export function useCastCharacter(characterId: number | null): Character | undefi
  */
 export function CharacterProfiles({ characters, children }: { characters: readonly Character[]; children: ReactNode }) {
     const [openId, setOpenId] = useState<number | null>(null);
-    const has = useCallback((characterId: number) => characters.some((character) => character.id === characterId), [characters]);
+    const [unmet, setUnmet] = useState<readonly number[]>([]);
+    const has = useCallback(
+        (characterId: number) => !unmet.includes(characterId) && characters.some((character) => character.id === characterId),
+        [characters, unmet],
+    );
     const find = useCallback((characterId: number) => characters.find((character) => character.id === characterId), [characters]);
     const [outfits, setOutfits] = useState<Outfits>({});
     const [goals, setGoals] = useState<Outfits>({});
@@ -197,7 +217,7 @@ export function CharacterProfiles({ characters, children }: { characters: readon
     const [chat, setChat] = useState<DiaryChat | null>(null);
     const [secrets, setSecrets] = useState<Secrets>({});
     const [lately, setLately] = useState<Secrets>({});
-    const value = useMemo(() => ({ open: setOpenId, has, character: find, setOutfits, setGoals, setNow, setChat, setSecrets, setLately }), [has, find]);
+    const value = useMemo(() => ({ open: setOpenId, has, character: find, setOutfits, setGoals, setNow, setChat, setSecrets, setLately, setUnmet }), [has, find]);
     const character = characters.find((candidate) => candidate.id === openId);
     const close = useCallback(() => setOpenId(null), []);
 

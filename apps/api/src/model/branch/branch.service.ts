@@ -99,6 +99,7 @@ async function copyChat(manager: EntityManager, sourceChatId: number, through: n
         characterThoughts: source.characterThoughts,
         checkReplies: source.checkReplies,
         charactersLive: source.charactersLive,
+        hideUnmet: source.hideUnmet,
         // What the user answered when the Chat began (.scratch/opening-questions/spec.md).
         openingAnswers: source.openingAnswers,
         ...(keepStorySoFar

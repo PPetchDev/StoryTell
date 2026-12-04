@@ -1,7 +1,7 @@
 # Hide Characters you haven't met
 
 Type: task
-Status: ready-for-agent
+Status: done
 Needs: no model
 
 ## The idea

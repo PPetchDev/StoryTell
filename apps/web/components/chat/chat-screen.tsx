@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatBackdrop } from '@/components/chat/backdrop';
 import { BookmarksProvider, useChatBookmarks } from '@/components/chat/bookmarks';
 import { SecretRevealsProvider } from '@/components/chat/secret-reveals';
-import { useOpenProfile, useProfileChat, useProfileGoals, useProfileLately, useProfileNow, useProfileOutfits, useProfileSecrets } from '@/components/chat/character-profile';
+import { useOpenProfile, useProfileChat, useProfileGoals, useProfileLately, useProfileNow, useProfileOutfits, useProfileSecrets, useProfileUnmet } from '@/components/chat/character-profile';
 import { diaryEntrySeen, markDiaryEntrySeen } from '@/lib/diary-seen';
 import { CharacterRow } from '@/components/chat/character-row';
 import { ChatComposer } from '@/components/chat/chat-composer';
@@ -42,7 +42,7 @@ import { backdropOf } from '@/lib/backdrop';
 import { handOffBranch, takeBranchHandoff } from '@/lib/branch';
 import { Cast, Portraits } from '@/lib/character-colour';
 import { setChatView, useChatView } from '@/lib/chat-view';
-import { backgroundPending, Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, rollbackNotice, RollStat, signedStat, TurnStream } from '@/lib/chat';
+import { backgroundPending, Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, rollbackNotice, RollStat, shownCast, signedStat, TurnStream } from '@/lib/chat';
 import { Memory, memoryApi, renderUser } from '@/lib/memory';
 import { setSceneStripHidden, useSceneStripHidden } from '@/lib/scene-strip';
 import { inThreadOrder, Snapshot, snapshotApi } from '@/lib/snapshot';
@@ -320,6 +320,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     useProfileLately(chat.messages);
     // The Secrets the Chat has revealed, which the profiles show (.scratch/secret-reveals/spec.md).
     useProfileSecrets(chat.secretReveals);
+    // .scratch/hide-characters-not-met/spec.md: in a Chat that hides them, the lists of the cast show only those met,
+    // with one "Not met yet" for the rest, and their profiles do not open.
+    const { shown: metCharacters, unmet, unmetIds } = shownCast(chat, characters);
+    useProfileUnmet(unmetIds);
     // And what has lastingly changed about them, which the user can edit there (.scratch/growing-cards/spec.md).
     useProfileNow(chat.nowNotes, chat.identityName, async (characterId, text) => {
         try {
@@ -761,7 +765,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             <ChatTopBar
                 chat={chat}
                 cast={cast}
-                characters={characters}
+                characters={metCharacters}
+                unmet={unmet}
                 portraits={portraits}
                 error={error}
                 busy={writing || busy || watching || editing !== null}
@@ -785,6 +790,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onSetCharacterThoughts={(on) => void runWrite(() => chatApi.setCharacterThoughts(chat.storyId, chat.id, on))}
                 onSetCheckReplies={(on) => void runWrite(() => chatApi.setCheckReplies(chat.storyId, chat.id, on))}
                 onSetCharactersLive={(on) => void runWrite(() => chatApi.setCharactersLive(chat.storyId, chat.id, on))}
+                onSetHideUnmet={(on) => void runWrite(() => chatApi.setHideUnmet(chat.storyId, chat.id, on))}
                 onSetSittingOut={(characterIds) =>
                     void runWrite(() => chatApi.setSittingOut(chat.storyId, chat.id, characterIds))
                 }
@@ -912,7 +918,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     onJump={jumpTo}
                     portraits={portraits}
                     bonds={chat.bonds}
-                    sittingOut={chat.sittingOut}
+                    sittingOut={chat.sittingOut.filter((characterId) => !unmetIds.includes(characterId))}
+                    unmetIds={unmetIds}
                 />
             )}
 
@@ -1055,7 +1062,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onTuck={() => setWriteOpen(false)}
                 characterRow={(writingForMe) => (
                     <CharacterRow
-                        characters={characters}
+                        characters={metCharacters}
+                        unmet={unmet}
                         cast={cast}
                         portraits={portraits}
                         sittingOut={chat.sittingOut}
@@ -1154,7 +1162,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             {itemsSheet && (
                 <ItemsSheet
                     items={chat.items ?? []}
-                    characters={characters.map((character) => character.name)}
+                    characters={metCharacters.map((character) => character.name)}
+                    unmet={unmet}
                     onSave={async (change) => {
                         try {
                             setChat(await chatApi.setItem(chat.storyId, chat.id, change));

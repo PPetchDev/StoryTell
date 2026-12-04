@@ -252,6 +252,10 @@ export class ChatModelService {
         await this.chats.update({ id: chatId }, { charactersLive });
     }
 
+    async setHideUnmet(chatId: number, hideUnmet: boolean): Promise<void> {
+        await this.chats.update({ id: chatId }, { hideUnmet });
+    }
+
     async setAutoDiary(chatId: number, autoDiary: boolean): Promise<void> {
         await this.chats.update({ id: chatId }, { autoDiary });
     }

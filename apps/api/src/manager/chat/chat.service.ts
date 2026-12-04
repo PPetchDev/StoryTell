@@ -303,6 +303,10 @@ export interface ChatDetail extends ChatSummary {
     checkReplies: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). */
     charactersLive: boolean;
+    /** Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md). */
+    hideUnmet: boolean;
+    /** The Characters met in this Chat, in cast order: each spoke in or was named by an AI Message, the Opening included. */
+    metCharacterIds: number[];
     /** Entries are being written by themselves right now: the Chat screen re-reads until they are done. */
     diaryWriting: boolean;
     /** Each Character's newest Diary entry, in cast order: a new one is shown to the user. */
@@ -455,6 +459,8 @@ export interface ChatFields {
     checkReplies?: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). */
     charactersLive?: boolean;
+    /** Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md). */
+    hideUnmet?: boolean;
     /** Whether the stage is dressed as the story goes (.scratch/dressed-stage/spec.md). */
     dressStage?: boolean;
 }
@@ -1416,6 +1422,10 @@ export class ChatManagerService {
         if (fields.charactersLive !== undefined) {
             chat.charactersLive = fields.charactersLive;
             await this.chatModel.setCharactersLive(chat.id, chat.charactersLive);
+        }
+        if (fields.hideUnmet !== undefined) {
+            chat.hideUnmet = fields.hideUnmet;
+            await this.chatModel.setHideUnmet(chat.id, chat.hideUnmet);
         }
         if (fields.autoDiary !== undefined) {
             chat.autoDiary = fields.autoDiary;
@@ -2666,6 +2676,8 @@ export class ChatManagerService {
             characterThoughts: chat.characterThoughts,
             checkReplies: chat.checkReplies,
             charactersLive: chat.charactersLive,
+            hideUnmet: chat.hideUnmet,
+            metCharacterIds: metCharacterIds(story, chat),
             dressStage: chat.dressStage,
             stage: await chatStage(this.stageModel, story, chat, details, detailChanges),
             diaryWriting: this.diaryRuns.has(chat.id),
@@ -2854,6 +2866,22 @@ function promptDiaries(story: StoryEntity, chat: ChatEntity, entries: Array<{ ch
         })),
         cast: story.characters.filter((character) => !out.has(character.id)).map((character) => ({ id: character.id, name: character.name })),
     });
+}
+
+/**
+ * The Characters met in the Chat (.scratch/hide-characters-not-met/spec.md), in cast order: those who
+ * speak in or are named by any of its AI Messages, the Opening included. The user's own Messages
+ * never meet anyone. Read off the Messages each time, so a Regenerate or a Branch changes it too.
+ */
+function metCharacterIds(story: StoryEntity, chat: ChatEntity): number[] {
+    const cast = story.characters.map((character) => ({ id: character.id, name: character.name }));
+    const met = new Set<number>();
+    for (const message of chat.messages) {
+        if (message.kind !== MessageKind.Ai) continue;
+        const parts = message.parts.map((part) => part.toResponse());
+        for (const character of charactersInExchange(cast.filter((one) => !met.has(one.id)), '', parts)) met.add(character.id);
+    }
+    return cast.filter((character) => met.has(character.id)).map((character) => character.id);
 }
 
 /**

@@ -190,6 +190,14 @@ export class ChatEntity {
     charactersLive: boolean;
 
     /**
+     * Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md).
+     * On for new Chats, off for those made before it; the user turns it off or on ("Show the whole
+     * cast"), a Branch copies it.
+     */
+    @Column({ name: 'hide_unmet', type: 'boolean', default: true })
+    hideUnmet: boolean;
+
+    /**
      * The answers to its Story's Opening questions (.scratch/opening-questions/spec.md), one per
      * question when the Chat was made; null when the Story asked none. Reset keeps them, a Branch
      * copies them.

@@ -40,6 +40,8 @@ test('the composer stacks the panel, the Character row, the tool row and the box
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     expect(chat.ok()).toBe(true);
     const chatId = (await chat.json()).id as number;
+    // Not every Character is in the Opening: show the whole cast (.scratch/hide-characters-not-met/spec.md).
+    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { hideUnmet: false } });
 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -109,6 +111,8 @@ for (const width of [320, 360, 390, 412]) {
             await request.post(`/api/stories/${storyId}/characters`, { data: { name, appearance: 'Tall.', personality: 'Calm.', voice: 'Measured.' } });
         }
         const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
+        // Not every Character is in the Opening: show the whole cast (.scratch/hide-characters-not-met/spec.md).
+        await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { hideUnmet: false } });
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
             const composer = page.getByRole('form', { name: 'Composer' });

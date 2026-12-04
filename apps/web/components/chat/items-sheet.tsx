@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
+import { createContext, FormEvent, KeyboardEvent, useContext, useEffect, useId, useRef, useState } from 'react';
 
 import { TEXT_BOX } from '@/components/chat/chat-classes';
 import { Sheet } from '@/components/sheet/sheet';
@@ -9,8 +9,10 @@ import { ChatItem, ITEM_HOLDER_MAX, ITEM_HOW_MAX, ITEM_NAME_MAX, ItemChange, Ite
 interface ItemsSheetProps {
     /** The Chat's Items, held and gone, in the order first recorded. */
     items: readonly ChatItem[];
-    /** The Story's Characters by name, who can hold an Item. */
+    /** The Story's Characters by name, who can hold an Item; only those met in a Chat that hides the unmet. */
     characters: readonly string[];
+    /** Some Characters are left out as not met yet (.scratch/hide-characters-not-met/spec.md). */
+    unmet?: boolean;
     /** Sets, ends or deletes the user's own Item. Answers an error to show, or null once saved. */
     onSave(change: ItemChange): Promise<string | null>;
     onClose(): void;
@@ -23,6 +25,9 @@ const ELSEWHERE = '__elsewhere';
 const STILL_HELD = 'held';
 
 const END_WORDS: Record<ItemEnd, string> = { used: 'Used up', lost: 'Lost', destroyed: 'Destroyed' };
+
+/** Whether the holder choice shows one "Not met yet" for the Characters left out. */
+const UnmetContext = createContext(false);
 
 /** "You have it", "Nara has it", or "Held by the innkeeper". */
 function holderLine(item: ChatItem, characters: readonly string[]): string {
@@ -37,7 +42,7 @@ function holderLine(item: ChatItem, characters: readonly string[]): string {
  * them as the story shows them change hands; here the user changes who has one, marks one gone,
  * adds one or deletes one, and no Again or edit of a reply takes that away.
  */
-export function ItemsSheet({ items, characters, onSave, onClose }: ItemsSheetProps) {
+export function ItemsSheet({ items, characters, unmet = false, onSave, onClose }: ItemsSheetProps) {
     // One Item open for editing at a time, by its name.
     const [editing, setEditing] = useState<string | null>(null);
     const held = items.filter((item) => item.end === null);
@@ -54,6 +59,7 @@ export function ItemsSheet({ items, characters, onSave, onClose }: ItemsSheetPro
     );
     return (
         <Sheet label="Items" onClose={onClose}>
+            <UnmetContext.Provider value={unmet}>
             <div className="grid gap-3 px-1 pb-1" data-items-sheet>
                 <h2 className="m-0 text-lg">Items</h2>
                 <p className="-mt-1 mb-0 text-md text-muted">
@@ -81,6 +87,7 @@ export function ItemsSheet({ items, characters, onSave, onClose }: ItemsSheetPro
                     <p className="m-0 text-md text-muted">A Chat keeps at most {ITEMS_MAX} items held. Delete one or mark it gone to add another.</p>
                 )}
             </div>
+            </UnmetContext.Provider>
         </Sheet>
     );
 }
@@ -109,6 +116,7 @@ function HolderField({
     onChoice(value: string): void;
     onOther(value: string): void;
 }) {
+    const unmet = useContext(UnmetContext);
     return (
         <>
             <label htmlFor={`${id}-who`} className="grid gap-1 text-sm text-muted">
@@ -121,6 +129,7 @@ function HolderField({
                         {name}
                     </option>
                 ))}
+                {unmet && <option disabled>Not met yet</option>}
                 <option value={ELSEWHERE}>Someone or somewhere else</option>
             </select>
             {choice === ELSEWHERE && (

@@ -78,6 +78,11 @@ export class UpdateChatRequestBodyDTO implements ChatFields {
     @IsOptional()
     @IsBoolean()
     charactersLive?: boolean;
+
+    @ApiPropertyOptional({ description: 'Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md). The Chat menu shows it as "Show the whole cast", on when this is false.' })
+    @IsOptional()
+    @IsBoolean()
+    hideUnmet?: boolean;
 }
 
 /** .scratch/speaker-controls/spec.md, "Nudge": who the user would like to hear from in this turn. */

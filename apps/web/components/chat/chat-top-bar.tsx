@@ -14,6 +14,7 @@ import { Cast, characterColour, Portraits } from '@/lib/character-colour';
 import { bookHref } from '@/lib/book';
 import { Chat, messageHref } from '@/lib/chat';
 import { PersonaList } from '@/lib/persona';
+import { NotMetYet } from '@/components/chat/not-met-yet';
 import { ReachOutForm } from '@/components/chat/reach-out-form';
 import { reachOutApi, ReachOutHours, reachOutSummary } from '@/lib/reach-out';
 
@@ -217,6 +218,7 @@ function WhosInForm({
     chat,
     cast,
     characters,
+    unmet,
     portraits,
     busy,
     error,
@@ -225,6 +227,7 @@ function WhosInForm({
     chat: Chat;
     cast: Cast;
     characters: readonly { id: number; name: string }[];
+    unmet: boolean;
     portraits: Portraits;
     busy: boolean;
     error: string | null;
@@ -270,6 +273,8 @@ function WhosInForm({
                         </li>
                     );
                 })}
+                {/* The rest stay a surprise; "Show the whole cast" lets one sit out (.scratch/hide-characters-not-met/spec.md). */}
+                {unmet && <NotMetYet as="li" className="flex min-h-12 items-center" />}
             </ul>
             {error && (
                 <p role="alert" className="turn-error">
@@ -387,8 +392,10 @@ interface ChatTopBarProps {
     chat: Chat;
     /** The Story's Character ids in cast order, which pick each Character's colour. */
     cast: Cast;
-    /** The Story's Characters in cast order, for "Who's in this Chat". */
+    /** The Story's Characters in cast order, for "Who's in this Chat"; only those met in a Chat that hides the unmet. */
     characters: readonly { id: number; name: string }[];
+    /** Some Characters are left out as not met yet (.scratch/hide-characters-not-met/spec.md): "Who's in this Chat" says so once. */
+    unmet?: boolean;
     portraits: Portraits;
     /** The last write's error, shown in "Who's in this Chat" while it is open. */
     error: string | null;
@@ -423,6 +430,8 @@ interface ChatTopBarProps {
     /** Turns the check of each reply before it is shown on or off in this Chat. */
     onSetCheckReplies(on: boolean): void;
     onSetCharactersLive(on: boolean): void;
+    /** Turns hiding the Characters not met yet on or off in this Chat ("Show the whole cast" is its opposite). */
+    onSetHideUnmet(on: boolean): void;
     onReset(): void;
     /** Archives the Chat (.scratch/archive-a-chat/spec.md): out of the Chat list, kept whole; the screen then says so. */
     onArchive(): void;
@@ -456,6 +465,7 @@ export function ChatTopBar({
     chat,
     cast,
     characters,
+    unmet = false,
     portraits,
     error,
     busy,
@@ -476,6 +486,7 @@ export function ChatTopBar({
     onSetCharacterThoughts,
     onSetCheckReplies,
     onSetCharactersLive,
+    onSetHideUnmet,
     onReset,
     onArchive,
     onEndStory,
@@ -621,6 +632,7 @@ export function ChatTopBar({
                             chat={chat}
                             cast={cast}
                             characters={characters}
+                            unmet={unmet}
                             portraits={portraits}
                             busy={busy}
                             error={error}
@@ -796,6 +808,22 @@ export function ChatTopBar({
                                 >
                                     <span className="flex min-w-0 flex-1 flex-col items-start">
                                         <MenuText label="Check each reply" sub="Fixes slips before it shows; slower" />
+                                    </span>
+                                    <span aria-hidden="true" className={SWITCH_TRACK}>
+                                        <span className={SWITCH_KNOB} />
+                                    </span>
+                                </button>
+                                {/* .scratch/hide-characters-not-met/spec.md: on shows everyone; off (new Chats) shows only those met. */}
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={!(chat.hideUnmet ?? false)}
+                                    className={`${ITEM} flex-row items-center gap-3 text-text`}
+                                    disabled={busy}
+                                    onClick={() => onSetHideUnmet(!(chat.hideUnmet ?? false))}
+                                >
+                                    <span className="flex min-w-0 flex-1 flex-col items-start">
+                                        <MenuText label="Show the whole cast" sub="Off, only those you have met show" />
                                     </span>
                                     <span aria-hidden="true" className={SWITCH_TRACK}>
                                         <span className={SWITCH_KNOB} />

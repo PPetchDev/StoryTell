@@ -5,6 +5,7 @@ import { useRef } from 'react';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Cast, characterColour, Portraits } from '@/lib/character-colour';
 import { SCROLL_FADES, useScrollFade } from '@/lib/scroll-fade';
+import { NotMetYet } from '@/components/chat/not-met-yet';
 
 /**
  * A chip: 44px to tap with 8px between (audit M34), its edge 3:1 (H14). Nudged, it takes the accent
@@ -33,6 +34,8 @@ const PORTRAIT_CHIP = [
 
 interface CharacterRowProps {
     characters: readonly { id: number; name: string }[];
+    /** Some Characters are left out as not met yet: one "Not met yet" stands in for them. */
+    unmet?: boolean;
     cast: Cast;
     portraits: Portraits;
     /** The ids sitting out of this Chat: they get no chip. */
@@ -52,10 +55,10 @@ interface CharacterRowProps {
  * takes it back), then "Who's here". Shown only with two or more Characters; it scrolls sideways
  * when it overflows, and fades at an end that hides more.
  */
-export function CharacterRow({ characters, cast, portraits, sittingOut, nudge, disabled, onNudge, onWhosHere }: CharacterRowProps) {
+export function CharacterRow({ characters, unmet = false, cast, portraits, sittingOut, nudge, disabled, onNudge, onWhosHere }: CharacterRowProps) {
     const scroller = useRef<HTMLDivElement>(null);
     const fade = useScrollFade(scroller);
-    if (characters.length < 2) return null;
+    if (characters.length + (unmet ? 1 : 0) < 2) return null;
     const out = sittingOut.length;
     return (
         <div
@@ -89,6 +92,8 @@ export function CharacterRow({ characters, cast, portraits, sittingOut, nudge, d
                         </button>
                     );
                 })}
+            {/* One for everyone not met yet (.scratch/hide-characters-not-met/spec.md): nothing to tap, no count. */}
+            {unmet && <NotMetYet className="flex shrink-0 items-center px-1 whitespace-nowrap" />}
             <button type="button" className={`${CHIP} px-3 text-muted`} disabled={disabled} onClick={onWhosHere}>
                 {out > 0 ? `${out} sitting out` : "Who's here"}
             </button>

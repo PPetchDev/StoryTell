@@ -345,20 +345,22 @@ test.describe('Read replies aloud', () => {
     test('with it on, a send plays the new reply once it settles, and opening the Chat again plays nothing', async ({ page, request }) => {
         const { storyId, chatId } = await createChat(request);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        // The switch is the last of the menu's settings, after Who's in this Chat; then Watch (.scratch/watch-mode/spec.md), End the story (.scratch/endings/spec.md) and Reset.
+        // The switch is the last of the menu's settings, after Who's in this Chat; then Watch (.scratch/watch-mode/spec.md), End the story (.scratch/endings/spec.md), Archive and Reset.
         await page.getByRole('button', { name: 'Chat menu' }).tap();
         const rows = page.getByRole('dialog', { name: 'Chat menu' }).locator('button, a');
         const labels = await rows.evaluateAll((items) => items.map((item) => item.textContent ?? ''));
         const at = labels.findIndex((label) => label.startsWith('Read replies aloud'));
         expect(labels[at - 1]).toMatch(/^Who's in this Chat/);
         expect(
-            labels.slice(at + 1).map((label) => label.replace(/^(Suggest an ending|Characters keep diaries|Characters think for themselves|Check each reply|Characters live their own lives|Characters message first|Dress the stage|Watch the story|End the story|Reset Chat).*$/, '$1')),
+            labels.slice(at + 1).map((label) => label.replace(/^(Suggest an ending|Characters keep diaries|Characters think for themselves|Check each reply|Show the whole cast|Characters live their own lives|Characters message first|Dress the stage|Watch the story|End the story|Archive|Reset Chat).*$/, '$1')),
         ).toEqual([
             'Suggest an ending',
             'Characters keep diaries',
             'Characters think for themselves',
             // .scratch/characters-think-first/spec.md
             'Check each reply',
+            // .scratch/hide-characters-not-met/spec.md
+            'Show the whole cast',
             // .scratch/meanwhile/spec.md
             'Characters live their own lives',
             // .scratch/reach-outs/spec.md
@@ -367,6 +369,8 @@ test.describe('Read replies aloud', () => {
             'Dress the stage',
             'Watch the story',
             'End the story',
+            // .scratch/archive-a-chat/spec.md
+            'Archive',
             'Reset Chat',
         ]);
         await page.keyboard.press('Escape');

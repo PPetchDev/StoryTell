@@ -71,6 +71,8 @@ interface MemoryGraphProps {
     portraits?: Portraits;
     /** The Bonds to draw between the people, when "Show Bonds" is on; none draws none. */
     bonds?: readonly GraphBond[];
+    /** The whole cast's ids, for colours, when `list` leaves some out (.scratch/hide-characters-not-met/spec.md). */
+    colourCast?: readonly number[];
 }
 
 /**
@@ -178,7 +180,7 @@ const GRAPH = [
  * tap and of two close dots the nearer wins. The graph is one Tab stop: arrow keys move between
  * the people, then the Bonds, then the Memories (audit M52).
  */
-export function MemoryGraph({ list, memories, selected, onSelect, portraits = {}, bonds = [] }: MemoryGraphProps) {
+export function MemoryGraph({ list, memories, selected, onSelect, portraits = {}, bonds = [], colourCast }: MemoryGraphProps) {
     const clipPrefix = `memory-graph-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
     const hintId = useId();
     const svg = useRef<SVGSVGElement>(null);
@@ -200,7 +202,7 @@ export function MemoryGraph({ list, memories, selected, onSelect, portraits = {}
     );
     const scale = useRenderedScale(svg, layout.width);
 
-    const colourOf = (person: Person) => (person === 'user' ? 'var(--accent)' : characterColour(person, castIds));
+    const colourOf = (person: Person) => (person === 'user' ? 'var(--accent)' : characterColour(person, colourCast ?? castIds));
     const counts = new Map(people.map((person) => [person, 0]));
     for (const linked of about.values()) for (const person of linked) counts.set(person, (counts.get(person) ?? 0) + 1);
 

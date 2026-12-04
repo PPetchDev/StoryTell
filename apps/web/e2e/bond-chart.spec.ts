@@ -52,6 +52,8 @@ async function createJudgedChat(request: APIRequestContext): Promise<{ storyId: 
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     expect(chat.ok()).toBe(true);
     const chatId = (await chat.json()).id as number;
+    // Not every Character is in the Opening: show the whole cast (.scratch/hide-characters-not-met/spec.md).
+    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { hideUnmet: false } });
     const sent = await request.post(`/api/stories/${storyId}/chats/${chatId}/messages`, { data: { text: 'I climbed the cliff path in the storm.' } });
     expect(sent.ok()).toBe(true);
     await expect

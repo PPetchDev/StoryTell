@@ -76,6 +76,7 @@ import { RoleCutout1764590000000 } from './1764590000000-RoleCutout.js';
 import { CheckReplies1764600000000 } from './1764600000000-CheckReplies.js';
 import { Conditions1764610000000 } from './1764610000000-Conditions.js';
 import { ArchivedChats1764620000000 } from './1764620000000-ArchivedChats.js';
+import { HideUnmet1764630000000 } from './1764630000000-HideUnmet.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -181,4 +182,5 @@ export const migrations = [
     CheckReplies1764600000000,
     Conditions1764610000000,
     ArchivedChats1764620000000,
+    HideUnmet1764630000000,
 ];

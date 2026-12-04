@@ -22,6 +22,7 @@ import { Portraits } from '@/lib/character-colour';
 import type { ChatBond } from '@/lib/chat';
 import { devicePreference } from '@/lib/device-preference';
 import { beliefApi, LOCKED_WARNING, Memory, memoryApi, MemoryList, renderUser } from '@/lib/memory';
+import { NotMetYet } from '@/components/chat/not-met-yet';
 
 /** How the drawer shows the Memories: the list, or the Memory graph. A per-device preference. */
 type MemoryViewKind = 'list' | 'graph';
@@ -412,6 +413,8 @@ export interface MemoryDrawerProps {
     bonds?: readonly ChatBond[];
     /** The Characters sitting out, whose Bonds are not drawn. */
     sittingOut?: readonly number[];
+    /** The Characters not met yet in a Chat that hides them (.scratch/hide-characters-not-met/spec.md): the graph leaves them out. */
+    unmetIds?: readonly number[];
 }
 
 /**
@@ -437,7 +440,7 @@ const PANEL = [
  * leave, the Chat behind is inert, and focus goes back to what opened it. From 1024px it docks
  * beside the Chat as a complementary panel, and the Chat stays in use.
  */
-export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose, onJump, portraits, bonds = [], sittingOut = [] }: MemoryDrawerProps) {
+export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose, onJump, portraits, bonds = [], sittingOut = [], unmetIds = [] }: MemoryDrawerProps) {
     const { reportUnreachable } = useConnection();
     const autosave = useAutosave();
     const docked = useDocked();
@@ -620,7 +623,7 @@ export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose,
     const graphBonds = (shownList: MemoryList): GraphBond[] => {
         if (!showBonds) return [];
         const inPlay = (characterId: number) =>
-            shownList.cast.some((character) => character.id === characterId) && !sittingOut.includes(characterId);
+            shownList.cast.some((character) => character.id === characterId) && !sittingOut.includes(characterId) && !unmetIds.includes(characterId);
         return bonds
             .filter((bond) => inPlay(bond.fromCharacterId) && (bond.toCharacterId === null || inPlay(bond.toCharacterId)))
             .map((bond) => ({ from: bond.fromCharacterId, to: bond.toCharacterId ?? 'user', label: bond.label, levels: bond.levels }));
@@ -752,13 +755,15 @@ export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose,
                         ) : shownKind === 'graph' ? (
                             <>
                                 <MemoryGraph
-                                    list={list}
+                                    list={unmetIds.length > 0 ? { ...list, cast: list.cast.filter((character) => !unmetIds.includes(character.id)) } : list}
                                     memories={active}
                                     selected={selection}
                                     onSelect={select}
                                     portraits={portraits}
                                     bonds={graphBonds(list)}
+                                    colourCast={list.cast.map((character) => character.id)}
                                 />
+                                {unmetIds.length > 0 && <NotMetYet as="p" className="m-0" />}
                                 <div ref={pickRef} className="scroll-mb-4">
                                     {graphPick(list)}
                                 </div>

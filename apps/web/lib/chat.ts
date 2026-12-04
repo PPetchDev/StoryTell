@@ -245,6 +245,10 @@ export interface Chat extends ChatSummary {
     checkReplies?: boolean;
     /** Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md); absent reads as on. */
     charactersLive?: boolean;
+    /** Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md); absent from an older API. */
+    hideUnmet?: boolean;
+    /** The Characters met in this Chat, in cast order: each spoke in or was named by an AI Message, the Opening included. */
+    metCharacterIds?: number[];
     /** What each Character is after now, for those who are after something (.scratch/character-minds/spec.md). */
     goals?: Array<{ characterId: number; goal: string }>;
     /** What has lastingly changed about each Character in this Chat (.scratch/growing-cards/spec.md), for those with a Now note; `note` with `{user}`. */
@@ -614,6 +618,8 @@ export const chatApi = {
     /** Whether Characters away from the moment do things on their own in this Chat (.scratch/meanwhile/spec.md). */
     setCharactersLive: (storyId: number, chatId: number, charactersLive: boolean) =>
         apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { charactersLive }),
+    /** "Show the whole cast" is on when this is false (.scratch/hide-characters-not-met/spec.md). */
+    setHideUnmet: (storyId: number, chatId: number, hideUnmet: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { hideUnmet }),
     /** Whether the Characters write Diary entries by themselves in this Chat. */
     setAutoDiary: (storyId: number, chatId: number, autoDiary: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { autoDiary }),
     /** Dresses the stage as the story goes, or stops (.scratch/dressed-stage/spec.md). */
@@ -810,4 +816,20 @@ export interface ChatStage {
     outfitChanges?: { messageId: number | null; characterId: number; usual: boolean; sprites: StageSprite[] }[];
     /** How many drawings are under way. */
     drawing: number;
+}
+
+/**
+ * The cast a Chat shows (.scratch/hide-characters-not-met/spec.md): every Character, or, in a Chat
+ * that hides the unmet, only those met, with `unmet` true when someone is left out. Callers show one
+ * "Not met yet" entry for `unmet`, never a count.
+ */
+export function shownCast<T extends { id: number }>(
+    chat: Pick<Chat, 'hideUnmet' | 'metCharacterIds'>,
+    characters: readonly T[],
+): { shown: T[]; unmet: boolean; unmetIds: number[] } {
+    if (!chat.hideUnmet || !chat.metCharacterIds) return { shown: [...characters], unmet: false, unmetIds: [] };
+    const met = new Set(chat.metCharacterIds);
+    const shown = characters.filter((character) => met.has(character.id));
+    const unmetIds = characters.filter((character) => !met.has(character.id)).map((character) => character.id);
+    return { shown, unmet: unmetIds.length > 0, unmetIds };
 }

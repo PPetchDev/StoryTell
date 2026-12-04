@@ -1,4 +1,4 @@
-Status: ready-for-agent
+Status: done
 
 # Spec: Hide Characters you haven't met
 
@@ -99,3 +99,12 @@ New Chats hide the unmet. Chats that exist before this ships keep showing the wh
 ## Further Notes
 
 The matcher counts any whole-word mention of a full or first name. A common first name used as an ordinary word in a reply could meet a Character early. The current cast names make that unlikely, and the switch is there if it happens. A model check is not needed, because nothing about the replies changes.
+
+## Built (2026-12-04)
+
+- The Chat has a `hide_unmet` column (migration HideUnmet): existing Chats get false and keep showing the whole cast; new Chats default to true. A Branch copies its source's setting. The Chat detail carries `hideUnmet` and `metCharacterIds`, worked out on each read from the Opening and the AI Messages; nothing about who was met is stored.
+- The web filters by those ids: the Dashboard and its side glance (Characters, and Bonds toward anyone unmet), the Memory graph (colours still come from the whole cast), the Nudge row, the Items holder choice, Who's in this Chat and the Character profiles. Each shows one "Not met yet" with no name, picture or count. The Find sheet has no Character choices, so nothing changed there.
+- "Show the whole cast" is a switch in the Chat menu, before "Characters live their own lives".
+- A Character sat out while the whole cast showed is not counted in the Nudge row's "N sitting out" once hiding is back on.
+- Not covered by e2e: an unmet profile cannot be opened from the UI at all (no chip, row or name leads to one), so only the code path guards it. A picked Memory card under the graph could still name an unmet Character in "known by"; Memories come from exchanges the Character was in, so in practice they are met.
+- An Item held by a name outside the shown cast reads "Held by <name>". The Judge records holders only as the story shows them, so a holder is met by then.

@@ -12,6 +12,7 @@ import { Summary } from './disclosure';
 import { Cast, characterColour, Portraits } from '@/lib/character-colour';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { afterCause } from '@/lib/arcs';
+import { NotMetYet } from '@/components/chat/not-met-yet';
 import {
     BondChange,
     chatApi,
@@ -121,6 +122,20 @@ function personClass(index: number): string {
 
 /** A Character's name and picture in a row 44px tall. */
 const PERSON_HEAD = 'flex min-h-11 items-center gap-3';
+
+/**
+ * The Characters met so far, each with only the Bonds toward the user and the others met, so no
+ * line names someone not met yet (.scratch/hide-characters-not-met/spec.md).
+ */
+export function metOnly(characters: readonly DashboardCharacter[], unmetIds: readonly number[]): DashboardCharacter[] {
+    if (unmetIds.length === 0) return [...characters];
+    return characters
+        .filter((character) => !unmetIds.includes(character.id))
+        .map((character) => ({
+            ...character,
+            bonds: character.bonds.filter((bond) => bond.toward.characterId === null || !unmetIds.includes(bond.toward.characterId)),
+        }));
+}
 
 /** A Character's Bonds in one line: "Ash: Curious · Kai: Fond", or that they are a stranger. */
 export function bondsLine(character: DashboardCharacter): string {
@@ -300,13 +315,26 @@ const PEOPLE_SECTION = `${SECTION} lg:grid lg:grid-cols-2 lg:items-start lg:gap-
  * updates finished, with Retry. Nothing here is editable; every item links to
  * the Message that caused it, which is where a bad change is rewound.
  */
-export function Dashboard({ initial, cast = [], portraits = {} }: { initial: ChatDashboard; cast?: Cast; portraits?: Portraits }) {
+export function Dashboard({
+    initial,
+    cast = [],
+    portraits = {},
+    unmetIds = [],
+}: {
+    initial: ChatDashboard;
+    cast?: Cast;
+    portraits?: Portraits;
+    /** The Characters not met yet in a Chat that hides them (.scratch/hide-characters-not-met/spec.md): left out, with one "Not met yet". */
+    unmetIds?: readonly number[];
+}) {
     const pictures: Pictures = { cast, portraits };
     const { reportUnreachable } = useConnection();
     const [dashboard, setDashboard] = useState(initial);
     const [retrying, setRetrying] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const updating = dashboard.background.some((entry) => updateStatusOf(entry) === 'updating');
+    const met = metOnly(dashboard.characters, unmetIds);
+    const unmet = met.length < dashboard.characters.length;
     const done = dashboard.background.filter((entry) => updateStatusOf(entry) === 'upToDate');
     const pending = dashboard.background.filter((entry) => updateStatusOf(entry) !== 'upToDate');
 
@@ -389,15 +417,17 @@ export function Dashboard({ initial, cast = [], portraits = {} }: { initial: Cha
             </Section>
 
             <Section title="How the Characters feel" className={PEOPLE_SECTION}>
-                {dashboard.characters.map((character, index) => (
+                {met.map((character, index) => (
                     <CharacterBonds key={character.id} dashboard={dashboard} character={character} pictures={pictures} index={index} />
                 ))}
+                {unmet && <NotMetYet as="p" className={P} />}
             </Section>
 
             <Section title="How they've changed" className={PEOPLE_SECTION}>
-                {dashboard.characters.map((character, index) => (
+                {met.map((character, index) => (
                     <CharacterArc key={character.id} dashboard={dashboard} character={character} pictures={pictures} index={index} />
                 ))}
+                {unmet && <NotMetYet as="p" className={P} />}
             </Section>
 
             <Section title="Updates">

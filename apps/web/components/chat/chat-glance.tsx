@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { useEffect, useId, useState, useSyncExternalStore } from 'react';
 
-import { bondsLine } from '@/components/chat/dashboard';
+import { bondsLine, metOnly } from '@/components/chat/dashboard';
+import { NotMetYet } from '@/components/chat/not-met-yet';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { apiFetch } from '@/lib/api';
 import { Cast, characterColour, Portraits } from '@/lib/character-colour';
-import { Chat, ChatDashboard, latestReply } from '@/lib/chat';
+import { Chat, ChatDashboard, latestReply, shownCast } from '@/lib/chat';
 
 /** Wide enough for the Chat column and the panel side by side, beside the rail. */
 const WIDE = '(min-width: 80rem)';
@@ -88,7 +89,7 @@ export function ChatGlance({ chat, cast, portraits }: { chat: Chat; cast: Cast; 
                         </h3>
                         {updating && <p className="mt-0 mb-2 text-sm text-muted">Updating after the last reply…</p>}
                         <ul className="m-0 grid list-none gap-3 p-0">
-                            {dashboard.characters.map((character) => (
+                            {metOnly(dashboard.characters, shownCast(chat, dashboard.characters).unmetIds).map((character) => (
                                 <li key={character.id} className="flex items-start gap-2.5">
                                     <CharacterPortrait
                                         name={character.name}
@@ -107,6 +108,7 @@ export function ChatGlance({ chat, cast, portraits }: { chat: Chat; cast: Cast; 
                                     </span>
                                 </li>
                             ))}
+                            {shownCast(chat, dashboard.characters).unmet && <NotMetYet as="li" />}
                         </ul>
                     </section>
                     <Link href={`/stories/${chat.storyId}/chats/${chat.id}/dashboard`} className="button button-quiet w-full">

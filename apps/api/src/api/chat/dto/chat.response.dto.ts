@@ -650,6 +650,12 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
     @ApiProperty({ description: 'Whether Characters away from the moment do things on their own (.scratch/meanwhile/spec.md). On by default.' })
     charactersLive: boolean;
 
+    @ApiProperty({ description: 'Whether the Chat shows only the Characters met so far (.scratch/hide-characters-not-met/spec.md). On for new Chats, off for those made before it.' })
+    hideUnmet: boolean;
+
+    @ApiProperty({ type: [Number], description: 'The Characters met in this Chat, in cast order: each spoke in or was named by an AI Message, the Opening included.' })
+    metCharacterIds: number[];
+
     @ApiProperty({ description: 'Diary entries are being written by themselves right now; re-read the Chat until this is false.' })
     diaryWriting: boolean;
 
