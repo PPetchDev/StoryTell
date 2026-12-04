@@ -90,6 +90,10 @@ export class CappedModelGateway extends ModelGateway {
         return this.inner.ownCutoutAvailable();
     }
 
+    alibabaAvailable(): boolean {
+        return this.inner.alibabaAvailable();
+    }
+
     softCutoutPlan(image: ImageData): Promise<'now' | 'later'> {
         return this.inner.softCutoutPlan(image);
     }

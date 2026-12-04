@@ -398,6 +398,13 @@ export class FakeModelGateway extends ModelGateway {
         return true;
     }
 
+    /** Whether the fake says an Alibaba key is set: yes unless a test turns it off, so Settings offers Wan in e2e. */
+    alibaba = true;
+
+    alibabaAvailable(): boolean {
+        return this.alibaba;
+    }
+
     /**
      * How the fake answers `softCutoutPlan`: `now` unless a test sets it, as on a computer that
      * enlarges nothing. With `later`, the cut-out's call waits on `softCutoutGate` where a test set one.

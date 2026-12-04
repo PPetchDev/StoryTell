@@ -990,3 +990,137 @@ describe('Snapshots through the real gateway', () => {
         expect(usage.body.pools.image).toMatchObject({ calls: 1, spentUsd: 0.05 });
     });
 });
+
+// .scratch/alibaba-snapshots/spec.md, Testing Decision 2: Wan 2.7 on stubbed Alibaba and Venice hosts.
+describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+    const generation = '/api/v1/services/aigc/multimodal-generation/generation';
+    const pictureUrl = 'https://dashscope-test.oss.invalid/out/picture.png';
+    const requests: RecordedRequest[] = [];
+    /** What the stubs answer next: Alibaba draws, refuses or is down; Venice draws or fails. */
+    const answers = { alibaba: 'draws' as 'draws' | 'refuses' | 'down', venice: 'draws' as 'draws' | 'fails' };
+
+    const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+    const routed: FetchLike = async (url, init) => {
+        requests.push({ url, method: init.method ?? 'GET', headers: (init.headers ?? {}) as Record<string, string>, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined });
+        if (url.endsWith(generation)) {
+            if (answers.alibaba === 'refuses') return json({ code: 'DataInspectionFailed', message: 'Output data may contain inappropriate content.' }, 400);
+            if (answers.alibaba === 'down') return json({ code: 'ServiceUnavailable', message: 'busy' }, 503);
+            return json({ output: { choices: [{ message: { role: 'assistant', content: [{ type: 'image', image: pictureUrl }] } }] } });
+        }
+        if (url === pictureUrl) return new Response(png, { status: 200, headers: { 'content-type': 'image/png' } });
+        if (url.endsWith('/image/generate')) return answers.venice === 'fails' ? json({ error: 'refused' }, 422) : json(fixture('venice/generate.json'));
+        if (url.endsWith('/credits')) return json(fixture('openrouter/credits.json'));
+        if (url.endsWith('/billing/balance')) return json(fixture('venice/balance.json'));
+        if (url.includes('/models?type=')) return json(fixture('venice/models.json'));
+        return json(fixture('openrouter/chat-snapshot-prompt.json'));
+    };
+    const alibabaCalls = (): number => requests.filter((request) => request.url.endsWith(generation)).length;
+
+    async function settled(t: TestApp, storyId: number, chatId: number): Promise<ChatSnapshots> {
+        const deadline = Date.now() + 5_000;
+        for (;;) {
+            const state: ChatSnapshots = (await t.http.get(`/api/stories/${storyId}/chats/${chatId}/snapshots`).expect(200)).body;
+            if (state.jobs.every((job) => job.status !== 'pending')) return state;
+            if (Date.now() > deadline) throw new Error('The Snapshot job did not settle in time');
+            await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+    }
+
+    async function chatFor(t: TestApp): Promise<{ storyId: number; chatId: number }> {
+        const created = await t.http.post('/api/stories').send({ title: 'Wan', imageStyle: 'oil painting' }).expect(201);
+        const storyId = created.body.id as number;
+        await t.http.patch(`/api/stories/${storyId}`).send({ setting: 'An island.', opening: 'The lamp is out.' }).expect(200);
+        await t.http.patch(`/api/stories/${storyId}/role`).send({ name: 'Ash', description: 'The keeper.' }).expect(200);
+        await t.http.post(`/api/stories/${storyId}/characters`).send(CAST[0]).expect(201);
+        const chat = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body as Chat;
+        return { storyId, chatId: chat.id };
+    }
+
+    describe('with an Alibaba key', () => {
+        let t: TestApp;
+
+        beforeAll(async () => {
+            t = await startTestApp({ modelGateway: 'real', fetch: routed, providerKeys: TEST_KEYS });
+        });
+
+        afterAll(async () => {
+            await t.close();
+        });
+
+        beforeEach(() => {
+            requests.length = 0;
+            answers.alibaba = 'draws';
+            answers.venice = 'draws';
+        });
+
+        it('offers "Wan 2.7 (Alibaba plan)" at 1K and 2K, and draws the Snapshot on it at $0', async () => {
+            const settings = await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '2K' }).expect(200);
+            expect(settings.body.imageModels).toContainEqual({ id: 'wan2.7-image', label: 'Wan 2.7 (Alibaba plan)', sizes: [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }] });
+            const { storyId, chatId } = await chatFor(t);
+
+            const written = await t.http.post(`/api/stories/${storyId}/chats/${chatId}/snapshot-prompts`).send({}).expect(201);
+            expect(written.body.priceUsd).toBe(0);
+            await t.http.post(`/api/stories/${storyId}/chats/${chatId}/snapshots`).send({ promptId: written.body.id, text: written.body.text }).expect(202);
+            const state = await settled(t, storyId, chatId);
+
+            expect(state.snapshots).toMatchObject([{ imageModel: 'wan2.7-image', costUsd: 0 }]);
+            expect(requests.find((request) => request.url.endsWith(generation))!.body.parameters).toEqual({ size: '1344*2016', watermark: false });
+            const usage = await t.http.get('/api/usage').expect(200);
+            expect(usage.body.pools.image).toMatchObject({ calls: 1, spentUsd: 0 });
+        });
+
+        it('redraws a Snapshot Alibaba refuses with the Venice stand-in, recorded as that model', async () => {
+            await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '1K' }).expect(200);
+            answers.alibaba = 'refuses';
+            const { storyId, chatId } = await chatFor(t);
+
+            await takeSnapshot(t.http, storyId, chatId);
+            const state = await settled(t, storyId, chatId);
+
+            expect(state.snapshots).toMatchObject([{ imageModel: 'qwen-image-3' }]);
+            expect(alibabaCalls()).toBe(1);
+        });
+
+        it('sends no automatic retry to Alibaba when Wan and its stand-in both fail, and Retry tries Wan again', async () => {
+            await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '1K' }).expect(200);
+            answers.alibaba = 'down';
+            answers.venice = 'fails';
+            const { storyId, chatId } = await chatFor(t);
+
+            await takeSnapshot(t.http, storyId, chatId);
+            const failed = await settled(t, storyId, chatId);
+
+            expect(failed.jobs).toMatchObject([{ status: 'failed' }]);
+            expect(alibabaCalls()).toBe(1);
+
+            answers.alibaba = 'draws';
+            await t.http.post(`/api/stories/${storyId}/chats/${chatId}/snapshot-jobs/${failed.jobs[0].id}/retry`).expect(202);
+            const done = await settled(t, storyId, chatId);
+
+            expect(done.jobs).toEqual([]);
+            expect(done.snapshots).toMatchObject([{ imageModel: 'wan2.7-image', costUsd: 0 }]);
+            expect(alibabaCalls()).toBe(2);
+        });
+    });
+
+    describe('without an Alibaba key', () => {
+        let t: TestApp;
+
+        beforeAll(async () => {
+            t = await startTestApp({ modelGateway: 'real', fetch: routed, providerKeys: { ...TEST_KEYS, alibaba: undefined } });
+        });
+
+        afterAll(async () => {
+            await t.close();
+        });
+
+        it('does not offer Wan and refuses to save it', async () => {
+            const settings = await t.http.get('/api/settings').expect(200);
+            expect(settings.body.imageModels.map((option: { id: string }) => option.id)).not.toContain('wan2.7-image');
+
+            const refused = await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image' }).expect(409);
+            expect(refused.body.error.code).toBe('409.002.017');
+        });
+    });
+});

@@ -12,6 +12,7 @@ import {
     SamplerValues,
     SpeechModel,
     TEXT_ONLY_SNAPSHOT_MODELS,
+    veniceSnapshotModel,
     TextCallKind,
     TextModel,
     TranscriptionModel,
@@ -418,5 +419,7 @@ export function snapshotListPrice(settings: { imageModel: SnapshotModel; snapsho
 /** A Snapshot with no reference image goes to its model's text-to-image sibling, which needs no base image. */
 export function imageModelForKind(kind: ImageCallKind, snapshotModel: SnapshotModel, referenceCount: number): ImageModel {
     if (kind === 'reference_image') return REFERENCE_IMAGE_MODEL;
-    return referenceCount === 0 ? TEXT_ONLY_SNAPSHOT_MODELS[snapshotModel] : snapshotModel;
+    // Wan is not on Venice: its stand-in draws here (.scratch/alibaba-snapshots/spec.md).
+    const model = veniceSnapshotModel(snapshotModel);
+    return referenceCount === 0 ? TEXT_ONLY_SNAPSHOT_MODELS[model] : model;
 }

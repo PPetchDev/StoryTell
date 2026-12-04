@@ -20,7 +20,7 @@ export class UpdateSettingsRequestBodyDTO {
     @IsIn(PLAY_MODELS)
     playModel?: PlayModel;
 
-    @ApiPropertyOptional({ description: 'The Venice model that draws Snapshots.', enum: SNAPSHOT_MODELS })
+    @ApiPropertyOptional({ description: 'The model that draws Snapshots: on Venice, or Wan 2.7 on the Alibaba plan.', enum: SNAPSHOT_MODELS })
     @IsOptional()
     @IsIn(SNAPSHOT_MODELS)
     imageModel?: SnapshotModel;

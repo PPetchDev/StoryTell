@@ -314,7 +314,7 @@ What a Snapshot will show, written by the AI from the moment (and the user's hin
 _Avoid_: Scene (a Scene is a stage of a Story), caption, description
 
 **Snapshot size**:
-How large Snapshots are drawn, 1K or 2K, chosen in Settings next to the Snapshot model; 2K is offered only for a model Venice draws at 2K, and costs that model's 2K price.
+How large Snapshots are drawn, 1K or 2K, chosen in Settings next to the Snapshot model; 2K is offered only for a model drawn at 2K (on Venice, or Wan 2.7 on the Alibaba plan), and costs that model's 2K price.
 _Avoid_: Resolution, quality
 
 **Gallery**:

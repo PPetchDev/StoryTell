@@ -32,6 +32,8 @@ import {
     RemainingCredit,
     SnapshotModel,
     SnapshotSize,
+    ALIBABA_SNAPSHOT_MODEL,
+    WAN_STAND_IN,
     englishVoice,
     SPEECH_MODEL,
     SpeechRequest,
@@ -76,6 +78,7 @@ import { OWN_EMBEDDING_HOST } from './own-embedding.js';
 import { OWN_SPEECH_HOST } from './own-speech.js';
 import { SOFT_CUTOUT_MODEL } from './soft-cutout.js';
 import { VeniceClient } from './venice-client.js';
+import { ALIBABA_HOST, AlibabaImageClient } from './alibaba-client.js';
 
 /** How long a host that answered out of credit is passed over for the next one (.scratch/text-fallback/spec.md). */
 export const OUT_OF_CREDIT_SKIP_MS = 10 * 60_000;
@@ -132,6 +135,11 @@ export interface RealModelGatewayDeps {
      * every English voice whose file is here. Other speech goes to Venice.
      */
     ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
+    /**
+     * Wan 2.7 on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md): draws Snapshots
+     * only, and only when it is the Settings model. Absent without ALIBABA_API_KEY.
+     */
+    alibaba?: AlibabaImageClient;
     settings: { current(): Promise<GatewayModelSettings> };
     usage: { record(record: NewUsageRecord): Promise<void> };
     /** How long a credit reading is reused, so the banner doesn't hit the providers per page. */
@@ -590,6 +598,10 @@ export class RealModelGateway extends ModelGateway {
             throw new RangeError(`At most ${MAX_REFERENCE_IMAGES} reference images, got ${referenceCount}`);
         }
         const settings = await this.deps.settings.current();
+        if (request.kind === 'snapshot_image' && settings.imageModel === ALIBABA_SNAPSHOT_MODEL && this.deps.alibaba) {
+            const drawn = await this.drawOnAlibaba(this.deps.alibaba, request, settings.snapshotSize);
+            if (drawn) return drawn;
+        }
         const modelName = imageModelForKind(request.kind, settings.imageModel, referenceCount);
         const model = IMAGE_MODELS[modelName];
         // Reference images ask for 2K, Expressions for 1K (their price in the editor), Snapshots for the Settings size.
@@ -621,12 +633,44 @@ export class RealModelGateway extends ModelGateway {
         return { image, model: modelName, costUsd };
     }
 
+    /**
+     * One Wan draw, recorded at $0 under its own host. Any failure, a refusal by Alibaba's moderation
+     * included, answers undefined so the same press redraws the Snapshot on Venice.
+     */
+    private async drawOnAlibaba(alibaba: AlibabaImageClient, request: ImageGenerationRequest, size: SnapshotSize): Promise<ImageGenerationResult | undefined> {
+        let image: ImageData;
+        try {
+            image = await alibaba.generate({ prompt: request.prompt, referenceImages: request.referenceImages, size });
+        } catch (error) {
+            this.logger.warn(`Snapshot: Alibaba could not draw it, so ${WAN_STAND_IN} on Venice draws it instead (${(error as Error).message}).`);
+            return undefined;
+        }
+        await this.deps.usage.record({
+            kind: request.kind,
+            pool: 'image',
+            model: ALIBABA_SNAPSHOT_MODEL,
+            host: ALIBABA_HOST,
+            promptTokens: null,
+            completionTokens: null,
+            images: 1,
+            costUsd: 0,
+            storyId: request.servedFor?.storyId ?? null,
+            chatId: request.servedFor?.chatId ?? null,
+            messageId: request.servedFor?.messageId ?? null,
+        });
+        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
+    }
+
     cutoutPriceUsd(): number {
         return this.ownCutoutAvailable() ? 0 : IMAGE_CUTOUT_PRICE_USD;
     }
 
     ownCutoutAvailable(): boolean {
         return this.deps.ownCutout?.available() ?? false;
+    }
+
+    alibabaAvailable(): boolean {
+        return this.deps.alibaba !== undefined;
     }
 
     async softCutoutPlan(image: ImageData): Promise<'now' | 'later'> {

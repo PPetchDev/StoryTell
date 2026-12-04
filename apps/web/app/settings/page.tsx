@@ -281,7 +281,8 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
                             >
                                 {(imageOption?.sizes ?? [{ size: snapshotSize, priceUsd: 0 }]).map((entry) => (
                                     <option key={entry.size} value={entry.size}>
-                                        {`${entry.size} · $${entry.priceUsd.toFixed(2)}`}
+                                        {/* A size on a plan (Wan 2.7 on Alibaba) costs no money: its size alone. */}
+                                        {entry.priceUsd === 0 ? entry.size : `${entry.size} · $${entry.priceUsd.toFixed(2)}`}
                                     </option>
                                 ))}
                             </select>

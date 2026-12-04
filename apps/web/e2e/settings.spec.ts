@@ -62,3 +62,29 @@ test('Snapshot size: 2K only for a model drawn at 2K, each size with its price',
         await request.put('/api/settings', { data: { imageModel: 'seedream-v4-edit', snapshotSize: '1K' } });
     }
 });
+
+// .scratch/alibaba-snapshots/spec.md, Testing Decision 3: Wan 2.7 is offered where an Alibaba key is set (the fake says one is).
+test('Snapshot model: Wan 2.7 on the Alibaba plan, at 1K or 2K with no price, fits a 360px phone', async ({ page, request }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.goto('/settings');
+    const model = page.getByLabel('Snapshot model');
+    const size = page.getByLabel('Snapshot size');
+    await expect(model.locator('option', { hasText: 'Wan 2.7 (Alibaba plan)' })).toHaveCount(1);
+
+    try {
+        await model.selectOption('wan2.7-image');
+        await expect(size.locator('option')).toHaveText(['1K', '2K']);
+        await size.selectOption('2K');
+        await expect(page.getByRole('status').filter({ hasText: /Sav|save/ })).toHaveText('Saved');
+
+        await page.reload();
+        await expect(page.getByLabel('Snapshot model')).toHaveValue('wan2.7-image');
+        await expect(page.getByLabel('Snapshot size')).toHaveValue('2K');
+        // The select stays inside the phone's width.
+        const box = await page.getByLabel('Snapshot model').boundingBox();
+        expect(box!.x + box!.width).toBeLessThanOrEqual(360);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    } finally {
+        await request.put('/api/settings', { data: { imageModel: 'seedream-v4-edit', snapshotSize: '1K' } });
+    }
+});

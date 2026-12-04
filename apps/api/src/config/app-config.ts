@@ -121,6 +121,10 @@ export interface ProviderKeys {
     readonly veniceAdmin: string | undefined;
     /** NanoGPT API key: text on its subscription, when `TEXT_HOSTS` names `nanogpt` (.scratch/nanogpt-provider/spec.md). */
     readonly nanoGpt: string | undefined;
+    /** Alibaba Token Plan key, optional: Snapshots drawn by Wan 2.7 (.scratch/alibaba-snapshots/spec.md). */
+    readonly alibaba?: string | undefined;
+    /** Alibaba's host, optional: the Token Plan's Singapore host by default. */
+    readonly alibabaBaseUrl?: string | undefined;
 }
 
 /**
@@ -291,6 +295,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
             venice: env.VENICE_API_KEY || env.VENICE_INFERENCE_KEY || undefined,
             veniceAdmin: env.VENICE_ADMIN_KEY || undefined,
             nanoGpt: env.NANOGPT_API_KEY || undefined,
+            alibaba: env.ALIBABA_API_KEY || undefined,
+            alibabaBaseUrl: env.ALIBABA_BASE_URL || undefined,
         },
     };
 }

@@ -6,6 +6,7 @@ import {
     RealModelGateway,
 } from '../../src/service/model-gateway/real/real-model-gateway.js';
 import { buildTextHosts } from '../../src/service/model-gateway/real/text-hosts.js';
+import { AlibabaImageClient } from '../../src/service/model-gateway/real/alibaba-client.js';
 import { VeniceClient } from '../../src/service/model-gateway/real/venice-client.js';
 
 export const TEST_KEYS = {
@@ -13,6 +14,7 @@ export const TEST_KEYS = {
     venice: 'venice-test-not-a-real-key',
     veniceAdmin: 'venice-admin-test-not-a-real-key',
     nanoGpt: 'sk-nano-test-not-a-real-key',
+    alibaba: 'sk-sp-alibaba-test-not-a-real-key',
 };
 
 export interface GatewayUnderTest {
@@ -44,6 +46,8 @@ export function gatewayUnderTest(
         ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
         /** The app's own speech (.scratch/own-speech/spec.md); none by default, as without its model files. */
         ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
+        /** An Alibaba key, so Wan 2.7 can draw Snapshots; none by default. */
+        alibabaKey?: string;
         /** How long a balance reading is reused; 0 (read every time) by default. */
         creditCacheMs?: number;
     } = {},
@@ -66,6 +70,7 @@ export function gatewayUnderTest(
         // .scratch/text-fallback/spec.md: TEXT_HOSTS; `textOnVenice` is TEXT_HOST=venice from before the chain.
         textHosts: buildTextHosts(options.textHosts ?? (options.textOnVenice ? ['venice'] : ['openrouter']), TEST_KEYS, fetchImpl, venice, sleep),
         venice,
+        alibaba: options.alibabaKey ? new AlibabaImageClient(options.alibabaKey, fetchImpl) : undefined,
         ownCutout: options.ownCutout,
         softCutout: options.softCutout,
         ownEmbedder: options.ownEmbedder,

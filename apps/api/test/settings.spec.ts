@@ -47,6 +47,8 @@ describe('Settings', () => {
             'seedream-v4-edit',
             'seedream-v5-pro-edit',
             'qwen-edit-uncensored',
+            // The fake says an Alibaba key is set (.scratch/alibaba-snapshots/spec.md).
+            'wan2.7-image',
         ]);
         expect(body.imageModels[1].label).toBe('Seedream V5 Pro edit (Venice, $0.06)');
         // .scratch/own-cutout/spec.md: the fake has both makers, as the live app does. A cut-out is free by default, and Venice's has its price.
@@ -62,6 +64,7 @@ describe('Settings', () => {
                 ],
             ],
             ['qwen-edit-uncensored', [{ size: '1K', priceUsd: 0.04 }]],
+            ['wan2.7-image', [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }]],
         ]);
     });
 

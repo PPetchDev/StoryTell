@@ -79,6 +79,9 @@ export abstract class ModelGateway {
     /** Whether the app's own background remover is set up here, so a cut-out can be had for nothing. Makes no call. */
     abstract ownCutoutAvailable(): boolean;
 
+    /** Whether an Alibaba key is set, so Wan 2.7 can draw Snapshots (.scratch/alibaba-snapshots/spec.md). Makes no call. */
+    abstract alibabaAvailable(): boolean;
+
     /**
      * How a soft cut-out of this picture would be made (.scratch/soft-cutout/spec.md): `now`, within
      * the request, or `later`, where the picture is enlarged first and that takes minutes. Refused
@@ -192,8 +195,22 @@ export const SPEECH_CHARACTER_LIMIT = 4096;
 /** The voice a Story with no Narration voice is read in. */
 export const DEFAULT_NARRATION_VOICE = 'af_sky';
 
-export const SNAPSHOT_MODELS = ['seedream-v4-edit', 'seedream-v5-pro-edit', 'qwen-edit-uncensored'] as const;
+export const SNAPSHOT_MODELS = ['seedream-v4-edit', 'seedream-v5-pro-edit', 'qwen-edit-uncensored', 'wan2.7-image'] as const;
 export type SnapshotModel = (typeof SNAPSHOT_MODELS)[number];
+/**
+ * The one Snapshot model not on Venice: Wan 2.7 on the user's Alibaba Token Plan
+ * (.scratch/alibaba-snapshots/spec.md). It draws only Snapshots, only from a user's press, and
+ * only while an Alibaba key is set. Every other picture, and a Snapshot Alibaba could not draw,
+ * goes to its Venice stand-in.
+ */
+export const ALIBABA_SNAPSHOT_MODEL = 'wan2.7-image' satisfies SnapshotModel;
+export type VeniceSnapshotModel = Exclude<SnapshotModel, typeof ALIBABA_SNAPSHOT_MODEL>;
+/** What draws in Wan's place on Venice: the fallback for a refused or failed Wan Snapshot, and every non-Snapshot picture while Wan is chosen. */
+export const WAN_STAND_IN: VeniceSnapshotModel = 'qwen-edit-uncensored';
+/** The Venice model a Settings Snapshot model draws with on Venice. */
+export function veniceSnapshotModel(model: SnapshotModel): VeniceSnapshotModel {
+    return model === ALIBABA_SNAPSHOT_MODEL ? WAN_STAND_IN : model;
+}
 /** The text-to-image model of the qwen family: the one a qwen-edit-uncensored Snapshot is drawn with when nothing in frame has a Reference image. */
 export const QWEN_TEXT_IMAGE_MODEL = 'qwen-image-3';
 /**
@@ -211,8 +228,9 @@ export const TEXT_ONLY_SNAPSHOT_MODELS = {
     'seedream-v4-edit': 'seedream-v4',
     'seedream-v5-pro-edit': 'seedream-v5-pro',
     'qwen-edit-uncensored': QWEN_TEXT_IMAGE_MODEL,
-} as const satisfies Record<SnapshotModel, string>;
-export type ImageModel = SnapshotModel | typeof REFERENCE_IMAGE_MODEL | typeof QWEN_TEXT_IMAGE_MODEL | (typeof TEXT_ONLY_SNAPSHOT_MODELS)[SnapshotModel];
+} as const satisfies Record<VeniceSnapshotModel, string>;
+/** A model Venice draws with. */
+export type ImageModel = VeniceSnapshotModel | typeof REFERENCE_IMAGE_MODEL | typeof QWEN_TEXT_IMAGE_MODEL | (typeof TEXT_ONLY_SNAPSHOT_MODELS)[VeniceSnapshotModel];
 
 /**
  * The sampler values a play model may be sent, in the order Settings shows them. The app's
@@ -313,6 +331,8 @@ export const SNAPSHOT_MODEL_PRICES: Record<SnapshotModel, { '1K': number; '2K'?:
     'seedream-v4-edit': { '1K': 0.05 },
     'seedream-v5-pro-edit': { '1K': 0.06, '2K': 0.11 },
     'qwen-edit-uncensored': { '1K': 0.04 },
+    // Paid for by the Alibaba plan's monthly Credits (about 45 a picture), so no money per Snapshot.
+    'wan2.7-image': { '1K': 0, '2K': 0 },
 };
 
 /** The sizes a Snapshot model is offered at, smallest first. */

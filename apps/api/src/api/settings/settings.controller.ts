@@ -5,7 +5,7 @@ import { playModelOptions } from '../../manager/settings/play-model-options.js';
 import { SettingsManagerService } from '../../manager/settings/settings.service.js';
 import { SettingsResponse } from '../../model/settings/entities/settings.entity.js';
 import { SamplersPathDTO, UpdateSamplersRequestBodyDTO, UpdateSettingsRequestBodyDTO } from './dto/settings.request.dto.js';
-import { IMAGE_CUTOUT_PRICE_USD, ModelGateway, SNAPSHOT_MODEL_PRICES, SnapshotModel, snapshotSizesOf } from '../../service/model-gateway/model-gateway.js';
+import { ALIBABA_SNAPSHOT_MODEL, IMAGE_CUTOUT_PRICE_USD, ModelGateway, SNAPSHOT_MODEL_PRICES, SnapshotModel, snapshotSizesOf } from '../../service/model-gateway/model-gateway.js';
 import { ImageModelOptionDTO, SettingsResponseBodyDTO } from './dto/settings.response.dto.js';
 import { OwnerOnly } from '../auth/public.decorator.js';
 
@@ -13,11 +13,13 @@ const IMAGE_MODEL_NAMES: Record<SnapshotModel, string> = {
     'seedream-v4-edit': 'Seedream V4.5 edit',
     'seedream-v5-pro-edit': 'Seedream V5 Pro edit',
     'qwen-edit-uncensored': 'Qwen edit uncensored',
+    'wan2.7-image': 'Wan 2.7',
 };
 
 const IMAGE_MODEL_OPTIONS: ImageModelOptionDTO[] = (Object.keys(IMAGE_MODEL_NAMES) as SnapshotModel[]).map((id) => ({
     id,
-    label: `${IMAGE_MODEL_NAMES[id]} (Venice, $${SNAPSHOT_MODEL_PRICES[id]['1K'].toFixed(2)})`,
+    // Wan draws on the Alibaba plan's Credits, not Venice money (.scratch/alibaba-snapshots/spec.md).
+    label: id === ALIBABA_SNAPSHOT_MODEL ? `${IMAGE_MODEL_NAMES[id]} (Alibaba plan)` : `${IMAGE_MODEL_NAMES[id]} (Venice, $${SNAPSHOT_MODEL_PRICES[id]['1K'].toFixed(2)})`,
     sizes: snapshotSizesOf(id).map((size) => ({ size, priceUsd: SNAPSHOT_MODEL_PRICES[id][size]! })),
 }));
 
@@ -54,7 +56,12 @@ export class SettingsApiController {
         return this.respond(await this.settingsManager.updateSamplers(path.playModel, body));
     }
 
+    /** Wan 2.7 is offered only where an Alibaba key is set. */
+    private imageModelOptions(): ImageModelOptionDTO[] {
+        return this.gateway.alibabaAvailable() ? IMAGE_MODEL_OPTIONS : IMAGE_MODEL_OPTIONS.filter((option) => option.id !== ALIBABA_SNAPSHOT_MODEL);
+    }
+
     private respond(settings: SettingsResponse): SettingsResponseBodyDTO {
-        return { settings, playModels: playModelOptions(), imageModels: IMAGE_MODEL_OPTIONS, cutoutPriceUsd: this.gateway.cutoutPriceUsd(), freeCutout: this.gateway.ownCutoutAvailable(), softCutoutEnlarges: this.gateway.softCutoutEnlarges(), veniceCutoutPriceUsd: IMAGE_CUTOUT_PRICE_USD };
+        return { settings, playModels: playModelOptions(), imageModels: this.imageModelOptions(), cutoutPriceUsd: this.gateway.cutoutPriceUsd(), freeCutout: this.gateway.ownCutoutAvailable(), softCutoutEnlarges: this.gateway.softCutoutEnlarges(), veniceCutoutPriceUsd: IMAGE_CUTOUT_PRICE_USD };
     }
 }

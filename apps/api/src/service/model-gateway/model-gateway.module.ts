@@ -18,6 +18,7 @@ import { FetchLike } from './real/http.js';
 import { RealModelGateway } from './real/real-model-gateway.js';
 import { buildTextHosts } from './real/text-hosts.js';
 import { VeniceClient } from './real/venice-client.js';
+import { AlibabaImageClient } from './real/alibaba-client.js';
 
 /** The `fetch` the real gateway uses. A test app overrides it to replay recorded responses. */
 export const GATEWAY_FETCH = Symbol('GATEWAY_FETCH');
@@ -62,6 +63,7 @@ function gatewayFor(config: AppConfig, fetchImpl: FetchLike, settings: SettingsM
         // .scratch/text-fallback/spec.md: TEXT_HOSTS, e.g. openrouter,venice,free; OpenRouter alone by default.
         textHosts: buildTextHosts(config.textHosts, keys, fetchImpl, venice),
         venice,
+        alibaba: keys.alibaba ? new AlibabaImageClient(keys.alibaba, fetchImpl, keys.alibabaBaseUrl) : undefined,
         ownCutout: new OwnCutout(config.cutoutModelPath),
         softCutout: new SoftCutout(config.enlargeModelPath),
         ownEmbedder: new OwnEmbedder(config.embedModelDir),

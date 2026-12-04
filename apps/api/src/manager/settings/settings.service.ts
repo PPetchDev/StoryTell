@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { SnapshotSizeNotOfferedError } from '../../errors/image.errors.js';
+import { AlibabaNotSetUpError, SnapshotSizeNotOfferedError } from '../../errors/image.errors.js';
 import { SamplerNotOfferedError } from '../../errors/model-gateway.errors.js';
 import {
+    ALIBABA_SNAPSHOT_MODEL,
+    ModelGateway,
     PLAY_MODEL_CATALOGUE,
     PlayModel,
     SamplerParam,
@@ -13,7 +15,10 @@ import { SamplersPatch, SettingsModelService, SettingsPatch } from '../../model/
 
 @Injectable()
 export class SettingsManagerService {
-    constructor(private readonly settingsModel: SettingsModelService) {}
+    constructor(
+        private readonly settingsModel: SettingsModelService,
+        private readonly gateway: ModelGateway,
+    ) {}
 
     async getSettings(): Promise<SettingsResponse> {
         return (await this.settingsModel.get()).toResponse();
@@ -21,9 +26,11 @@ export class SettingsManagerService {
 
     /**
      * A Snapshot size asked for must be one the Snapshot model is offered at. A model change
-     * alone, to one without the current size, goes back to 1K.
+     * alone, to one without the current size, goes back to 1K. Wan 2.7 is refused where no
+     * Alibaba key is set, as Settings does not offer it there.
      */
     async updateSettings(patch: SettingsPatch): Promise<SettingsResponse> {
+        if (patch.imageModel === ALIBABA_SNAPSHOT_MODEL && !this.gateway.alibabaAvailable()) throw new AlibabaNotSetUpError();
         const current = await this.settingsModel.get();
         const imageModel = patch.imageModel ?? current.imageModel;
         const sizes = snapshotSizesOf(imageModel);

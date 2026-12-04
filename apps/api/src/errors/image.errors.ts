@@ -115,3 +115,10 @@ export class SoftCutoutUnsuitableError extends AppError {
         super('409.002.016', 'A soft cut-out needs a picture drawn on one flat colour that is not white, grey or black.');
     }
 }
+
+/** Wan 2.7 was chosen as the Snapshot model where no Alibaba key is set (.scratch/alibaba-snapshots/spec.md). */
+export class AlibabaNotSetUpError extends AppError {
+    constructor() {
+        super('409.002.017', 'Wan 2.7 needs an Alibaba key, and none is set on this server.');
+    }
+}

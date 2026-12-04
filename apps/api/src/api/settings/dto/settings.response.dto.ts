@@ -15,7 +15,7 @@ export class SettingsDTO implements SettingsResponse {
     @ApiProperty({ description: 'The model that plays turns and writes Stories.', enum: PLAY_MODELS })
     playModel: PlayModel;
 
-    @ApiProperty({ description: 'The Venice model that draws Snapshots.', enum: SNAPSHOT_MODELS })
+    @ApiProperty({ description: 'The model that draws Snapshots: on Venice, or Wan 2.7 on the Alibaba plan.', enum: SNAPSHOT_MODELS })
     imageModel: SnapshotModel;
 
     @ApiProperty({ description: 'How large Snapshots are drawn.', enum: SNAPSHOT_SIZES })

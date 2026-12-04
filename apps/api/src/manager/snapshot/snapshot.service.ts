@@ -26,7 +26,7 @@ import { snapshotListPrice } from '../../service/model-gateway/real/model-table.
 import { CharacterEntity } from '../../model/story/entities/character.entity.js';
 import { StoryEntity } from '../../model/story/entities/story.entity.js';
 import { StoryModelService } from '../../model/story/story.service.js';
-import { ImageData, ModelGateway } from '../../service/model-gateway/model-gateway.js';
+import { ALIBABA_SNAPSHOT_MODEL, ImageData, ModelGateway } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService, StoredImage } from '../../store/image/image-store.service.js';
 import { currentDetails } from '../chat/details/details.js';
 import { wornIdentity } from '../chat/identity.js';
@@ -179,7 +179,8 @@ export class SnapshotManagerService {
             text: scene.text,
             inFrame,
             imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, (character) => character.referenceImagePath !== null),
-            priceUsd: snapshotListPrice(await this.settingsModel.get(), scene.inFrame.filter((character) => character.referenceImagePath !== null).length),
+            // A Wan Snapshot is paid by the Alibaba plan; its Venice fallback is priced when it happens.
+            priceUsd: (await this.drawsOnAlibaba()) ? 0 : snapshotListPrice(await this.settingsModel.get(), scene.inFrame.filter((character) => character.referenceImagePath !== null).length),
             plan: { inFrameIds: inFrame.map((character) => character.characterId), pieceLabels: scene.pieceLabels, moment: momentText(message) },
             writtenAt: Date.now(),
         };
@@ -288,7 +289,8 @@ export class SnapshotManagerService {
     /**
      * Makes the job's Snapshot. With `autoRetry` (a camera press), a failure is tried once more
      * after `backgroundRetryMs`, the job pending meanwhile; only then is it marked failed
-     * (.scratch/background-retry/spec.md).
+     * (.scratch/background-retry/spec.md). Never while Wan 2.7 draws: the gateway's Venice fallback
+     * was the second chance, and nothing in the background may call Alibaba (.scratch/alibaba-snapshots/spec.md).
      */
     private async run(storyId: number, job: HeldJob, autoRetry: boolean): Promise<void> {
         try {
@@ -296,7 +298,7 @@ export class SnapshotManagerService {
                 await this.make(storyId, job);
             } catch (first) {
                 // Out of credit would only fail the same way again.
-                if (!autoRetry || first instanceof OutOfCreditError) throw first;
+                if (!autoRetry || first instanceof OutOfCreditError || (await this.drawsOnAlibaba())) throw first;
                 this.logger.log(`Chat ${job.chatId}: Snapshot failed, trying once more: ${first instanceof Error ? first.message : first}`);
                 await new Promise((resolve) => setTimeout(resolve, this.config.backgroundRetryMs));
                 await this.make(storyId, job);
@@ -479,8 +481,15 @@ export class SnapshotManagerService {
 
     /** Spec: "Out of image credit blocks only the camera and Reference image generation." */
     private async requireImageCredit(): Promise<void> {
+        // Wan draws on the Alibaba plan; a fallback without Venice credit fails as any draw does.
+        if (await this.drawsOnAlibaba()) return;
         const remaining = (await this.gateway.remainingCredit()).image.remainingUsd;
         if (remaining !== null && remaining <= 0) throw new OutOfCreditError('image');
+    }
+
+    /** Whether Snapshots go to Wan 2.7 now: it is the Settings model and an Alibaba key is set. */
+    private async drawsOnAlibaba(): Promise<boolean> {
+        return (await this.settingsModel.get()).imageModel === ALIBABA_SNAPSHOT_MODEL && this.gateway.alibabaAvailable();
     }
 
     private findJob(chatId: number, jobId: string): HeldJob {
