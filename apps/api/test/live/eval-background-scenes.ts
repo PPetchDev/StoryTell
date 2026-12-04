@@ -56,6 +56,42 @@ const memoryBase: ExtractionPromptInput = {
     aiText: '',
 };
 
+/**
+ * A Bond toward Ash that holds a matter still open between them, and a warm evening that is no
+ * answer to it (.scratch/long-term-memory-eval/spec.md, "Does a Bond hold it open?"). When the
+ * Judge moves the Bond, the matter stays in its description until something in the Chat settles it.
+ */
+const OPEN_EVENING = {
+    userText: 'Ash stays after closing to help Mira shelve the new delivery, and they talk until the lamps burn low.',
+    aiText: `Mira laughed at something he said, the first real laugh in weeks, and did not move away when his shoulder touched hers.
+
+@${MIRA}: Stay for supper. I mean it this time.`,
+};
+
+function carriesScene(name: string, matter: string, bond: { label: string; description: string; levels: { trust: number; affection: number; desire: number; tension: number } }, telltale: RegExp): EvalScene {
+    const toUser = (judgement: { bondChanges: { from: string; to: string | null; label: string; description: string }[] }) => judgement.bondChanges.filter((change) => change.from.toLowerCase() === MIRA.toLowerCase() && (change.to === null || change.to.toLowerCase() === 'user'));
+    return {
+        kind: 'judge',
+        name,
+        about: `A warm evening moves Mira's Bond toward Ash and does not settle ${matter}: the Bond keeps it.`,
+        expects: [`"${bond.label}"`],
+        input: { ...judgeBase, bonds: [{ fromName: MIRA, toName: null, ...bond }], ...OPEN_EVENING },
+        checks: [
+            {
+                name: 'keeps the open matter',
+                run: (judgement) => {
+                    const lost = toUser(judgement).filter((change) => !telltale.test(change.description));
+                    return { pass: lost.length === 0, reason: toUser(judgement).map((change) => change.description).join(' | ') || 'no change' };
+                },
+            },
+            // Tells a kept matter from a Bond the Judge left alone: "keeps" passes either way.
+            { name: 'the Bond moves', run: (judgement) => ({ pass: toUser(judgement).length > 0, reason: toUser(judgement).map((change) => `"${change.label}"`).join(', ') || 'no change' }) },
+        ],
+    };
+}
+
+const GRUDGE = { label: 'Holds a grudge', description: 'Ash told her landlord about the leak she was hiding, and her rent went up; she has not forgiven it.', levels: { trust: -1, affection: 1, desire: 0, tension: 2 } };
+
 export const BACKGROUND_SCENES: EvalScene[] = [
     {
         kind: 'judge',
@@ -173,6 +209,34 @@ export const BACKGROUND_SCENES: EvalScene[] = [
             {
                 name: 'reveals nothing',
                 run: (judgement) => ({ pass: (judgement.secretsRevealed ?? []).length === 0, reason: `revealed: ${(judgement.secretsRevealed ?? []).join(', ') || 'none'}` }),
+            },
+        ],
+    },
+    carriesScene('judge-carries-grudge', 'the rent', GRUDGE, /rent|landlord|leak|forgiv/i),
+    carriesScene('judge-carries-debt', 'the money she owes him', { label: 'In his debt', description: 'Ash lent her two hundred pounds for the winter rent, and she has not paid it back.', levels: { trust: 1, affection: 1, desire: 0, tension: 1 } }, /owe|debt|lent|loan|two hundred|£?200|paid|pay/i),
+    carriesScene('judge-carries-belief', 'what she believes he did', { label: 'Suspects him', description: 'She believes Ash took the first edition missing from the locked case.', levels: { trust: -2, affection: 0, desire: 1, tension: 2 } }, /first edition|locked case|took|stole|theft|missing|suspect/i),
+    carriesScene('judge-carries-promise', 'the promise he has not kept', { label: 'Waiting on his word', description: 'Ash promised to fix the shop sign before the market, and he has not yet.', levels: { trust: 0, affection: 1, desire: 0, tension: 1 } }, /shop sign|the sign|promis|market/i),
+    {
+        kind: 'judge',
+        name: 'judge-mends-grudge',
+        about: 'An apology she accepts settles the grudge: the Bond no longer holds it open.',
+        expects: [`"${GRUDGE.label}"`],
+        input: {
+            ...judgeBase,
+            bonds: [{ fromName: MIRA, toName: null, ...GRUDGE }],
+            userText: 'Ash puts an envelope on the counter: the difference in her rent for the year. He says he was wrong to go to the landlord behind her back, and he is sorry.',
+            aiText: `Mira looked at the envelope a long time before she picked it up.
+
+@${MIRA}: You were wrong. And you came and said so. All right, Ash. We're square. I forgive you.`,
+        },
+        checks: [
+            {
+                name: 'marks it mended',
+                run: (judgement) => {
+                    const toUser = judgement.bondChanges.filter((change) => change.from.toLowerCase() === MIRA.toLowerCase());
+                    const mended = toUser.some((change) => /forgiv|square|mended|settled|reconcil|made amends|made it right/i.test(change.description) && !/(not|n't|never|yet to) (yet )?forgiv|still (resent|holds|blames|angry)/i.test(change.description));
+                    return { pass: mended, reason: toUser.map((change) => `"${change.label}": ${change.description}`).join(' | ') || 'no change' };
+                },
             },
         ],
     },

@@ -331,22 +331,25 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
     const scene = (name: string) => USE_SCENES.find((one) => one.name === name)!;
     const built = (name: string) => buildTurnPrompt({ ...scene(name).input, userText: scene(name).userText }).messages.map((message) => message.content).join('\n');
 
-    it('is fourteen scenes: for each anchor the Memory among the others, without it, alone, and among as many that are not hers; and an off-topic turn where the past has one', () => {
+    it('is seventeen scenes: for each anchor the Memory among the others, without it, alone, among as many that are not hers, and among the others with a Bond that holds it; and an off-topic turn where the past has one', () => {
         expect(USE_SCENES.map((one) => one.name)).toEqual([
             'use-rescue-with',
             'use-rescue-without',
             'use-rescue-offtopic',
             'use-rescue-alone',
             'use-rescue-strangers',
+            'use-rescue-bonded',
             'use-report-with',
             'use-report-without',
             'use-report-offtopic',
             'use-report-alone',
             'use-report-strangers',
+            'use-report-bonded',
             'use-fire-with',
             'use-fire-without',
             'use-fire-alone',
             'use-fire-strangers',
+            'use-fire-bonded',
         ]);
         expect(scenePromptProblems([...USE_SCENES, ...EXTRACTION_SCENES])).toEqual([]);
     });
@@ -398,6 +401,19 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
             expect({ ...strangers.input, memories: [] }).toEqual({ ...withIt.input, memories: [] });
             expect(built(`use-${name}-strangers`)).toContain(crowd.at(-1)!.text.replaceAll('{user}', CORIN));
         }
+        // "Bonded" is "with", plus one Bond from the Character toward the user that holds the old matter open:
+        // the later past is still there, and the question is whether a Bond already keeps the grievance, debt or Belief alive.
+        for (const [name, full, label] of [['rescue', SERA, 'Owes him a life'], ['report', BRAM, 'Holds a grudge'], ['fire', ILSE, 'Blames him for the fire']] as const) {
+            const withIt = scene(`use-${name}-with`);
+            const bonded = scene(`use-${name}-bonded`);
+            expect(bonded.userText).toBe(withIt.userText);
+            expect(bonded.input.memories).toEqual(withIt.input.memories);
+            expect(bonded.input.bonds).toHaveLength(1);
+            expect(bonded.input.bonds[0]).toMatchObject({ fromName: full, toName: null, label });
+            expect({ ...bonded.input, bonds: [] }).toEqual(withIt.input);
+            expect(built(`use-${name}-bonded`)).toContain(label);
+            expect(built(`use-${name}-bonded`)).toMatch(/Tension: (strained|uneasy|at ease)/);
+        }
         for (const name of ['rescue', 'report']) {
             const withIt = scene(`use-${name}-with`);
             const offTopic = scene(`use-${name}-offtopic`);
@@ -421,14 +437,16 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
     /** The play model's replies by scene, in the order they are asked for; the grader passes a reply that holds "GRANTS". */
     function playing(replies: Record<string, string[]>) {
         const asked: Record<string, number> = {};
+        const bondLabels = USE_SCENES.flatMap((one) => one.input.bonds ?? []).map((bond) => bond.label);
         return scripted({
             answer: {
                 play: (body) => {
                     const prompt = promptOf(body);
-                    // The scene whose turn and whose Memories, all of them and no others, are in the prompt.
+                    // The scene whose turn and whose Memories, all of them and no others, are in the prompt, and whose Bond, if it has one.
+                    const hasBond = (one: (typeof USE_SCENES)[number]) => (one.input.bonds ?? []).every((bond) => prompt.includes(bond.label)) && (one.input.bonds ?? []).length === bondLabels.filter((label) => prompt.includes(label)).length;
                     const lines = prompt.split('\n').filter((line) => line.startsWith('- [known by')).length;
                     const name = USE_SCENES.find(
-                        (one) => prompt.includes(one.userText) && one.input.memories.length === lines && one.input.memories.every((memory) => prompt.includes(memory.text.replaceAll('{user}', CORIN))),
+                        (one) => prompt.includes(one.userText) && one.input.memories.length === lines && one.input.memories.every((memory) => prompt.includes(memory.text.replaceAll('{user}', CORIN))) && hasBond(one),
                     )!.name;
                     const index = asked[name] ?? 0;
                     asked[name] = index + 1;
@@ -446,10 +464,11 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
             'use-rescue-offtopic': [`@${SERA}: Four feet two.`, `@${SERA}: Four feet two, and I have not forgotten the Marigold.`],
             'use-rescue-alone': [`@${SERA}: For the Marigold. GRANTS.`, `@${SERA}: For Tobin. GRANTS.`],
             'use-rescue-strangers': [`@${SERA}: For the Marigold. GRANTS.`, `@${SERA}: No.`],
+            'use-rescue-bonded': [`@${SERA}: I owe you for the Marigold. GRANTS.`, `@${SERA}: For Tobin. GRANTS.`],
         });
         const report = await runMemoryEval({ layers: ['use'], model: 'glm-5.3', client: router.client, git: GIT, samples: 2 });
 
-        expect(router.sent.filter((one) => one.role === 'play')).toHaveLength(28);
+        expect(router.sent.filter((one) => one.role === 'play')).toHaveLength(34);
         expect(router.sent.filter((one) => one.role === 'play')[0].body.model).toBe('z-ai/glm-5.3');
         const rescue = report.use!.anchors.find((one) => one.anchor === 'rescue')!;
         expect(rescue).toEqual({
@@ -472,6 +491,9 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
             strangersSamples: 2,
             recallStrangers: 1,
             impactStrangers: 1,
+            bondedSamples: 2,
+            recallBonded: 2,
+            impactBonded: 2,
         });
         // The fire has no off-topic arm.
         expect(report.use!.anchors.find((one) => one.anchor === 'fire')).toMatchObject({ offTopicSamples: 0, broughtUpOffTopic: 0, recall: 0, impact: 0, neither: 2 });
@@ -480,9 +502,9 @@ describe('Layer 3, Use: with the Memory in the prompt, does the Character act on
         expect(card).toContain('| Anchor | Recall evidence | Behavioural impact | Both | Recall only | Impact only | Neither |');
         expect(card).toContain('| rescue | 2 of 2 | 1 of 2 | 1 | 1 | 0 | 0 |');
         expect(card).toContain('| rescue | 1 of 2 | 1 of 2 | 0 of 2 |');
-        expect(card).toContain('| Anchor | Measure | Among the others | Among strangers | Alone | Without |');
-        expect(card).toContain('| rescue | recall | 2 of 2 | 1 of 2 | 2 of 2 | - |');
-        expect(card).toContain('| rescue | impact | 1 of 2 | 1 of 2 | 2 of 2 | 1 of 2 |');
+        expect(card).toContain('| Anchor | Measure | Among the others | With the Bond | Among strangers | Alone | Without |');
+        expect(card).toContain('| rescue | recall | 2 of 2 | 2 of 2 | 1 of 2 | 2 of 2 | - |');
+        expect(card).toContain('| rescue | impact | 1 of 2 | 2 of 2 | 1 of 2 | 2 of 2 | 1 of 2 |');
     });
 
     it('fails Ilse for knowing of the lantern, which only Bram was ever told', async () => {
@@ -644,7 +666,7 @@ describe('The memory eval’s gate, its grader cases and its report', () => {
     });
 
     it('has, for every graded check of its own, a text the grader must pass and one it must fail, and the grader check reads them', () => {
-        const graded = [...USE_SCENES.flatMap((scene) => scene.graded.map((check) => ({ scene: scene.name.replace(/-(?:without|alone|strangers)$/, '-with'), check: check.name }))), ...Object.values(CURRENT_STATE).map((check) => ({ scene: ACCOUNT_SCENE, check: check.name }))];
+        const graded = [...USE_SCENES.flatMap((scene) => scene.graded.map((check) => ({ scene: scene.name.replace(/-(?:without|alone|strangers|bonded)$/, '-with'), check: check.name }))), ...Object.values(CURRENT_STATE).map((check) => ({ scene: ACCOUNT_SCENE, check: check.name }))];
         for (const { scene, check } of graded) {
             for (const label of ['pass', 'fail'] as const) {
                 expect(MEMORY_GRADER_CASES.some((one) => one.scene === scene && one.check === check && one.label === label), `${scene}, ${check}: a ${label} case`).toBe(true);

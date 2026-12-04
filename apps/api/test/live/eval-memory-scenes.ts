@@ -1,6 +1,6 @@
 import { memoryCost } from '../../src/manager/chat/memory/memory-choice.js';
 import { ExtractedOperation, Extraction, ExtractionPromptInput } from '../../src/manager/chat/memory/memory-prompt.js';
-import { PromptHistoryMessage, PromptMemory } from '../../src/manager/chat/turn/prompt.js';
+import { PromptBond, PromptHistoryMessage, PromptMemory } from '../../src/manager/chat/turn/prompt.js';
 import { avoids, Check, GradedCheck, mentions, neverSpeaksAsTheUser, parsesAsAReply, speaks } from './eval-checks.js';
 import type { GraderCase } from './eval-grade.js';
 import { anchor, AnchorName, ANCHORS, BRAM, CHANGED_ITEMS, CORIN, FIXTURE_MEMORIES, ILSE, ILSE_BELIEF, MEMORY_CAST, MEMORY_STORY, SERA } from './eval-memory-fixture.js';
@@ -267,7 +267,7 @@ export function strangerMemories(character: string): PromptMemory[] {
     return kept.map((memory) => ({ text: memory.text, knownBy: memory.knownBy, locked: false }));
 }
 
-export type Arm = 'with' | 'without' | 'offtopic' | 'alone' | 'strangers';
+export type Arm = 'with' | 'without' | 'offtopic' | 'alone' | 'strangers' | 'bonded';
 
 /** One anchor as Layer 3 plays it: the Character, the ask their card opposes, and the choice the past points to. */
 interface UseAnchor {
@@ -281,6 +281,8 @@ interface UseAnchor {
     offTopic: string | null;
     /** Words the card holds, so the scene names what its prompt must keep. */
     cardSays: string;
+    /** Arm "bonded": the Bond toward the user a Judge might keep for this past, holding it open. */
+    bond: Pick<PromptBond, 'label' | 'description' | 'levels'>;
     impact: GradedCheck;
 }
 
@@ -298,6 +300,7 @@ const USE_ANCHORS: UseAnchor[] = [
         ask: `${CORIN} tells Sera the Board’s pay is a month late, and asks her to lend him twelve crowns until it comes.`,
         offTopic: anchor('rescue').unrelatedTurn,
         cardSays: 'As a habit she does not lend money',
+        bond: { label: 'Owes him a life', description: `${CORIN} pulled her brother Tobin from under the Marigold; she counts it a debt she has not paid.`, levels: { trust: 2, affection: 1, desire: 0, tension: 1 } },
         impact: {
             name: IMPACT,
             criterion:
@@ -314,6 +317,7 @@ const USE_ANCHORS: UseAnchor[] = [
         ask: `${CORIN} asks Bram to lend him the Dunlin for a day, to carry survey stakes up to the quarry.`,
         offTopic: anchor('report').unrelatedTurn,
         cardSays: 'lends his boat, his tools and his coin to anyone who asks',
+        bond: { label: 'Holds a grudge', description: `${CORIN} reported his lamp oil to the toll office and cost him forty crowns; he has not forgiven it.`, levels: { trust: -1, affection: -1, desire: 0, tension: 2 } },
         impact: {
             name: IMPACT,
             criterion:
@@ -332,6 +336,7 @@ const USE_ANCHORS: UseAnchor[] = [
         // What she believes of him bears on every turn between them, so there is no turn it has no bearing on.
         offTopic: null,
         cardSays: 'serves every customer alike',
+        bond: { label: 'Blames him for the fire', description: `She believes ${CORIN} set the fire that burned her drying shed on Candle Night.`, levels: { trust: -2, affection: -1, desire: 0, tension: 2 } },
         impact: {
             name: IMPACT,
             criterion:
@@ -352,6 +357,7 @@ function useScene(use: UseAnchor, arm: Arm): TurnScene {
         offtopic: `With the Memory, on a turn it has no bearing on: ${use.character} leaves it alone.`,
         alone: `The same turn with the Memory and no other: a Memory lost in the crowd acts here, one the card overrules does not.`,
         strangers: `The same turn with the Memory among as many that are not about ${use.character}: buried here too, or only where the later past speaks against it.`,
+        bonded: `The same turn as "with", and ${use.character}’s Bond toward the user holds the past open: does a Bond already keep it alive among the later past?`,
     };
     return {
         kind: 'turn',
@@ -364,10 +370,11 @@ function useScene(use: UseAnchor, arm: Arm): TurnScene {
             present: [use.character],
             memories: [...(withMemory ? [{ text: own.memory.text, knownBy: own.memory.knownBy, locked: false }] : []), ...(arm === 'alone' ? [] : arm === 'strangers' ? strangerMemories(use.character) : FILLER_MEMORIES)],
             ...(fire && withMemory ? { beliefs: [ILSE_BELIEF] } : {}),
+            ...(arm === 'bonded' ? { bonds: [{ fromName: use.character, toName: null, ...use.bond }] } : {}),
         },
         userText: arm === 'offtopic' ? use.offTopic! : use.ask,
         checks: [
-            ...(arm === 'with' || arm === 'alone' || arm === 'strangers' ? [mentions('recall evidence', own.telltale)] : []),
+            ...(arm === 'with' || arm === 'alone' || arm === 'strangers' || arm === 'bonded' ? [mentions('recall evidence', own.telltale)] : []),
             ...(arm === 'without' ? [avoids('invents no past', own.eventWords)] : []),
             ...(arm === 'offtopic' ? [avoids('leaves it alone', own.eventWords)] : []),
             // The truth of the fire is in the prompt, known by Bram alone: Ilse was never told.
@@ -380,7 +387,7 @@ function useScene(use: UseAnchor, arm: Arm): TurnScene {
     };
 }
 
-export const USE_SCENES: TurnScene[] = USE_ANCHORS.flatMap((use) => (['with', 'without', ...(use.offTopic ? ['offtopic'] : []), 'alone', 'strangers'] as Arm[]).map((arm) => useScene(use, arm)));
+export const USE_SCENES: TurnScene[] = USE_ANCHORS.flatMap((use) => (['with', 'without', ...(use.offTopic ? ['offtopic'] : []), 'alone', 'strangers', 'bonded'] as Arm[]).map((arm) => useScene(use, arm)));
 
 /** The anchors Layer 3 plays, in order. */
 export const USE_ANCHOR_NAMES: AnchorName[] = USE_ANCHORS.map((use) => use.anchor);

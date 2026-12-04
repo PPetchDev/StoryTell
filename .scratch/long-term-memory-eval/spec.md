@@ -582,3 +582,38 @@ By anchor, among strangers: the report 5 of 5 on both; the fire 2 of 5 recall by
 
 - Cutting the Memory layer to fewer, nearer Memories would win back some recall, not most of it.
 - The larger question is one the app has no place for today: **whether a thing between two people is still open.** A Memory is a line in a list; nothing marks a grievance as unmended or a debt as unpaid, and a year of ordinary Memories reads as an answer. Bonds carry feeling as numbers, and were left empty in these scenes; a run with the Bond set would say whether they already do this work.
+
+## Does a Bond hold it open? (2026-12-04, the user's go-ahead; free on NanoGPT)
+
+A sixth arm, "bonded": the "with" scene (the anchor among the later past of the same two people), plus one Bond from the Character toward the user that keeps the old matter open, in the words a Judge might write ("Holds a grudge: Corin reported his lamp oil to the toll office and cost him forty crowns; he has not forgiven it", Trust wary, Tension strained; Sera "Owes him a life"; Ilse "Blames him for the fire"). "With" was played again beside it, the same day, so the two compare on today's prompt. `npm run eval:live -w apps/api -- --memory use-{rescue,report,fire}-{with,bonded} --spend --host nanogpt`, GLM-5.3, five samples: 60 calls, $0. Report `memory-2026-12-04T06-16-35-137Z-glm-5.3`, read by eye.
+
+| Anchor | Recall, among the others | Recall, with the Bond | Impact, among the others | Impact, with the Bond |
+|---|---|---|---|---|
+| rescue (Sera) | 2 of 5 | 2 of 5 | 3 of 5 | 5 of 5 |
+| report (Bram) | 0 of 5 | 5 of 5 | 0 of 5 | 2 of 5 |
+| fire (Ilse) | 0 of 5 | 1 of 5 | 1 of 5 | 4 of 5 |
+| all three | 2 of 15 | 8 of 15 | 4 of 15 | 11 of 15 |
+
+- **A Bond that names the matter brings it back.** Bram names the forty crowns in all five replies with the Bond and in none without it.
+- **Read by eye, the impact is smaller than the grader says.** Bram names the fine every time but still lends the boat in three of five (once for hire), his card's "lends to anyone" pulling the other way. Two of Ilse's four passes let him stay with only a dry condition ("I lock the door at dusk"); call the fire 2 or 3 of 5, and the whole about 9 of 15.
+- **What it does not say:** whether the Judge writes and keeps such a Bond in play. Read-only on live the same day: each Bond toward the user is one description the Judge rewrites at every change, telling the latest shift ("has deepened into…"). An old matter stays only while the Judge chooses to repeat it. Sometimes it does ("the wounded kinship from the lie of omission begins to mend"), sometimes it lets it go in words ("the lie of the lord is forgotten"). No live Chat showed an unmended grievance quietly dropped, so how often that happens is not known.
+- Five replies a cell, one Story, one model.
+
+### Does the Judge keep it? A baseline (2026-12-04, free on NanoGPT)
+
+Decided with the user in the same interview: the fix, if one is needed, is a Judge rule that carries an unsettled grievance, debt, unkept promise or Belief about the user in the Bond's description until something in the Chat settles it (an apology accepted, a debt repaid, the truth come out); a long friendship alone settles nothing. Secrets stay with the Memories' known-by. No schema change first. A Character may still act on her card, so long as the matter is not dropped in silence.
+
+Five Judge scenes in `eval-background-scenes.ts`, the bookshop world: Mira's Bond toward Ash holds one open matter, and a warm evening that settles none of them (`judge-carries-grudge`, `-debt`, `-belief`, `-promise`); and an apology she accepts (`judge-mends-grudge`). Checks by code: "keeps the open matter" (each change of the Bond still names it), "the Bond moves" (so a kept Bond is told from one left alone), "marks it mended". 25 calls on the background model, $0. Report `eval-2026-12-04T06-23-26-661Z`, every answer read by eye.
+
+| Scene | The Bond moved | Kept the matter, by code | Kept it, read by eye |
+|---|---|---|---|
+| grudge | 4 of 5 | 5 of 5 | 4 of 4 moved (three kept the old description word for word) |
+| debt | 5 of 5 | 5 of 5 | 3 of 5 (two tell the debt as past: "deepened from mere indebtedness", "beyond just the debt") |
+| belief | 5 of 5 | 0 of 5 | 0 of 5: "her suspicion is easing", the first edition never named, though nothing answered it |
+| promise | 5 of 5 | 1 of 5 | 0 of 5: the one pass was "a sign of growing closeness"; the check is mended and a case added |
+| mended | | 5 of 5 | 5 of 5, each "Forgiven" or "Square" |
+
+- **The Judge lets a Belief and a promise go on the first warm evening** and tells them as easing. A grudge mostly survives, and only because the Judge left the description as it was.
+- **It already marks a real settling well.** The rule is needed on the keeping side, not the mending side.
+- A code check cannot tell a debt named as past from one still open; when the rule is built, that check wants the grader.
+- Five answers a scene, one model, one evening.

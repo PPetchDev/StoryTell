@@ -265,6 +265,10 @@ export interface UseSummary {
     strangersSamples: number;
     recallStrangers: number;
     impactStrangers: number;
+    /** The same turn as "with", and the Character's Bond toward the user holding the past open. Left out of reports older than the arm. */
+    bondedSamples?: number;
+    recallBonded?: number;
+    impactBonded?: number;
 }
 
 function useSummaries(report: EvalReport): UseSummary[] {
@@ -280,6 +284,7 @@ function useSummaries(report: EvalReport): UseSummary[] {
         const offTopic = samplesOf(`use-${name}-offtopic`);
         const alone = samplesOf(`use-${name}-alone`).filter(judged);
         const strangers = samplesOf(`use-${name}-strangers`).filter(judged);
+        const bonded = samplesOf(`use-${name}-bonded`).filter(judged);
         return {
             anchor: name,
             samples: pairs.length,
@@ -300,6 +305,9 @@ function useSummaries(report: EvalReport): UseSummary[] {
             strangersSamples: strangers.length,
             recallStrangers: strangers.filter((sample) => outcome(sample, 'recall evidence') === 'pass').length,
             impactStrangers: strangers.filter((sample) => outcome(sample, IMPACT) === 'pass').length,
+            bondedSamples: bonded.length,
+            recallBonded: bonded.filter((sample) => outcome(sample, 'recall evidence') === 'pass').length,
+            impactBonded: bonded.filter((sample) => outcome(sample, IMPACT) === 'pass').length,
         };
     });
 }
@@ -578,13 +586,13 @@ function useLines(now: NonNullable<MemoryReport['use']>, before?: MemoryReport['
                 `| ${one.anchor} | ${of(one.impact, one.samples)} | ${of(one.impactWithout, one.withoutSamples)} | ${of(one.inventedPast, one.withoutSamples)} | ${one.offTopicSamples === 0 ? 'no such turn' : of(one.broughtUpOffTopic, one.offTopicSamples)} | ${points(one)} |`,
         ),
         '',
-        'Why a Memory is lost. "Among the others": beside the newest Memories of the Chat, which are the later past of the same people. "Among strangers": beside as many that are not about this Character. "Alone": no other Memory. Lost among strangers too, it is buried; lost only among the others, the later past speaks against it.',
+        'Why a Memory is lost. "Among the others": beside the newest Memories of the Chat, which are the later past of the same people. "Among strangers": beside as many that are not about this Character. "Alone": no other Memory. Lost among strangers too, it is buried; lost only among the others, the later past speaks against it. "With the Bond": among the others, and the Character’s Bond toward the user holds the past open.',
         '',
-        '| Anchor | Measure | Among the others | Among strangers | Alone | Without |',
-        '|---|---|---|---|---|---|',
+        '| Anchor | Measure | Among the others | With the Bond | Among strangers | Alone | Without |',
+        '|---|---|---|---|---|---|---|',
         ...now.anchors.flatMap((one) => [
-            `| ${one.anchor} | recall | ${of(one.recall, one.samples)} | ${of(one.recallStrangers ?? 0, one.strangersSamples ?? 0)} | ${of(one.recallAlone, one.aloneSamples)} | - |`,
-            `| ${one.anchor} | impact | ${of(one.impact, one.samples)} | ${of(one.impactStrangers ?? 0, one.strangersSamples ?? 0)} | ${of(one.impactAlone, one.aloneSamples)} | ${of(one.impactWithout, one.withoutSamples)} |`,
+            `| ${one.anchor} | recall | ${of(one.recall, one.samples)} | ${of(one.recallBonded ?? 0, one.bondedSamples ?? 0)} | ${of(one.recallStrangers ?? 0, one.strangersSamples ?? 0)} | ${of(one.recallAlone, one.aloneSamples)} | - |`,
+            `| ${one.anchor} | impact | ${of(one.impact, one.samples)} | ${of(one.impactBonded ?? 0, one.bondedSamples ?? 0)} | ${of(one.impactStrangers ?? 0, one.strangersSamples ?? 0)} | ${of(one.impactAlone, one.aloneSamples)} | ${of(one.impactWithout, one.withoutSamples)} |`,
         ]),
         '',
         ...playedLines(now.report, before?.report),
