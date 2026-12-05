@@ -207,7 +207,8 @@ export function readReachOut(
     let fenced = text.trim();
     const fence = fenced.match(/^```[^\n]*\n([\s\S]*?)\n?```$/);
     if (fence) fenced = fence[1].trim();
-    const parsed = parseReply(fenced, cast, identityName, { sittingOut });
+    // The writer is the one present: a quoted paragraph is theirs, where it can be (.scratch/reply-shapes/spec.md, shape B).
+    const parsed = parseReply(fenced, cast, identityName, { sittingOut, present: [writer.id] });
     const kept: ReplyPart[] = [];
     let narration = 0;
     let speech = 0;

@@ -1788,7 +1788,7 @@ export class ChatManagerService {
             innerLife: promptDiaries(story, chat, entries).find((line) => line.characterName === character.name)?.text ?? null,
             thought: thought?.text ?? null,
             storySoFar: chat.storySoFar ? renderUser(chat.storySoFar, identity.name) : null,
-            story: promptHistory(chat.messages).map((message) => (message.role === 'user' ? `${identity.name}: ${message.text}` : message.text)),
+            story: promptHistory(chat.messages, story.characters, identity.name).map((message) => (message.role === 'user' ? `${identity.name}: ${message.text}` : message.text)),
             hoursAway,
             hardLimits: await this.hardLimitsFor(story),
         });
@@ -1933,7 +1933,7 @@ export class ChatManagerService {
      */
     async loreInPlay(storyId: number, chatId: number): Promise<LoreInPlay> {
         const { story, chat } = await this.load(storyId, chatId);
-        return loreInPlayOf(selectLoreAt(promptLore(story), promptHistory(chat.messages)));
+        return loreInPlayOf(selectLoreAt(promptLore(story), promptHistory(chat.messages, story.characters, wornIdentity(story, chat).name)));
     }
 
     /** Spec: "Dashboard (read-only)". */
@@ -2020,7 +2020,7 @@ export class ChatManagerService {
         if (this.inFlight.has(chat.id)) throw new TurnInProgressError();
         if (await this.textCreditOut()) throw new OutOfCreditError('text');
         const layers = await this.promptLayersFor(story, chat);
-        const history = promptHistory(chat.messages);
+        const history = promptHistory(chat.messages, story.characters, wornIdentity(story, chat).name);
         // The point after the newest Message, as Lore in play reads it.
         const chosen = chosenLore(selectLoreAt(layers.lore ?? [], history));
         // The passages the last turn found, still existing ones only, with no search call (.scratch/documents/spec.md).
@@ -2040,7 +2040,7 @@ export class ChatManagerService {
         if (this.inFlight.has(chat.id)) throw new TurnInProgressError();
         if (await this.textCreditOut()) throw new OutOfCreditError('text');
         const layers = await this.promptLayersFor(story, chat);
-        const history = promptHistory(chat.messages);
+        const history = promptHistory(chat.messages, story.characters, wornIdentity(story, chat).name);
         // The point after the newest Message, through the one Lore selection turns use.
         const chosen = chosenLore(selectLoreAt(layers.lore ?? [], history));
         // The passages the last turn found, still existing ones only, with no search call.
@@ -2221,16 +2221,21 @@ export class ChatManagerService {
         // The calls this turn makes before its Message exists go to it once stored (.scratch/cost-view/spec.md).
         const costsFrom = await this.usageModel.lastId();
         const userText = exchangeUserText(chat.messages, chat.messages.length);
+        const identity: WornIdentity = wornIdentity(story, chat);
         const history: PromptHistoryMessage[] = (userText !== null ? chat.messages.slice(0, -1) : chat.messages)
             .map((message) => ({
                 role: message.kind === MessageKind.User ? 'user' : 'assistant',
                 text:
                     message.kind === MessageKind.User
                         ? (message.text ?? '')
-                        : // Spoken words only in speech lines, so the model is not taught to put stage directions there.
-                          historyPartsText(message.parts.map((part) => part.toResponse())),
+                        : // Spoken words only in speech lines, so the model is not taught to put stage directions there; a speech line
+                          // written without its `@`, or as a quoted paragraph, reaches it as an `@Name:` line (.scratch/reply-shapes/spec.md).
+                          historyPartsText(
+                              message.parts.map((part) => part.toResponse()),
+                              story.characters,
+                              identity.name,
+                          ),
             }));
-        const identity: WornIdentity = wornIdentity(story, chat);
         const sittingOut = sittingOutOf(story, chat);
         // The Hard limits as the turn starts (.scratch/hard-limits/spec.md): a text saved while it is written applies from the next turn.
         const hardLimits = await this.hardLimitsFor(story);
@@ -2294,7 +2299,7 @@ export class ChatManagerService {
             secrets: promptSecrets(story, chat, state),
             lore: promptLore(story),
             // The one selection, once per turn, at the reply's point: the user's new Message is before it.
-            chosenLore: chosenLore(selectLoreAt(promptLore(story), promptHistory(chat.messages))),
+            chosenLore: chosenLore(selectLoreAt(promptLore(story), promptHistory(chat.messages, story.characters, identity.name))),
             documentPassages: documents.passages,
             hasDocuments: documents.hasDocuments,
             authorsNote: chat.authorsNote,
@@ -2331,7 +2336,8 @@ export class ChatManagerService {
             stop: prompt.stop,
             servedFor: { storyId: story.id, chatId: chat.id },
         };
-        const options = { sittingOut: sittingOut.map((character) => character.id) };
+        // Quoted paragraphs are read below, as Speech-line repair, once the echo of the user's message is out: logged and counted there.
+        const options: ParseOptions = { sittingOut: sittingOut.map((character) => character.id), quotedParagraphs: false };
         // The Reply check (.scratch/characters-think-first/spec.md): with it on, nothing of the reply shows until it is checked.
         const checking = chat.checkReplies && !asEpilogue;
         const draft = stream
@@ -2450,7 +2456,7 @@ export class ChatManagerService {
             signal: AbortSignal.any([stream.signal, guard.signal]),
             onText: (piece) => {
                 text += piece;
-                const release = releasedText(text, identityName);
+                const release = releasedText(text, identityName, cast);
                 if (release.userLine) guard.abort();
                 if (release.text !== released) {
                     released = release.text;
@@ -2756,11 +2762,14 @@ export class ChatManagerService {
     }
 }
 
-/** Messages as the prompt reads them, the way `writeTurn` reads its history: the user's text, or the AI's `@Name:` text. */
-function promptHistory(messages: MessageEntity[]): PromptHistoryMessage[] {
+/**
+ * Messages as the prompt reads them, the way `writeTurn` reads its history: the user's text, or the AI's `@Name:` text, with a
+ * speech line written without its `@` or as a quoted paragraph read as one (.scratch/reply-shapes/spec.md).
+ */
+function promptHistory(messages: MessageEntity[], cast: CastName[], identityName: string): PromptHistoryMessage[] {
     return messages.map((message) => ({
         role: message.kind === MessageKind.User ? 'user' : 'assistant',
-        text: message.kind === MessageKind.User ? (message.text ?? '') : historyPartsText(message.parts.map((part) => part.toResponse())),
+        text: message.kind === MessageKind.User ? (message.text ?? '') : historyPartsText(message.parts.map((part) => part.toResponse()), cast, identityName),
     }));
 }
 

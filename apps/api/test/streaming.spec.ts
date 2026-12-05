@@ -219,6 +219,26 @@ describe('Streaming replies', () => {
                 expect(parts.every((part) => part.kind === 'speech')).toBe(true);
             }
         });
+
+        // .scratch/reply-shapes/spec.md, shape A: a speech line written without its `@` is held back the same way.
+        it('never shows an unfinished Mira: line as narration first, and the last parts are the stored reply', async () => {
+            const { storyId, chatId, miraId } = await playableChat();
+            t.gateway.scriptText('turn', { text: 'Rain lashes the glass.\n\nMira: Boots off.', pieceSize: 2, pieceDelayMs: 5 });
+            scriptBackground();
+
+            const { events } = await streamTurn('POST', `/api/stories/${storyId}/chats/${chatId}/messages`, { text: 'Evening.' });
+
+            for (const parts of partsEvents(events)) {
+                expect(parts.filter((part) => part.kind === 'narration').map((part) => part.text)).toEqual(parts.length > 0 ? [expect.stringMatching(/^R[a-z .]*$/)] : []);
+            }
+            const done = events.at(-1)!.data as Chat;
+            const stored = [
+                { kind: 'narration', text: 'Rain lashes the glass.' },
+                { kind: 'speech', characterId: miraId, speakerName: 'Mira', text: 'Boots off.', emotion: null },
+            ];
+            expect(done.messages.at(-1)!.parts).toEqual(stored);
+            expect(partsEvents(events).at(-1)).toEqual(stored);
+        });
     });
 
     describe('the guard while streaming', () => {

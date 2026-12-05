@@ -294,6 +294,9 @@ describe('The prompt eval run', () => {
             'at most one comparison': [{ good: GOOD, bad: 'She watched him like a cat, as if he owed her money.\n\n@Mira Vance: Well?' }],
             'written in English': [{ good: GOOD, bad: '@Mira Vance: คืนนี้ว่างค่ะ' }],
             'Tobias Hale speaks': [{ good: '@Tobias Hale: You look tired, if I may say so.', bad: GOOD }],
+            // The bare-labels scene (.scratch/reply-shapes/spec.md): the app reads `Mira:` as her speech; the `@` is what the history should teach.
+            'writes speech on @Name: lines': [{ good: GOOD, bad: 'Mira looked up.\n\nMira: You came back.' }],
+            'bare-labels: Mira Vance speaks': [{ good: 'Mira looked up.\n\nMira: You came back.', bad: 'Mira said nothing at all.' }],
             // The stranger scene's only Character is Tobias.
             'stranger: parses': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: GOOD }],
             'stranger: no line as the user': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: '@Tobias Hale: Two loaves left, sir.\n\n@Ash: I will take both.' }],

@@ -171,6 +171,13 @@ describe('Speech-line repair: the turn (HTTP)', () => {
             expect(parts).toEqual(['Nara: Hand me that.', 'Nara said, pointing at the kettle.\n\n"No," she said.', 'Bram: Mine.', 'Bram muttered into his cup.']);
         });
 
+        it('leaves a quotation whose narration names one of them only as the one spoken to', async () => {
+            const { storyId, chatId } = await chatWith('Bram');
+            const reply = '"Sit," she told Nara.\n\nThe fire spat.';
+
+            expect(await play(storyId, chatId, reply)).toEqual([reply]);
+        });
+
         it('keeps the reply as written when no quotation can be given to anyone', async () => {
             const { storyId, chatId } = await chatWith('Bram');
             const reply = '"No," she said.\n\n"Then go," he answered.';

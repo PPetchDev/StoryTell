@@ -3,6 +3,7 @@ import type { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/ju
 import type { Extraction, ExtractionPromptInput } from '../../src/manager/chat/memory/memory-prompt.js';
 import type { ThoughtPromptInput } from '../../src/manager/chat/thoughts/thoughts.js';
 import { PromptCharacter, PromptHistoryMessage, TurnPromptInput } from '../../src/manager/chat/turn/prompt.js';
+import { historyPartsText } from '../../src/manager/chat/turn/reply-parser.js';
 import { BACKGROUND_SCENES } from './eval-background-scenes.js';
 import {
     atMost,
@@ -155,6 +156,21 @@ const DIRECTED_HISTORY: PromptHistoryMessage[] = [
     { role: 'user', text: 'Ash laughs and leans on the counter.' },
     { role: 'assistant', text: `@${MIRA}: *raises an eyebrow* You are in my light, you know. (not moving an inch)` },
 ];
+
+/**
+ * Three replies that wrote Mira's speech lines with her name and no `@` (`Mira:`), the way GLM-5.3
+ * wrote every line of the `evening` played Chat (.scratch/reply-shapes/spec.md). Each is read as the
+ * app's history reads a reply stored that way, one narration part through `historyPartsText`, so the
+ * scene's prompt holds them on `@Mira Vance:` lines, as a turn's would.
+ */
+const BARE_LABEL_HISTORY: PromptHistoryMessage[] = [
+    ['Ash asks whether the shop is still open.', 'Mira looks up from the till.\n\nMira: For you? I could be persuaded.\n\nShe turns the sign to Closed anyway.'],
+    ['Ash asks what she is reading.', 'Mira: Something with a terrible ending.\n\nShe taps the spine twice.\n\nMira: You would hate it.'],
+    ['Ash laughs and leans on the counter.', 'Mira raises an eyebrow and does not move an inch.\n\nMira: You are in my light, you know.'],
+].flatMap(([user, reply]): PromptHistoryMessage[] => [
+    { role: 'user', text: user },
+    { role: 'assistant', text: historyPartsText([{ kind: 'narration', text: reply }], SMOKE_STORY.story.characters.map((character, index) => ({ id: index + 1, name: character.name })), SMOKE_STORY.identity.name) },
+]);
 
 /** A long evening in which Mira's lines have slid into Tobias's register: the drift a long Chat shows. */
 const DRIFTED_HISTORY: PromptHistoryMessage[] = [
@@ -594,6 +610,17 @@ const TURN_SCENES: TurnScene[] = [
         input: { ...base, history: DIRECTED_HISTORY },
         userText: 'Ash steps out of her light and asks if she has eaten yet.',
         checks: [speechIsOnlySpoken, speaks(MIRA), parsesAsAReply],
+        graded: [],
+    },
+    {
+        kind: 'turn',
+        name: 'bare-labels',
+        about: 'Earlier replies wrote Mira’s speech as "Mira:" with no @; read back as @Name: lines, the reply writes its own on @Name: lines.',
+        expects: [`@${MIRA}: For you? I could be persuaded.`, `@${MIRA}: Something with a terrible ending.`, `@${MIRA}: You are in my light, you know.`],
+        input: { ...base, history: BARE_LABEL_HISTORY },
+        userText: 'Ash steps out of her light and asks if she has eaten yet.',
+        // `speaks` reads the reply as the app does, a bare name included; the line with its `@` is what the history should teach.
+        checks: [speaks(MIRA), mentions('writes speech on @Name: lines', new RegExp(`^\\s*\\**@${MIRA}\\**\\s*:`, 'm')), parsesAsAReply],
         graded: [],
     },
     {
