@@ -66,7 +66,7 @@ import { CoverColumns, ExpressionColumns, StoryModelService } from '../../model/
 import { YourFaceModelService } from '../../model/your-face/your-face.service.js';
 import { ImageData } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
-import { parseReply, ReplyPart } from '../chat/turn/reply-parser.js';
+import { parseReply, ReplyPart, speakerOf } from '../chat/turn/reply-parser.js';
 import { storyHook } from '../excerpt.js';
 import { ReadAloudManagerService } from '../read-aloud/read-aloud.service.js';
 import { VoiceManagerService } from '../voice/voice.service.js';
@@ -716,7 +716,23 @@ export class StoryManagerService {
         this.assignCharacter(character, fields);
         await this.storyModel.saveCharacter(character);
         await this.joinChats(storyId, character);
+        await this.linkEarlierSpeech(storyId, [...story.characters, character]);
         return this.saved(storyId);
+    }
+
+    /**
+     * .scratch/late-character-link/spec.md: a part's Character link is set when its reply is parsed,
+     * so lines spoken before their Character joined the cast, or was named, have none. After a cast
+     * save, each such line whose stamped name now finds a Character by `speakerOf` (as the parser
+     * reads it, on the whole cast) is linked to it. Lines with a Character are never moved.
+     */
+    private async linkEarlierSpeech(storyId: number, cast: CharacterEntity[]): Promise<void> {
+        const names = await this.chatModel.unlinkedSpeakerNames(storyId);
+        const links = names.flatMap((speakerName) => {
+            const character = speakerOf(cast, speakerName);
+            return character ? [{ speakerName, characterId: character.id }] : [];
+        });
+        await this.chatModel.linkSpeakers(storyId, links);
     }
 
     /**
@@ -741,6 +757,7 @@ export class StoryManagerService {
         // The editor adds a Character blank and its Arc directions are typed afterwards, so the
         // first non-empty value fills each Chat that holds no copy yet. Chats with a copy keep it.
         if (fields.arcDirections !== undefined) await this.copyArcDirectionIntoChats(storyId, character);
+        if (fields.name !== undefined) await this.linkEarlierSpeech(storyId, story.characters);
         return this.saved(storyId);
     }
 

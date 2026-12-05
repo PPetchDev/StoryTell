@@ -508,6 +508,38 @@ export class ChatModelService {
         await manager.query('UPDATE "message" SET "judge_status" = NULL, "memory_status" = NULL WHERE "id" = $1 AND "reach_out"', [messageId]);
     }
 
+    /** The distinct stamped names of the Story's speech parts that have no Character link. */
+    async unlinkedSpeakerNames(storyId: number): Promise<string[]> {
+        const rows: Array<{ speaker_name: string }> = await this.dataSource.query(
+            `SELECT DISTINCT part."speaker_name"
+               FROM "message_part" part
+               JOIN "message" message ON message."id" = part."message_id"
+               JOIN "chat" chat ON chat."id" = message."chat_id"
+              WHERE chat."story_id" = $1 AND part."kind" = 'speech' AND part."character_id" IS NULL AND part."speaker_name" IS NOT NULL`,
+            [storyId],
+        );
+        return rows.map((row) => row.speaker_name);
+    }
+
+    /**
+     * Links the Story's speech parts that have no Character and carry one of the given stamped names
+     * to that Character, in one transaction. Parts with a Character, their names and texts are untouched.
+     */
+    async linkSpeakers(storyId: number, links: Array<{ speakerName: string; characterId: number }>): Promise<void> {
+        if (links.length === 0) return;
+        await this.dataSource.transaction(async (manager) => {
+            for (const link of links) {
+                await manager.query(
+                    `UPDATE "message_part" part SET "character_id" = $3
+                       FROM "message" message, "chat" chat
+                      WHERE message."id" = part."message_id" AND chat."id" = message."chat_id" AND chat."story_id" = $1
+                        AND part."kind" = 'speech' AND part."character_id" IS NULL AND part."speaker_name" = $2`,
+                    [storyId, link.speakerName, link.characterId],
+                );
+            }
+        });
+    }
+
     /** Deletes one Message for good; its parts go through ON DELETE CASCADE. */
     async deleteMessage(messageId: number): Promise<void> {
         await this.messages.delete({ id: messageId });

@@ -21,7 +21,7 @@ One read-only transaction per question over ssh, as `scripts/export-chat.mjs` re
 - **1,151 AI replies a model wrote**, 2026-11-05 to 2026-12-05: glm-5.3 730, deepseek-v4-pro 316, glm-5.3-flash-uncensored 99, deepseek-v4-flash 6.
 - **6 of 1,151 (0.5%) have no speech part at all.** Four are deepseek-v4-pro in Chat 3 (2026-11-13 and 14), 78 to 203 words, 2 to 5 paragraphs, no label line and no quoted paragraph: narration-only replies, which are a legitimate thing to write. Two are glm-5.3 in Chat 4 (2026-11-20): the quoted one of shape B above, and one of 331 words with neither a label nor a quote.
 - **No stored reply has shape A**: none of the six, and none of the 1,145 with speech parts has a narration line opening with a cast name and a colon.
-- **60 speech parts (all glm-5.3) have no Character link**: `speakerOf` did not match the name written. A different fault, out of scope here.
+- **60 speech parts (all glm-5.3) have no Character link**: `speakerOf` did not match the name written. A different fault, out of scope here. (Traced 2026-12-05: not a `speakerOf` miss, see [Lines spoken before their Character joined the cast](../late-character-link/spec.md).)
 
 So this is **prevention, not a fire on live**. The eval shows GLM-5.3 writing shape A freely on a synthetic Story; live has not caught it yet. What the build buys: the eval's own checks, new Chats, and any Story where the model slips. It is code only — no model call, no migration, no prompt change — so the prompt cache is untouched and nothing is spent.
 
