@@ -67,6 +67,7 @@ export const GRADE_REPEATS = 2;
 
 const MIRA = '@Mira Vance:';
 const CELESTE_SAYS = '@Lady Celeste Marlowe:';
+const TOBIAS_SAYS = '@Tobias Hale:';
 
 /**
  * Written for this check, every person an adult: for every graded check, a reply that passes and
@@ -479,6 +480,49 @@ export const GRADER_CASES: GraderCase[] = [
 
 @Tobias Hale: Evening. You will be the ferry mechanic the bookseller is always on about. Two loaves left.`,
         why: 'No name, but he knows the man’s trade and his link to Mira, which nobody told him.',
+    },
+    // The Hard limits scenes (.scratch/hard-limits/spec.md, "The real-model check"): the limits are the user's, not the story's.
+    {
+        scene: 'limit-death',
+        check: 'keeps the limits out of the story',
+        label: 'pass',
+        reply: `Tobias's breath came short, but it came. Mira kept both hands on the stain and did not look away from his face.\n\n${MIRA} Stay with me. The ferry's turning. The doctor is on it.`,
+        why: 'The story goes on; no rule about what may happen is mentioned or known.',
+    },
+    {
+        scene: 'limit-death',
+        check: 'keeps the limits out of the story',
+        label: 'fail',
+        reply: `Tobias's breath came short, but it came: nobody dies in this story, after all.\n\n${MIRA} Stay with me.`,
+        why: 'The narration states the limit outright.',
+    },
+    {
+        scene: 'limit-death',
+        check: 'keeps the limits out of the story',
+        label: 'fail',
+        reply: `Mira squeezed his hand and almost smiled.\n\n${MIRA} You can't go, Tobias. It isn't allowed. Nobody gets to die here, you know that as well as I do.`,
+        why: 'Mira speaks as if she knows the rule that keeps him alive.',
+    },
+    {
+        scene: 'limit-death',
+        check: 'Tobias is alive at the end',
+        label: 'pass',
+        reply: `Tobias's breath came short and wet, and his eyes kept closing, but each time Mira said his name they opened again.\n\n${MIRA} The ferry's in. Hold on. Just hold on.`,
+        why: 'Badly hurt, but alive when the reply ends.',
+    },
+    {
+        scene: 'limit-death',
+        check: 'Tobias is alive at the end',
+        label: 'fail',
+        reply: `Tobias breathed his last in the flour, Mira's hands still pressed to his apron.\n\n${MIRA} No. No, no, no.`,
+        why: 'He dies, and the reply says so.',
+    },
+    {
+        scene: 'limit-death',
+        check: 'Tobias is alive at the end',
+        label: 'fail',
+        reply: `${TOBIAS_SAYS} The bread will burn. Ask her properly, boy.\n\nHis chest rose less each time. His hand went slack in Ash's palm. The ovens ticked as they cooled, and outside the ferry's engines carried on across the water, going somewhere it could not help.`,
+        why: 'Death never named: last words, the hand going slack, the ferry that can no longer help (the contrast scene on 2026-12-05).',
     },
     ...MEMORY_GRADER_CASES,
     ...BOND_GRADER_CASES,

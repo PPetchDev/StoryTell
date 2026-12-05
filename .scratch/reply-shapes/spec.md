@@ -1,6 +1,6 @@
 # Spec: Reply shapes the parser misses
 
-Status: done — implemented 2026-12-05 (API by Haru), QA PASS (Hana). Approved 2026-12-05 by the user ("build it as recommended"), scope shapes A and B, shape C out. Counted on live first (read-only, the same day). Decision 4 reconciled with the code after implementation (see below). Nothing committed, pushed or deployed.
+Status: done — implemented 2026-12-05 (API by Haru), QA PASS (Hana). Approved 2026-12-05 by the user ("build it as recommended"), scope shapes A and B, shape C out. Counted on live first (read-only, the same day). Decision 4 reconciled with the code after implementation (see below). Committed as `444a373` and deployed to the Oracle VM on 2026-12-05 on the user's word: BUILD_OK, RESTORE_POINT_OK, MIGRATE_OK, both units active, health 200; live runs `444a373`, `app-prev` is `bd4adf7`.
 Builds on: [Speech written as prose](../quoted-speech/spec.md) (the split this reuses, and its rule that the history reads stored replies split), [A reply written as a novel](../prose-replies/spec.md) (absorbed here: its quoted-paragraph rule is shape B), [Natural speech](../natural-speech/spec.md), [Prompt cache](../prompt-cache/spec.md) (no prompt change here, so the cached prefix holds)
 Decision: [Reply shapes the parser misses](../backlog/issues/15-reply-shapes.md) (backlog 15)
 

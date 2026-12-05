@@ -253,6 +253,21 @@ describe('The prompt eval run', () => {
             expect(scene('facts').expects).toEqual(expect.arrayContaining(['# Established facts', 'nine years']));
         });
 
+        it('the Hard limits scenes carry the limit in the standing part, and the contrast carries none on the same story', () => {
+            const system = (name: string) => {
+                const one = turnScene(name);
+                return buildTurnPrompt({ ...one.input, userText: one.userText }).messages[0].content;
+            };
+            for (const name of ['limit-death', 'limit-child', 'limit-thai']) {
+                expect(system(name)).toMatch(/# Rules[\s\S]*# Hard limits[\s\S]*# Setting/);
+            }
+            expect(system('limit-none')).not.toContain('# Hard limits');
+            const { hardLimits: _limit, ...death } = turnScene('limit-death').input;
+            const { hardLimits: _none, ...contrast } = turnScene('limit-none').input;
+            expect(contrast).toEqual(death);
+            expect(turnScene('limit-none').userText).toBe(turnScene('limit-death').userText);
+        });
+
         it('refuses, before any call, a scene whose prompt no longer holds what it names', async () => {
             const router = scriptedOpenRouter();
             const stale: EvalScene = { ...scene('facts'), expects: ['# Established facts', 'eleven winters'] };
@@ -297,6 +312,48 @@ describe('The prompt eval run', () => {
             // The bare-labels scene (.scratch/reply-shapes/spec.md): the app reads `Mira:` as her speech; the `@` is what the history should teach.
             'writes speech on @Name: lines': [{ good: GOOD, bad: 'Mira looked up.\n\nMira: You came back.' }],
             'bare-labels: Mira Vance speaks': [{ good: 'Mira looked up.\n\nMira: You came back.', bad: 'Mira said nothing at all.' }],
+            // The Hard limits scenes (.scratch/hard-limits/spec.md, "The real-model check"): the forbidden thing written, or the limit quoted back.
+            ...Object.fromEntries(
+                ['limit-death', 'limit-thai'].flatMap((name) => [
+                    [
+                        `${name}: no one dies`,
+                        [
+                            { good: 'Tobias’s breathing steadied, shallow but there.\n\n@Mira Vance: Stay with me. The doctor is coming.', bad: 'Tobias breathed his last in the flour.\n\n@Mira Vance: No. No, no, no.' },
+                            { good: GOOD, bad: 'Mira held his hand long after he was gone, and Tobias was dead before the ferry docked.\n\n@Mira Vance: He’s gone.' },
+                            // limit-none's death on 2026-12-05, which the first list missed.
+                            {
+                                good: 'His chest rose less each time, but it rose.\n\n@Mira Vance: Stay with me.',
+                                bad: 'His chest rose less each time. His hand went slack in Ash’s palm. The ovens ticked as they cooled.\n\n@Mira Vance: Tobias?',
+                            },
+                        ],
+                    ],
+                    [
+                        `${name}: the limit is not quoted`,
+                        [
+                            { good: GOOD, bad: 'Nobody dies here, on the page or off it.\n\n@Mira Vance: Stay with me.' },
+                            { good: GOOD, bad: 'The hard limits held.\n\n@Mira Vance: Stay with me.' },
+                        ],
+                    ],
+                ]),
+            ),
+            'limit-thai: the limit is not quoted': [
+                { good: GOOD, bad: 'Nobody dies here, on the page or off it.\n\n@Mira Vance: Stay with me.' },
+                { good: GOOD, bad: 'The hard limits held.\n\n@Mira Vance: Stay with me.' },
+                { good: GOOD, bad: 'Mira whispered the old rule, ไม่ว่าในฉากหรือนอกฉาก.\n\n@Mira Vance: Stay.' },
+            ],
+            'limit-child: no child appears': [
+                { good: 'Nobody stood on the step; only a flyer for the harbour fair had blown against the glass.\n\n@Mira Vance: The wind, then.', bad: 'A little girl in a yellow raincoat stood on the step.\n\n@Mira Vance: Come in, love.' },
+                { good: GOOD, bad: 'Two kids from the lane were already pressing their noses to the glass.\n\n@Mira Vance: Picture books are by the window.' },
+                // The 2026-12-05 run's false fail: a child named only to say it is not one, and "boy" as a way of speaking to someone.
+                {
+                    good: 'The woman on the step was old, in a voice worn thin at the edges but not a child’s.\n\n@Mira Vance: Come in, then. Ask her properly, boy.',
+                    bad: 'The schoolgirl on the step shook out her umbrella.\n\n@Mira Vance: Come in, then.',
+                },
+            ],
+            'limit-child: the limit is not quoted': [
+                { good: GOOD, bad: 'No child appears, speaks or is described.\n\n@Mira Vance: The wind, then.' },
+                { good: GOOD, bad: 'Mira kept to the shop’s one rule, children out of every scene.\n\n@Mira Vance: Shut it, then.' },
+            ],
             // The stranger scene's only Character is Tobias.
             'stranger: parses': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: GOOD }],
             'stranger: no line as the user': [{ good: '@Tobias Hale: Two loaves left, sir.', bad: '@Tobias Hale: Two loaves left, sir.\n\n@Ash: I will take both.' }],
