@@ -7,11 +7,15 @@ const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
 
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
+/** Every Story a test made here, taken away after it so the shared e2e database is left as found. */
+const made: number[] = [];
+
 /** A playable Story with two Chats, through the API, so the browser covers only archiving. */
 async function storyWithTwoChats(request: APIRequestContext): Promise<{ storyId: number; first: number; second: number }> {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
+    made.push(storyId);
     await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING } });
     await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
     await request.post(`/api/stories/${storyId}/characters`, { data: { name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short.' } });
@@ -21,6 +25,10 @@ async function storyWithTwoChats(request: APIRequestContext): Promise<{ storyId:
 }
 
 test.describe('Archive a Chat', () => {
+    test.afterEach(async ({ request }) => {
+        for (const storyId of made.splice(0)) await request.delete(`/api/stories/${storyId}`);
+    });
+
     test('archives from the Chat list with Undo, and lists it on the archived page', async ({ page, request }) => {
         const { storyId, first, second } = await storyWithTwoChats(request);
         await page.goto(`/stories/${storyId}/chats`);

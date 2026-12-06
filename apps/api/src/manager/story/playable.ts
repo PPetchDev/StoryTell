@@ -13,7 +13,12 @@ export interface PlayableStatus {
     missing: MissingField[];
 }
 
-export const MAX_CHARACTERS = 8;
+/**
+ * The most Characters a Story holds. Raised from 8 to 12 on 2026-12-06 (the user's choice of a higher
+ * limit over unlimited): every turn still sends each Character's full card, so a bigger cast leaves
+ * less of the turn prompt budget for the story so far.
+ */
+export const MAX_CHARACTERS = 12;
 
 function blank(text: string): boolean {
     return text.trim() === '';

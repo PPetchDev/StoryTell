@@ -5,6 +5,13 @@ import { openCard } from './harness/editor';
 /** The fake gateway's control routes, reached through the Next.js /api proxy. */
 const FAKE = '/api/testing/fake-gateway';
 
+/** Every Story a test made here, taken away after it so the shared e2e database is left as found. */
+const made: number[] = [];
+
+test.afterEach(async ({ request }) => {
+    for (const storyId of made.splice(0)) await request.delete(`/api/stories/${storyId}`);
+});
+
 /** .scratch/outfit-references/spec.md, Testing Decision 3: the Wardrobes section of the Character editor. */
 async function createStoryWithMira(request: APIRequestContext, withReference = true): Promise<{ storyId: number; characterId: number }> {
     const created = await request.post('/api/stories', {
@@ -12,6 +19,7 @@ async function createStoryWithMira(request: APIRequestContext, withReference = t
     });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
+    made.push(storyId);
     await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper, arrived this morning.' } });
     const added = await request.post(`/api/stories/${storyId}/characters`, {
         data: { name: 'Mira', appearance: 'Tall, grey-green eyes, black hair tied back.', personality: 'Guarded and dry.', voice: 'Short sentences.' },

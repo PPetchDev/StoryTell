@@ -224,14 +224,14 @@ describe('Story drafting', () => {
                     502,
                     '502.005.002',
                 );
-                expect(message).toMatch(/1 to 8 Characters/);
+                expect(message).toMatch(/1 to 12 Characters/);
             });
 
-            it('9 Characters', async () => {
+            it('13 Characters', async () => {
                 await expectRejected(
                     JSON.stringify({
                         ...minimalDraft,
-                        characters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I'].map((name) => character(name)),
+                        characters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M'].map((name) => character(name)),
                     }),
                     502,
                     '502.005.002',

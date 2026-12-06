@@ -152,7 +152,7 @@ test('an invalid draft is not saved and can be retried from the same idea', asyn
     await panel.getByRole('button', { name: 'Draft from idea' }).click();
 
     const failed = page.getByRole('alert').filter({ hasText: "Couldn't draft the Story" });
-    await expect(failed).toContainText('1 to 8 Characters');
+    await expect(failed).toContainText('1 to 12 Characters');
     // Nothing was saved.
     expect(await storyIds()).toEqual(before);
 

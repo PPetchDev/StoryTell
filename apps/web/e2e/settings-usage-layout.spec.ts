@@ -11,7 +11,7 @@ test('Settings come in groups: this device, your writing, then the Owner\'s for 
     await expect(page.getByRole('heading', { level: 2 })).toHaveText(['This device', 'Your writing', 'Owner · for everyone']);
     const titles = (group: string) => page.getByRole('region', { name: group }).getByRole('heading', { level: 3 });
     await expect(titles('This device')).toHaveText(['Theme', 'Text size']);
-    await expect(titles('Your writing')).toHaveText(['Saved replies', 'Replace rules']);
+    await expect(titles('Your writing')).toHaveText(['Saved replies', 'Replace rules', 'Hard limits']);
     await expect(titles('Owner · for everyone')).toHaveText(['Models', 'People', 'Credit']);
     await expect(page.getByRole('region', { name: 'Owner · for everyone' })).toContainText('They apply to everyone who plays.');
 });

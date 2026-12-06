@@ -6,11 +6,19 @@ test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true
 const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
 const NOTE = 'Theory: Mira knows about the boat.\nPlan: ask her after supper.';
 
+/** Every Story a test made here, taken away after it so the shared e2e database is left as found. */
+const made: number[] = [];
+
+test.afterEach(async ({ request }) => {
+    for (const storyId of made.splice(0)) await request.delete(`/api/stories/${storyId}`);
+});
+
 /** A playable Story and one Chat of it, through the API. */
 async function createChat(request: APIRequestContext): Promise<{ storyId: number; chatId: number }> {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
+    made.push(storyId);
     await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING } });
     await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
     await request.post(`/api/stories/${storyId}/characters`, { data: { name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short.' } });

@@ -8,11 +8,19 @@ const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
 
 const noSidewaysScroll = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
+/** Every Story a test made here, taken away after it so the shared e2e database is left as found. */
+const made: number[] = [];
+
+test.afterEach(async ({ request }) => {
+    for (const storyId of made.splice(0)) await request.delete(`/api/stories/${storyId}`);
+});
+
 /** A playable Story of three and a fresh Chat of it, through the API. */
 async function createChat(request: APIRequestContext): Promise<{ storyId: number; chatId: number }> {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
+    made.push(storyId);
     await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING } });
     await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
     for (const name of ['Mira', 'Kai', 'Bram']) {

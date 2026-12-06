@@ -221,11 +221,14 @@ describe('Story authoring', () => {
             expect(reordered.characters[0].exampleLines).toEqual(['Fine. Stay.', 'Go away.']);
         });
 
-        it('rejects a 9th Character with 422.003.005', async () => {
+        it('accepts a 12th Character and rejects a 13th with 422.003.005', async () => {
             const story = await createStory();
-            for (let i = 1; i <= 8; i++) {
+            for (let i = 1; i <= 11; i++) {
                 await addCharacter(story.id, { name: `Character ${i}` });
             }
+
+            const twelfth = await addCharacter(story.id, { name: 'Character 12' });
+            expect(twelfth.characters).toHaveLength(12);
 
             const response = await t.http
                 .post(`/api/stories/${story.id}/characters`)
@@ -233,8 +236,9 @@ describe('Story authoring', () => {
                 .expect(422);
 
             expect(response.body.error.code).toBe('422.003.005');
+            expect(response.body.error.message).toBe('A Story can have at most 12 Characters.');
             const read = await t.http.get(`/api/stories/${story.id}`).expect(200);
-            expect(read.body.characters).toHaveLength(8);
+            expect(read.body.characters).toHaveLength(12);
         });
 
         it('removes a Character and its StartingBonds in both directions', async () => {

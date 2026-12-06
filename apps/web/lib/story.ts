@@ -458,7 +458,7 @@ export const MAX_SUDDEN_EVENTS = 12;
 /** The most Endings a Story holds (mirrors MAX_ENDINGS). */
 export const MAX_ENDINGS = 8;
 
-export const MAX_CHARACTERS = 8;
+export const MAX_CHARACTERS = 12;
 
 /**
  * Which part of the Story a rewrite is for (mirrors the API's REWRITE_TARGETS). `lore` only
