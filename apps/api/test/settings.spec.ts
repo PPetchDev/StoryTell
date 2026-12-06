@@ -24,13 +24,16 @@ describe('Settings', () => {
             imageCreditCapUsd: 8,
             snapshotSize: '1K',
         });
-        expect(body.playModels.map((m: { id: string }) => m.id)).toEqual(['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored']);
+        expect(body.playModels.map((m: { id: string }) => m.id)).toEqual(['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored', 'muse-spark-1.3-contributor']);
         // .scratch/glm-flash-uncensored/spec.md: served by NanoGPT alone, which the price line says.
-        expect(body.playModels.map((m: { id: string; onlyOn: string | null }) => [m.id, m.onlyOn])).toEqual([
-            ['glm-5.3', null],
-            ['deepseek-v4-pro', null],
-            ['glm-5.3-flash-uncensored', 'nanogpt'],
+        // Muse Spark has no ZDR route, so Meta may train on Chat text: `zdr: false` brings Settings' warning.
+        expect(body.playModels.map((m: { id: string; onlyOn: string | null; zdr: boolean }) => [m.id, m.onlyOn, m.zdr])).toEqual([
+            ['glm-5.3', null, true],
+            ['deepseek-v4-pro', null, true],
+            ['glm-5.3-flash-uncensored', 'nanogpt', true],
+            ['muse-spark-1.3-contributor', 'nanogpt', false],
         ]);
+        expect(body.playModels[3].samplers.map((s: { param: string }) => s.param)).toEqual(['temperature', 'topP']);
         // List prices per million tokens from OpenRouter's endpoints API on DeepInfra, and a long
         // turn: the 28k prompt budget uncached plus the Long reply's 1,400 output tokens, to the cent.
         // GLM-5.3: 28,000 × $0.5625/M + 1,400 × $2.50/M = $0.0193 → $0.02.
@@ -42,6 +45,8 @@ describe('Settings', () => {
             ['deepseek-v4-pro', 'DeepSeek V4 Pro', { input: 1.3, output: 2.6, cachedInput: 0.1 }, 0.04],
             // NanoGPT's list price: 28,000 × $0.20/M + 1,400 × $0.80/M = $0.0067, shown as the $0.01 floor.
             ['glm-5.3-flash-uncensored', 'GLM-5.3 Flash Uncensored', { input: 0.2, output: 0.8, cachedInput: 0.07 }, 0.01],
+            // NanoGPT's list price, no cached price listed: 28,000 × $0.10/M + 1,400 × $0.20/M = $0.0031, the $0.01 floor.
+            ['muse-spark-1.3-contributor', 'Muse Spark 1.3 Contributor', { input: 0.1, output: 0.2, cachedInput: 0.1 }, 0.01],
         ]);
         expect(body.imageModels.map((m: { id: string }) => m.id)).toEqual([
             'seedream-v4-edit',
@@ -116,6 +121,16 @@ describe('Settings', () => {
             textCreditCapUsd: 25.5,
             imageCreditCapUsd: 8,
         });
+    });
+
+    it('takes Muse Spark 1.3 Contributor as the play model, with its own Sampling', async () => {
+        await t.http.put('/api/settings').send({ playModel: 'muse-spark-1.3-contributor' }).expect(200);
+        await t.http.put('/api/settings/samplers/muse-spark-1.3-contributor').send({ temperature: 0.8, topP: 0.95 }).expect(200);
+
+        const { body } = await t.http.get('/api/settings').expect(200);
+        expect(body.settings.playModel).toBe('muse-spark-1.3-contributor');
+
+        await t.http.put('/api/settings').send({ playModel: 'deepseek-v4-pro' }).expect(200);
     });
 
     it('never offers or takes a candidate play model before it has passed the smoke run', async () => {

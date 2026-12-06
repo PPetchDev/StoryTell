@@ -264,6 +264,13 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
                             note={playOption && priceLine(playOption)}
                             onChange={(value) => changeModel('playModel', value)}
                         />
+                        {playOption?.zdr === false && (
+                            <p role="note" className="warning">
+                                <strong>Not private.</strong> {playOption.label} cannot run with Zero Data
+                                Retention, so its maker may use Chat text, including mature Stories, to train
+                                its models. Other models keep it private.
+                            </p>
+                        )}
                         {models.playModel !== loadedPlayModel && (
                             <p role="alert" className="warning">
                                 <strong>Drift warning.</strong> A different model plays Characters

@@ -52,6 +52,8 @@ export interface PlayModelOption extends ModelOption {
     longTurnUsd: number;
     /** The one text host that serves it, where only one does; GLM-5.3 answers on any other (.scratch/glm-flash-uncensored/spec.md). */
     onlyOn?: 'nanogpt' | null;
+    /** False when its calls cannot require Zero Data Retention, so the maker may train on Chat text; absent reads as true. */
+    zdr?: boolean;
     /** The parameters this model is offered, in order. */
     samplers: SamplerOption[];
 }

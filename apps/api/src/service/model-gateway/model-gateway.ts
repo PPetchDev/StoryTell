@@ -170,7 +170,7 @@ export const MAX_REFERENCE_IMAGES = 3;
  * notice, and UsageRecords carry them. The provider ids and hosts behind each one live in
  * the real gateway's model table.
  */
-export const PLAY_MODELS = ['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored'] as const;
+export const PLAY_MODELS = ['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored', 'muse-spark-1.3-contributor'] as const;
 export type PlayModel = (typeof PLAY_MODELS)[number];
 export const BACKGROUND_MODEL = 'deepseek-v4-flash';
 export type TextModel = PlayModel | typeof BACKGROUND_MODEL;
@@ -271,6 +271,11 @@ export interface PlayModelFacts {
      * any other host in the chain the call goes as `standIn`, with that model's own Sampling.
      */
     onlyOn?: { host: 'nanogpt'; standIn: PlayModel };
+    /**
+     * False when its calls cannot require Zero Data Retention, so its maker may keep and train on
+     * Chat text; Settings warns before it is chosen. Absent is true.
+     */
+    zdr?: false;
 }
 
 /**
@@ -304,6 +309,18 @@ export const PLAY_MODEL_CATALOGUE: Record<PlayModel, PlayModelFacts> = {
         samplers: ['temperature', 'minP', 'topP', 'repetitionPenalty'],
         suggested: {},
         onlyOn: { host: 'nanogpt', standIn: 'glm-5.3' },
+    },
+    // The user's choice (2026-12-06): Meta's model, on NanoGPT's subscription alone. Its list price
+    // there, read 2026-12-06, with no cached price listed. NanoGPT: "Prompts and outputs may be used
+    // by Meta for training", and it has no ZDR route (a call that asks for one is refused 403).
+    // Temperature and top_p were taken without an error on 2026-12-06; no other sampler was tried.
+    'muse-spark-1.3-contributor': {
+        name: 'Muse Spark 1.3 Contributor',
+        priceUsdPerMillion: { input: 0.1, output: 0.2, cachedInput: 0.1 },
+        samplers: ['temperature', 'topP'],
+        suggested: {},
+        onlyOn: { host: 'nanogpt', standIn: 'glm-5.3' },
+        zdr: false,
     },
 };
 
@@ -370,6 +387,10 @@ export interface TextCompletionResult {
     text: string;
     /** The model that wrote the text. AI Messages record it for the Drift notice. */
     model: string;
+    /**
+     * `completionTokens` is the answer's own, its thinking left out, so a length check reads what
+     * was written; the UsageRecord keeps them all.
+     */
     usage: { promptTokens: number; completionTokens: number };
     costUsd: number;
 }

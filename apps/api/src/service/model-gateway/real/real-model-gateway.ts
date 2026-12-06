@@ -206,7 +206,7 @@ export class RealModelGateway extends ModelGateway {
         return {
             text: result.text,
             model: modelName,
-            usage: { promptTokens: result.promptTokens, completionTokens: result.completionTokens },
+            usage: { promptTokens: result.promptTokens, completionTokens: Math.max(0, result.completionTokens - (result.reasoningTokens ?? 0)) },
             costUsd: result.costUsd,
         };
     }
@@ -443,11 +443,16 @@ export class RealModelGateway extends ModelGateway {
         return { asked: onlyOn.standIn, chat: this.playChat(request, onlyOn.standIn, settings) };
     }
 
-    /** A play call's request on one play model: only that model's Sampling values, and only on a sampled kind. */
+    /**
+     * A play call's request on one play model: only that model's Sampling values, and only on a
+     * sampled kind; a model that thinks gets its thinking room on top of the length cap.
+     */
     private playChat(request: TextCompletionRequest, modelName: PlayModel, settings: GatewayModelSettings): OpenRouterChatRequest {
-        const { messages, maxTokens, json, stop } = request;
+        const { messages, json, stop } = request;
+        const model = TEXT_MODELS[modelName];
+        const maxTokens = request.maxTokens !== undefined && model.thinkingRoomTokens ? request.maxTokens + model.thinkingRoomTokens : request.maxTokens;
         const samplers = isSampledKind(request.kind) ? settings.samplers[modelName] : undefined;
-        return { model: TEXT_MODELS[modelName], messages, maxTokens, json, stop, ...(samplers ? { samplers } : {}) };
+        return { model, messages, maxTokens, json, stop, ...(samplers ? { samplers } : {}) };
     }
 
     /**

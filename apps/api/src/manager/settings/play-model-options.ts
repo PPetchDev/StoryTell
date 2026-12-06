@@ -21,6 +21,8 @@ export interface PlayModelOption {
     longTurnUsd: number;
     /** The one host that serves it, where only one does (.scratch/glm-flash-uncensored/spec.md); else null. */
     onlyOn: 'nanogpt' | null;
+    /** False when its calls cannot require Zero Data Retention, so its maker may train on Chat text; Settings warns. */
+    zdr: boolean;
     /** The parameters this model is offered, in SAMPLER_PARAMS order. */
     samplers: Array<{ param: SamplerParam; min: number; max: number; step: number; suggested: number | null }>;
 }
@@ -35,6 +37,7 @@ export function playModelOptions(): PlayModelOption[] {
             priceUsdPerMillion: { ...facts.priceUsdPerMillion },
             longTurnUsd: longTurnUsd(facts.priceUsdPerMillion),
             onlyOn: facts.onlyOn?.host ?? null,
+            zdr: facts.zdr !== false,
             samplers: SAMPLER_PARAMS.filter((param) => facts.samplers.includes(param)).map((param) => ({
                 param,
                 ...SAMPLER_RANGES[param],

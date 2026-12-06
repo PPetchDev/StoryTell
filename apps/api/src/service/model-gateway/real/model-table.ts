@@ -43,6 +43,11 @@ export interface TextModelSpec {
     reasoning: ReasoningSetting;
     /** False for a host that ignores `stop` (GMICloud did), so stop strings are never sent there. */
     stopStrings: boolean;
+    /**
+     * Tokens added to a play call's `max_tokens` for a model that thinks: its reasoning counts in
+     * its completion tokens, so without the room it would eat the reply's.
+     */
+    thinkingRoomTokens?: number;
 }
 
 export const TEXT_MODELS: Record<TextModel, TextModelSpec> = {
@@ -72,6 +77,16 @@ export const TEXT_MODELS: Record<TextModel, TextModelSpec> = {
         host: 'nanogpt',
         reasoning: { effort: 'minimal' },
         stopStrings: true,
+    },
+    // On NanoGPT only, like the one above; it thinks, as the user asked (2026-12-06). On one made-up
+    // turn that day: `low` thought 1,541 tokens in 7 s, `medium` 3,012 in 22 s, `high` 3,238 in 21 s.
+    // `stop` was taken without an error.
+    'muse-spark-1.3-contributor': {
+        id: 'meta/muse-spark-1.3-contributor',
+        host: 'nanogpt',
+        reasoning: { effort: 'low' },
+        stopStrings: true,
+        thinkingRoomTokens: 4_000,
     },
 };
 

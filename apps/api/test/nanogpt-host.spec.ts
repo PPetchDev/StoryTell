@@ -177,6 +177,72 @@ describe('NanoGPT host (contract)', () => {
         });
     });
 
+    // The user's choice (2026-12-06): Muse Spark 1.3 Contributor, served by NanoGPT alone with no ZDR
+    // route (a call that asks for ZDR is refused 403), so its calls go without one; it thinks.
+    describe('Muse Spark 1.3 Contributor, on NanoGPT only, without ZDR', () => {
+        const MUSE_SETTINGS = {
+            playModel: 'muse-spark-1.3-contributor' as const,
+            samplers: { 'muse-spark-1.3-contributor': { temperature: 0.8, topP: 0.95 }, 'glm-5.3': { temperature: 0.7 } },
+        };
+
+        it('plays a turn on NanoGPT at low effort, with no ZDR and room to think, recorded under its own name', async () => {
+            const { fetchImpl, sent } = scripted([nanoReply('@Mira: Fine.')]);
+            const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter', 'free'], settings: MUSE_SETTINGS });
+
+            const result = await gateway.completeText(TURN);
+
+            expect(result).toMatchObject({ model: 'muse-spark-1.3-contributor', costUsd: 0 });
+            expect(sent.map((request) => request.url)).toEqual([NANOGPT_CHAT]);
+            expect(sent[0].body).toEqual({
+                model: 'meta/muse-spark-1.3-contributor',
+                messages: TURN.messages,
+                reasoning_effort: 'low',
+                max_tokens: 900 + 4_000,
+                stop: ['\nAsh:'],
+                temperature: 0.8,
+                top_p: 0.95,
+            });
+            expect(records).toEqual([expect.objectContaining({ kind: 'turn', model: 'muse-spark-1.3-contributor', host: 'nanogpt' })]);
+        });
+
+        it('goes as GLM-5.3, with its Sampling and no thinking room, when a busy NanoGPT gives way to OpenRouter', async () => {
+            const { fetchImpl, sent } = scripted([...busyThroughRetries(), openRouterReply('@Mira: Fine.')]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter', 'free'], settings: MUSE_SETTINGS });
+            warnings();
+
+            const result = await gateway.completeText(TURN);
+
+            expect(result.model).toBe('glm-5.3');
+            expect(sent.at(-1)!.url).toBe(OPENROUTER_CHAT);
+            expect(sent.at(-1)!.body).toMatchObject({ model: 'z-ai/glm-5.3', temperature: 0.7, max_tokens: 900 });
+        });
+
+        it("gives callers the answer's own tokens, its thinking left out, and records them all", async () => {
+            const thought: Answer = {
+                json: {
+                    choices: [{ message: { content: '@Mira: Fine.' }, finish_reason: 'stop' }],
+                    usage: { prompt_tokens: 88, completion_tokens: 1_812, completion_tokens_details: { reasoning_tokens: 1_541 } },
+                },
+            };
+            const { fetchImpl } = scripted([thought]);
+            const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'], settings: MUSE_SETTINGS });
+
+            const result = await gateway.completeText({ ...TURN, kind: 'book_chapter' });
+
+            expect(result.usage.completionTokens).toBe(271);
+            expect(records).toEqual([expect.objectContaining({ kind: 'book_chapter', completionTokens: 1_812 })]);
+        });
+
+        it('keeps background calls on DeepSeek V4 Flash with ZDR', async () => {
+            const { fetchImpl, sent } = scripted([nanoReply('{"bond_changes":[]}')]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'], settings: MUSE_SETTINGS });
+
+            await gateway.completeText(JUDGE);
+
+            expect(sent[0].body).toMatchObject({ model: 'deepseek/deepseek-v4-flash', provider: { zdr: true } });
+        });
+    });
+
     it('sends a background call on DeepSeek V4 Flash with reasoning off and JSON asked for', async () => {
         const { fetchImpl, sent } = scripted([nanoReply('{"bond_changes":[]}')]);
         const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });

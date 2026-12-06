@@ -1,0 +1,30 @@
+import { expect, test } from '@playwright/test';
+
+// A play model that cannot run with Zero Data Retention says so under the Play model select.
+for (const width of [390, 320]) {
+    test(`a model with no Zero Data Retention warns that its maker may train on Chat text, at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 844 });
+        // No such model is in the catalogue yet, so the first one is marked here.
+        await page.route('**/api/settings', async (route) => {
+            if (route.request().method() !== 'GET') return route.continue();
+            const response = await route.fetch();
+            const body = await response.json();
+            body.playModels[0].zdr = false;
+            body.settings.playModel = body.playModels[0].id;
+            await route.fulfill({ response, json: body });
+        });
+        await page.goto('/settings');
+
+        const warning = page.getByRole('note').filter({ hasText: 'Not private.' });
+        await expect(warning).toContainText('cannot run with Zero Data Retention');
+        const box = await warning.boundingBox();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    });
+}
+
+test('a model with Zero Data Retention shows no such warning', async ({ page }) => {
+    await page.goto('/settings');
+    await expect(page.getByLabel('Play model')).toBeVisible();
+    await expect(page.getByText('Not private.')).toHaveCount(0);
+});

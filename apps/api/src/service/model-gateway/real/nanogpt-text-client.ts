@@ -30,6 +30,8 @@ export const NANOGPT_TEXT_MODELS: Record<string, { id: string; zdr: boolean }> =
     'deepseek/deepseek-v4-pro': { id: 'deepseek/deepseek-v4-pro', zdr: true },
     // .scratch/glm-flash-uncensored/spec.md: five of its six providers are eligible for ZDR.
     'z-ai/glm-5.3-flash-uncensored': { id: 'z-ai/glm-5.3-flash-uncensored', zdr: true },
+    // The user chose it without ZDR (2026-12-06): it has no ZDR route, and Meta may train on its prompts.
+    'meta/muse-spark-1.3-contributor': { id: 'meta/muse-spark-1.3-contributor', zdr: false },
 };
 
 const NANOGPT_SAMPLER_NAMES: Record<SamplerParam, string> = {
