@@ -300,7 +300,12 @@ describe('Snapshots and the Gallery', () => {
             expect(writer).toMatchObject({ json: true, servedFor: { storyId: story.id, chatId: chat.id } });
             const asked = writer.messages.map((message) => message.content).join('\n');
             expect(asked).toContain('seen through the eyes of Ash');
-            expect(asked).toContain('Never show Ash');
+            // Wan drew stray hands, knees and cloaks at the frame's edge for "a glimpse" (live, 2026-12-05).
+            expect(asked).toContain("Never show Ash, not even hands or sleeves at the edge of the frame, unless the story at this moment puts part of Ash in view (curled in someone's lap, a hand held out): then say exactly which part and where.");
+            // Court dress from the Appearance put an Empress in crown and ermine at a kitchen breakfast (live, 2026-12-05).
+            expect(asked).toContain(
+                "Always name the clothing. Take it from the story so far; where the story has not said, dress each Character for this place, time and what they are doing, in the spirit of their Appearance: its formal or ceremonial dress, crowns and regalia only for an occasion that calls for them.",
+            );
             expect(asked).toContain('at most 3');
             expect(asked).toContain('fictional adult');
             expect(asked).toContain('A lighthouse on a storm-cut island, 1890s.');
@@ -324,7 +329,9 @@ describe('Snapshots and the Gallery', () => {
             expect(call.prompt).toBe(snapshot.prompt);
             expect(call.servedFor).toEqual({ storyId: story.id, chatId: chat.id });
             expect(call.referenceImages?.map((ref) => ref.bytes.toString())).toEqual([MIRA_REFERENCE.toString()]);
-            expect(snapshot.prompt).toContain('First-person view through the eyes of Ash');
+            // The user's own character may be seen when the story puts them there (live, 2026-12-05: Rin as a fox in a lap).
+            expect(snapshot.prompt).toContain('Seen through the eyes of Ash, the viewer: no hands, arms, legs, feet, clothes or any other part of Ash anywhere in the frame, not even at the edges, except a part of Ash the scene below names, drawn only as and where it says.');
+            expect(snapshot.prompt).toContain('A candid moment: everyone does what the scene says, none of them posing for the viewer.');
             expect(snapshot.prompt).toContain('Mira stands at the rain-streaked window in a wet oilskin coat');
             expect(snapshot.prompt).toContain(`- Mira, the same person as in reference image 1, with the same face, hair, build and art style, in the pose and clothing the scene gives (never the reference image's pose, clothing, framing or plain background), drawn as a grown adult with an adult face and adult body proportions. Appearance: ${CAST[0].appearance}`);
             expect(snapshot.prompt).toContain(`- Kai O'Rourke, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${CAST[1].appearance}`);
@@ -571,7 +578,7 @@ describe('Snapshots and the Gallery', () => {
             });
             expect(prompt.id).toMatch(/^[0-9a-f]{16}$/);
             // The image prompt it would be drawn with: the text, with the fixed rules around it.
-            expect(prompt.imagePrompt).toContain('First-person view through the eyes of Ash');
+            expect(prompt.imagePrompt).toContain('Seen through the eyes of Ash, the viewer');
             expect(prompt.imagePrompt).toContain('Bo warms his hands; Mira leans on the stove.');
             expect(prompt.imagePrompt).toContain(`Appearance: ${CAST[3].appearance}`);
             expect(prompt.imagePrompt).toContain('- Mira, the same person as in reference image 1');
@@ -857,7 +864,7 @@ describe('Snapshots and the Gallery', () => {
             const background = JSON.stringify(t.gateway.textCalls().slice(-2).map((call) => call.messages));
             for (const sent of [turn, background]) {
                 expect(sent).not.toContain('zebra');
-                expect(sent).not.toContain('First-person view');
+                expect(sent).not.toContain('Seen through the eyes of');
                 expect(sent).not.toMatch(/snapshot/i);
             }
         });

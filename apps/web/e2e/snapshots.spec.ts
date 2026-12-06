@@ -62,7 +62,7 @@ test('takes a Snapshot from the action row with a hint, reads and edits its prom
         await text.fill('Mira faces me by the window, oilskin coat dripping.');
         await sheet.getByText('Everything the image model gets').tap();
         const whole = sheet.getByLabel('Whole image prompt');
-        await expect(whole).toContainText('First-person view through the eyes of Ash');
+        await expect(whole).toContainText('Seen through the eyes of Ash, the viewer');
         await expect(whole).toContainText('Mira faces me by the window, oilskin coat dripping.');
         await expect(whole).toContainText('Appearance: Tall, grey-green eyes.');
         await sheet.getByRole('button', { name: 'Draw Snapshot' }).tap();
@@ -91,7 +91,7 @@ test('takes a Snapshot from the action row with a hint, reads and edits its prom
         // Exact: the sheet, "Take a Snapshot", is a dialog too.
         const viewer = page.getByRole('dialog', { name: 'Snapshot', exact: true });
         await viewer.getByRole('button', { name: 'Show prompt' }).click();
-        await expect(viewer.getByLabel('Prompt used')).toContainText('First-person view through the eyes of Ash');
+        await expect(viewer.getByLabel('Prompt used')).toContainText('Seen through the eyes of Ash, the viewer');
         await expect(viewer.getByLabel('Prompt used')).toContainText('Mira faces me by the window, oilskin coat dripping.');
         await expect(viewer.getByLabel('Prompt used')).toContainText('Appearance: Tall, grey-green eyes.');
         // A retake opens the sheet with its hint, to be read before drawing too.

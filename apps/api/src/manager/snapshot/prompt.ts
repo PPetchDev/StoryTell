@@ -82,11 +82,11 @@ export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessag
     const system = `You write the scene for one image of the latest moment of an interactive story. The image is seen through the eyes of ${name}, the character the user plays.
 
 Rules:
-- Point of view: the camera is ${name}'s eyes. Never show ${name}: at most a glimpse at the edge of the frame, such as hands, forearms or sleeves.
+- Point of view: the camera is ${name}'s eyes. Never show ${name}, not even hands or sleeves at the edge of the frame, unless the story at this moment puts part of ${name} in view (curled in someone's lap, a hand held out): then say exactly which part and where.
 - ${SCENE_PERSON[input.pov ?? Pov.Second](name)}${input.pictureRating === '16+' ? `\n${WRITER_RATING_16}` : ''}
 - Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names. An empty list is fine for a place with nobody in it.
 - Everyone shown is a fictional adult with an adult face and body; describe nobody in words that make them read as a child.
-- Describe the moment concretely: the place, the light, each Character's pose, expression and action, and what each one is wearing right now. Always name the clothing; take it from the story so far, else from the Appearance.
+- Describe the moment concretely: the place, the light, each Character's pose, expression and action, and what each one is wearing right now. Always name the clothing. Take it from the story so far; where the story has not said, dress each Character for this place, time and what they are doing, in the spirit of their Appearance: its formal or ceremonial dress, crowns and regalia only for an occasion that calls for them.
 - Say where ${name} stands, which way the camera looks, and what fills the background behind the Characters. Keep the place's layout as the story and the hint give it: indoors or out, walls, doors, windows and openings, and nothing they rule out. Whatever ${name} stands in or looks through (a doorway, a window, a gap) frames the view or is behind the camera; never draw a second one.
 - Say the time of day and where the light comes from, as the story has it at this moment.
 - Give each Character a natural, candid pose caught mid-movement: weight shifted, a turn of the body, a tilt of the head, hands busy with something. Never a stiff, arms-down stand, and never "frozen" or "still".
@@ -107,7 +107,7 @@ ${template}`;
         `Characters:\n${input.cast
             .map((member) => `- ${member.name}: ${member.appearance.trim() || '(no Appearance written)'}${member.outfit?.trim() ? ` Wearing right now: ${member.outfit.trim()}.` : ''}`)
             .join('\n')}`,
-        `${name} (never shown beyond glimpses): ${input.identity.description.trim() || '(no description)'}`,
+        `${name} (the viewer): ${input.identity.description.trim() || '(no description)'}`,
         `Memory:\n${input.memories.length > 0 ? input.memories.map((text) => `- ${text}`).join('\n') : '(none)'}`,
         `The latest Messages, oldest first; the image shows the end of the last one:\n${input.messages.map((message) => `[${message.speaker}]\n${message.text}`).join('\n\n')}`,
     ];
@@ -249,8 +249,13 @@ export function snapshotImagePrompt(input: {
 }): string {
     const style = drawingStyle(input.imageStyle, input.pieceLabels ?? null);
     const lines = [
-        `First-person view through the eyes of ${input.identityName}, who is never shown: at most a glimpse of hands or sleeves at the edge of the frame. ` +
-            `The camera is at ${input.identityName}'s eyes, so no head, hair, back or shoulder of ${input.identityName} is in the foreground.`,
+        // "At most a glimpse of hands" drew stray hands, knees and cloaks at the frame's edge on Wan
+        // (live, 2026-12-05); with the viewer kept out entirely the edges came out clean.
+        // The story may still put part of the viewer in view (Rin as a fox curled in a lap, live 2026-12-05).
+        `Seen through the eyes of ${input.identityName}, the viewer: ` +
+            `no hands, arms, legs, feet, clothes or any other part of ${input.identityName} anywhere in the frame, not even at the edges, ` +
+            `except a part of ${input.identityName} the scene below names, drawn only as and where it says. ` +
+            `A candid moment: everyone does what the scene says, none of them posing for the viewer.`,
         input.scene,
     ];
     if (input.pictureRating === '16+') lines.push(IMAGE_RATING_16);
