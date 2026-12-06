@@ -26,6 +26,14 @@ export interface SnapshotCastMember {
     appearance: string;
     /** What they are wearing right now in this Chat (.scratch/info-box/spec.md); left out or empty when the story has not shown it. */
     outfit?: string | null;
+    /** The author's Wardrobes for them, in order (.scratch/outfit-references/spec.md); left out or empty for none. */
+    wardrobes?: SnapshotWardrobe[];
+}
+
+/** A Wardrobe as the scene writer reads it: its name and the words for the clothing. */
+export interface SnapshotWardrobe {
+    name: string;
+    words: string;
 }
 
 export interface SnapshotPromptInput {
@@ -71,12 +79,31 @@ const WRITER_RATING_16 =
 /** The same for the image model, which otherwise undresses a bath or a bedroom on its own. */
 const IMAGE_RATING_16 = 'Rated 16+: nobody is nude and no sexual act is shown, unless the scene above describes it.';
 
+/** A cast member's Wardrobes on their cast line: each by name with its words. */
+function wardrobeLine(member: SnapshotCastMember): string {
+    const wardrobes = member.wardrobes ?? [];
+    return wardrobes.length > 0 ? ` Wardrobes: ${wardrobes.map((wardrobe) => `"${wardrobe.name}": ${wardrobe.words.trim()}`).join(' ')}` : '';
+}
+
+/**
+ * How the writer picks a Wardrobe (.scratch/outfit-references/spec.md, "Scene writer"): what the story
+ * tracks wins, else what fits the place, time and occasion, else none.
+ */
+const WARDROBE_RULES = `Wardrobes are outfits the author wrote for a Character. For each Character in frame who has Wardrobes, pick one in "wardrobes":
+- What the story has them wearing wins: when it matches one of their Wardrobes, pick that one; when it matches none, pick none.
+- With nothing tracked, pick the Wardrobe that fits this place, the time and the occasion.
+- A picked Wardrobe replaces every piece of clothing and jewellery their Appearance describes; name it and its clothing in "scene".
+- When none fits, pick none (null) and describe their clothing as the rules say.`;
+
 export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessage[] {
     const name = input.identity.name;
+    const dressed = input.cast.filter((member) => (member.wardrobes ?? []).length > 0);
     // The template lists this Story's own pieces: given a fixed example, the writer copied it.
     const template = JSON.stringify({
         pieces: Object.fromEntries(stylePieces(input.imageStyle).map((piece) => [piece, '?'])),
         in_frame: ['Name'],
+        // Only asked for when someone has Wardrobes, so a Story without any is written as before.
+        ...(dressed.length > 0 ? { wardrobes: Object.fromEntries(dressed.map((member) => [member.name, 'a Wardrobe name or null'])) } : {}),
         scene: 'one paragraph of at most 120 words',
     });
     const system = `You write the scene for one image of the latest moment of an interactive story. The image is seen through the eyes of ${name}, the character the user plays.
@@ -105,7 +132,7 @@ ${template}`;
             : []),
         `The art style, in pieces:\n${stylePieces(input.imageStyle).map((piece) => `- ${piece}`).join('\n')}`,
         `Characters:\n${input.cast
-            .map((member) => `- ${member.name}: ${member.appearance.trim() || '(no Appearance written)'}${member.outfit?.trim() ? ` Wearing right now: ${member.outfit.trim()}.` : ''}`)
+            .map((member) => `- ${member.name}: ${member.appearance.trim() || '(no Appearance written)'}${member.outfit?.trim() ? ` Wearing right now: ${member.outfit.trim()}.` : ''}${wardrobeLine(member)}`)
             .join('\n')}`,
         `${name} (the viewer): ${input.identity.description.trim() || '(no description)'}`,
         `Memory:\n${input.memories.length > 0 ? input.memories.map((text) => `- ${text}`).join('\n') : '(none)'}`,
@@ -117,6 +144,7 @@ ${template}`;
     if (input.cast.some((member) => member.outfit?.trim())) {
         sections.push('Where a Character has "Wearing right now", that is what they wear in the image, unless the latest Messages change it.');
     }
+    if (dressed.length > 0) sections.push(WARDROBE_RULES);
     if (input.hint.trim() !== '') {
         sections.push(`The user's hint for this image, which you follow: ${input.hint.trim()}`);
     }
@@ -174,6 +202,19 @@ export interface SnapshotScene {
     scene: string;
     /** The writer's label for each art style piece, keyed by the piece; null when it gave none. */
     pieceLabels: Record<string, string> | null;
+    /** The Wardrobe the writer picked per Character, keyed by the name it wrote; null for none. Empty when it gave none. */
+    wardrobePicks: Record<string, string | null>;
+}
+
+/**
+ * The Wardrobe the writer picked for this Character, by name in any case; null when it picked none
+ * or a name that is not one of theirs (.scratch/outfit-references/spec.md: "counts as none").
+ */
+export function pickedWardrobe<T extends SnapshotWardrobe>(member: { name: string; wardrobes?: T[] }, picks: Record<string, string | null>): T | null {
+    const entry = Object.entries(picks).find(([written]) => fold(written) === fold(member.name));
+    const picked = entry?.[1];
+    if (typeof picked !== 'string') return null;
+    return (member.wardrobes ?? []).find((wardrobe) => fold(wardrobe.name) === fold(picked)) ?? null;
 }
 
 /** Reads the prompt writer's JSON. Throws `UnparseableOutputError` when there is no scene to draw. */
@@ -197,7 +238,12 @@ export function parseSnapshotScene(text: string): SnapshotScene {
         typeof pieces === 'object' && pieces !== null && !Array.isArray(pieces)
             ? Object.fromEntries(Object.entries(pieces).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
             : null;
-    return { inFrame, scene, pieceLabels };
+    const wardrobes = record.wardrobes;
+    const wardrobePicks =
+        typeof wardrobes === 'object' && wardrobes !== null && !Array.isArray(wardrobes)
+            ? Object.fromEntries(Object.entries(wardrobes).filter((entry): entry is [string, string | null] => typeof entry[1] === 'string' || entry[1] === null))
+            : {};
+    return { inFrame, scene, pieceLabels, wardrobePicks };
 }
 
 /** The cast's names the hint mentions as whole words, in the order the hint mentions them. */
@@ -229,6 +275,32 @@ export function pickInFrame<T extends SnapshotCastMember>(cast: T[], written: st
 export interface InFrameCharacter extends SnapshotCastMember {
     /** 1-based position among the reference images sent; null for a Character drawn from text alone. */
     referenceImage: number | null;
+    /**
+     * The Wardrobe the writer picked; `fromPicture` when its picture is the reference image sent in place
+     * of the Reference image. Left out or null for none.
+     */
+    wardrobe?: (SnapshotWardrobe & { fromPicture: boolean }) | null;
+}
+
+/** The in-frame line's picture clause and its Wardrobe sentence, for one Character. */
+function inFrameSource(character: InFrameCharacter): { source: string; after: string } {
+    const wardrobe = character.wardrobe;
+    const replaces = ' The Wardrobe replaces any clothing or jewellery the Appearance names.';
+    if (wardrobe && wardrobe.fromPicture && character.referenceImage !== null) {
+        return {
+            source:
+                `, the same person as in reference image ${character.referenceImage}, wearing exactly the clothing that reference image shows ` +
+                `(their "${wardrobe.name}" Wardrobe: ${wardrobe.words.trim()}), with the same face, hair, build and art style, ` +
+                `in the pose the scene gives (never the reference image's pose, framing or plain background)`,
+            after: replaces,
+        };
+    }
+    const source =
+        character.referenceImage === null
+            ? ''
+            : `, the same person as in reference image ${character.referenceImage}, with the same face, hair, build and art style, ` +
+              `in the pose and clothing the scene gives (never the reference image's pose, clothing, framing or plain background)`;
+    return { source, after: wardrobe ? ` Wearing their "${wardrobe.name}" Wardrobe: ${wardrobe.words.trim()}${replaces}` : '' };
 }
 
 /**
@@ -268,13 +340,9 @@ export function snapshotImagePrompt(input: {
         lines.push(
             `In frame, and nobody else (fictional adults, each drawn exactly as described; where the scene above names a lasting change or clothing, the scene wins):`,
             ...input.inFrame.map((character) => {
-                const source =
-                    character.referenceImage === null
-                        ? ''
-                        : `, the same person as in reference image ${character.referenceImage}, with the same face, hair, build and art style, ` +
-                          `in the pose and clothing the scene gives (never the reference image's pose, clothing, framing or plain background)`;
+                const { source, after } = inFrameSource(character);
                 // An Appearance like "slight, short, the youngest" drew a childlike figure (seen 2026-11-05).
-                return `- ${character.name}${source}, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${character.appearance.trim()}`;
+                return `- ${character.name}${source}, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${character.appearance.trim()}${after}`;
             }),
         );
     }

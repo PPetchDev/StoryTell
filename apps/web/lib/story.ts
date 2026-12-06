@@ -126,7 +126,25 @@ export interface Character {
     expressions: Expression[];
     /** Their Secrets one by one, in order, each with the Bond level it needs or none (.scratch/secret-reveals/spec.md). */
     secretList?: CharacterSecret[];
+    /** Their Wardrobes in order, at most MAX_WARDROBES (.scratch/outfit-references/spec.md); left out by an API from before them. */
+    wardrobes?: CharacterWardrobe[];
 }
+
+/** One Wardrobe of a Character: a name, the words for the clothing, and a picture drawn from the Reference image or none. */
+export interface CharacterWardrobe {
+    id: number;
+    name: string;
+    words: string;
+    /** Relative path of its picture; null until one is drawn. */
+    imagePath: string | null;
+    /** The words changed since the picture was drawn, so it may no longer match. */
+    stale: boolean;
+}
+
+/** The most Wardrobes one Character can have (the API's limit), and the longest name and words. */
+export const MAX_WARDROBES = 4;
+export const WARDROBE_NAME_MAX = 80;
+export const WARDROBE_WORDS_MAX = 1500;
 
 /**
  * One Secret of a Character (.scratch/secret-reveals/spec.md): the feeling toward the Role it needs,
@@ -563,6 +581,18 @@ export const storyApi = {
         apiSend<Story>('PATCH', `/stories/${storyId}/characters/${characterId}/secrets/${secretId}`, fields),
     removeSecret: (storyId: number, characterId: number, secretId: number) =>
         apiSend<Story>('DELETE', `/stories/${storyId}/characters/${characterId}/secrets/${secretId}`),
+    /** A Character's Wardrobes (.scratch/outfit-references/spec.md); each answers the Story. */
+    addWardrobe: (storyId: number, characterId: number, fields: { name: string; words?: string }) =>
+        apiSend<Story>('POST', `/stories/${storyId}/characters/${characterId}/wardrobes`, fields),
+    updateWardrobe: (storyId: number, characterId: number, wardrobeId: number, fields: { name?: string; words?: string }) =>
+        apiSend<Story>('PATCH', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}`, fields),
+    removeWardrobe: (storyId: number, characterId: number, wardrobeId: number) =>
+        apiSend<Story>('DELETE', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}`),
+    /** One Wan 2.7 edit of the Reference image, waited on. */
+    drawWardrobe: (storyId: number, characterId: number, wardrobeId: number) =>
+        apiSend<Story>('POST', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}/draw`),
+    removeWardrobePicture: (storyId: number, characterId: number, wardrobeId: number) =>
+        apiSend<Story>('DELETE', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}/picture`),
     setSceneGates: (storyId: number, sceneId: number, gates: SceneBondGate[]) =>
         apiSend<Story>('PUT', `/stories/${storyId}/scenes/${sceneId}/gates`, gates),
     removeScene: (storyId: number, sceneId: number) =>

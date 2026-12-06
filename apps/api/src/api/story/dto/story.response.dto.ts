@@ -26,6 +26,7 @@ import { SceneBondGateResponse } from '../../../model/story/entities/scene-bond-
 import { BOND_AXES } from '../../../model/ledger/bond-axes.js';
 import type { BondAxis } from '../../../model/ledger/bond-axes.js';
 import { CharacterSecretDTO } from './character-secret.dto.js';
+import { CharacterWardrobeDTO } from './character-wardrobe.dto.js';
 import {
     Backdrop,
     Balance,
@@ -306,6 +307,9 @@ export class CharacterDTO implements CharacterResponse {
 
     @ApiProperty({ type: [CharacterSecretDTO], description: 'Their Secrets one by one, in order, each with the Bond level it needs (.scratch/secret-reveals/spec.md).' })
     secretList: CharacterSecretDTO[];
+
+    @ApiProperty({ type: [CharacterWardrobeDTO], description: 'Their Wardrobes in order, at most four, each with its picture or none (.scratch/outfit-references/spec.md).' })
+    wardrobes: CharacterWardrobeDTO[];
 }
 
 /** One Opening question (.scratch/opening-questions/spec.md). */

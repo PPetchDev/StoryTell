@@ -14,6 +14,7 @@ import { ExportCardButton } from './export-card';
 import { Expressions } from './expressions';
 import { ChangedMark, ConfirmButton, FIELD_FLASH, FIELD_HINT, FIELD_INPUT, OrderButtons, TextField, Toolbar, WrappingLine } from './fields';
 import { cardToggle, FoldingCard, SUBSECTION, SUBSECTION_LEGEND } from './folding-card';
+import { Wardrobes } from './wardrobes';
 import { ReferenceImage } from './reference-image';
 import { CharacterSecrets } from './character-secrets';
 import { VoiceField } from './voice-field';
@@ -21,10 +22,10 @@ import { fieldDomId, FieldRewrites, rewritableField, rewriteKey } from './rewrit
 import { UndoNotice, useUndo } from './undo-notice';
 
 /**
- * On a desktop, seven rows: the Reference image down the left, the fields two by two, Expressions and
+ * On a desktop, eight rows: the Reference image down the left, the fields two by two, Expressions and
  * Example lines across both. Every row is explicit, so the image's column spans them all.
  */
-const CHARACTER_BODY = 'lg:grid lg:grid-cols-[13rem_repeat(2,minmax(0,1fr))] lg:grid-rows-[repeat(7,auto)] lg:items-start lg:gap-x-6 lg:gap-y-1';
+const CHARACTER_BODY = 'lg:grid lg:grid-cols-[13rem_repeat(2,minmax(0,1fr))] lg:grid-rows-[repeat(8,auto)] lg:items-start lg:gap-x-6 lg:gap-y-1';
 
 type TextKey = 'name' | 'appearance' | 'personality' | 'voice' | 'background' | 'secrets' | 'arcDirections';
 
@@ -138,10 +139,11 @@ export function CharacterCard(props: CharacterCardProps) {
                 required
                 value={character.appearance}
                 multiline
-                hint="How they look. Snapshots and the Reference image are drawn from this."
+                hint="How they look: face, body, hair, ears, tails, marks. Keep clothing in the Wardrobe. Snapshots and the Reference image are drawn from this."
                 onChange={(v) => props.onText('appearance', v)}
                 {...ofCharacter('appearance')}
             />
+            <Wardrobes storyId={props.storyId} character={character} commit={props.commit} />
             <ReferenceImage
                 storyId={props.storyId}
                 character={character}

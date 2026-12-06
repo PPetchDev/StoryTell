@@ -13,6 +13,7 @@ import type { Relation } from 'typeorm';
 import { EXPRESSION_EMOTIONS } from '../emotion.js';
 import type { CharacterExpressionEntity, ExpressionResponse } from './character-expression.entity.js';
 import type { CharacterSecretEntity, CharacterSecretResponse } from './character-secret.entity.js';
+import type { CharacterWardrobeEntity, WardrobeResponse } from './character-wardrobe.entity.js';
 import type { ReferenceCutoutEntity } from './reference-cutout.entity.js';
 import type { StoryEntity } from './story.entity.js';
 
@@ -47,6 +48,8 @@ export interface CharacterResponse {
     expressions: ExpressionResponse[];
     /** Their Secrets one by one, in order, each with the Bond level it needs or none (.scratch/secret-reveals/spec.md). */
     secretList: CharacterSecretResponse[];
+    /** Their Wardrobes in order, at most four, each with its picture or none (.scratch/outfit-references/spec.md). */
+    wardrobes: WardrobeResponse[];
 }
 
 /** An AI-played figure in one Story's cast. Ordered by `position` within the Story. */
@@ -120,6 +123,10 @@ export class CharacterEntity {
     @OneToMany('CharacterSecretEntity', 'character')
     secretList: Relation<CharacterSecretEntity[]>;
 
+    // Loaded only through StoryModelService.findFull(), in order; saved only through its own routes.
+    @OneToMany('CharacterWardrobeEntity', 'character')
+    wardrobes: Relation<CharacterWardrobeEntity[]>;
+
     toResponse(): CharacterResponse {
         return {
             id: this.id,
@@ -140,6 +147,7 @@ export class CharacterEntity {
                 .sort((a, b) => EXPRESSION_EMOTIONS.indexOf(a.emotion) - EXPRESSION_EMOTIONS.indexOf(b.emotion))
                 .map((expression) => expression.toResponse(this.referenceImagePath)),
             secretList: [...(this.secretList ?? [])].sort((a, b) => a.position - b.position || a.id - b.id).map((secret) => secret.toResponse()),
+            wardrobes: [...(this.wardrobes ?? [])].sort((a, b) => a.position - b.position || a.id - b.id).map((wardrobe) => wardrobe.toResponse()),
         };
     }
 }

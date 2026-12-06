@@ -41,6 +41,7 @@ export const CALL_KINDS = Object.keys({
     image_cutout: true,
     place_picture: true,
     outfit_sprite: true,
+    wardrobe_reference: true,
     document_embedding: true,
     document_search: true,
     memory_embedding: true,

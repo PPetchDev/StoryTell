@@ -25,6 +25,7 @@ import { SettingsModelService } from '../../model/settings/settings.service.js';
 import type { PictureRating } from '../../model/settings/entities/settings.entity.js';
 import { snapshotListPrice } from '../../service/model-gateway/real/model-table.js';
 import { CharacterEntity } from '../../model/story/entities/character.entity.js';
+import { CharacterWardrobeEntity } from '../../model/story/entities/character-wardrobe.entity.js';
 import { StoryEntity } from '../../model/story/entities/story.entity.js';
 import { StoryModelService } from '../../model/story/story.service.js';
 import { ALIBABA_SNAPSHOT_MODEL, ImageData, ModelGateway } from '../../service/model-gateway/model-gateway.js';
@@ -40,6 +41,7 @@ import {
     InFrameCharacter,
     namesInHint,
     parseSnapshotScene,
+    pickedWardrobe,
     pickInFrame,
     SNAPSHOT_PROMPT_MAX_TOKENS,
     SNAPSHOT_RECENT_MESSAGES,
@@ -94,6 +96,14 @@ interface DrawPlan {
     pieceLabels: Record<string, string> | null;
     /** The Message's text when the prompt was written: a different one by the time it is stored took the moment away. */
     moment: string;
+    /** The Wardrobe the writer picked, by Character id; a Character with none picked is left out. */
+    wardrobeIds: Record<number, number>;
+}
+
+/** How one in-frame Character is drawn: whether a reference image goes with them, and the Wardrobe they wear. */
+interface DrawnAs {
+    reference: boolean;
+    wardrobe: InFrameCharacter['wardrobe'];
 }
 
 interface HeldPrompt extends SnapshotPrompt {
@@ -174,6 +184,12 @@ export class SnapshotManagerService {
         const settings = await this.settingsModel.get();
         const scene = await this.writeScene(story, chat, message.id, trimmed, settings.pictureRating);
         const inFrame: SnapshotPromptCharacter[] = scene.inFrame.map((character) => ({ characterId: character.id, name: character.name }));
+        // As the draw will send them, while every file is there (`make` reads the files).
+        const drawnAs = (character: CharacterEntity): DrawnAs => {
+            const wardrobe = pickedOf(character, scene.wardrobeIds);
+            if (wardrobe?.imagePath) return { reference: true, wardrobe: { name: wardrobe.name, words: wardrobe.words, fromPicture: true } };
+            return { reference: character.referenceImagePath !== null, wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: false } : null };
+        };
         const held: HeldPrompt = {
             id: randomBytes(8).toString('hex'),
             chatId: chat.id,
@@ -181,10 +197,15 @@ export class SnapshotManagerService {
             hint: trimmed,
             text: scene.text,
             inFrame,
-            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, (character) => character.referenceImagePath !== null, settings.pictureRating),
+            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, drawnAs, settings.pictureRating),
             // A Wan Snapshot is paid by the Alibaba plan; its Venice fallback is priced when it happens.
-            priceUsd: this.drawsOnAlibabaWith(settings) ? 0 : snapshotListPrice(settings, scene.inFrame.filter((character) => character.referenceImagePath !== null).length),
-            plan: { inFrameIds: inFrame.map((character) => character.characterId), pieceLabels: scene.pieceLabels, moment: momentText(message) },
+            priceUsd: this.drawsOnAlibabaWith(settings) ? 0 : snapshotListPrice(settings, scene.inFrame.filter((character) => drawnAs(character).reference).length),
+            plan: {
+                inFrameIds: inFrame.map((character) => character.characterId),
+                pieceLabels: scene.pieceLabels,
+                moment: momentText(message),
+                wardrobeIds: scene.wardrobeIds,
+            },
             writtenAt: Date.now(),
         };
         this.sweep();
@@ -323,15 +344,22 @@ export class SnapshotManagerService {
         // A Character removed from the cast since the prompt was written is no longer drawn.
         const inFrame = job.plan.inFrameIds.flatMap((id) => story.characters.filter((character) => character.id === id));
 
+        // One picture per Character: the picked Wardrobe's in place of the Reference image
+        // (.scratch/outfit-references/spec.md, "Image call"); its file gone, the Reference image and its words.
+        // A Wardrobe deleted since the prompt was written counts as none.
         const references: ImageData[] = [];
-        const readable = new Set<number>();
+        const drawn = new Map<number, DrawnAs>();
         for (const character of inFrame) {
-            const reference = await this.referenceImage(character);
-            if (!reference) continue;
-            references.push(reference);
-            readable.add(character.id);
+            const wardrobe = pickedOf(character, job.plan.wardrobeIds);
+            const picture = wardrobe?.imagePath ? await this.readImage(wardrobe.imagePath, `Wardrobe picture of ${character.name}`, 'its Reference image sent') : null;
+            const reference = picture ?? (await this.referenceImage(character));
+            if (reference) references.push(reference);
+            drawn.set(character.id, {
+                reference: reference !== null,
+                wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: picture !== null } : null,
+            });
         }
-        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => readable.has(character.id), (await this.settingsModel.get()).pictureRating);
+        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => drawn.get(character.id) ?? { reference: false, wardrobe: null }, (await this.settingsModel.get()).pictureRating);
         const result = await this.gateway.generateImage({
             kind: 'snapshot_image',
             prompt,
@@ -366,8 +394,8 @@ export class SnapshotManagerService {
     }
 
     /**
-     * The image model's prompt for a Snapshot prompt's text. `hasReference` says which in-frame
-     * Characters send a Reference image, numbering them in frame order.
+     * The image model's prompt for a Snapshot prompt's text. `drawnAs` says which in-frame Characters
+     * send a reference image, numbering them in frame order, and the Wardrobe each wears.
      */
     private imagePrompt(
         story: StoryEntity,
@@ -376,15 +404,20 @@ export class SnapshotManagerService {
         inFrame: CharacterEntity[],
         pieceLabels: Record<string, string> | null,
         hint: string,
-        hasReference: (character: CharacterEntity) => boolean,
+        drawnAs: (character: CharacterEntity) => DrawnAs,
         pictureRating: PictureRating,
     ): string {
         let references = 0;
-        const drawn: InFrameCharacter[] = inFrame.map((character) => ({
-            name: character.name,
-            appearance: character.appearance,
-            referenceImage: hasReference(character) ? ++references : null,
-        }));
+        const drawn: InFrameCharacter[] = inFrame.map((character) => {
+            const { reference, wardrobe } = drawnAs(character);
+            return {
+                name: character.name,
+                appearance: character.appearance,
+                referenceImage: reference ? ++references : null,
+                // Left out with none, so a Character without Wardrobes is drawn exactly as before.
+                ...(wardrobe ? { wardrobe } : {}),
+            };
+        });
         return snapshotImagePrompt({
             identityName: wornIdentity(story, chat).name,
             scene: text,
@@ -403,7 +436,7 @@ export class SnapshotManagerService {
         messageId: number,
         hint: string,
         pictureRating: PictureRating,
-    ): Promise<{ text: string; inFrame: CharacterEntity[]; pieceLabels: Record<string, string> | null }> {
+    ): Promise<{ text: string; inFrame: CharacterEntity[]; pieceLabels: Record<string, string> | null; wardrobeIds: Record<number, number> }> {
         const index = chat.messages.findIndex((message) => message.id === messageId);
         if (index < 0) throw new MessageNotFoundError();
         const identity = wornIdentity(story, chat);
@@ -458,6 +491,7 @@ export class SnapshotManagerService {
                     name: character.name,
                     appearance: character.appearance,
                     outfit: details.outfits.find((entry) => entry.characterId === character.id)?.outfit ?? null,
+                    wardrobes: (character.wardrobes ?? []).map((wardrobe) => ({ name: wardrobe.name, words: wardrobe.words })),
                 })),
                 place: details.place,
                 weather: details.weather,
@@ -473,16 +507,28 @@ export class SnapshotManagerService {
             servedFor: { storyId: story.id, chatId: chat.id },
         });
         const scene = parseSnapshotScene(written.text);
-        return { text: scene.scene, inFrame: pickInFrame(cast, scene.inFrame, hintNames), pieceLabels: scene.pieceLabels };
+        const inFrame = pickInFrame(cast, scene.inFrame, hintNames);
+        // A name that is not one of theirs counts as none (.scratch/outfit-references/spec.md, "Scene writer").
+        const wardrobeIds: Record<number, number> = {};
+        for (const character of inFrame) {
+            const picked = pickedWardrobe({ name: character.name, wardrobes: character.wardrobes ?? [] }, scene.wardrobePicks);
+            if (picked) wardrobeIds[character.id] = picked.id;
+        }
+        return { text: scene.scene, inFrame, pieceLabels: scene.pieceLabels, wardrobeIds };
     }
 
     /** A Character's Reference image; a file gone missing draws the Character from text alone. */
     private async referenceImage(character: CharacterEntity): Promise<ImageData | null> {
         if (!character.referenceImagePath) return null;
+        return this.readImage(character.referenceImagePath, `Reference image of ${character.name}`, 'drawn from text alone');
+    }
+
+    /** A stored picture; null, and logged, when its file can't be read. */
+    private async readImage(relativePath: string, what: string, instead: string): Promise<ImageData | null> {
         try {
-            return await this.imageStore.read(character.referenceImagePath);
+            return await this.imageStore.read(relativePath);
         } catch (error) {
-            this.logger.warn(`Reference image of ${character.name} unreadable; drawn from text alone: ${error instanceof Error ? error.message : error}`);
+            this.logger.warn(`${what} unreadable; ${instead}: ${error instanceof Error ? error.message : error}`);
             return null;
         }
     }
@@ -549,6 +595,12 @@ export class SnapshotManagerService {
         if (!chat || chat.storyId !== storyId) throw new ChatNotFoundError();
         return { story, chat };
     }
+}
+
+/** The Character's Wardrobe the plan picked, while it still exists. */
+function pickedOf(character: CharacterEntity, wardrobeIds: Record<number, number>): CharacterWardrobeEntity | null {
+    const id = wardrobeIds[character.id];
+    return id === undefined ? null : ((character.wardrobes ?? []).find((wardrobe) => wardrobe.id === id) ?? null);
 }
 
 function latestAiMessage(chat: ChatEntity): MessageEntity | undefined {

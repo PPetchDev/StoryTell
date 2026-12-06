@@ -135,8 +135,10 @@ export type TextCallKind =
  * with transparency, for the Visual novel stage (.scratch/stage-pictures/spec.md); its prompt is not used.
  * `place_picture`: a place with no one in it, behind the stage; `outfit_sprite`: a Character in the outfit
  * the Chat has them in (.scratch/dressed-stage/spec.md).
+ * `wardrobe_reference`: a Character's Wardrobe, edited from their Reference image by Wan 2.7 on the Alibaba
+ * Token Plan, only on the author's press, never retried and never on Venice (.scratch/outfit-references/spec.md).
  */
-export type ImageCallKind = 'snapshot_image' | 'reference_image' | 'expression_image' | 'image_cutout' | 'place_picture' | 'outfit_sprite';
+export type ImageCallKind = 'snapshot_image' | 'reference_image' | 'expression_image' | 'image_cutout' | 'place_picture' | 'outfit_sprite' | 'wardrobe_reference';
 
 /**
  * A Document's passages turned into vectors on Add; a Chat's Memories turned into vectors as they

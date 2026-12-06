@@ -437,6 +437,26 @@ export class StoryManagerService {
                 }
             }
             await this.storyModel.insertExpressions(expressions);
+            // Wardrobes with their pictures, each in a file of the copy's own (.scratch/outfit-references/spec.md, "Copying").
+            const wardrobes = [];
+            for (const character of source.characters) {
+                const id = characterIds.get(character.id)!;
+                for (const wardrobe of character.wardrobes ?? []) {
+                    const token = randomBytes(6).toString('hex');
+                    const imagePath = wardrobe.imagePath
+                        ? await copyFile(wardrobe.imagePath, (ext) => `wardrobes/story-${copyId}/character-${id}-wardrobe-${token}.${ext}`)
+                        : null;
+                    wardrobes.push({
+                        characterId: id,
+                        position: wardrobe.position,
+                        name: wardrobe.name,
+                        words: wardrobe.words,
+                        imagePath,
+                        drawnFromWords: imagePath ? wardrobe.drawnFromWords : null,
+                    });
+                }
+            }
+            await this.storyModel.insertWardrobes(wardrobes);
             // The Reference image's stage cut-out, cut from the copy's Reference image.
             for (const character of source.characters) {
                 const id = characterIds.get(character.id)!;
@@ -883,11 +903,15 @@ export class StoryManagerService {
         if (character.referenceCutout) await this.removeFile(character.referenceCutout.imagePath);
     }
 
-    /** Their rows go with the Character through ON DELETE CASCADE; the files go here. */
+    /** Their rows go with the Character through ON DELETE CASCADE; the files go here, with its Wardrobes' pictures. */
     private async removeExpressionFiles(character: CharacterEntity): Promise<void> {
         for (const expression of character.expressions) {
             await this.removeFile(expression.imagePath);
             if (expression.cutoutPath) await this.removeFile(expression.cutoutPath);
+        }
+        // .scratch/outfit-references/spec.md: a Wardrobe's picture goes with its Character and Story.
+        for (const wardrobe of character.wardrobes ?? []) {
+            if (wardrobe.imagePath) await this.removeFile(wardrobe.imagePath);
         }
     }
 

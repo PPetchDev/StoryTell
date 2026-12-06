@@ -12,10 +12,11 @@ import { ReadAloudManagerModule } from '../read-aloud/read-aloud.module.js';
 import { VoiceManagerModule } from '../voice/voice.module.js';
 import { StoryManagerService } from './story.service.js';
 import { CharacterSecretsManagerService } from './character-secrets.service.js';
+import { CharacterWardrobesManagerService } from './character-wardrobes.service.js';
 
 @Module({
     imports: [StageModelModule, StoryModelModule, DocumentModelModule, ChatModelModule, LedgerModelModule, SnapshotModelModule, ImageStoreModule, ReadAloudManagerModule, VoiceManagerModule, YourFaceModelModule],
-    providers: [StoryManagerService, CharacterSecretsManagerService],
-    exports: [StoryManagerService, CharacterSecretsManagerService],
+    providers: [StoryManagerService, CharacterSecretsManagerService, CharacterWardrobesManagerService],
+    exports: [StoryManagerService, CharacterSecretsManagerService, CharacterWardrobesManagerService],
 })
 export class StoryManagerModule {}

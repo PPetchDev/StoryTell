@@ -1,6 +1,6 @@
 # Spec: Lines spoken before their Character joined the cast
 
-Status: built and QA PASS (2026-12-05), not committed, not deployed. Asked by the user: "bug speech part ที่ไม่มีลิงก์ไปที่ Character บน live". Not live: build and QA first, no deploy without the user's word.
+Status: done. Built and QA PASS 2026-12-05, committed a4b2b85, deployed, live check read-only (COMMIT a4b2b85). Asked by the user: "bug speech part ที่ไม่มีลิงก์ไปที่ Character บน live". The 38 earlier Empress Ysolde parts (Story 5) relink only when a Character of Story 5 is next saved.
 Builds on: [Reply shapes](../reply-shapes/spec.md) (which counted the 60 and left them out of scope), `speakerOf` in `apps/api/src/manager/chat/turn/reply-parser.ts`.
 
 ## Problem

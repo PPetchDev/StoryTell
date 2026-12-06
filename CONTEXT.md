@@ -285,6 +285,10 @@ _Avoid_: Climate, weather conditions
 What a Character is wearing right now in one Chat, in a short phrase, set when the story first describes it or changes it; none until then. It is the moment's clothes, where a Character's Appearance is how they usually look, and Snapshots draw the Character in it.
 _Avoid_: Costume, clothes, skin, look
 
+**Wardrobe**:
+A named set of clothes the author gives a Character in the Character editor ("Day to day", "Court", "Riding"), written in words and optionally drawn as a picture from the Character's Reference image; up to four per Character. It is the author's standing choice, where the Outfit is the moment's clothes in one Chat. When a Snapshot is taken, the Wardrobe that fits the place and occasion (or the story's Outfit, when it names one) is the clothing the Character is drawn in.
+_Avoid_: Outfit (that is the Chat's), costume, skin
+
 **Condition**:
 How the user or one Character is right now in body or senses, in one Chat, in a short phrase ("left ankle twisted, cannot run", "soaked and shivering"), in a way that limits or changes what they can do or notice; none until the story shows one, and cleared when the story ends it. It lasts minutes to days: never a feeling, never clothes (the Outfit), and never a lasting change to someone's life (a Now note). The Narrator keeps to it; the user can change or clear it, and a reply taken back takes its change back.
 _Avoid_: Status, debuff, state

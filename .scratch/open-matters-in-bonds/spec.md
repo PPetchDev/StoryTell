@@ -1,6 +1,6 @@
 # Spec: Bonds keep what is still open
 
-Status: ready-for-agent
+Status: done. Built 2026-12-04, committed d06a2bc, inside deployed a4b2b85 (checked 2026-12-06). Left open by design: descriptions run four sentences in places (nothing cuts them; look on live), Bonds between two Characters and a multi-turn run are not measured.
 
 Decided in the interview of 2026-12-04, after `/fable-judge` of an outside review that pointed at memory retrieval. The evidence is in `.scratch/long-term-memory-eval/spec.md`: "Buried, or spoken against" (2026-11-25), "Does a Bond hold it open?" and "Does the Judge keep it? A baseline" (both 2026-12-04). Terms: `CONTEXT.md`, Bond, Belief, Memory.
 

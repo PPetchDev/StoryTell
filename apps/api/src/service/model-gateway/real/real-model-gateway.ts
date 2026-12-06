@@ -72,7 +72,7 @@ import { OpenRouterChatRequest, OpenRouterChatResult, SamplerRefusedError, TextB
 import { SCENE_DECISION_MODELS } from './decision-models.js';
 import { NANOGPT_HOST, NanoGptTextClient } from './nanogpt-text-client.js';
 import { TextHost } from './text-hosts.js';
-import { OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
+import { AlibabaNotSetUpError, OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
 import { OWN_CUTOUT_HOST, OWN_CUTOUT_MODEL } from './own-cutout.js';
 import { OWN_EMBEDDING_HOST } from './own-embedding.js';
 import { OWN_SPEECH_HOST } from './own-speech.js';
@@ -597,6 +597,7 @@ export class RealModelGateway extends ModelGateway {
         if (referenceCount > MAX_REFERENCE_IMAGES) {
             throw new RangeError(`At most ${MAX_REFERENCE_IMAGES} reference images, got ${referenceCount}`);
         }
+        if (request.kind === 'wardrobe_reference') return this.drawWardrobeOnAlibaba(request);
         const settings = await this.deps.settings.current();
         if (request.kind === 'snapshot_image' && settings.imageModel === ALIBABA_SNAPSHOT_MODEL && this.deps.alibaba) {
             const drawn = await this.drawOnAlibaba(this.deps.alibaba, request, settings.snapshotSize);
@@ -645,6 +646,23 @@ export class RealModelGateway extends ModelGateway {
             this.logger.warn(`Snapshot: Alibaba could not draw it, so ${WAN_STAND_IN} on Venice draws it instead (${(error as Error).message}).`);
             return undefined;
         }
+        await this.recordAlibabaDraw(request);
+        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
+    }
+
+    /**
+     * A Wardrobe's picture (.scratch/outfit-references/spec.md): one Wan 2.7 edit at 1024×1536 on the
+     * author's press. Unlike a Snapshot it has no Venice fallback: a failure is the error, in words.
+     */
+    private async drawWardrobeOnAlibaba(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
+        if (!this.deps.alibaba) throw new AlibabaNotSetUpError();
+        const image = await this.deps.alibaba.generate({ prompt: request.prompt, referenceImages: request.referenceImages, size: '1K' });
+        await this.recordAlibabaDraw(request);
+        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
+    }
+
+    /** A Wan draw, recorded at $0 under its own host: the Alibaba plan's Credits pay for it. */
+    private async recordAlibabaDraw(request: ImageGenerationRequest): Promise<void> {
         await this.deps.usage.record({
             kind: request.kind,
             pool: 'image',
@@ -658,7 +676,6 @@ export class RealModelGateway extends ModelGateway {
             chatId: request.servedFor?.chatId ?? null,
             messageId: request.servedFor?.messageId ?? null,
         });
-        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
     }
 
     cutoutPriceUsd(): number {

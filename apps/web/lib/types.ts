@@ -104,6 +104,7 @@ export type CallKind =
     | 'image_cutout'
     | 'place_picture'
     | 'outfit_sprite'
+    | 'wardrobe_reference'
     | 'document_embedding'
     | 'document_search'
     | 'memory_embedding'
@@ -146,6 +147,7 @@ export const CALL_KIND_LABEL: Record<CallKind, string> = {
     image_cutout: 'Picture cut-outs',
     place_picture: 'Place pictures',
     outfit_sprite: 'Outfit pictures',
+    wardrobe_reference: 'Wardrobe References',
     document_embedding: 'Document adding',
     document_search: 'Document search',
     memory_embedding: 'Memory embedding',

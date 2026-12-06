@@ -79,6 +79,7 @@ import { ArchivedChats1764620000000 } from './1764620000000-ArchivedChats.js';
 import { HideUnmet1764630000000 } from './1764630000000-HideUnmet.js';
 import { PlayersNotebook1764640000000 } from './1764640000000-PlayersNotebook.js';
 import { PictureRating1764660000000 } from './1764660000000-PictureRating.js';
+import { CharacterWardrobes1764670000000 } from './1764670000000-CharacterWardrobes.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -189,4 +190,5 @@ export const migrations = [
     PlayersNotebook1764640000000,
     HardLimits1764650000000,
     PictureRating1764660000000,
+    CharacterWardrobes1764670000000,
 ];

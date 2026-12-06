@@ -9,6 +9,7 @@ import { ExpressionEmotion } from './emotion.js';
 import { ReferenceCutoutEntity } from './entities/reference-cutout.entity.js';
 import { CharacterExpressionEntity } from './entities/character-expression.entity.js';
 import { CharacterSecretEntity } from './entities/character-secret.entity.js';
+import { CharacterWardrobeEntity } from './entities/character-wardrobe.entity.js';
 import { CharacterEntity, PortraitCrop } from './entities/character.entity.js';
 import { LoreEntryEntity } from './entities/lore-entry.entity.js';
 import { RoleCutoutEntity } from './entities/role-cutout.entity.js';
@@ -31,7 +32,7 @@ import { AccountModelService } from '../account/account.service.js';
  */
 const FULL_RELATIONS = {
     role: { expressions: true, cutout: true },
-    characters: { expressions: true, secretList: true, referenceCutout: true },
+    characters: { expressions: true, secretList: true, referenceCutout: true, wardrobes: true },
     startingBonds: true,
     startingBeliefs: true,
     scenes: { gates: true },
@@ -72,7 +73,10 @@ function byPosition<T extends { position: number; id: number }>(items: T[]): T[]
 /** Puts a loaded Story's lists in their authored order. */
 function sorted(story: StoryEntity): StoryEntity {
     story.characters = byPosition(story.characters);
-    for (const character of story.characters) character.secretList = byPosition(character.secretList ?? []);
+    for (const character of story.characters) {
+        character.secretList = byPosition(character.secretList ?? []);
+        character.wardrobes = byPosition(character.wardrobes ?? []);
+    }
     story.scenes = byPosition(story.scenes);
     for (const scene of story.scenes) scene.gates = [...(scene.gates ?? [])].sort((a, b) => a.id - b.id);
     story.suddenEvents = byPosition(story.suddenEvents ?? []);
@@ -494,6 +498,50 @@ export class StoryModelService {
     /** Removes the Secret; its reveals in Chats go with it (ON DELETE CASCADE). */
     async removeSecret(secretId: number): Promise<void> {
         await this.dataSource.getRepository(CharacterSecretEntity).delete({ id: secretId });
+    }
+
+    /** A new Wardrobe with no picture at `position` of the Character's list (.scratch/outfit-references/spec.md). */
+    async addWardrobe(characterId: number, position: number, name: string, words: string): Promise<void> {
+        await this.dataSource.getRepository(CharacterWardrobeEntity).insert({ characterId, position, name, words, imagePath: null, drawnFromWords: null });
+    }
+
+    /** Writes a Wardrobe's name and words only: its picture has its own writer. */
+    async saveWardrobe(wardrobe: CharacterWardrobeEntity): Promise<void> {
+        const { id, name, words } = wardrobe;
+        await this.dataSource.getRepository(CharacterWardrobeEntity).update({ id }, { name, words });
+    }
+
+    /** Writes positions 0..n-1 in the given order, in one transaction (the position constraint is checked at its end). */
+    async setWardrobeOrder(ids: number[]): Promise<void> {
+        await this.dataSource.transaction(async (manager) => {
+            for (const [position, id] of ids.entries()) await manager.update(CharacterWardrobeEntity, { id }, { position });
+        });
+    }
+
+    /** Deletes the Wardrobe and numbers the rest 0..n-1 in the given order, in one transaction. */
+    async removeWardrobe(wardrobeId: number, restIds: number[]): Promise<void> {
+        await this.dataSource.transaction(async (manager) => {
+            await manager.delete(CharacterWardrobeEntity, { id: wardrobeId });
+            for (const [position, id] of restIds.entries()) await manager.update(CharacterWardrobeEntity, { id }, { position });
+        });
+    }
+
+    /**
+     * Sets or clears a Wardrobe's picture with the words it was drawn from. Answers the picture file it
+     * replaced (or null), or false when the Wardrobe is gone, so a draw that ends after a delete is not kept.
+     */
+    async setWardrobePicture(wardrobeId: number, imagePath: string | null, drawnFromWords: string | null): Promise<string | null | false> {
+        return this.dataSource.transaction(async (manager) => {
+            const wardrobe = await manager.findOne(CharacterWardrobeEntity, { where: { id: wardrobeId }, lock: { mode: 'pessimistic_write' } });
+            if (!wardrobe) return false;
+            await manager.update(CharacterWardrobeEntity, { id: wardrobeId }, { imagePath, drawnFromWords });
+            return wardrobe.imagePath;
+        });
+    }
+
+    /** Copies Wardrobes onto other Characters (Duplicate Story), each picture file already written. */
+    async insertWardrobes(rows: Array<Pick<CharacterWardrobeEntity, 'characterId' | 'position' | 'name' | 'words' | 'imagePath' | 'drawnFromWords'>>): Promise<void> {
+        if (rows.length > 0) await this.dataSource.getRepository(CharacterWardrobeEntity).insert(rows);
     }
 
     /** Replaces a Scene's Bond gates with these, in one transaction, keeping their order. */

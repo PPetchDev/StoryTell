@@ -1,6 +1,6 @@
 # Spec: Places drawn ahead
 
-Status: ready-for-agent
+Status: done. Built and live: commit 6a1a0ef (Places drawn ahead) and a9a6140 (Upload a picture for a Place), both inside deployed a4b2b85 (checked 2026-12-06): API controller, Places card in the Story editor, the Judge reads the Place names; uploading Places pictures on live worked on 2026-12-06 (Story 1, 30 pictures).
 Builds on: [Dressed stage](../dressed-stage/spec.md)
 
 Asked 2026-11-21:
