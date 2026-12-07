@@ -1,6 +1,6 @@
 # Spec: Facts panel
 
-Status: ready-for-human
+Status: done — committed 4f3c7b3 (2026-11-18); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Story quality](../story-quality/spec.md) (Established facts, "Only the user changes canon", and its follow-up note), [Spec: Growing cards](../growing-cards/spec.md) (the user's own Now note: a detail record with no Message), [Spec: Place, Weather and Outfits](../info-box/spec.md) (the Scene strip as the Chat's info box)
 
 Built 2026-11-18.

@@ -1,6 +1,6 @@
 # Spec: The app's own speech
 
-Status: ready-for-human
+Status: done — committed f8b6d8e (2026-11-30); live runs 9a8dfd3 (checked 2026-12-07).
 
 Written 2026-11-30, after the user asked to make speech on the VM instead of Venice ("ทำเลย").
 

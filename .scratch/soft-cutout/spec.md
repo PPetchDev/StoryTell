@@ -1,6 +1,6 @@
 # Spec: The soft cut-out
 
-Status: ready-for-human
+Status: done — committed c4009c0, 70cb707 and 2e6ca63 (2026-11-23 to 2026-11-24); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: The app's own background remover](../own-cutout/spec.md) ("A choice of two")
 
 Written and built 2026-11-23, after Rin's pictures were redrawn on a flat muted purple and cut out by hand with a script.

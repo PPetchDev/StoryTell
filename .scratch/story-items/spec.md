@@ -1,6 +1,6 @@
 # Spec: Items
 
-Status: ready-for-human
+Status: done — committed 64e69c6 (2026-11-18); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Story quality](../story-quality/spec.md) (the Judge extracts, the code decides; a field the Judge returns is named in the system message's reply shape), [Spec: Facts panel](../facts-panel/spec.md) (a sheet from the Scene strip; the user's own record has no Message), [Spec: Place, Weather and Outfits](../info-box/spec.md) (detail records and the Scene strip), [Spec: Prompt cache](../prompt-cache/spec.md) (what changes goes in the closing user message)
 
 Built 2026-11-18.

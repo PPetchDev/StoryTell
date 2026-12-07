@@ -1,6 +1,6 @@
 # Reference images drawn with seedream-v5-pro
 
-Status: ready-for-human
+Status: done — committed 32f37c8 (2026-11-20); live runs 9a8dfd3 (checked 2026-12-07).
 
 Reference images were drawn with `qwen-image-3` ($0.04). The user found that they looked nothing
 like the portraits made for the same Characters with `seedream-v5-pro`, even with the same Story

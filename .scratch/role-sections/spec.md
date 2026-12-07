@@ -1,6 +1,6 @@
 # Role sections
 
-Status: ready-for-human
+Status: done — committed 63a1310 (2026-11-20); live runs 9a8dfd3 (checked 2026-12-07).
 
 The Role had a Name, one Description box and up to six Stats. Authors want to write their part as
 freely as a Character: their own headings (Appearance, Outfit, Powers, Past…) with as much text as

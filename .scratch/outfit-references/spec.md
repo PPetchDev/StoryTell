@@ -1,6 +1,6 @@
 # Spec: Wardrobe References
 
-Status: built, committed (1bc986f) and deployed. Measured 2026-12-07 on deepseek-v4-flash via NanoGPT: 60 of 66 picks as expected, none invented, no broken JSON (the other 6 are a night-after-coronation scene that reads either way). Rule text changed from "name it and its clothing" to "describe its clothing" the same day (not yet committed). Writing the first Wardrobes to live waits for the user's OK.
+Status: done — committed 1bc986f (2026-12-06), rule fix "describe its clothing" 81d4a9a (2026-12-07); live runs 9a8dfd3 (checked 2026-12-07). Measured 2026-12-07 on deepseek-v4-flash via NanoGPT: 60 of 66 picks as expected. First Wardrobes written on live 2026-12-07 (Tamsin, Severine, Odile in Story 5).
 
 Naming (2026-12-06): the author-written clothes are called **Wardrobe**, chosen by the user ("ตามแนะนำได้เลย"), because CONTEXT.md's **Outfit** already means the clothes a Character wears right now in one Chat. Limits chosen by Haru and accepted: name 80, words 1500, empty words cannot be drawn. This folder keeps its old name, `outfit-references`; the code says wardrobe.
 

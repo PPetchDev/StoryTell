@@ -1,6 +1,6 @@
 # Spec: Long-term memory eval
 
-Status: ready-for-human
+Status: done — the eval is committed (a77b39d, 27a6651, ee55b32, 2026-11-25 to 2026-12-04) and was run on those dates; it is dev tooling, nothing of it ships to live.
 Builds on: [Spec: Prompt eval run](../prompt-evals/spec.md) (the run, its gate, its cap, its report, the grader check), [Memory by meaning](../memory-by-meaning/) (how Memories are chosen for a turn)
 
 Written 2026-11-25, and amended the same day on the user's review (see "Amendments"). **Approved to build; not approved to run.** Building the fixture, the scenes and their tests calls no model. Every call that costs money, embeddings included, waits for the user's go-ahead, asked for each time.

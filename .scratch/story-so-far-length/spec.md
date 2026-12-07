@@ -1,6 +1,6 @@
 # Spec: The Story so far writer overruns its length
 
-Status: ready-for-human
+Status: done — the shorter second try is committed (9d63700, 5c10f01, 2026-11-25); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Story so far](../story-so-far/spec.md) (how and when it is written, the length cap, the output guard), [Spec: Prompt cache](../prompt-cache/spec.md) (the standing part, which the Story so far is in), [Spec: Long-term memory eval](../long-term-memory-eval/spec.md) (Layer 4, which found it)
 
 Written 2026-11-25. **No way to mend it is chosen here.** This sets out what was measured, the ways open, and what each would do to the prompt cache and the cost, for the user to choose. Nothing in the app is changed.
@@ -137,7 +137,7 @@ What would change it: a Chat whose updates fail twice running, or a first-try cu
 
 ## Built: a second try that asks for less (2026-11-25, on the user's word)
 
-Status of this part: built and committed; **not deployed, and not yet measured against a real model.**
+Status of this part: built, committed and live (9d63700, 5c10f01; live runs 9a8dfd3, checked 2026-12-07); a real-model measure of it is not recorded here.
 
 - **What changed in the app, and nothing else:** when the writer's answer is cut off at its cap, the second try ends "Your last account ran too long and was cut off before it reached the end. Write the account again, shorter: at most 350 words, and carry it through to the last of the Messages." in place of "Write the account now."
 - The first try is byte for byte what it was. So are the rules, the Messages, the cap and the number of tries. A second try after any other refusal (the writer going on with the story) still asks in the same words as the first.

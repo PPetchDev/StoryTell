@@ -1,6 +1,6 @@
 # Spec: The app's own background remover
 
-Status: ready-for-human
+Status: done — committed d0207b8, 6d70935 and 569c9aa (2026-11-22); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Stage pictures](../stage-pictures/spec.md) (the cut-out, the `image_cutout` call, "Upload a cut-out")
 
 Written and built 2026-11-22, after Ines Varro's 21 cut-outs came back from Venice with a white fringe.

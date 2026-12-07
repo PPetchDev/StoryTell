@@ -1,6 +1,6 @@
 # Spec: Secret reveals
 
-Status: ready-for-human
+Status: done — committed 56bffe7 (2026-11-18); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Bond axes](../bond-axes/spec.md) (Bond levels, Bond gates and their check), [Spec: Story quality](../story-quality/spec.md) (the Judge lessons: a field named in the system reply shape, the system message byte for byte the same, the code decides), [Spec: Endings](../endings/spec.md) (a ledger record against a Message, shown in the thread), [Spec: Prompt cache](../prompt-cache/spec.md) (what goes in the standing system message and what in the closing user message)
 
 Built 2026-11-18.

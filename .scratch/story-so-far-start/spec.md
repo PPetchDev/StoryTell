@@ -1,6 +1,6 @@
 # Spec: The Story so far writer skips the story's start
 
-Status: ready-for-human
+Status: done — way F committed a65194f (2026-11-26) and the 28,000 budget 34102e1 (2026-11-27), both in live, which runs 9a8dfd3 (checked 2026-12-07); the 32,000 budget (2026-12-07, below) is built, not committed.
 Builds on: [Spec: Story so far](../story-so-far/spec.md) (how and when it is written, the output guard), [Spec: The Story so far writer overruns its length](../story-so-far-length/spec.md) (the shorter second try, deployed 2026-11-25 as 5c10f01), [Spec: Long-term memory eval](../long-term-memory-eval/spec.md) (Layer 4, the account scenes)
 
 Written 2026-11-26. **No way to mend it is chosen here.** This sets out what was seen, the ways open, and what each costs, for the user to choose. Nothing in the app is changed.
@@ -335,6 +335,12 @@ Report `.data/eval-runs/long-account-2026-11-26T13-54-45-089Z.md`.
 - Why 28,000: the same reasoning as the 16k-to-22k raise (`.scratch/cache-and-voices/spec.md`): the history sits in the cached opening, so on a warm turn the extra 5,000 or so real tokens cost about $0.0006 at GLM-5.3's cached price; a cold turn about $0.0028 more; and far fewer Story so far rewrites mean fewer cold turns and fewer $0.0025 updates. Live turns on GLM-5.3 average $0.0085 now. Real turn prompts would run about 23,000 tokens, well inside the model's window.
 - Suggested replies and Write for me read the same budget, as before. The settings page's "long turn" price for DeepSeek V4 Pro becomes $0.04 (GLM-5.3 stays $0.02).
 - Tests: a cadence test with a fixed part as large as Chat 4's (seen red at 22k: every update leaves two Messages; at 28k at least eight and about every dozen turns); the budget-bound tests updated (five long Messages fit, not four; 400 Messages to force trimming). Those specs pass; the full suite's only failures are the Meanwhile session's work in progress in the same checkout, not this change.
+
+### Turn budget 32,000 (2026-12-07, the user: "ทำงานที่ค้างให้หมด"; not committed)
+
+- `TURN_PROMPT_TOKEN_BUDGET` goes from 28,000 to 32,000. With twelve full Characters (the cast cap) the 28,000 budget left the Story so far no room (-76 estimated tokens), so it would be rewritten every turn. At 32,000 twelve Characters leave 3,924, about what nine had at 28,000 (3,684); measured with the app's own prompt builder on card sizes from the Story 7 backup, estimated tokens.
+- The settings page's "long turn" price for DeepSeek V4 Pro becomes $0.05 (GLM-5.3 stays $0.02).
+- Tests: the budget-bound test now fits six long Messages, not five; the cadence tests run 130 turns, not 90, since updates come less often.
 
 - Ways open then: raise `TURN_PROMPT_TOKEN_BUDGET` (real turn prompts run about 18,000 tokens against the 22,000 estimate; the narrator model's window is far larger; cost per turn grows, mostly cached); send full cards only for the Characters present and a short line for the rest; or leave it (each Story so far update costs about $0.0025).
 

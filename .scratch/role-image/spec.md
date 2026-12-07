@@ -1,6 +1,6 @@
 # Role image
 
-Status: ready-for-human
+Status: done — committed 94532ce (2026-11-20); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Persona image](../persona-image/spec.md), which listed "A picture for a Story's Role" as out of scope.
 
 The user plays Rin as a Story's Role, not as a Persona, and wanted Rin's picture (tails hidden)

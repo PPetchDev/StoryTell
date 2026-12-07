@@ -1,6 +1,6 @@
 # Spec: Story quality (Established facts and Repeated phrases)
 
-Status: ready-for-human
+Status: done — committed 800eb24, 24e149a and 4f3c7b3 (2026-11-18); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Place, Weather and Outfits](../info-box/spec.md) (the detail records Facts join), [Spec: Character minds](../character-minds/spec.md) (Goals, the last kind added the same way), [Spec: Prompt cache](../prompt-cache/spec.md) (what goes in the standing system message and what in the closing user message), [Line repair](../natural-speech/line-repair.md) (repetition found in code)
 
 Built 2026-11-18, from live Chat 2 as played on 2026-11-17.

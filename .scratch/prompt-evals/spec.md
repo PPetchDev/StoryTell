@@ -1,6 +1,6 @@
 # Spec: Prompt eval run
 
-Status: ready-for-human
+Status: done — committed 83b0659 (2026-11-22) and after; the run is the deploy gate for prompt changes (last run 2026-12-07 before 9a8dfd3); dev tooling, nothing of it ships to live.
 Builds on: [Spec: Models and samplers](../models-and-samplers/spec.md) ("The live smoke run": the spend gate, the cap, the report folder), [Spec: Story quality](../story-quality/spec.md) (Established facts, Repeated phrases: the first things worth scoring), [Line repair](../natural-speech/line-repair.md)
 
 Written and built 2026-11-22. Not yet run against a real model: the first run needs the user's go-ahead to spend.

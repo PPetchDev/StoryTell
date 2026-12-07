@@ -1,6 +1,6 @@
 # A moving Cover
 
-Status: ready-for-human
+Status: done — committed bcad468 (2026-11-20); live runs 9a8dfd3 (checked 2026-12-07).
 
 The user wanted a Story's Cover to move, like a short looping animation on Home. A Cover could
 already be a WebP, but two places flattened it to one frame:

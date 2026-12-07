@@ -1,6 +1,6 @@
 # Spec: A reply written as a novel, with no `@Name:` line
 
-Status: ready-for-human — absorbed into [Spec: Reply shapes the parser misses](../reply-shapes/spec.md) (2026-12-05): its quoted-paragraph rule is shape B there, beside the name written without `@` and the bare paragraph, with the count on live. This text is kept as the record of what was written on 2026-11-24.
+Status: done — absorbed into [Spec: Reply shapes the parser misses](../reply-shapes/spec.md) (2026-12-05) and shipped there as shape B, committed 444a373; this text is kept as the record of what was written on 2026-11-24.
 Builds on: [Speech written as prose](../quoted-speech/spec.md) (the split of a speech line at its quotes, which this reuses), [Natural speech](../natural-speech/spec.md), [Prompt eval run](../prompt-evals/spec.md) ("One real play of both": where this was found)
 
 Written 2026-11-24, on the user's word to build the next thing ourselves and to start from a spec. Nothing here is built. Three decisions are the user's; each has the default this spec takes if nothing is said (see "Decisions for the user").

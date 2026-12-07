@@ -1,6 +1,6 @@
 # Spec: Role image cut-out
 
-Status: ready-for-human
+Status: done — committed 2c331ec (2026-12-02); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Role image](../role-image/spec.md), [Stage pictures](../stage-pictures/spec.md), [Your faces](../your-faces/spec.md).
 
 ## Problem

@@ -158,7 +158,7 @@ A real-model check is recommended but not a gate (the issue needs no model): a f
 
 - **Hard limits vs Author's note vs Replace rules:** a limit forbids, Account- and Story-wide, in the cached standing part; an Author's note directs one Chat, in the closing message; a Replace rule changes only what is shown. All three can coexist; none replaces another.
 - **Reach-outs and Meanwhile are in scope** (the user's call, 2026-12-04): they are Narrator-written, so the same `# Hard limits` block rides in their own system messages, with tests that both calls carry it. The Diary, Thought, Book and Recap writers stay out.
-- **Open question:** is 1,000 characters per scope right? Recommendation: yes — it matches the Author's note, and about 500 tokens for both is small beside the 28,000-token turn budget.
+- **Open question:** is 1,000 characters per scope right? Recommendation: yes — it matches the Author's note, and about 500 tokens for both is small beside the 32,000-token turn budget.
 - The block wording is a first draft. The "They only forbid; nothing here permits what the Rules forbid" line keeps a limit from overriding the core rules (never write for the worn identity, never guess its gender); a limit restricts what the Rules already allow, it never licenses what they forbid.
 
 ## The real-model check (planned 2026-12-05, the user's word: do this first)

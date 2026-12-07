@@ -1,6 +1,6 @@
 # Spec: Growing cards (the Now note)
 
-Status: ready-for-human
+Status: done — committed 1725010 (2026-11-18); live runs 9a8dfd3 (checked 2026-12-07).
 Builds on: [Spec: Place, Weather and Outfits](../info-box/spec.md) (the detail records a Now note joins), [Spec: Character minds](../character-minds/spec.md) (Goals, kept by the Judge the same way), [Spec: Prompt cache](../prompt-cache/spec.md) (what may go in the standing system message and what must go in the closing user message)
 
 Built 2026-11-18. The user, after Nara's Voice still said she calls the user "traveller" while she was married to him in Chat 2: a card "should change with the story".
