@@ -212,7 +212,7 @@ describe('Wardrobe References', () => {
                     'The same person as in the reference image: the same face, hair, build, ears, tail and art style,',
                     'the same pose, framing and plain background.',
                     'Change only the clothing to: A plain linen dress. Nothing else from the old outfit stays:',
-                    'no gown, no crown or tiara unless named here.',
+                    'no gown, cape, gloves, sash, crown, tiara or jewellery unless named here.',
                     'A grown adult with adult proportions. No text, no watermark.',
                 ].join('\n'),
             );
