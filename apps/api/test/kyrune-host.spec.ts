@@ -6,7 +6,8 @@ import { REPLY_LENGTH_WORDS, TURN_PROMPT_TOKEN_BUDGET } from '../src/manager/cha
 import { playModelOptions } from '../src/manager/settings/play-model-options.js';
 import { ReplyLength } from '../src/model/story/entities/story.entity.js';
 import { FetchLike } from '../src/service/model-gateway/real/http.js';
-import { kyruneBaseUrl } from '../src/service/model-gateway/real/kyrune-text-client.js';
+import { kyruneBaseUrl, KyruneTextClient } from '../src/service/model-gateway/real/kyrune-text-client.js';
+import { TEXT_MODELS } from '../src/service/model-gateway/real/model-table.js';
 import { gatewayUnderTest } from './harness/gateway-under-test.js';
 
 /**
@@ -418,6 +419,145 @@ describe('Kyrune Mini and Euryale, on Kyrune only', () => {
             for (const model of ['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored', 'muse-spark-1.3-contributor', 'an-old-model']) {
                 expect(promptBudgetFor(model)).toBe(TURN_PROMPT_TOKEN_BUDGET);
             }
+        });
+    });
+
+    // Live, 2026-12-07 12:10 UTC: every Mini turn failed with "The stream from Kyrune ended before
+    // kyrune-mini-1.0-free finished.", and the Thoughts and Scene note sent with it met 429s in pairs.
+    describe('a streamed Mini turn', () => {
+        const SIGNAL = () => ({ onText: () => {}, signal: new AbortController().signal });
+        const miniStream = (...pieces: string[]): Answer => ({
+            sse: [
+                ...pieces.map((content) => JSON.stringify({ choices: [{ index: 0, delta: { content }, finish_reason: null }] })),
+                // Mini ends its stream with a finish reason and no usage chunk, though asked for one.
+                JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] }),
+                '[DONE]',
+            ],
+        });
+
+        it('takes a finished Mini stream that carries no usage, recorded at $0 with no token counts', async () => {
+            const { fetchImpl } = scripted([miniStream('@Mira: ', 'Fine.')]);
+            const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: CHAIN, settings: MINI });
+
+            const result = await gateway.streamText(TURN, SIGNAL());
+
+            expect(result).toMatchObject({ text: '@Mira: Fine.', model: 'kyrune-mini-1.0-free', costUsd: 0 });
+            expect(records).toEqual([expect.objectContaining({ kind: 'turn', host: 'kyrune', model: 'kyrune-mini-1.0-free', promptTokens: 0, completionTokens: 0, costUsd: 0 })]);
+        });
+
+        it('still fails a stream cut off after text, with no finish reason, without moving it on', async () => {
+            const cut: Answer = { sse: [JSON.stringify({ choices: [{ index: 0, delta: { content: '@Mira: Fi' }, finish_reason: null }] }), '[DONE]'] };
+            const { fetchImpl, sent } = scripted([cut]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: CHAIN, settings: MINI });
+
+            await expect(gateway.streamText(TURN, SIGNAL())).rejects.toThrow(/ended before kyrune-mini-1.0-free finished/);
+            expect(sent.map((request) => request.url)).toEqual([KYRUNE_CHAT]);
+        });
+
+        it.each([
+            ['a stream that ends before any text', { sse: ['[DONE]'] } as Answer],
+            ['a server error', { status: 500, json: { error: { message: 'Kyrune Mini is down.', type: 'server_error', code: 'KYRUNE_MODEL_DOWN' } } } as Answer],
+        ])('moves on as GLM-5.3 after %s from Kyrune, before anything reached the user', async (_what, failure) => {
+            warnings();
+            const { fetchImpl, sent } = scripted([failure, { sse: [JSON.stringify({ choices: [{ delta: { content: '@Mira: Fine.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 3 } }), '[DONE]'] }]);
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: CHAIN, settings: MINI });
+
+            const result = await gateway.streamText(TURN, SIGNAL());
+
+            expect(result).toMatchObject({ text: '@Mira: Fine.', model: 'glm-5.3' });
+            expect(sent.map((request) => request.url)).toEqual([KYRUNE_CHAT, OPENROUTER_CHAT]);
+        });
+    });
+
+    describe('one call at a time on the key', () => {
+        /** A fetch whose Kyrune answers wait until the test lets each one go. */
+        function heldKyrune() {
+            const sent: Sent[] = [];
+            const held: Array<() => void> = [];
+            const fetchImpl: FetchLike = async (url, init) => {
+                if (isBalanceRead(String(url))) return new Response(JSON.stringify(plentyLeft(String(url)).json), { status: 200 });
+                const body = init?.body ? JSON.parse(String(init.body)) : {};
+                sent.push({ url: String(url), body });
+                if (String(url) === KYRUNE_CHAT) await new Promise<void>((resolve) => held.push(resolve));
+                if (body.stream) {
+                    // Kyrune Mini sends no usage chunk; the other hosts do.
+                    const usage = String(url) === KYRUNE_CHAT ? {} : { usage: { prompt_tokens: 10, completion_tokens: 3 } };
+                    const sse = [JSON.stringify({ choices: [{ delta: { content: '@Mira: Fine.' }, finish_reason: 'stop' }], ...usage }), '[DONE]'];
+                    return new Response(sse.map((data) => `data: ${data}\n\n`).join(''), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+                }
+                return new Response(JSON.stringify(nanoReply('Noted.').json), { status: 200, headers: { 'content-type': 'application/json' } });
+            };
+            return { fetchImpl, sent, held };
+        }
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+        const SCENE_NOTE = { ...TURN, kind: 'scene_note' as const, maxTokens: 200 };
+
+        it('sends a call made while a Mini turn is being written to the next host as GLM-5.3, never a second call to Kyrune', async () => {
+            warnings();
+            const { fetchImpl, sent, held } = heldKyrune();
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'kyrune', 'openrouter'], settings: MINI });
+
+            const turn = gateway.streamText(TURN, { onText: () => {}, signal: new AbortController().signal });
+            await settle();
+            const note = await gateway.completeText(SCENE_NOTE);
+            held.forEach((release) => release());
+            const played = await turn;
+
+            expect(note.model).toBe('glm-5.3');
+            expect(played.model).toBe('kyrune-mini-1.0-free');
+            expect(sent.filter((request) => request.url === KYRUNE_CHAT)).toHaveLength(1);
+            expect(sent.map((request) => request.url)).toEqual([KYRUNE_CHAT, NANOGPT_CHAT]);
+        });
+
+        it('sends the second of two calls made at once to the next host, so Kyrune never answers them 429 in pairs', async () => {
+            warnings();
+            const { fetchImpl, sent, held } = heldKyrune();
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'kyrune', 'openrouter'], settings: MINI });
+
+            const first = gateway.completeText({ ...SCENE_NOTE, kind: 'character_thought' });
+            await settle();
+            const second = await gateway.completeText({ ...SCENE_NOTE, kind: 'character_thought' });
+            held.forEach((release) => release());
+
+            expect((await first).model).toBe('kyrune-mini-1.0-free');
+            expect(second.model).toBe('glm-5.3');
+            expect(sent.filter((request) => request.url === KYRUNE_CHAT)).toHaveLength(1);
+        });
+
+        it('lets a turn wait for the call before it, then write on Kyrune', async () => {
+            const { fetchImpl, sent, held } = heldKyrune();
+            const neverTimesOut = () => new Promise<void>(() => {});
+            const client = new KyruneTextClient('test-key', fetchImpl, neverTimesOut);
+            const model = TEXT_MODELS['kyrune-mini-1.0-free'];
+
+            const note = client.chat({ model, messages: TURN.messages, maxTokens: 200 });
+            await settle();
+            const turn = client.chatStream({ model, messages: TURN.messages, maxTokens: 900 }, { onText: () => {}, signal: new AbortController().signal });
+            await settle();
+            expect(sent).toHaveLength(1);
+
+            held.shift()!();
+            await note;
+            await settle();
+            expect(sent).toHaveLength(2);
+            held.shift()!();
+            expect((await turn).text).toBe('@Mira: Fine.');
+        });
+
+        it('moves a turn on when the call before it holds Kyrune too long', async () => {
+            warnings();
+            const { fetchImpl, sent, held } = heldKyrune();
+            const { gateway } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'kyrune', 'openrouter'], settings: MINI });
+
+            const note = gateway.completeText(SCENE_NOTE);
+            await settle();
+            // The harness's sleep returns at once, so the turn's wait for Kyrune runs out at once.
+            const turn = await gateway.streamText(TURN, { onText: () => {}, signal: new AbortController().signal });
+            held.forEach((release) => release());
+            await note;
+
+            expect(turn.model).toBe('glm-5.3');
+            expect(sent.map((request) => request.url)).toEqual([KYRUNE_CHAT, NANOGPT_CHAT]);
         });
     });
 });

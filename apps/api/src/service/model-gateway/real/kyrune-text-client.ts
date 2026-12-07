@@ -63,8 +63,24 @@ export class KyruneTextClient extends OpenRouterClient {
     protected readonly label = 'Kyrune';
     protected readonly keyName = 'KYRUNE_API_KEY';
 
-    constructor(apiKey: string | undefined, fetchImpl: FetchLike, sleep: SleepFn = defaultSleep, baseUrl = KYRUNE_DEFAULT_URL) {
+    /**
+     * Kyrune writes one reply at a time on a key and answers a second call 429 (KYRUNE_BUSY_WRITING).
+     * So one call is in flight at a time. A call that is not streamed (a Thought, a Scene note) finds
+     * Kyrune taken and is busy at once, so it moves on to the next host as the stand-in. A streamed
+     * one (a turn) waits up to `streamWaitMs` for the call before it, then is busy too.
+     */
+    private readonly slot = new OneAtATime();
+    private readonly waitFor: SleepFn;
+
+    constructor(
+        apiKey: string | undefined,
+        fetchImpl: FetchLike,
+        sleep: SleepFn = defaultSleep,
+        baseUrl = KYRUNE_DEFAULT_URL,
+        private readonly streamWaitMs = KYRUNE_STREAM_WAIT_MS,
+    ) {
         super(apiKey, fetchImpl, sleep, kyruneBaseUrl(baseUrl));
+        this.waitFor = sleep;
     }
 
     /** Whether Kyrune serves a model, by the app's name for it. */
@@ -96,17 +112,35 @@ export class KyruneTextClient extends OpenRouterClient {
     }
 
     async chat(request: OpenRouterChatRequest): Promise<OpenRouterChatResult> {
-        return emptyIsBusy(await super.chat(request));
+        if (!this.slot.tryTake()) throw new ProviderBusyError('Kyrune: another call on this key is still being written.');
+        try {
+            return emptyIsBusy(await super.chat(request));
+        } finally {
+            this.slot.release();
+        }
     }
 
     async chatStream(request: OpenRouterChatRequest, stream: TextStream): Promise<OpenRouterStreamResult> {
-        const result = await super.chatStream(request, stream);
-        return result.stopped ? result : emptyIsBusy(result);
+        const taken = await this.slot.take(() => this.waitFor(this.streamWaitMs), stream.signal);
+        // Stopped while waiting: the parent answers a stopped stream before sending anything.
+        if (!taken && stream.signal.aborted) return super.chatStream(request, stream);
+        if (!taken) throw new ProviderBusyError(`Kyrune: another call on this key was still being written after ${this.streamWaitMs / 1000} s.`);
+        try {
+            const result = await super.chatStream(request, stream);
+            return result.stopped ? result : emptyIsBusy(result);
+        } finally {
+            this.slot.release();
+        }
     }
 
     protected streamExtras(): Record<string, unknown> {
-        // The last chunk then carries usage (it did on 2026-12-07).
+        // The last chunk then carries usage on GLM-5.3 (2026-12-07); Kyrune Mini sends none.
         return { stream_options: { include_usage: true } };
+    }
+
+    /** Kyrune Mini ends a stream with a finish reason and no usage chunk; Kyrune bills nothing per call. */
+    protected finishesWithoutUsage(): boolean {
+        return true;
     }
 
     protected embeddingBody(_request: OpenRouterEmbeddingRequest): Record<string, unknown> {
@@ -134,6 +168,49 @@ export class KyruneTextClient extends OpenRouterClient {
     /** Kyrune has no balance to read: unknown, which never blocks a call. Its daily limit shows as a 403 instead. */
     async credit(): Promise<CreditBalance> {
         return { remainingUsd: null, limitUsd: null };
+    }
+}
+
+/** How long a streamed call (a turn) waits for the call before it on the key before moving on. */
+export const KYRUNE_STREAM_WAIT_MS = 20_000;
+
+/** One holder at a time; waiters are let in in order. */
+class OneAtATime {
+    private held = false;
+    private readonly waiting: Array<() => void> = [];
+
+    tryTake(): boolean {
+        if (this.held) return false;
+        this.held = true;
+        return true;
+    }
+
+    /** Taken (true), or not when the wait `giveUp` starts settles, or `signal` aborts, first (false). */
+    take(giveUp: () => Promise<void>, signal: AbortSignal): Promise<boolean> {
+        if (this.tryTake()) return Promise.resolve(true);
+        if (signal.aborted) return Promise.resolve(false);
+        return new Promise((resolve) => {
+            const done = (taken: boolean) => {
+                const at = this.waiting.indexOf(grant);
+                if (at >= 0) this.waiting.splice(at, 1);
+                signal.removeEventListener('abort', onAbort);
+                resolve(taken);
+            };
+            const grant = () => done(true);
+            const onAbort = () => done(false);
+            this.waiting.push(grant);
+            signal.addEventListener('abort', onAbort, { once: true });
+            void giveUp().then(() => {
+                if (this.waiting.includes(grant)) done(false);
+            });
+        });
+    }
+
+    /** Hands the hold to the first waiter, or frees it. */
+    release(): void {
+        const next = this.waiting.shift();
+        if (next) next();
+        else this.held = false;
     }
 }
 

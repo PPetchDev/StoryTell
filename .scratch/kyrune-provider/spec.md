@@ -22,6 +22,11 @@ A new `TEXT_HOSTS` value, `kyrune`, built like `nanogpt` (.scratch/nanogpt-provi
   - `KYRUNE_BUSY_WRITING` (429, one reply at a time), `KYRUNE_TRY_AGAIN`, `KYRUNE_EMPTY_REPLY`, `KYRUNE_CHAT_FULL` and `KYRUNE_PLAN_CHAT_LIMIT` (413, Chat too long), or an answer with no text, count as busy. The client retries a 429 three times, then the call moves once to the next host.
   - `KYRUNE_DAILY_LIMIT`, `KYRUNE_MODEL_DAILY_LIMIT` (403) and `KYRUNE_PAUSED` count as out of credit. The call moves on, and Kyrune is passed over for a while.
   - A stream stopped mid-reply (`finish_reason: "error"`) fails the turn, as on every host.
+  - **Down or empty.** A call Kyrune fails as down (a 5xx, or a stream that ended before any text) moves on once to the next host as the stand-in, while nothing has reached the user. After text has streamed it fails, as on every host.
+- **One call at a time** (live, 2026-12-07 12:02 and 12:11 UTC). Kyrune answers a second call on the key 429, and the Thoughts and Scene note sent with a Mini turn met 429s in pairs. So `KyruneTextClient` keeps one call in flight:
+  - a call that is not streamed finds Kyrune taken and moves on at once, as GLM-5.3 on the next host;
+  - a streamed one (a turn) waits up to 20 s (`KYRUNE_STREAM_WAIT_MS`) for the call before it, then moves on the same way.
+- **Mini's streams.** Mini ends a stream with a finish reason and no usage chunk, though `include_usage` asks for one. Before 2026-12-07 every streamed Mini turn failed with "The stream from Kyrune ended before kyrune-mini-1.0-free finished." Now Kyrune takes a stream that ended with a finish reason as finished, with 0 tokens recorded. A stream with no finish reason still fails.
 - **Sampling.** Kyrune's API has no request field meaning "use my app's settings". On a preset model, or with that switch off on Kyrune's site, Kyrune uses its own sampler values.
 
 ## Kyrune Mini and Euryale (user, 2026-12-07)

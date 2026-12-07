@@ -89,6 +89,12 @@ export interface TextHost {
      */
     movesOnWhenBusy?: boolean;
     /**
+     * Whether a call this host fails (down, or a stream that ended with nothing) moves on to the next
+     * host, once, while nothing has reached the user. Kyrune's: it serves a few play models, and the
+     * next host plays the stand-in (.scratch/kyrune-provider/spec.md).
+     */
+    movesOnWhenDown?: boolean;
+    /**
      * Whether this host serves a model; left out, every model. A host that doesn't is passed over for
      * that call before anything is sent (.scratch/kyrune-provider/spec.md: Kyrune has play models only).
      */
@@ -149,6 +155,7 @@ export function buildTextHosts(
                     embeds: false,
                     looksUpStoppedBills: false,
                     movesOnWhenBusy: true,
+                    movesOnWhenDown: true,
                     serves: (model) => KyruneTextClient.serves(model),
                     credit: () => client.credit(),
                 };

@@ -298,6 +298,10 @@ export class RealModelGateway extends ModelGateway {
                     this.logger.warn(`${what}: skipped ${host.name}, busy (${error.message}); sending it to ${next.name}.`);
                     continue;
                 }
+                if (error instanceof ProviderOutageError && host.movesOnWhenDown && next && mayMoveOn()) {
+                    this.logger.warn(`${what}: skipped ${host.name}, failed (${error.message}); sending it to ${next.name}.`);
+                    continue;
+                }
                 if (!(error instanceof OutOfCreditError)) throw error;
                 this.rememberOutOfCredit(host);
                 if (!next || !mayMoveOn()) throw error;

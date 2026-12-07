@@ -188,6 +188,14 @@ export class OpenRouterClient {
         return {};
     }
 
+    /**
+     * Whether a stream that ended with a finish reason but no usage chunk counts as finished, with
+     * no token counts. Not on hosts that bill by the token: there, no usage means the stream broke off.
+     */
+    protected finishesWithoutUsage(): boolean {
+        return false;
+    }
+
     /** The body an embeddings request becomes on this host. */
     protected embeddingBody(request: OpenRouterEmbeddingRequest): Record<string, unknown> {
         return OpenRouterClient.buildEmbeddingBody(request);
@@ -364,7 +372,11 @@ export class OpenRouterClient {
         }
         if (signal.aborted) return stopped(text, generationId);
         if (!usage) {
-            throw new ProviderOutageError(`The stream from ${this.label} ended before ${request.model.id} finished.`);
+            // A host that may leave usage out takes a stream that said how it finished (Kyrune Mini does).
+            if (!(this.finishesWithoutUsage() && finishReason)) {
+                throw new ProviderOutageError(`The stream from ${this.label} ended before ${request.model.id} finished.`);
+            }
+            usage = {};
         }
         const streamCost = this.costOf(usageChunk);
         if (streamCost === undefined) {
