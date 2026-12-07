@@ -11,7 +11,8 @@ import { LedgerModelService } from '../../../model/ledger/ledger.service.js';
 import { BeliefModelService } from '../../../model/memory/belief.service.js';
 import { StoryEntity } from '../../../model/story/entities/story.entity.js';
 import { RoleStat } from '../../../model/story/entities/role.entity.js';
-import { ModelGateway } from '../../../service/model-gateway/model-gateway.js';
+import { ModelGateway, PromptMessage, ServedFor, TextCompletionResult } from '../../../service/model-gateway/model-gateway.js';
+import { UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
 import { exchangeUserText } from '../exchange.js';
 import { exchangeIdentityName } from '../identity.js';
 import { repliesInScene } from '../scene-replies.js';
@@ -29,7 +30,7 @@ import { AUTHOR_MODEL } from '../../../model/chat/entities/message.entity.js';
 import { Attempt, BackgroundRuns } from '../background-runs.js';
 import { partsToText } from '../turn/reply-parser.js';
 import { applyJudgement, emotionsOfParts } from './apply-judgement.js';
-import { buildJudgePrompt, JUDGE_CONTEXT_MESSAGES, parseJudgement } from './judge-prompt.js';
+import { buildJudgePrompt, JUDGE_CONTEXT_MESSAGES, JUDGE_RETRY_CAP_FACTOR, parseJudgement } from './judge-prompt.js';
 import { applyRollOffer, judgeRollOfferSection, rollOfferAllowed } from '../roll-offer/roll-offer.js';
 import { StageManagerService } from '../stage/stage.service.js';
 import { applySecretReveals, hasLevelledSecret, judgeSecretsSection, secretsState, storySecrets } from '../secrets/secrets.js';
@@ -65,7 +66,8 @@ export function latestJudged(chat: ChatEntity): MessageEntity | null {
  * The Bond, Arc and Scene judge (spec: "Background judge"): one V4 Flash call in JSON mode
  * after every turn, run in the background against the AI Message it judges. When the Story has an
  * Expression, the same call also tags the emotion of each line a Character speaks. The result goes
- * through the apply rules into the ledger. A failure of any kind is tried once more after
+ * through the apply rules into the ledger. An answer cut off at its cap, or one that does not
+ * parse, is first asked once more with a larger cap (`askJudge`). A failure of any kind is tried once more after
  * `backgroundRetryMs`; if that fails too, the Message is marked failed with the reason, and
  * the next send is blocked until Retry runs the judge again (.scratch/background-retry/spec.md).
  */
@@ -311,14 +313,7 @@ export class JudgeManagerService {
                               (error: unknown) => ({ error: error as Error }),
                           )
                     : Promise.resolve(null);
-            const result = await this.gateway.completeText({
-                kind: 'judge',
-                messages: prompt.messages,
-                maxTokens: prompt.maxTokens,
-                json: true,
-                servedFor: { storyId: story.id, chatId: chat.id, messageId: message.id },
-            });
-            const judgement = parseJudgement(result.text);
+            const { result, judgement } = await this.askJudge(chat.id, message.id, prompt, { storyId: story.id, chatId: chat.id, messageId: message.id });
             const decision = await decided;
             if (decision && 'error' in decision) {
                 // Both decision models failed: the Scene stays this turn, whatever the Judge said.
@@ -403,6 +398,34 @@ export class JudgeManagerService {
             this.logger.warn(`Chat ${chatId}, Message ${messageId}: the judge failed: ${reason}`);
             return { ok: false, reason };
         }
+    }
+
+    /**
+     * One Judge call and its parsed answer. An answer cut off at the cap, or one that does not
+     * parse, is asked once more with the cap `JUDGE_RETRY_CAP_FACTOR` times larger, with one log
+     * line; a second bad answer throws as the first would have. A good first answer is one call.
+     */
+    private async askJudge(
+        chatId: number,
+        messageId: number,
+        prompt: { messages: PromptMessage[]; maxTokens: number },
+        servedFor: ServedFor,
+    ): Promise<{ result: TextCompletionResult; judgement: ReturnType<typeof parseJudgement> }> {
+        const ask = (maxTokens: number) => this.gateway.completeText({ kind: 'judge', messages: prompt.messages, maxTokens, json: true, servedFor });
+        const larger = prompt.maxTokens * JUDGE_RETRY_CAP_FACTOR;
+        const first = await ask(prompt.maxTokens);
+        try {
+            return { result: first, judgement: parseJudgement(first.text) };
+        } catch (error) {
+            if (!(error instanceof UnparseableOutputError)) throw error;
+            const why =
+                first.usage.completionTokens >= prompt.maxTokens
+                    ? `was cut off at ${first.usage.completionTokens} tokens (cap ${prompt.maxTokens})`
+                    : `did not parse (${error.message})`;
+            this.logger.warn(`Chat ${chatId}, Message ${messageId}: the judge's answer ${why}; asked once more with a cap of ${larger}.`);
+        }
+        const second = await ask(larger);
+        return { result: second, judgement: parseJudgement(second.text) };
     }
 
     private async recordFailure(chatId: number, messageId: number, reason: string): Promise<void> {

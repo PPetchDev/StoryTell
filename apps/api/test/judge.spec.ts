@@ -819,8 +819,8 @@ ${judgeConditionsSection([], [{ id: 1, name: 'Mira' }, { id: 2, name: 'Kai' }], 
             const story = await createStory();
             const chat = await createChat(story.id);
 
-            // The try, and its automatic retry, which goes the same way.
-            t.gateway.scriptText('judge', 'Sorry, I cannot judge that.');
+            // The try, and its automatic retry, which goes the same way; each asks once more with a larger cap.
+            t.gateway.scriptText('judge', 'Sorry, I cannot judge that.', 'Sorry, I cannot judge that.', 'Sorry, I cannot judge that.');
             const played = await play(story.id, chat.id, 'One.', 'Reply one.', 'Sorry, I cannot judge that.');
 
             expect(lastAi(played)).toMatchObject({

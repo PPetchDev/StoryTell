@@ -138,6 +138,12 @@ export const SITTING_OUT_MARK =
 /** How many Messages before the exchange the judge sees for context. */
 export const JUDGE_CONTEXT_MESSAGES = 6;
 export const JUDGE_MAX_TOKENS = 700;
+/**
+ * How much larger the cap is when a Judge answer that was cut off, or did not parse, is asked
+ * once more. Doubled: the smallest cap (700 plus the sections every Chat has, 1,530 for a bare
+ * Story) becomes about 3,000, well above the longest Judge answer seen on live (1,595 tokens).
+ */
+export const JUDGE_RETRY_CAP_FACTOR = 2;
 /** What answering about a Sudden event adds to the judge's token cap. */
 export const SUDDEN_EVENT_EXTRA_TOKENS = 100;
 /** What tagging the lines adds to the judge's token cap. */
