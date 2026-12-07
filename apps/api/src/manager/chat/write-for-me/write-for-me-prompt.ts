@@ -34,6 +34,8 @@ export interface WriteForMePromptInput extends PromptLayersInput {
     history: PromptHistoryMessage[];
     /** What is in the composer: Thai, notes, half a line, or nothing. */
     draft: string;
+    /** The play model's prompt budget (`promptBudgetFor`); left out, TURN_PROMPT_TOKEN_BUDGET. */
+    tokenBudget?: number;
 }
 
 export interface WriteForMePrompt {
@@ -78,7 +80,7 @@ export function buildWriteForMePrompt(input: WriteForMePromptInput): WriteForMeP
     ]);
     const kept = recentHistory(
         uncoveredHistory(input.history, input.storySoFar),
-        TURN_PROMPT_TOKEN_BUDGET - estimateTokens(`${layers.standing}\n\n${layers.moment}`) - estimateTokens(closing),
+        (input.tokenBudget ?? TURN_PROMPT_TOKEN_BUDGET) - estimateTokens(`${layers.standing}\n\n${layers.moment}`) - estimateTokens(closing),
     );
     return {
         // As the turn sends it, so the two share the host's prompt cache (.scratch/prompt-cache/spec.md).

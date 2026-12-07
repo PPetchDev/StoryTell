@@ -29,8 +29,12 @@ type ModelKey = 'playModel' | 'imageModel';
 function priceLine(option: PlayModelOption): string {
     const { input, output } = option.priceUsdPerMillion;
     // .scratch/glm-flash-uncensored/spec.md: a model only NanoGPT serves runs on its subscription.
+    // The Kyrune plan's own models: no charge per turn, and GLM-5.3 answers when Kyrune cannot.
+    if (option.onlyOn === 'kyrune') {
+        return "On your Kyrune plan: no charge per turn. When Kyrune can't answer, GLM-5.3 does.";
+    }
     if (option.onlyOn === 'nanogpt') {
-        return `Only on NanoGPT's subscription ($${input.toFixed(2)} in / $${output.toFixed(2)} out per million tokens past it). When NanoGPT can't answer, GLM-5.3 does.`;
+        return `On NanoGPT's subscription ($${input.toFixed(2)} in / $${output.toFixed(2)} out per million tokens past it), or on Kyrune where it is set up. Any other host answers with GLM-5.3.`;
     }
     return `On DeepInfra: $${input.toFixed(2)} in / $${output.toFixed(2)} out per million tokens · a long turn about $${option.longTurnUsd.toFixed(2)}. Usage shows the host serving now.`;
 }

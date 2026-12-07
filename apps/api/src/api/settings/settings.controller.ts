@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
+import { AppConfig } from '../../config/app-config.js';
 import { playModelOptions } from '../../manager/settings/play-model-options.js';
 import { SettingsManagerService } from '../../manager/settings/settings.service.js';
 import { SettingsResponse } from '../../model/settings/entities/settings.entity.js';
@@ -29,6 +30,7 @@ export class SettingsApiController {
     constructor(
         private readonly settingsManager: SettingsManagerService,
         private readonly gateway: ModelGateway,
+        private readonly config: AppConfig,
     ) {}
 
     @Get()
@@ -62,6 +64,6 @@ export class SettingsApiController {
     }
 
     private respond(settings: SettingsResponse): SettingsResponseBodyDTO {
-        return { settings, playModels: playModelOptions(), imageModels: this.imageModelOptions(), cutoutPriceUsd: this.gateway.cutoutPriceUsd(), freeCutout: this.gateway.ownCutoutAvailable(), softCutoutEnlarges: this.gateway.softCutoutEnlarges(), veniceCutoutPriceUsd: IMAGE_CUTOUT_PRICE_USD };
+        return { settings, playModels: playModelOptions(this.config.textHosts), imageModels: this.imageModelOptions(), cutoutPriceUsd: this.gateway.cutoutPriceUsd(), freeCutout: this.gateway.ownCutoutAvailable(), softCutoutEnlarges: this.gateway.softCutoutEnlarges(), veniceCutoutPriceUsd: IMAGE_CUTOUT_PRICE_USD };
     }
 }

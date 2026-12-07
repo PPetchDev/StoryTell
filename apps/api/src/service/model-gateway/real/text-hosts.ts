@@ -1,8 +1,9 @@
 import { ProviderKeys, TextHost as TextHostName } from '../../../config/app-config.js';
-import { CreditBalance, SamplerParam } from '../model-gateway.js';
+import { CreditBalance, SamplerParam, TextModel } from '../model-gateway.js';
 import { defaultSleep, FetchLike, SleepFn } from './http.js';
 import { VENICE_HOST } from './model-table.js';
 import { OpenRouterChatRequest, OpenRouterClient, OpenRouterEmbeddingRequest } from './openrouter-client.js';
+import { KYRUNE_HOST, KyruneTextClient } from './kyrune-text-client.js';
 import { NANOGPT_HOST, NanoGptTextClient } from './nanogpt-text-client.js';
 import { VeniceClient } from './venice-client.js';
 import { VeniceTextClient } from './venice-text-client.js';
@@ -82,10 +83,16 @@ export interface TextHost {
     looksUpStoppedBills: boolean;
     /**
      * Whether a call this host stays busy for (a 429 or 503 through every retry) moves on to the next
-     * host, as one out of credit does. NanoGPT's only (.scratch/nanogpt-provider/spec.md): a used-up
-     * Weekly allowance answers 429 too, and the next host is a different backend.
+     * host, as one out of credit does. NanoGPT's (.scratch/nanogpt-provider/spec.md): a used-up
+     * Weekly allowance answers 429 too, and the next host is a different backend. Kyrune's too: it
+     * answers 429 while another reply on the key is being written.
      */
     movesOnWhenBusy?: boolean;
+    /**
+     * Whether this host serves a model; left out, every model. A host that doesn't is passed over for
+     * that call before anything is sent (.scratch/kyrune-provider/spec.md: Kyrune has play models only).
+     */
+    serves?: (model: TextModel) => boolean;
     /** The balance this host spends. */
     credit(): Promise<CreditBalance>;
 }
@@ -96,7 +103,7 @@ export const FREE_HOST = 'openrouter-free';
 /** The chain `TEXT_HOSTS` names, in its order. */
 export function buildTextHosts(
     names: readonly TextHostName[],
-    keys: Pick<ProviderKeys, 'openRouter' | 'venice' | 'nanoGpt'>,
+    keys: Pick<ProviderKeys, 'openRouter' | 'venice' | 'nanoGpt' | 'kyrune' | 'kyruneUrl'>,
     fetchImpl: FetchLike,
     venice: VeniceClient,
     sleep: SleepFn = defaultSleep,
@@ -128,6 +135,21 @@ export function buildTextHosts(
                     embeds: false,
                     looksUpStoppedBills: false,
                     movesOnWhenBusy: true,
+                    credit: () => client.credit(),
+                };
+            }
+            case 'kyrune': {
+                // .scratch/kyrune-provider/spec.md: play models only, one reply at a time, no Zero Data Retention.
+                const client = new KyruneTextClient(keys.kyrune, fetchImpl, sleep, keys.kyruneUrl);
+                return {
+                    name,
+                    client,
+                    recordedHost: KYRUNE_HOST,
+                    ownModel: undefined,
+                    embeds: false,
+                    looksUpStoppedBills: false,
+                    movesOnWhenBusy: true,
+                    serves: (model) => KyruneTextClient.serves(model),
                     credit: () => client.credit(),
                 };
             }

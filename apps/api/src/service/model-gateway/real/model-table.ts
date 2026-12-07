@@ -88,6 +88,20 @@ export const TEXT_MODELS: Record<TextModel, TextModelSpec> = {
         stopStrings: true,
         thinkingRoomTokens: 4_000,
     },
+    // .scratch/kyrune-provider/spec.md: on Kyrune only, by Kyrune's ids; OpenRouter never gets them
+    // (the gateway sends GLM-5.3 elsewhere). Neither thinks; Kyrune takes reasoning_effort "none".
+    'kyrune-mini-1.0-free': {
+        id: 'kyrune-mini-1.0-free',
+        host: 'kyrune',
+        reasoning: { effort: 'none' },
+        stopStrings: true,
+    },
+    'euryale-70b-v2.3': {
+        id: 'euryale-70b-v2.3',
+        host: 'kyrune',
+        reasoning: { effort: 'none' },
+        stopStrings: true,
+    },
 };
 
 /**

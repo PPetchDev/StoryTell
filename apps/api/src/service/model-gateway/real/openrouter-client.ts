@@ -485,7 +485,8 @@ export class OpenRouterClient {
         };
     }
 
-    private toError(status: number, json: Record<string, any> | undefined, requiredParameters = false): ModelGatewayError {
+    /** The typed error an answer becomes; a host with its own error codes (Kyrune) reads them first. */
+    protected toError(status: number, json: Record<string, any> | undefined, requiredParameters = false): ModelGatewayError {
         // Venice answers `{ "error": "…" }`; OpenRouter `{ "error": { "message": "…" } }`.
         const error = typeof json?.error === 'string' ? { message: json.error } : (json?.error ?? {});
         const message: string = typeof error.message === 'string' ? error.message : `HTTP ${status}`;

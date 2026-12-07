@@ -28,3 +28,18 @@ test('a model with Zero Data Retention shows no such warning', async ({ page }) 
     await expect(page.getByLabel('Play model')).toBeVisible();
     await expect(page.getByText('Not private.')).toHaveCount(0);
 });
+
+test('a Kyrune model says it is on the Kyrune plan and falls back to GLM-5.3', async ({ page }) => {
+    await page.route('**/api/settings', async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const response = await route.fetch();
+        const body = await response.json();
+        body.playModels[0].onlyOn = 'kyrune';
+        body.playModels[0].zdr = false;
+        body.settings.playModel = body.playModels[0].id;
+        await route.fulfill({ response, json: body });
+    });
+    await page.goto('/settings');
+    await expect(page.getByText("On your Kyrune plan: no charge per turn. When Kyrune can't answer, GLM-5.3 does.")).toBeVisible();
+    await expect(page.getByText('Not private.')).toBeVisible();
+});

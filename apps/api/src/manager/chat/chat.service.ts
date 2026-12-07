@@ -127,6 +127,7 @@ import {
     PromptMemory,
     PromptScene,
 } from './turn/prompt.js';
+import { promptBudgetFor } from './turn/prompt-budget.js';
 import { bondGateInWords } from './judge/bond-gates.js';
 import { chosenLore, LoreInPlay, loreInPlayOf, promptLore, selectLoreAt } from './lore/lore-select.js';
 import { documentQuery } from '../document/document-search.js';
@@ -1090,7 +1091,7 @@ export class ChatManagerService {
         const diaries = this.writeDiariesAfter(story, chatId, messageId, settled);
         const meanwhiles = this.liveMeanwhileAfter(story, chatId, messageId, settled);
         const chain = settled.then(() => {
-            this.storySoFar.start(story, chatId, (chat) => this.promptLayersFor(story, chat));
+            this.storySoFar.start(story, chatId, (chat) => this.promptLayersFor(story, chat), () => this.promptBudget());
             // A Scene the Judge moved on ends a Chapter (.scratch/scene-chapters/spec.md); never awaited.
             this.chapters.start(story, chatId);
             return Promise.all([diaries, meanwhiles]).then(() => undefined);
@@ -2025,7 +2026,7 @@ export class ChatManagerService {
         const chosen = chosenLore(selectLoreAt(layers.lore ?? [], history));
         // The passages the last turn found, still existing ones only, with no search call (.scratch/documents/spec.md).
         const documentPassages = await this.documentSearch.recorded(story.id, newestAiMessage(chat)?.documentPassages ?? null);
-        return this.suggestedReplies.suggest({ ...layers, chosenLore: chosen, documentPassages, history }, { storyId: story.id, chatId: chat.id });
+        return this.suggestedReplies.suggest({ ...layers, chosenLore: chosen, documentPassages, history, tokenBudget: await this.promptBudget() }, { storyId: story.id, chatId: chat.id });
     }
 
     /**
@@ -2046,7 +2047,7 @@ export class ChatManagerService {
         // The passages the last turn found, still existing ones only, with no search call.
         const documentPassages = await this.documentSearch.recorded(story.id, newestAiMessage(chat)?.documentPassages ?? null);
         return this.writeForMeWriter.write(
-            { ...layers, chosenLore: chosen, documentPassages, history, draft },
+            { ...layers, chosenLore: chosen, documentPassages, history, draft, tokenBudget: await this.promptBudget() },
             { storyId: story.id, chatId: chat.id },
         );
     }
@@ -2277,6 +2278,8 @@ export class ChatManagerService {
         ]);
         // What a Character pressed the user for in the newest reply, told once; only a turn with a Message of the user's reads it.
         const pressingRead = userText === null ? [] : pressingOf(state.detailChanges, newestAiMessage(chat)?.id ?? null, story.characters);
+        // The play model's budget: less than TURN_PROMPT_TOKEN_BUDGET for one that reads less (.scratch/kyrune-provider/spec.md).
+        const tokenBudget = await this.promptBudget();
         const prompt = buildTurnPrompt({
             story,
             identity,
@@ -2321,6 +2324,7 @@ export class ChatManagerService {
             // What Characters away from the moment did lately (.scratch/meanwhile/spec.md): not on an Epilogue.
             meanwhiles: asEpilogue ? [] : promptMeanwhiles(story, chat, meanwhileRows, userText),
             watch,
+            tokenBudget,
         });
         if (prompt.trimmed > 0) {
             this.logger.log(`Chat ${chat.id}: left out the ${prompt.trimmed} oldest Messages to fit the prompt budget`);
@@ -2615,6 +2619,11 @@ export class ChatManagerService {
         const credit = await this.gateway.remainingCredit();
         const out = (remaining: number | null) => remaining !== null && remaining <= 0;
         return { text: out(credit.text.remainingUsd), image: out(credit.image.remainingUsd) };
+    }
+
+    /** The current play model's prompt budget (`promptBudgetFor`). */
+    private async promptBudget(): Promise<number> {
+        return promptBudgetFor((await this.settingsModel.get()).playModel);
     }
 
     private async detail(story: StoryEntity, chat: ChatEntity): Promise<ChatDetail> {

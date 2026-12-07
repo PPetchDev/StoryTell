@@ -114,8 +114,10 @@ default) loads all of it from a file at startup.
 | Variable | Required | Meaning |
 |---|---|---|
 | `MODEL_GATEWAY` | no | `real` (default) or `fake`. `fake` is for tests only. |
-| `TEXT_HOSTS` | no | The chain of hosts text goes along, from `openrouter`, `venice`, `free` and `nanogpt`, e.g. `nanogpt,openrouter`. Unset: the one host `TEXT_HOST` names (`openrouter` by default, or `venice`). See [Model Gateway](#model-gateway). |
+| `TEXT_HOSTS` | no | The chain of hosts text goes along, from `openrouter`, `venice`, `free`, `nanogpt` and `kyrune`, e.g. `nanogpt,openrouter`. Unset: the one host `TEXT_HOST` names (`openrouter` by default, or `venice`). See [Model Gateway](#model-gateway). |
 | `NANOGPT_API_KEY` | when `TEXT_HOSTS` names `nanogpt` | NanoGPT key: text on its subscription |
+| `KYRUNE_PROXY_URL` | when `TEXT_HOSTS` names `kyrune` | Kyrune's base URL, `https://kyrune.red/api/v1` (the site alone or `/api` gets `/api/v1` added) |
+| `KYRUNE_API_KEY` | when `TEXT_HOSTS` names `kyrune` | Kyrune key: play models on its plan, with no Zero Data Retention. Kyrune serves play models only, so `TEXT_HOSTS` must name another host too (.scratch/kyrune-provider/spec.md) |
 | `OPENROUTER_API_KEY` | for `real` | OpenRouter key: text calls sent there, and the text credit balance |
 | `VENICE_API_KEY` (or `VENICE_INFERENCE_KEY`) | for `real` | Venice inference key: Snapshots, Reference images, Expressions, Dictation and Read aloud |
 | `VENICE_ADMIN_KEY` | no | Venice Admin key, only to read the image credit balance. Without it the Usage view shows image spend but no remaining credit. |
@@ -154,7 +156,7 @@ from the kind and Settings, and writes one `usage_record` row per answered call.
 
 | Kind | Model | Host | Request settings |
 |---|---|---|---|
-| **Play-model calls:** turn, story_draft, field_rewrite, story_assistant, suggested_replies, write_for_me, diary_entry, book_chapter, speech_repair, character_thought, scene_note, reply_check, reply_rewrite | play model from Settings: GLM-5.3 (default), DeepSeek V4 Pro or GLM-5.3 Flash Uncensored (NanoGPT only) | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
+| **Play-model calls:** turn, story_draft, field_rewrite, story_assistant, suggested_replies, write_for_me, diary_entry, book_chapter, speech_repair, character_thought, scene_note, reply_check, reply_rewrite | play model from Settings: GLM-5.3 (default), DeepSeek V4 Pro, GLM-5.3 Flash Uncensored (NanoGPT only), Kyrune Mini 1.0 or Euryale 70B v2.3 (Kyrune only, with smaller prompt budgets) | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
 | **Background calls:** every other text kind (judge, memory_extraction, snapshot_prompt, the summaries, meanwhile, reach_out, …) | DeepSeek V4 Flash | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `reasoning: {enabled: false}`, `response_format: json_object` when asked |
 | snapshot_image | Snapshot model from Settings: `seedream-v4-edit` (default, $0.05), `seedream-v5-pro-edit` ($0.06, +$0.00345 per reference image past the first) or `qwen-edit-uncensored` ($0.04) | Venice `POST /image/multi-edit` | up to 3 reference images, `aspect_ratio: "2:3"`, `safe_mode: false` |
 | reference_image | `qwen-image-3` ($0.04 at 1K or 2K) | Venice `POST /image/generate` | `aspect_ratio: "2:3"`, `resolution: "2K"`, `safe_mode: false` |
@@ -162,7 +164,8 @@ from the kind and Settings, and writes one `usage_record` row per answered call.
 
 - **Hosts.** The gateway never switches model. Text goes along the chain of hosts `TEXT_HOSTS`
   sets. A host out of credit is passed over for a while and the call goes to the next; a busy
-  NanoGPT moves the call on once.
+  NanoGPT or Kyrune moves the call on once. Kyrune serves GLM-5.3, GLM-5.3 Flash Uncensored, Kyrune Mini 1.0 and Euryale 70B v2.3 only:
+  other play models go there as their stand-in or pass it over, and background calls never go there.
 - **Retries.** A 429 or 503 is retried up to 3 times on the same host with backoff (`Retry-After`
   honoured); anything else fails with a typed error.
 - **Errors.** OpenRouter 402 or "would exceed your available credits" → out of text credit;

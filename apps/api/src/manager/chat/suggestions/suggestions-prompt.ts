@@ -31,6 +31,8 @@ export interface SuggestedReply {
 export interface SuggestionsPromptInput extends PromptLayersInput {
     /** Every Message of the Chat, oldest first. */
     history: PromptHistoryMessage[];
+    /** The play model's prompt budget (`promptBudgetFor`); left out, TURN_PROMPT_TOKEN_BUDGET. */
+    tokenBudget?: number;
 }
 
 export interface SuggestionsPrompt {
@@ -82,7 +84,7 @@ export function buildSuggestionsPrompt(input: SuggestionsPromptInput): Suggestio
     ]);
     const kept = recentHistory(
         uncoveredHistory(input.history, input.storySoFar),
-        TURN_PROMPT_TOKEN_BUDGET - estimateTokens(`${layers.standing}\n\n${layers.moment}`) - estimateTokens(instruction),
+        (input.tokenBudget ?? TURN_PROMPT_TOKEN_BUDGET) - estimateTokens(`${layers.standing}\n\n${layers.moment}`) - estimateTokens(instruction),
     );
     return {
         // As the turn sends it, so the two share the host's prompt cache (.scratch/prompt-cache/spec.md).

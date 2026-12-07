@@ -14,6 +14,8 @@ export const TEST_KEYS = {
     venice: 'venice-test-not-a-real-key',
     veniceAdmin: 'venice-admin-test-not-a-real-key',
     nanoGpt: 'sk-nano-test-not-a-real-key',
+    kyrune: 'kammii-test-not-a-real-key',
+    kyruneUrl: 'https://kyrune.red/api/v1',
     alibaba: 'sk-sp-alibaba-test-not-a-real-key',
 };
 

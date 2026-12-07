@@ -131,7 +131,7 @@ export class PoolUsageDTO implements PoolUsage {
     lowCredit: boolean;
 
     @ApiProperty({
-        description: 'The text pool: the host of the text chain serving now (nanogpt, openrouter, venice or free). Null for the image pool, or when unknown.',
+        description: 'The text pool: the host of the text chain serving now (nanogpt, kyrune, openrouter, venice or free). Null for the image pool, or when unknown.',
         nullable: true,
         type: String,
     })

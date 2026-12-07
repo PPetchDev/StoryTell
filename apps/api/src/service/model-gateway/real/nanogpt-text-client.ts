@@ -52,7 +52,7 @@ function emptyIsBusy<T extends OpenRouterChatResult>(result: T): T {
  * refuses `none` with "GLM 5.3 always thinks"); at `minimal` it answered with 0 reasoning tokens
  * on 2026-11-28. The DeepSeek models take `none`.
  */
-function reasoningEffort(reasoning: ReasoningSetting): string {
+export function reasoningEffort(reasoning: ReasoningSetting): string {
     return 'effort' in reasoning ? reasoning.effort : 'none';
 }
 

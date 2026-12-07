@@ -121,6 +121,10 @@ export interface ProviderKeys {
     readonly veniceAdmin: string | undefined;
     /** NanoGPT API key: text on its subscription, when `TEXT_HOSTS` names `nanogpt` (.scratch/nanogpt-provider/spec.md). */
     readonly nanoGpt: string | undefined;
+    /** Kyrune API key: play models on its plan, when `TEXT_HOSTS` names `kyrune` (.scratch/kyrune-provider/spec.md). */
+    readonly kyrune?: string | undefined;
+    /** Kyrune's base URL, `KYRUNE_PROXY_URL`, e.g. https://kyrune.red/api/v1. */
+    readonly kyruneUrl?: string | undefined;
     /** Alibaba Token Plan key, optional: Snapshots drawn by Wan 2.7 (.scratch/alibaba-snapshots/spec.md). */
     readonly alibaba?: string | undefined;
     /** Alibaba's host, optional: the Token Plan's Singapore host by default. */
@@ -128,10 +132,11 @@ export interface ProviderKeys {
 }
 
 /**
- * A host text can go to: OpenRouter, Venice, a free model on OpenRouter (text only, no embeddings), or
- * NanoGPT's subscription (text only, .scratch/nanogpt-provider/spec.md).
+ * A host text can go to: OpenRouter, Venice, a free model on OpenRouter (text only, no embeddings),
+ * NanoGPT's subscription (text only, .scratch/nanogpt-provider/spec.md), or Kyrune's plan (play
+ * models only, .scratch/kyrune-provider/spec.md).
  */
-export const TEXT_HOSTS = ['openrouter', 'venice', 'free', 'nanogpt'] as const;
+export const TEXT_HOSTS = ['openrouter', 'venice', 'free', 'nanogpt', 'kyrune'] as const;
 export type TextHost = (typeof TEXT_HOSTS)[number];
 
 /**
@@ -205,6 +210,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // Named without its key, every call would fail on the first host; say so at start-up instead.
     if (textHosts.includes('nanogpt') && !env.NANOGPT_API_KEY) {
         throw new ConfigError('TEXT_HOSTS names nanogpt, but NANOGPT_API_KEY is not set');
+    }
+    if (textHosts.includes('kyrune')) {
+        const unset = ['KYRUNE_PROXY_URL', 'KYRUNE_API_KEY'].filter((name) => !env[name]);
+        if (unset.length > 0) throw new ConfigError(`TEXT_HOSTS names kyrune, but ${unset.join(' and ')} ${unset.length > 1 ? 'are' : 'is'} not set`);
+        if (!/^https?:\/\//.test(env.KYRUNE_PROXY_URL!) || !URL.canParse(env.KYRUNE_PROXY_URL!)) {
+            throw new ConfigError(`KYRUNE_PROXY_URL must be a URL such as https://kyrune.red/api/v1; got "${env.KYRUNE_PROXY_URL}"`);
+        }
+        // Kyrune serves play models only, with no Zero Data Retention: background calls need another host.
+        if (textHosts.length === 1) {
+            throw new ConfigError('TEXT_HOSTS names kyrune alone, but Kyrune serves play models only: name another host for background calls too, e.g. nanogpt,kyrune,openrouter');
+        }
     }
 
     const backgroundWaitMs = env.BACKGROUND_WAIT_MS ? Number(env.BACKGROUND_WAIT_MS) : DEFAULT_BACKGROUND_WAIT_MS;
@@ -295,6 +311,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
             venice: env.VENICE_API_KEY || env.VENICE_INFERENCE_KEY || undefined,
             veniceAdmin: env.VENICE_ADMIN_KEY || undefined,
             nanoGpt: env.NANOGPT_API_KEY || undefined,
+            kyrune: env.KYRUNE_API_KEY || undefined,
+            kyruneUrl: env.KYRUNE_PROXY_URL || undefined,
             alibaba: env.ALIBABA_API_KEY || undefined,
             alibabaBaseUrl: env.ALIBABA_BASE_URL || undefined,
         },

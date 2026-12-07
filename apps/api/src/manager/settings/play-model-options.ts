@@ -1,5 +1,7 @@
 import { ReplyLength } from '../../model/story/entities/story.entity.js';
+import { TextHost } from '../../config/app-config.js';
 import {
+    modelOnKyrune,
     PLAY_MODEL_CATALOGUE,
     PLAY_MODELS,
     PlayModel,
@@ -17,19 +19,27 @@ export interface PlayModelOption {
      */
     label: string;
     priceUsdPerMillion: { input: number; output: number; cachedInput: number };
-    /** Roughly what a long turn costs: the full turn prompt uncached plus a Long reply, to the cent. */
+    /** Roughly what a long turn costs: the full turn prompt uncached plus a Long reply, to the cent; 0 on a plan paid by the month (Kyrune). */
     longTurnUsd: number;
-    /** The one host that serves it, where only one does (.scratch/glm-flash-uncensored/spec.md); else null. */
-    onlyOn: 'nanogpt' | null;
-    /** False when its calls cannot require Zero Data Retention, so its maker may train on Chat text; Settings warns. */
+    /** The one host that serves it, where only one does (.scratch/glm-flash-uncensored/spec.md, .scratch/kyrune-provider/spec.md); else null. */
+    onlyOn: 'nanogpt' | 'kyrune' | null;
+    /**
+     * False when its calls cannot require Zero Data Retention, so its maker may train on Chat text;
+     * Settings warns. Also false while `TEXT_HOSTS` names Kyrune and Kyrune would serve it
+     * (.scratch/kyrune-provider/spec.md): Kyrune has no Zero Data Retention.
+     */
     zdr: boolean;
     /** The parameters this model is offered, in SAMPLER_PARAMS order. */
     samplers: Array<{ param: SamplerParam; min: number; max: number; step: number; suggested: number | null }>;
 }
 
-/** The play models Settings offers, in PLAY_MODELS order, from the catalogue. */
-export function playModelOptions(): PlayModelOption[] {
-    return PLAY_MODELS.map((id) => {
+/**
+ * The play models Settings offers, in PLAY_MODELS order, from the catalogue and the `TEXT_HOSTS` chain.
+ * A model only Kyrune serves is offered only while the chain names Kyrune (.scratch/kyrune-provider/spec.md).
+ */
+export function playModelOptions(textHosts: readonly TextHost[] = ['openrouter']): PlayModelOption[] {
+    const onKyrune = textHosts.includes('kyrune');
+    return PLAY_MODELS.filter((id) => onKyrune || PLAY_MODEL_CATALOGUE[id].onlyOn?.host !== 'kyrune').map((id) => {
         const facts = PLAY_MODEL_CATALOGUE[id];
         return {
             id,
@@ -37,7 +47,7 @@ export function playModelOptions(): PlayModelOption[] {
             priceUsdPerMillion: { ...facts.priceUsdPerMillion },
             longTurnUsd: longTurnUsd(facts.priceUsdPerMillion),
             onlyOn: facts.onlyOn?.host ?? null,
-            zdr: facts.zdr !== false,
+            zdr: facts.zdr !== false && !(onKyrune && modelOnKyrune(id) !== null),
             samplers: SAMPLER_PARAMS.filter((param) => facts.samplers.includes(param)).map((param) => ({
                 param,
                 ...SAMPLER_RANGES[param],
@@ -47,8 +57,9 @@ export function playModelOptions(): PlayModelOption[] {
     });
 }
 
-/** Spec: the turn prompt budget at the uncached input price plus the Long reply's `maxTokens` at the output price; at least $0.01. */
+/** Spec: the turn prompt budget at the uncached input price plus the Long reply's `maxTokens` at the output price; at least $0.01, except $0 for a model with no price per token. */
 function longTurnUsd(price: { input: number; output: number }): number {
+    if (price.input === 0 && price.output === 0) return 0;
     const usd =
         (TURN_PROMPT_TOKEN_BUDGET * price.input + REPLY_LENGTH_WORDS[ReplyLength.Long].maxTokens * price.output) / 1_000_000;
     return Math.max(0.01, Math.round(usd * 100) / 100);

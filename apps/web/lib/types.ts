@@ -51,7 +51,7 @@ export interface PlayModelOption extends ModelOption {
     /** Roughly what a long turn costs, in USD, to the cent. */
     longTurnUsd: number;
     /** The one text host that serves it, where only one does; GLM-5.3 answers on any other (.scratch/glm-flash-uncensored/spec.md). */
-    onlyOn?: 'nanogpt' | null;
+    onlyOn?: 'nanogpt' | 'kyrune' | null;
     /** False when its calls cannot require Zero Data Retention, so the maker may train on Chat text; absent reads as true. */
     zdr?: boolean;
     /** The parameters this model is offered, in order. */
@@ -175,7 +175,7 @@ export interface PoolUsage {
     capUsd: number;
     lowCreditPercent: number;
     lowCredit: boolean;
-    /** The text pool: the host serving text now (`nanogpt`, `openrouter`, `venice` or `free`); null for the image pool. */
+    /** The text pool: the host serving text now (`nanogpt`, `kyrune`, `openrouter`, `venice` or `free`); null for the image pool. */
     host?: string | null;
     /**
      * The text pool: NanoGPT's Weekly allowance (.scratch/nanogpt-provider/spec.md), also while it is
@@ -204,7 +204,7 @@ export interface NamedSpend {
 }
 
 /** How the Usage page names the host serving text (.scratch/text-fallback/spec.md). */
-export const TEXT_HOST_LABEL: Record<string, string> = { nanogpt: 'NanoGPT', openrouter: 'OpenRouter', venice: 'Venice', free: 'free model on OpenRouter' };
+export const TEXT_HOST_LABEL: Record<string, string> = { nanogpt: 'NanoGPT', kyrune: 'Kyrune', openrouter: 'OpenRouter', venice: 'Venice', free: 'free model on OpenRouter' };
 
 /** A text subscription's input tokens for the week (CONTEXT.md: Weekly allowance). */
 export interface WeeklyAllowance {

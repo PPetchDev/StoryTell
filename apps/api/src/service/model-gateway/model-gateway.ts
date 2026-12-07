@@ -170,7 +170,7 @@ export const MAX_REFERENCE_IMAGES = 3;
  * notice, and UsageRecords carry them. The provider ids and hosts behind each one live in
  * the real gateway's model table.
  */
-export const PLAY_MODELS = ['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored', 'muse-spark-1.3-contributor'] as const;
+export const PLAY_MODELS = ['glm-5.3', 'deepseek-v4-pro', 'glm-5.3-flash-uncensored', 'muse-spark-1.3-contributor', 'kyrune-mini-1.0-free', 'euryale-70b-v2.3'] as const;
 export type PlayModel = (typeof PLAY_MODELS)[number];
 export const BACKGROUND_MODEL = 'deepseek-v4-flash';
 export type TextModel = PlayModel | typeof BACKGROUND_MODEL;
@@ -270,12 +270,18 @@ export interface PlayModelFacts {
      * The one text host that serves it, where only one does (.scratch/glm-flash-uncensored/spec.md). On
      * any other host in the chain the call goes as `standIn`, with that model's own Sampling.
      */
-    onlyOn?: { host: 'nanogpt'; standIn: PlayModel };
+    onlyOn?: { host: 'nanogpt' | 'kyrune'; standIn: PlayModel };
     /**
      * False when its calls cannot require Zero Data Retention, so its maker may keep and train on
      * Chat text; Settings warns before it is chosen. Absent is true.
      */
     zdr?: false;
+    /**
+     * The most estimated tokens its turn prompt may take, where the model reads less than the app's
+     * TURN_PROMPT_TOKEN_BUDGET plus a Long reply (.scratch/kyrune-provider/spec.md, "Context").
+     * Absent, TURN_PROMPT_TOKEN_BUDGET.
+     */
+    promptTokenBudget?: number;
 }
 
 /**
@@ -322,7 +328,54 @@ export const PLAY_MODEL_CATALOGUE: Record<PlayModel, PlayModelFacts> = {
         onlyOn: { host: 'nanogpt', standIn: 'glm-5.3' },
         zdr: false,
     },
+    // The user's choice (2026-12-07), on their Kyrune plan alone (.scratch/kyrune-provider/spec.md).
+    // Kyrune lists no price: the plan is paid by the month, so no price per token. No Zero Data Retention.
+    // It reads 28,672 tokens on every plan and refuses a longer Chat (KYRUNE_CHAT_FULL), so its budget
+    // leaves room for a Long reply (1,400) and for its tokenizer counting more than the app's estimate.
+    // No Sampling offered: on 2026-12-07 temperature 0 gave a different answer twice and temperature 2 a
+    // calm one, so Kyrune runs it on its own values (a preset, or the account's switch is off).
+    'kyrune-mini-1.0-free': {
+        name: 'Kyrune Mini 1.0',
+        priceUsdPerMillion: { input: 0, output: 0, cachedInput: 0 },
+        samplers: [],
+        suggested: {},
+        onlyOn: { host: 'kyrune', standIn: 'glm-5.3' },
+        zdr: false,
+        promptTokenBudget: 22_000,
+    },
+    // The user's choice (2026-12-07): Sao10K's Euryale 70B v2.3, a roleplay tune of Llama 3.3 70B, on
+    // their Kyrune plan alone. Kyrune gives it 32,000 tokens on paid plans (8,000 on Free, a hard cap);
+    // past that Kyrune drops the oldest messages itself.
+    'euryale-70b-v2.3': {
+        name: 'Euryale 70B v2.3',
+        priceUsdPerMillion: { input: 0, output: 0, cachedInput: 0 },
+        samplers: ['temperature', 'minP', 'topP', 'repetitionPenalty'],
+        suggested: {},
+        onlyOn: { host: 'kyrune', standIn: 'glm-5.3' },
+        zdr: false,
+        promptTokenBudget: 28_000,
+    },
 };
+
+/**
+ * The play models Kyrune serves (.scratch/kyrune-provider/spec.md), by Kyrune's ids, read from its
+ * `GET /models` on 2026-12-07. Only models the app already plays: a play model not here goes to
+ * Kyrune as its `onlyOn` stand-in where that is here, else passes Kyrune over. Kyrune has no Zero
+ * Data Retention, so no background model is ever here.
+ */
+export const KYRUNE_MODEL_IDS: Partial<Record<PlayModel, string>> = {
+    'glm-5.3': 'glm-5.3',
+    'glm-5.3-flash-uncensored': 'glm-5.3-flash-uncensored',
+    'kyrune-mini-1.0-free': 'kyrune-mini-1.0-free',
+    'euryale-70b-v2.3': 'euryale-70b-v2.3',
+};
+
+/** The play model a call for `model` goes to Kyrune as, or null when Kyrune passes it over. */
+export function modelOnKyrune(model: PlayModel): PlayModel | null {
+    if (KYRUNE_MODEL_IDS[model]) return model;
+    const standIn = PLAY_MODEL_CATALOGUE[model].onlyOn?.standIn;
+    return standIn && KYRUNE_MODEL_IDS[standIn] ? standIn : null;
+}
 
 /** A model's proper name; a model no longer in the catalogue (an old AI Message's) keeps its stored id. */
 export function playModelName(model: string): string {

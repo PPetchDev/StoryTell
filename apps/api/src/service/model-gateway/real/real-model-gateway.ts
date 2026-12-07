@@ -195,7 +195,7 @@ export class RealModelGateway extends ModelGateway {
      */
     async completeText(request: TextCompletionRequest): Promise<TextCompletionResult> {
         const { modelName: askedFirst, chat: chatFirst, settings } = await this.textCall(request);
-        const { result: answer, host } = await this.onHosts(request.kind, this.deps.textHosts, (host) => {
+        const { result: answer, host } = await this.onHosts(request.kind, this.hostsFor(askedFirst, settings), (host) => {
             const { asked, chat } = this.servedOn(host, request, askedFirst, chatFirst, settings);
             return settings
                 ? this.onBusyPlay(host, request, asked, chat, settings, (sent) => host.client.chat(sent))
@@ -374,7 +374,7 @@ export class RealModelGateway extends ModelGateway {
         const mayMoveOn = () => !streamed && !stream.signal.aborted;
         const { result: answer, host } = await this.onHosts(
             request.kind,
-            this.deps.textHosts,
+            this.hostsFor(askedFirst, settings),
             (host) => {
                 const { asked, chat } = this.servedOn(host, request, askedFirst, chatFirst, settings);
                 return settings
@@ -439,8 +439,28 @@ export class RealModelGateway extends ModelGateway {
         settings: GatewayModelSettings | undefined,
     ): { asked: TextModel; chat: OpenRouterChatRequest } {
         const onlyOn = settings && isPlayModel(asked) ? PLAY_MODEL_CATALOGUE[asked].onlyOn : undefined;
-        if (!settings || !onlyOn || host.name === onlyOn.host || host.ownModel) return { asked, chat };
+        // A host that serves the model itself (Kyrune serves GLM-5.3 Flash Uncensored) gets it as asked.
+        if (!settings || !onlyOn || host.name === onlyOn.host || host.ownModel || host.serves?.(asked)) return { asked, chat };
         return { asked: onlyOn.standIn, chat: this.playChat(request, onlyOn.standIn, settings) };
+    }
+
+    /**
+     * The hosts of the chain that serve a call, in order: a host that does not serve the model it would
+     * be sent (.scratch/kyrune-provider/spec.md: Kyrune has play models only) is passed over before
+     * anything is sent to it. Start-up refuses a chain where that could leave none.
+     */
+    private hostsFor(asked: TextModel, settings: GatewayModelSettings | undefined): TextHost[] {
+        const onlyOn = settings && isPlayModel(asked) ? PLAY_MODEL_CATALOGUE[asked].onlyOn : undefined;
+        const hosts = this.deps.textHosts.filter((host) => {
+            if (!host.serves) return true;
+            return host.serves(asked) || (onlyOn !== undefined && host.name !== onlyOn.host && host.serves(onlyOn.standIn));
+        });
+        if (hosts.length === 0) throw new ProviderOutageError(`No text host in TEXT_HOSTS serves ${asked}.`);
+        if (!onlyOn) return hosts;
+        // A model one host serves goes there first, wherever the chain puts it; the others follow with its
+        // stand-in (Kyrune Mini on nanogpt,kyrune,openrouter goes to Kyrune, then to NanoGPT as GLM-5.3).
+        const servesAsAsked = (host: TextHost) => host.name === onlyOn.host || host.serves?.(asked) === true;
+        return [...hosts.filter(servesAsAsked), ...hosts.filter((host) => !servesAsAsked(host))];
     }
 
     /**

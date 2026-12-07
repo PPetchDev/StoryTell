@@ -76,16 +76,17 @@ export class StorySoFarManagerService {
 
     /**
      * Runs the check, and the update if one is due, in the background. `layersFor` reads the
-     * prompt's system layers for the Chat as it stands, Story so far included.
+     * prompt's system layers for the Chat as it stands, Story so far included; `budgetFor` the play
+     * model's prompt budget (`promptBudgetFor`), TURN_PROMPT_TOKEN_BUDGET when left out.
      */
-    start(story: StoryEntity, chatId: number, layersFor: (chat: ChatEntity) => Promise<PromptLayersInput>): void {
+    start(story: StoryEntity, chatId: number, layersFor: (chat: ChatEntity) => Promise<PromptLayersInput>, budgetFor?: () => Promise<number>): void {
         // A turn that settles while an update runs still gets its check, once that update ends:
         // dropping it would leave the next update a turn late, or never due when no turn follows.
         if (this.running.has(chatId)) {
-            this.again.set(chatId, () => this.start(story, chatId, layersFor));
+            this.again.set(chatId, () => this.start(story, chatId, layersFor, budgetFor));
             return;
         }
-        const work = this.update(story, chatId, layersFor).finally(() => {
+        const work = this.update(story, chatId, layersFor, budgetFor).finally(() => {
             this.running.delete(chatId);
             const next = this.again.get(chatId);
             this.again.delete(chatId);
@@ -124,7 +125,12 @@ export class StorySoFarManagerService {
         return this.get(storyId, chatId);
     }
 
-    private async update(story: StoryEntity, chatId: number, layersFor: (chat: ChatEntity) => Promise<PromptLayersInput>): Promise<void> {
+    private async update(
+        story: StoryEntity,
+        chatId: number,
+        layersFor: (chat: ChatEntity) => Promise<PromptLayersInput>,
+        budgetFor?: () => Promise<number>,
+    ): Promise<void> {
         const generation = this.generationOf(chatId);
         try {
             const chat = await this.chatModel.findWithMessages(chatId);
@@ -134,7 +140,7 @@ export class StorySoFarManagerService {
                 role: message.kind === MessageKind.User ? 'user' : 'assistant',
                 text: messageText(message),
             }));
-            const next = storySoFarCoverage({ ...layers, storySoFar: promptStorySoFar(chat) }, history);
+            const next = storySoFarCoverage({ ...layers, storySoFar: promptStorySoFar(chat) }, history, budgetFor ? await budgetFor() : undefined);
             if (next === null) return;
 
             const identity = wornIdentity(story, chat);
