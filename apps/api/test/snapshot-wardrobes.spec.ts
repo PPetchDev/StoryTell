@@ -53,7 +53,7 @@ describe('Snapshot Wardrobes: the prompts', () => {
         const user = userText(messages);
         expect(user).toContain('What the story has them wearing wins: when it matches one of their Wardrobes, pick that one; when it matches none, pick none.');
         expect(user).toContain('With nothing tracked, pick the Wardrobe that fits this place, the time and the occasion.');
-        expect(user).toContain('A picked Wardrobe replaces every piece of clothing and jewellery their Appearance describes; name it and its clothing in "scene".');
+        expect(user).toContain('A picked Wardrobe replaces every piece of clothing and jewellery their Appearance describes; describe its clothing in "scene".');
         expect(user).toContain('When none fits, pick none (null) and describe their clothing as the rules say.');
         // Only Characters with Wardrobes are asked for a pick.
         expect(systemText(messages)).toContain('"wardrobes":{"Mireille":"a Wardrobe name or null"}');

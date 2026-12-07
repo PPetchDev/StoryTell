@@ -92,7 +92,7 @@ function wardrobeLine(member: SnapshotCastMember): string {
 const WARDROBE_RULES = `Wardrobes are outfits the author wrote for a Character. For each Character in frame who has Wardrobes, pick one in "wardrobes":
 - What the story has them wearing wins: when it matches one of their Wardrobes, pick that one; when it matches none, pick none.
 - With nothing tracked, pick the Wardrobe that fits this place, the time and the occasion.
-- A picked Wardrobe replaces every piece of clothing and jewellery their Appearance describes; name it and its clothing in "scene".
+- A picked Wardrobe replaces every piece of clothing and jewellery their Appearance describes; describe its clothing in "scene".
 - When none fits, pick none (null) and describe their clothing as the rules say.`;
 
 export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessage[] {

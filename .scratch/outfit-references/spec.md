@@ -1,6 +1,6 @@
 # Spec: Wardrobe References
 
-Status: built and QA PASS 2026-12-06 (issues 01-04), not committed, not deployed, not measured with a real model. Waits for the user's word to commit, push and deploy; writing the first Wardrobes to live also waits for the user's OK.
+Status: built, committed (1bc986f) and deployed. Measured 2026-12-07 on deepseek-v4-flash via NanoGPT: 60 of 66 picks as expected, none invented, no broken JSON (the other 6 are a night-after-coronation scene that reads either way). Rule text changed from "name it and its clothing" to "describe its clothing" the same day (not yet committed). Writing the first Wardrobes to live waits for the user's OK.
 
 Naming (2026-12-06): the author-written clothes are called **Wardrobe**, chosen by the user ("ตามแนะนำได้เลย"), because CONTEXT.md's **Outfit** already means the clothes a Character wears right now in one Chat. Limits chosen by Haru and accepted: name 80, words 1500, empty words cannot be drawn. This folder keeps its old name, `outfit-references`; the code says wardrobe.
 
@@ -45,7 +45,7 @@ The Appearance keeps the face, body, hair, ears, tails and marks. Clothing moves
 18. As a player, I want a tracked outfit that matches one of the Character's Wardrobes to use that Wardrobe's picture, so that the tracked outfit is drawn faithfully too.
 19. As a player, I want a tracked outfit that matches none of the Wardrobes to be drawn from the Reference image with the tracked words, as today, so that a robe or a disguise still shows.
 20. As a player, I want a Character with no Wardrobes drawn exactly as today, so that Stories without Wardrobes do not change.
-21. As a player, I want the Snapshot's scene text to name the Wardrobe each Character wears, so that I can see why they are dressed that way.
+21. As a player, I want the Snapshot's scene text to describe the clothing of the Wardrobe each Character wears, so that the picture and the text agree. (Changed 2026-12-07 from "name the Wardrobe": a real-model run of 66 picks never wrote the name, and the image prompt already carries the picked Wardrobe's words. Showing the name on screen is not built.)
 22. As a player, I want a Character whose Wardrobe picture file has gone missing drawn from the Reference image and the Wardrobe's words, so that a lost file never fails the Snapshot.
 23. As a player, I want the Picture rating still to hold whatever Wardrobe is picked, so that a Wardrobe never pushes a Snapshot past 16+.
 24. As the Owner, I want Wardrobe drawing to go to Alibaba only on an author's press, never in the background, so that the plan's rule against automation holds.
