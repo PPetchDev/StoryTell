@@ -35,17 +35,17 @@ describe('Settings', () => {
         ]);
         expect(body.playModels[3].samplers.map((s: { param: string }) => s.param)).toEqual(['temperature', 'topP']);
         // List prices per million tokens from OpenRouter's endpoints API on DeepInfra, and a long
-        // turn: the 28k prompt budget uncached plus the Long reply's 1,400 output tokens, to the cent.
-        // GLM-5.3: 28,000 × $0.5625/M + 1,400 × $2.50/M = $0.0193 → $0.02.
-        // DeepSeek V4 Pro: 28,000 × $1.30/M + 1,400 × $2.60/M = $0.0400 → $0.04.
+        // turn: the 32k prompt budget uncached plus the Long reply's 1,400 output tokens, to the cent.
+        // GLM-5.3: 32,000 × $0.5625/M + 1,400 × $2.50/M = $0.0215 → $0.02.
+        // DeepSeek V4 Pro: 32,000 × $1.30/M + 1,400 × $2.60/M = $0.0452 → $0.05.
         expect(
             body.playModels.map((m: Record<string, unknown>) => [m.id, m.label, m.priceUsdPerMillion, m.longTurnUsd]),
         ).toEqual([
             ['glm-5.3', 'GLM-5.3', { input: 0.5625, output: 2.5, cachedInput: 0.125 }, 0.02],
-            ['deepseek-v4-pro', 'DeepSeek V4 Pro', { input: 1.3, output: 2.6, cachedInput: 0.1 }, 0.04],
-            // NanoGPT's list price: 28,000 × $0.20/M + 1,400 × $0.80/M = $0.0067, shown as the $0.01 floor.
+            ['deepseek-v4-pro', 'DeepSeek V4 Pro', { input: 1.3, output: 2.6, cachedInput: 0.1 }, 0.05],
+            // NanoGPT's list price: 32,000 × $0.20/M + 1,400 × $0.80/M = $0.0075, shown as the $0.01 floor.
             ['glm-5.3-flash-uncensored', 'GLM-5.3 Flash Uncensored', { input: 0.2, output: 0.8, cachedInput: 0.07 }, 0.01],
-            // NanoGPT's list price, no cached price listed: 28,000 × $0.10/M + 1,400 × $0.20/M = $0.0031, the $0.01 floor.
+            // NanoGPT's list price, no cached price listed: 32,000 × $0.10/M + 1,400 × $0.20/M = $0.0035, the $0.01 floor.
             ['muse-spark-1.3-contributor', 'Muse Spark 1.3 Contributor', { input: 0.1, output: 0.2, cachedInput: 0.1 }, 0.01],
         ]);
         expect(body.imageModels.map((m: { id: string }) => m.id)).toEqual([

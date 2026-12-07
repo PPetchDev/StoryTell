@@ -44,10 +44,14 @@ interface Chat {
     drift: { lastModel: string; playModel: string } | null;
 }
 
-/** The first moment at or after `from` that is outside quiet hours, on the hour plus a minute. */
-function daytime(from: number): Date {
+/**
+ * The first moment at or after `from` that is outside quiet hours, with `room` after it outside them
+ * too, so a test that ticks again later does not depend on when it runs. (Run at 14:11 Bangkok, "7
+ * hours on" was 21:11 and the tick 1.1 hours later 22:17, in quiet hours: no retry, a red test.)
+ */
+function daytime(from: number, room = 0): Date {
     let at = new Date(from);
-    while (inQuietHours(at)) at = new Date(at.getTime() + HOUR);
+    while (inQuietHours(at) || inQuietHours(new Date(at.getTime() + room))) at = new Date(at.getTime() + HOUR);
     return at;
 }
 
@@ -279,7 +283,8 @@ describe('Reach-outs (HTTP)', () => {
         const chat = await play(storyId, chatId, 'Hello.');
         await setHours(storyId, chatId, 6).expect(200);
         const userMessageId = chat.messages.filter((message) => message.kind === 'user').at(-1)!.id;
-        const start = daytime(Date.now() + 7 * HOUR);
+        // The retry at 1.1 hours must fall in daytime too, or quiet hours rightly hold it back.
+        const start = daytime(Date.now() + 7 * HOUR, 1.1 * HOUR);
         const later = (hours: number) => new Date(start.getTime() + hours * HOUR);
 
         t.gateway.scriptText('reach_out', new ModelRefusalError());

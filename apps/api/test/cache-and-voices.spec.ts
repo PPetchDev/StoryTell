@@ -107,8 +107,9 @@ describe('Story so far cadence at live-like sizes', () => {
     });
 
     it('at the turn budget, leaves several exchanges word for word and comes about every dozen turns', () => {
-        expect(TURN_PROMPT_TOKEN_BUDGET).toBe(28_000);
-        const steps = play(TURN_PROMPT_TOKEN_BUDGET, 90).slice(1);
+        expect(TURN_PROMPT_TOKEN_BUDGET).toBe(32_000);
+        // At 32k an update comes less often, so the run is longer than at 28k (90 turns) to see three.
+        const steps = play(TURN_PROMPT_TOKEN_BUDGET, 130).slice(1);
         expect(steps.length).toBeGreaterThan(2);
         for (const step of steps) expect(step.uncovered).toBeGreaterThanOrEqual(8);
         const gaps = steps.slice(1).map((step, at) => step.turn - steps[at].turn);
@@ -132,7 +133,7 @@ describe('Story so far cadence with a larger cast', () => {
     });
 
     it('at the turn budget, still leaves several exchanges word for word and comes about every dozen turns', () => {
-        const steps = play(TURN_PROMPT_TOKEN_BUDGET, 90, SIX_CARDS).slice(1);
+        const steps = play(TURN_PROMPT_TOKEN_BUDGET, 130, SIX_CARDS).slice(1);
         expect(steps.length).toBeGreaterThan(2);
         for (const step of steps) expect(step.uncovered).toBeGreaterThanOrEqual(8);
         const gaps = steps.slice(1).map((step, at) => step.turn - steps[at].turn);
