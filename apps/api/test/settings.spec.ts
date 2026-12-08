@@ -310,6 +310,19 @@ describe('Settings', () => {
                 ['seedream-v5-pro-edit', '$0.06 a picture'],
                 ['qwen-edit-uncensored', '$0.04 a picture'],
             ]);
+            expect(body.imageProviders[2].models.map((m: { id: string; label: string; takesReference: boolean }) => [m.id, m.label, m.takesReference])).toEqual([
+                ['qwen-image-3.0-pro', 'Qwen Image 3 Pro', true],
+                ['wan2.7-image', 'Wan 2.7 Image', true],
+                ['wan2.7-image-pro', 'Wan 2.7 Image Pro', true],
+            ]);
+        });
+
+        it('takes either Wan 2.7 model on Alibaba for any slot, Snapshot keeping imageModel as it was', async () => {
+            const snapshot = { provider: 'alibaba', model: 'wan2.7-image-pro' };
+            const expression = { provider: 'alibaba', model: 'wan2.7-image' };
+            const { body } = await t.http.patch('/api/settings').send({ imageRoutes: { snapshot, expression } }).expect(200);
+            expect(body.settings.imageRoutes).toEqual({ ...BEFORE, snapshot, expression });
+            expect(body.settings.imageModel).toBe('seedream-v4-edit');
         });
 
         it('changes only the slots sent, by PATCH or PUT, and null makes a slot "Same as Snapshot" again', async () => {

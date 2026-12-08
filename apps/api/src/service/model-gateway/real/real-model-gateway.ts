@@ -761,7 +761,7 @@ export class RealModelGateway extends ModelGateway {
         const { prompt, referenceImages } = request;
         switch (plan.provider) {
             case 'alibaba':
-                return this.deps.alibaba!.generate({ prompt, referenceImages, size: plan.size });
+                return this.deps.alibaba!.generate({ model: plan.model, prompt, referenceImages, size: plan.size });
             case 'modelscope':
                 return this.deps.modelScope!.generate({ model: plan.model, prompt, referenceImages });
             case 'nanogpt':

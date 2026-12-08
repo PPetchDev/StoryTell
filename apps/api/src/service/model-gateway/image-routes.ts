@@ -122,6 +122,10 @@ export const NANOGPT_FIXED_OFFERS: ImageModelOffer[] = [
 
 export const ALIBABA_OFFERS: ImageModelOffer[] = [
     { id: ALIBABA_SNAPSHOT_MODEL, label: IMAGE_MODEL_NAMES[ALIBABA_SNAPSHOT_MODEL], takesReference: true, maxReferences: 3, priceNote: "Paid by the Alibaba plan's Credits", free: true, onlyOn: null },
+    // Wan 2.7 takes 0-9 input pictures on the same endpoint and body; the app sends 3 at most.
+    // Both drew in about 8-12 s by hand (2026-12-08), against 60-210 s for Qwen Image 3 Pro.
+    { id: 'wan2.7-image', label: 'Wan 2.7 Image', takesReference: true, maxReferences: 3, priceNote: "Paid by the Alibaba plan's Credits", free: true, onlyOn: null },
+    { id: 'wan2.7-image-pro', label: 'Wan 2.7 Image Pro', takesReference: true, maxReferences: 3, priceNote: "Paid by the Alibaba plan's Credits", free: true, onlyOn: null },
 ];
 
 const MODELSCOPE_PRICE_NOTE = 'Free daily ModelScope quota';

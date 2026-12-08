@@ -34,7 +34,7 @@ describe('Alibaba picture host contract', () => {
         const net = recordedFetch([drawn, picture]);
         const client = new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch);
 
-        const image = await client.generate({ prompt: 'A synthetic test scene.', referenceImages: [FAKE_PNG, FAKE_PNG], size: '1K' });
+        const image = await client.generate({ model: 'qwen-image-3.0-pro', prompt: 'A synthetic test scene.', referenceImages: [FAKE_PNG, FAKE_PNG], size: '1K' });
 
         const [request, download] = net.requests;
         expect(request.url).toBe(GENERATION);
@@ -53,15 +53,24 @@ describe('Alibaba picture host contract', () => {
 
     it('draws from text alone when there is no Reference, and asks for 1344×2016 at 2K', async () => {
         const net = recordedFetch([drawn, picture]);
-        await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ prompt: 'Only words.', size: '2K' });
+        await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ model: 'qwen-image-3.0-pro', prompt: 'Only words.', size: '2K' });
 
         expect(net.requests[0].body.input.messages[0].content).toEqual([{ text: 'Only words.' }]);
         expect(net.requests[0].body.parameters).toEqual({ size: '1344*2016', watermark: false });
     });
 
+    it.each(['wan2.7-image', 'wan2.7-image-pro'])('sends %s in the same body when that model is asked for', async (model) => {
+        const net = recordedFetch([drawn, picture]);
+        await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ model, prompt: 'A scene.', referenceImages: [FAKE_PNG], size: '2K' });
+
+        expect(net.requests[0].url).toBe(GENERATION);
+        expect(net.requests[0].body.model).toBe(model);
+        expect(net.requests[0].body.parameters).toEqual({ size: '1344*2016', watermark: false });
+    });
+
     it('cuts a prompt longer than Alibaba takes', async () => {
         const net = recordedFetch([drawn, picture]);
-        await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ prompt: 'x'.repeat(9_000), size: '1K' });
+        await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ model: 'qwen-image-3.0-pro', prompt: 'x'.repeat(9_000), size: '1K' });
 
         expect(net.requests[0].body.input.messages[0].content[0].text.length).toBeLessThanOrEqual(5_000);
     });
@@ -76,7 +85,7 @@ describe('Alibaba picture host contract', () => {
         ];
         for (const [answer, kind] of cases) {
             const net = recordedFetch([answer]);
-            const error = (await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ prompt: 'p', size: '1K' }).catch((caught: unknown) => caught)) as Error;
+            const error = (await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ model: 'qwen-image-3.0-pro', prompt: 'p', size: '1K' }).catch((caught: unknown) => caught)) as Error;
             expect(error).toBeInstanceOf(kind);
             expect(error.message).not.toContain(TEST_KEYS.alibaba);
             expect(net.requests).toHaveLength(1);
@@ -85,7 +94,7 @@ describe('Alibaba picture host contract', () => {
         const unreachable = await new AlibabaImageClient(TEST_KEYS.alibaba, async () => {
             throw new TypeError('fetch failed');
         })
-            .generate({ prompt: 'p', size: '1K' })
+            .generate({ model: 'qwen-image-3.0-pro', prompt: 'p', size: '1K' })
             .catch((caught: unknown) => caught);
         expect(unreachable).toBeInstanceOf(ProviderOutageError);
     });
@@ -114,6 +123,31 @@ describe('Snapshots drawn on Alibaba through the real gateway', () => {
                 chatId: 5,
                 messageId: null,
             },
+        ]);
+    });
+
+    it('draws a Snapshot and an Expression with the Wan model their routes name, each recorded under it at $0', async () => {
+        const net = recordedFetch([drawn, picture, drawn, picture]);
+        const { gateway, records } = gatewayUnderTest(net.fetch, {
+            settings: {
+                imageModel: 'seedream-v4-edit',
+                snapshotSize: '2K',
+                imageRoutes: { snapshot: { provider: 'alibaba', model: 'wan2.7-image-pro' }, expression: { provider: 'alibaba', model: 'wan2.7-image' } },
+            },
+            alibabaKey: TEST_KEYS.alibaba,
+        });
+
+        const snapshot = await gateway.generateImage({ kind: 'snapshot_image', prompt: 'A scene.', referenceImages: [FAKE_PNG, FAKE_PNG, FAKE_PNG] });
+        const expression = await gateway.generateImage({ kind: 'expression_image', prompt: 'Smiling.', referenceImages: [FAKE_PNG] });
+
+        expect(net.requests.filter((request) => request.url === GENERATION).map((request) => [request.body.model, request.body.parameters.size])).toEqual([
+            ['wan2.7-image-pro', '1344*2016'],
+            ['wan2.7-image', '1024*1536'],
+        ]);
+        expect([snapshot.model, expression.model]).toEqual(['wan2.7-image-pro', 'wan2.7-image']);
+        expect(records.map((record) => [record.kind, record.model, record.host, record.costUsd])).toEqual([
+            ['snapshot_image', 'wan2.7-image-pro', 'alibaba', 0],
+            ['expression_image', 'wan2.7-image', 'alibaba', 0],
         ]);
     });
 

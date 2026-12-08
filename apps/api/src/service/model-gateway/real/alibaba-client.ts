@@ -1,5 +1,5 @@
 import { ModelRefusalError, ProviderOutageError, UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
-import { ALIBABA_SNAPSHOT_MODEL, ImageData, SnapshotSize } from '../model-gateway.js';
+import { ImageData, SnapshotSize } from '../model-gateway.js';
 import { FetchLike, NetworkError, readJson, sendRequest } from './http.js';
 
 /** The Token Plan's international (Singapore) host; `ALIBABA_BASE_URL` overrides it. */
@@ -8,8 +8,9 @@ export const ALIBABA_HOST = 'alibaba';
 const GENERATION_PATH = '/api/v1/services/aigc/multimodal-generation/generation';
 
 /**
- * Qwen Image 3 Pro draws at an explicit pixel size. Both are 2:3, like Venice's Snapshots, and
- * inside its 512*512 to 2048*2048 total-pixel range, with or without input pictures.
+ * Alibaba's picture models draw at an explicit pixel size. Both are 2:3, like Venice's Snapshots, and
+ * inside Qwen Image 3 Pro's 512*512 and Wan 2.7's 768*768 to 2048*2048 total-pixel ranges, with or
+ * without input pictures.
  */
 export const ALIBABA_SIZES: Record<SnapshotSize, string> = { '1K': '1024*1536', '2K': '1344*2016' };
 /** Kept inside the 4,500 tokens Alibaba recommends for the 3.0 series; a longer prompt is cut, as Venice's are. */
@@ -23,6 +24,8 @@ const GENERATE_TIMEOUT_MS = 170_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 export interface AlibabaImageRequest {
+    /** One of ALIBABA_OFFERS: qwen-image-3.0-pro, wan2.7-image or wan2.7-image-pro. */
+    model: string;
     prompt: string;
     /** Sent before the text, each as its own picture; at most MAX_REFERENCE_IMAGES. */
     referenceImages?: ImageData[];
@@ -30,7 +33,7 @@ export interface AlibabaImageRequest {
 }
 
 /**
- * Snapshots drawn by Qwen Image 3 Pro on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md),
+ * Pictures drawn by Qwen Image 3 Pro or Wan 2.7 (Pro) on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md),
  * through DashScope's multimodal-generation endpoint as the hand test of 2026-12-04 called it. The
  * answer is synchronous: a picture URL that expires in 24 hours, downloaded at once.
  *
@@ -49,7 +52,7 @@ export class AlibabaImageClient {
     static buildBody(request: AlibabaImageRequest): Record<string, unknown> {
         const pictures = (request.referenceImages ?? []).map((image) => ({ image: `data:${image.mimeType};base64,${image.bytes.toString('base64')}` }));
         return {
-            model: ALIBABA_SNAPSHOT_MODEL,
+            model: request.model,
             input: { messages: [{ role: 'user', content: [...pictures, { text: request.prompt.slice(0, ALIBABA_PROMPT_LIMIT) }] }] },
             parameters: { size: ALIBABA_SIZES[request.size], watermark: false },
         };
@@ -65,7 +68,7 @@ export class AlibabaImageClient {
         const json = await readJson(response);
         if (!response.ok) throw this.toError(response.status, json);
         const url = json?.output?.choices?.[0]?.message?.content?.find?.((part: { image?: unknown }) => typeof part?.image === 'string')?.image;
-        if (typeof url !== 'string' || url === '') throw new UnparseableOutputError(`${ALIBABA_SNAPSHOT_MODEL} returned no picture.`);
+        if (typeof url !== 'string' || url === '') throw new UnparseableOutputError(`${request.model} returned no picture.`);
 
         const picture = await this.send(url, { method: 'GET', signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
         const contentType = (picture.headers.get('content-type') ?? '').split(';')[0];
