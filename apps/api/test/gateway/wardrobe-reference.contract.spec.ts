@@ -5,7 +5,7 @@ import { ALIBABA_BASE_URL } from '../../src/service/model-gateway/real/alibaba-c
 import { gatewayUnderTest, TEST_KEYS } from '../harness/gateway-under-test.js';
 import { recordedFetch, RecordedResponse } from '../harness/recorded-fetch.js';
 
-// .scratch/outfit-references/spec.md, "Drawing": a Wardrobe's picture is one Wan 2.7 edit on the
+// .scratch/outfit-references/spec.md, "Drawing": a Wardrobe's picture is one Alibaba edit on the
 // Alibaba Token Plan at 1024×1536, never retried and never sent to Venice, recorded in the cost view
 // at $0 under its own call kind. Every response is synthetic: no real Alibaba call, no credit.
 
@@ -26,15 +26,15 @@ describe('Wardrobe References through the real gateway', () => {
         const result = await gateway.generateImage({ kind: 'wardrobe_reference', prompt: 'Change only the clothing.', referenceImages: [FAKE_PNG], servedFor: { storyId: 4 } });
 
         expect(net.requests.map((request) => request.url)).toEqual([GENERATION, PICTURE_URL]);
-        expect(net.requests[0].body.model).toBe('wan2.7-image');
+        expect(net.requests[0].body.model).toBe('qwen-image-3.0-pro');
         expect(net.requests[0].body.parameters).toEqual({ size: '1024*1536', watermark: false });
         expect(net.requests[0].body.input.messages[0].content).toHaveLength(2);
-        expect(result).toEqual({ image: { bytes: PNG, mimeType: 'image/png' }, model: 'wan2.7-image', costUsd: 0 });
+        expect(result).toEqual({ image: { bytes: PNG, mimeType: 'image/png' }, model: 'qwen-image-3.0-pro', costUsd: 0 });
         expect(records).toEqual([
             {
                 kind: 'wardrobe_reference',
                 pool: 'image',
-                model: 'wan2.7-image',
+                model: 'qwen-image-3.0-pro',
                 host: 'alibaba',
                 promptTokens: null,
                 completionTokens: null,
@@ -55,7 +55,7 @@ describe('Wardrobe References through the real gateway', () => {
         ];
         for (const [answer, kind] of cases) {
             const net = recordedFetch([answer]);
-            const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' }, alibabaKey: TEST_KEYS.alibaba });
+            const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' }, alibabaKey: TEST_KEYS.alibaba });
             const error = (await gateway.generateImage({ kind: 'wardrobe_reference', prompt: 'p', referenceImages: [FAKE_PNG] }).catch((caught: unknown) => caught)) as Error;
             expect(error).toBeInstanceOf(kind);
             expect(error.message).not.toContain(TEST_KEYS.alibaba);
@@ -66,7 +66,7 @@ describe('Wardrobe References through the real gateway', () => {
 
     it('is refused before any call when no Alibaba key is set', async () => {
         const net = recordedFetch([]);
-        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' } });
+        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' } });
 
         await expect(gateway.generateImage({ kind: 'wardrobe_reference', prompt: 'p', referenceImages: [FAKE_PNG] })).rejects.toBeInstanceOf(AlibabaNotSetUpError);
         expect(net.requests).toEqual([]);

@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Locator, test } from '@playwright/test';
 
 // The Low items of docs/ui-audit-2026-11-13.md, on a phone: Home, People, the "Saved" line, the
@@ -50,6 +51,8 @@ test('Home: "Continue" is one short line on its button, and no New Story button 
 
 test('Settings says nothing about saving until something is edited; People says what to type and why Add refuses', async ({ page }) => {
     await page.goto('/settings');
+    await openSettingsCard(page, 'Credit');
+    await openSettingsCard(page, 'People');
     await expect(page.getByRole('heading', { name: 'Credit' })).toBeVisible();
     const saveLine = page.locator('.save-state');
     await expect(saveLine).toHaveAttribute('data-state', 'saved');
@@ -65,9 +68,9 @@ test('Settings says nothing about saving until something is edited; People says 
     // Once something is edited, the line says so.
     const textSize = page.getByRole('radiogroup', { name: 'Text size' });
     await expect(textSize).toBeVisible();
-    await page.getByLabel('Text warning (%)').fill('21');
+    await page.getByLabel('Text credit warning (%)').fill('21');
     await expect(saveLine).toHaveText('Saved');
-    await page.getByLabel('Text warning (%)').fill('20');
+    await page.getByLabel('Text credit warning (%)').fill('20');
     await expect(saveLine).toHaveText('Saved');
 });
 

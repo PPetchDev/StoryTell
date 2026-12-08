@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { expect, test } from '@playwright/test';
 
 // Settings and Usage on a phone (docs/ui-audit-2026-11-13.md, M14-M15): Settings in groups that say
@@ -43,6 +44,7 @@ test('Usage figures have the card\'s width, spend by kind is a table, and nothin
         }),
     );
     await page.goto('/usage');
+    await openUsageFolds(page);
 
     const text = page.getByRole('region', { name: /^Text/ });
     await expect(text).toBeVisible();
@@ -60,10 +62,12 @@ test('Usage figures have the card\'s width, spend by kind is a table, and nothin
     await expect(kinds.getByRole('columnheader')).toHaveText(['Spent on', 'Amount', 'Calls']);
     await expect(kinds.getByRole('rowheader')).toHaveText(['Turns', 'Bond, Arc and Scene checks', 'Memory keeping']);
     await expect(kinds.getByRole('cell')).toHaveText(['$1.10', '30', '$0.12', '10', '$0.01', '1']);
-    await expect(text.getByRole('definition').first()).toHaveText('$1.23 · 41 calls');
+    // Remaining credit comes first (brief 2026-12-08-settings-usage, 5.3), then what was spent.
+    await expect(text.getByRole('definition').first()).toHaveText('$6.00 of $8.00');
+    await expect(text.getByRole('definition').filter({ hasText: '$1.23 · 41 calls' })).toHaveCount(1);
 
     // Why the Venice balance is unknown, in words, with no setting's name.
-    const image = page.getByRole('region', { name: 'Images and audio (Venice)' });
+    const image = page.getByRole('region', { name: 'Picture and voice credit' });
     await expect(image).toContainText("Unknown. Venice's balance could not be read just now.");
     await expect(page.getByText('VENICE_ADMIN_KEY')).toHaveCount(0);
 

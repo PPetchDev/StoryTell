@@ -125,10 +125,14 @@ export interface ProviderKeys {
     readonly kyrune?: string | undefined;
     /** Kyrune's base URL, `KYRUNE_PROXY_URL`, e.g. https://kyrune.red/api/v1. */
     readonly kyruneUrl?: string | undefined;
-    /** Alibaba Token Plan key, optional: Snapshots drawn by Wan 2.7 (.scratch/alibaba-snapshots/spec.md). */
+    /** Alibaba Token Plan key, optional: Snapshots and Wardrobe pictures drawn by Qwen Image 3 Pro (.scratch/alibaba-snapshots/spec.md). */
     readonly alibaba?: string | undefined;
     /** Alibaba's host, optional: the Token Plan's Singapore host by default. */
     readonly alibabaBaseUrl?: string | undefined;
+    /** ModelScope access token, optional: pictures on its free daily quota (.scratch/task-model-routes/spec.md). Never printed. */
+    readonly modelScope?: string | undefined;
+    /** ModelScope's host, optional: https://api-inference.modelscope.ai/v1 by default (the .cn host refuses the token). */
+    readonly modelScopeBaseUrl?: string | undefined;
 }
 
 /**
@@ -315,6 +319,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
             kyruneUrl: env.KYRUNE_PROXY_URL || undefined,
             alibaba: env.ALIBABA_API_KEY || undefined,
             alibabaBaseUrl: env.ALIBABA_BASE_URL || undefined,
+            modelScope: env.MODELSCOPE_API_TOKEN || undefined,
+            modelScopeBaseUrl: env.MODELSCOPE_BASE_URL || undefined,
         },
     };
 }

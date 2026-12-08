@@ -8,14 +8,18 @@ export const ALIBABA_HOST = 'alibaba';
 const GENERATION_PATH = '/api/v1/services/aigc/multimodal-generation/generation';
 
 /**
- * Wan 2.7 draws at an explicit pixel size. Both are 2:3, like Venice's Snapshots, and inside the 2K
- * limit Wan keeps when it edits from input pictures.
+ * Qwen Image 3 Pro draws at an explicit pixel size. Both are 2:3, like Venice's Snapshots, and
+ * inside its 512*512 to 2048*2048 total-pixel range, with or without input pictures.
  */
-export const WAN_SIZES: Record<SnapshotSize, string> = { '1K': '1024*1536', '2K': '1344*2016' };
-/** Kept well inside the prompt Alibaba documents for Wan; a longer prompt is cut, as Venice's are. */
-export const WAN_PROMPT_LIMIT = 5_000;
-/** A Wan draw took about 10 s by hand (2026-12-04); this leaves room for a slow one. */
-const GENERATE_TIMEOUT_MS = 120_000;
+export const ALIBABA_SIZES: Record<SnapshotSize, string> = { '1K': '1024*1536', '2K': '1344*2016' };
+/** Kept inside the 4,500 tokens Alibaba recommends for the 3.0 series; a longer prompt is cut, as Venice's are. */
+export const ALIBABA_PROMPT_LIMIT = 5_000;
+/**
+ * A Qwen Image 3 Pro draw took 61-208 s by hand (2026-12-04). A Wardrobe picture is waited on inside
+ * its request, and the web's /api rewrite gives up after 180 s (apps/web/next.config.ts), so the
+ * draw gives up a little before that and its error reaches the author in words.
+ */
+const GENERATE_TIMEOUT_MS = 170_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 export interface AlibabaImageRequest {
@@ -26,7 +30,7 @@ export interface AlibabaImageRequest {
 }
 
 /**
- * Snapshots drawn by Wan 2.7 on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md),
+ * Snapshots drawn by Qwen Image 3 Pro on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md),
  * through DashScope's multimodal-generation endpoint as the hand test of 2026-12-04 called it. The
  * answer is synchronous: a picture URL that expires in 24 hours, downloaded at once.
  *
@@ -46,8 +50,8 @@ export class AlibabaImageClient {
         const pictures = (request.referenceImages ?? []).map((image) => ({ image: `data:${image.mimeType};base64,${image.bytes.toString('base64')}` }));
         return {
             model: ALIBABA_SNAPSHOT_MODEL,
-            input: { messages: [{ role: 'user', content: [...pictures, { text: request.prompt.slice(0, WAN_PROMPT_LIMIT) }] }] },
-            parameters: { size: WAN_SIZES[request.size], watermark: false },
+            input: { messages: [{ role: 'user', content: [...pictures, { text: request.prompt.slice(0, ALIBABA_PROMPT_LIMIT) }] }] },
+            parameters: { size: ALIBABA_SIZES[request.size], watermark: false },
         };
     }
 

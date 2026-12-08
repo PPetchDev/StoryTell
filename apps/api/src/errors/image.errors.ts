@@ -116,9 +116,23 @@ export class SoftCutoutUnsuitableError extends AppError {
     }
 }
 
-/** Wan 2.7 was chosen as the Snapshot model where no Alibaba key is set (.scratch/alibaba-snapshots/spec.md). */
+/** Qwen Image 3 Pro (the Alibaba model) was chosen as the Snapshot model where no Alibaba key is set (.scratch/alibaba-snapshots/spec.md). */
 export class AlibabaNotSetUpError extends AppError {
     constructor() {
-        super('409.002.017', 'Wan 2.7 needs an Alibaba key, and none is set on this server.');
+        super('409.002.017', 'Qwen Image 3 Pro needs an Alibaba key, and none is set on this server.');
+    }
+}
+
+/** An image provider was chosen for a slot where its key is not set on this server (.scratch/task-model-routes/spec.md). */
+export class ImageProviderNotSetUpError extends AppError {
+    constructor(providerName: string) {
+        super('409.002.018', `${providerName} needs its key, and none is set on this server.`);
+    }
+}
+
+/** An image route Settings cannot take: a model not offered for that slot, or none for Snapshot. Nothing is saved. */
+export class ImageRouteRefusedError extends AppError {
+    constructor(message: string) {
+        super('422.002.019', message);
     }
 }

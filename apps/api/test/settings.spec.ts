@@ -1,3 +1,8 @@
+import { DataSource } from 'typeorm';
+
+import { QwenImageOnAlibaba1764680000000 } from '../src/migration/1764680000000-QwenImageOnAlibaba.js';
+import { ImageRoutes1764690000000 } from '../src/migration/1764690000000-ImageRoutes.js';
+import { FAKE_NANOGPT_PLAY_MODELS } from '../src/service/model-gateway/fake-model-gateway.js';
 import { CANDIDATE_MODELS } from '../src/service/model-gateway/real/model-table.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
@@ -53,7 +58,7 @@ describe('Settings', () => {
             'seedream-v5-pro-edit',
             'qwen-edit-uncensored',
             // The fake says an Alibaba key is set (.scratch/alibaba-snapshots/spec.md).
-            'wan2.7-image',
+            'qwen-image-3.0-pro',
         ]);
         expect(body.imageModels[1].label).toBe('Seedream V5 Pro edit (Venice, $0.06)');
         // .scratch/own-cutout/spec.md: the fake has both makers, as the live app does. A cut-out is free by default, and Venice's has its price.
@@ -69,7 +74,7 @@ describe('Settings', () => {
                 ],
             ],
             ['qwen-edit-uncensored', [{ size: '1K', priceUsd: 0.04 }]],
-            ['wan2.7-image', [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }]],
+            ['qwen-image-3.0-pro', [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }]],
         ]);
     });
 
@@ -157,5 +162,244 @@ describe('Settings', () => {
         const { body } = await t.http.put('/api/settings').send(patch).expect(400);
 
         expect(body.error.code).toBe('400.000.000');
+    });
+
+    it('moves a saved Wan 2.7 choice to Qwen Image 3 Pro, which replaced it on Alibaba', async () => {
+        const dataSource = t.app.get(DataSource);
+        const before = (await t.http.get('/api/settings').expect(200)).body.settings.imageModel;
+        await dataSource.query(`UPDATE "settings" SET "image_model" = 'wan2.7-image'`);
+        const runner = dataSource.createQueryRunner();
+        try {
+            await new QwenImageOnAlibaba1764680000000().up(runner);
+        } finally {
+            await runner.release();
+        }
+
+        expect((await t.http.get('/api/settings').expect(200)).body.settings.imageModel).toBe('qwen-image-3.0-pro');
+        await t.http.put('/api/settings').send({ imageModel: before }).expect(200);
+    });
+
+    // .scratch/task-model-routes/spec.md, Part 2: the play model from the built-in list or the NanoGPT subscription.
+    describe('Play provider', () => {
+        afterEach(async () => {
+            t.gateway.nanoGpt = true;
+            t.gateway.nanoGptPlayList = { models: FAKE_NANOGPT_PLAY_MODELS, status: { listFetchedAt: '2026-12-08T00:00:00.000Z', listFailed: false } };
+            await t.http.patch('/api/settings').send({ playProvider: 'builtin', nanoGptPlayModel: null }).expect(200);
+        });
+
+        it('starts on the built-in list and offers NanoGPT where it is set up', async () => {
+            const { body } = await t.http.get('/api/settings').expect(200);
+
+            expect(body.settings).toMatchObject({ playProvider: 'builtin', nanoGptPlayModel: null });
+            expect(body.playProviders).toEqual([
+                { id: 'builtin', label: 'Built-in list', available: true },
+                { id: 'nanogpt', label: 'NanoGPT subscription', available: true },
+            ]);
+        });
+
+        it("lists NanoGPT's models with Temperature and Top-p, and the context a model needs", async () => {
+            const { body } = await t.http.get('/api/settings/nanogpt-play-models').expect(200);
+
+            expect(body.models.map((m: { id: string }) => m.id)).toEqual(FAKE_NANOGPT_PLAY_MODELS.map((m) => m.id));
+            expect(body.models[0]).toEqual(FAKE_NANOGPT_PLAY_MODELS[0]);
+            expect(body.samplers.map((s: { param: string; suggested: number | null }) => [s.param, s.suggested])).toEqual([
+                ['temperature', null],
+                ['topP', null],
+            ]);
+            expect(body).toMatchObject({ minContextTokens: 40_000, status: { listFetchedAt: '2026-12-08T00:00:00.000Z', listFailed: false } });
+        });
+
+        it('takes a listed model with the provider, keeps it when going back to the built-in list, and takes its Sampling by id', async () => {
+            const chosen = await t.http.patch('/api/settings').send({ playProvider: 'nanogpt', nanoGptPlayModel: 'sao10k/l3.3-euryale-70b' }).expect(200);
+            expect(chosen.body.settings).toMatchObject({ playProvider: 'nanogpt', nanoGptPlayModel: 'sao10k/l3.3-euryale-70b' });
+
+            const sampled = await t.http.put(`/api/settings/samplers/${encodeURIComponent('sao10k/l3.3-euryale-70b')}`).send({ temperature: 1.1, topP: 0.9 }).expect(200);
+            expect(sampled.body.settings.samplers['sao10k/l3.3-euryale-70b']).toEqual({ temperature: 1.1, topP: 0.9 });
+            const refused = await t.http.put(`/api/settings/samplers/${encodeURIComponent('sao10k/l3.3-euryale-70b')}`).send({ minP: 0.05 }).expect(422);
+            expect(refused.body.error.code).toMatch(/^422\./);
+            await t.http.put(`/api/settings/samplers/${encodeURIComponent('sao10k/l3.3-euryale-70b')}`).send({ minP: null, repetitionPenalty: null }).expect(200);
+
+            const back = await t.http.patch('/api/settings').send({ playProvider: 'builtin' }).expect(200);
+            expect(back.body.settings).toMatchObject({ playProvider: 'builtin', nanoGptPlayModel: 'sao10k/l3.3-euryale-70b' });
+            // Saved, the model is taken again even while NanoGPT cannot be read.
+            t.gateway.nanoGptPlayList = { models: [], status: { listFetchedAt: null, listFailed: true } };
+            await t.http.patch('/api/settings').send({ playProvider: 'nanogpt', nanoGptPlayModel: 'sao10k/l3.3-euryale-70b' }).expect(200);
+        });
+
+        it('refuses NanoGPT where it is not set up, with 409', async () => {
+            t.gateway.nanoGpt = false;
+
+            const { body } = await t.http.get('/api/settings').expect(200);
+            expect(body.playProviders[1]).toMatchObject({ id: 'nanogpt', available: false });
+            const refused = await t.http.patch('/api/settings').send({ playProvider: 'nanogpt', nanoGptPlayModel: 'z-ai/glm-5.3' }).expect(409);
+            expect(refused.body.error.code).toBe('409.001.008');
+        });
+
+        it.each([
+            ['a model the subscription does not list', { playProvider: 'nanogpt', nanoGptPlayModel: 'openai/gpt-9' }, /does not list openai\/gpt-9/],
+            ['a model too small for a turn', { playProvider: 'nanogpt', nanoGptPlayModel: 'gryphe/mythomax-l2-13b' }, /4,096 tokens at most.*40,000/],
+            ['NanoGPT with no model', { playProvider: 'nanogpt' }, /Choose a model/],
+            ['NanoGPT with its model cleared', { playProvider: 'nanogpt', nanoGptPlayModel: null }, /Choose a model/],
+        ])('refuses %s with 422', async (_, patch, message) => {
+            const { body } = await t.http.patch('/api/settings').send(patch).expect(422);
+
+            expect(body.error.code).toBe('422.001.009');
+            expect(body.error.message).toMatch(message);
+            expect((await t.http.get('/api/settings').expect(200)).body.settings.playProvider).toBe('builtin');
+        });
+
+        it('says when the list could not be read, so the choice can be tried again', async () => {
+            t.gateway.nanoGptPlayList = { models: [], status: { listFetchedAt: null, listFailed: true } };
+
+            const { body } = await t.http.patch('/api/settings').send({ playProvider: 'nanogpt', nanoGptPlayModel: 'z-ai/glm-5.3' }).expect(422);
+            expect(body.error.message).toMatch(/could not be read/);
+        });
+
+        it('refuses Sampling for a NanoGPT model that is not the one chosen', async () => {
+            const { body } = await t.http.put(`/api/settings/samplers/${encodeURIComponent('z-ai/glm-5.3')}`).send({ temperature: 0.8 }).expect(400);
+            expect(body.error.code).toBe('400.000.000');
+        });
+
+        it.each([{ playProvider: 'openai' }, { nanoGptPlayModel: '' }, { nanoGptPlayModel: 'x'.repeat(201) }, { nanoGptPlayModel: 5 }])('refuses %o with 400', async (patch) => {
+            const { body } = await t.http.patch('/api/settings').send(patch).expect(400);
+            expect(body.error.code).toBe('400.000.000');
+        });
+    });
+
+    // .scratch/task-model-routes/spec.md, Part 1: which provider and model draws each image task.
+    describe('Image routes', () => {
+        const BEFORE = {
+            snapshot: { provider: 'venice', model: 'seedream-v4-edit' },
+            expression: null,
+            place: null,
+            outfit_sprite: null,
+            wardrobe: { provider: 'alibaba', model: 'qwen-image-3.0-pro' },
+        };
+
+        afterEach(async () => {
+            t.gateway.alibaba = true;
+            t.gateway.nanoGpt = true;
+            t.gateway.modelScope = true;
+            await t.http.patch('/api/settings').send({ imageModel: 'seedream-v4-edit', snapshotSize: '1K', imageRoutes: BEFORE }).expect(200);
+        });
+
+        it('lists every slot, Snapshot as imageModel says and Wardrobe on Alibaba, with every provider and its models', async () => {
+            const { body } = await t.http.get('/api/settings').expect(200);
+
+            expect(body.settings.imageRoutes).toEqual(BEFORE);
+            expect(body.imageProviders.map((p: Record<string, unknown>) => [p.id, p.label, p.available, p.anyModelId])).toEqual([
+                ['venice', 'Venice', true, false],
+                ['nanogpt', 'NanoGPT subscription', true, false],
+                ['alibaba', 'Alibaba plan', true, false],
+                ['modelscope', 'ModelScope (free daily quota)', true, true],
+            ]);
+            const modelScope = body.imageProviders[3];
+            expect(modelScope.status).toEqual({ listFetchedAt: null, listFailed: false });
+            expect(modelScope.models[0]).toEqual({
+                id: 'Qwen/Qwen-Image-2.1',
+                label: 'Qwen Image 2.1 (edit, one picture)',
+                takesReference: true,
+                maxReferences: 1,
+                priceNote: 'Free daily ModelScope quota',
+                free: true,
+                onlyOn: null,
+            });
+            expect(modelScope.models.find((m: { id: string }) => m.id === 'Trapdaar/ClearAnime_ZiT2').onlyOn).toEqual(['snapshot']);
+            expect(body.imageProviders[0].models.map((m: { id: string; priceNote: string }) => [m.id, m.priceNote])).toEqual([
+                ['seedream-v4-edit', '$0.05 a picture'],
+                ['seedream-v5-pro-edit', '$0.06 a picture'],
+                ['qwen-edit-uncensored', '$0.04 a picture'],
+            ]);
+        });
+
+        it('changes only the slots sent, by PATCH or PUT, and null makes a slot "Same as Snapshot" again', async () => {
+            const expression = { provider: 'modelscope', model: 'Qwen/Qwen-Image-2.1' };
+            const { body } = await t.http.patch('/api/settings').send({ imageRoutes: { expression } }).expect(200);
+            expect(body.settings.imageRoutes).toEqual({ ...BEFORE, expression });
+
+            const place = { provider: 'nanogpt', model: 'z-image-turbo' };
+            await t.http.put('/api/settings').send({ imageRoutes: { place } }).expect(200);
+            expect((await t.http.get('/api/settings').expect(200)).body.settings.imageRoutes).toEqual({ ...BEFORE, expression, place });
+
+            const reset = await t.http.patch('/api/settings').send({ imageRoutes: { expression: null } }).expect(200);
+            expect(reset.body.settings.imageRoutes).toEqual({ ...BEFORE, place });
+        });
+
+        it('takes any owner/name model on ModelScope, as a LoRA id, drawing from text alone', async () => {
+            const place = { provider: 'modelscope', model: 'Someone/Some_LoRA-v2' };
+            const { body } = await t.http.patch('/api/settings').send({ imageRoutes: { place } }).expect(200);
+            expect(body.settings.imageRoutes.place).toEqual(place);
+
+            const refused = await t.http.patch('/api/settings').send({ imageRoutes: { expression: place } }).expect(422);
+            expect(refused.body.error.code).toBe('422.002.019');
+        });
+
+        it('keeps Snapshot and imageModel together both ways', async () => {
+            const { body } = await t.http.patch('/api/settings').send({ imageRoutes: { snapshot: { provider: 'venice', model: 'seedream-v5-pro-edit' } } }).expect(200);
+            expect(body.settings).toMatchObject({ imageModel: 'seedream-v5-pro-edit', imageRoutes: { snapshot: { provider: 'venice', model: 'seedream-v5-pro-edit' } } });
+
+            const back = await t.http.put('/api/settings').send({ imageModel: 'qwen-image-3.0-pro' }).expect(200);
+            expect(back.body.settings.imageRoutes.snapshot).toEqual({ provider: 'alibaba', model: 'qwen-image-3.0-pro' });
+
+            // A Snapshot model that is not one of before leaves imageModel, which the Venice default still reads.
+            const free = await t.http.patch('/api/settings').send({ imageRoutes: { snapshot: { provider: 'modelscope', model: 'Trapdaar/ClearAnime_ZiT2' } } }).expect(200);
+            expect(free.body.settings).toMatchObject({ imageModel: 'qwen-image-3.0-pro', imageRoutes: { snapshot: { provider: 'modelscope', model: 'Trapdaar/ClearAnime_ZiT2' } } });
+            // The answer carries every field, not only those sent.
+            expect(free.body.settings).toEqual((await t.http.get('/api/settings').expect(200)).body.settings);
+        });
+
+        it.each([
+            ['a text-only model on a slot that edits a picture', { expression: { provider: 'nanogpt', model: 'hidream' } }],
+            ['a Snapshots-only model elsewhere', { place: { provider: 'modelscope', model: 'Trapdaar/ClearAnime_ZiT2' } }],
+            ['a model the provider does not offer', { place: { provider: 'venice', model: 'flux-dev-edit' } }],
+            ['the Alibaba model under another provider', { wardrobe: { provider: 'venice', model: 'qwen-image-3.0-pro' } }],
+        ])('refuses %s with 422', async (_, imageRoutes) => {
+            const before = (await t.http.get('/api/settings').expect(200)).body.settings.imageRoutes;
+            const { body } = await t.http.patch('/api/settings').send({ imageRoutes }).expect(422);
+
+            expect(body.error.code).toBe('422.002.019');
+            expect((await t.http.get('/api/settings').expect(200)).body.settings.imageRoutes).toEqual(before);
+        });
+
+        it.each([
+            { imageRoutes: { snapshot: null } },
+            { imageRoutes: { expression: { provider: 'openai', model: 'dall-e-3' } } },
+            { imageRoutes: { expression: { provider: 'modelscope' } } },
+            { imageRoutes: { expression: { provider: 'modelscope', model: 'x'.repeat(201) } } },
+            { imageRoutes: 'modelscope' },
+        ])('refuses %o with 400', async (patch) => {
+            const { body } = await t.http.patch('/api/settings').send(patch).expect(400);
+            expect(body.error.code).toBe('400.000.000');
+        });
+
+        it('refuses a provider without its key here, but keeps a route already saved there', async () => {
+            const expression = { provider: 'modelscope', model: 'Qwen/Qwen-Image-2.1' };
+            await t.http.patch('/api/settings').send({ imageRoutes: { expression } }).expect(200);
+            t.gateway.modelScope = false;
+            t.gateway.alibaba = false;
+
+            const refused = await t.http.patch('/api/settings').send({ imageRoutes: { place: expression } }).expect(409);
+            expect(refused.body.error).toMatchObject({ code: '409.002.018', message: 'ModelScope (free daily quota) needs its key, and none is set on this server.' });
+            await t.http.patch('/api/settings').send({ imageRoutes: { snapshot: { provider: 'alibaba', model: 'qwen-image-3.0-pro' } } }).expect(409);
+
+            const kept = await t.http.patch('/api/settings').send({ imageRoutes: { expression, wardrobe: BEFORE.wardrobe } }).expect(200);
+            expect(kept.body.settings.imageRoutes.expression).toEqual(expression);
+            expect(kept.body.imageProviders.find((p: { id: string }) => p.id === 'modelscope').available).toBe(false);
+        });
+
+        it('moves the saved Snapshot model into the routes when the column is added', async () => {
+            const dataSource = t.app.get(DataSource);
+            const runner = dataSource.createQueryRunner();
+            try {
+                await new ImageRoutes1764690000000().down(runner);
+                await dataSource.query(`UPDATE "settings" SET "image_model" = 'qwen-image-3.0-pro'`);
+                await new ImageRoutes1764690000000().up(runner);
+            } finally {
+                await runner.release();
+            }
+
+            const [row] = await dataSource.query(`SELECT "image_routes" FROM "settings"`);
+            expect(row.image_routes).toEqual({ ...BEFORE, snapshot: { provider: 'alibaba', model: 'qwen-image-3.0-pro' } });
+        });
     });
 });

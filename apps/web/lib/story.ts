@@ -588,7 +588,7 @@ export const storyApi = {
         apiSend<Story>('PATCH', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}`, fields),
     removeWardrobe: (storyId: number, characterId: number, wardrobeId: number) =>
         apiSend<Story>('DELETE', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}`),
-    /** One Wan 2.7 edit of the Reference image, waited on. */
+    /** One Alibaba edit of the Reference image, waited on. */
     drawWardrobe: (storyId: number, characterId: number, wardrobeId: number) =>
         apiSend<Story>('POST', `/stories/${storyId}/characters/${characterId}/wardrobes/${wardrobeId}/draw`),
     removeWardrobePicture: (storyId: number, characterId: number, wardrobeId: number) =>

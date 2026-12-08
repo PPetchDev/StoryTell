@@ -481,10 +481,22 @@ export function ConfirmButton({
         setAsking(false);
         const land = () => {
             setWorking(false);
-            requestAnimationFrame(() => {
-                const next = focusAfter?.() ?? (trigger.current?.isConnected ? trigger.current : null);
-                next?.focus();
-            });
+            // The page may not have drawn what the action changed in the first frame: this button can still be
+            // there, only to go a frame later. Focus waits for it to go, a few frames at most, so it is not lost.
+            let frames = 0;
+            const place = () => {
+                const next = focusAfter?.();
+                if (next) {
+                    next.focus();
+                    return;
+                }
+                const here = trigger.current?.isConnected ? trigger.current : null;
+                if (here && frames === 0) here.focus();
+                if (frames++ < 10 && (!here || document.activeElement === here || document.activeElement === document.body)) {
+                    requestAnimationFrame(place);
+                }
+            };
+            requestAnimationFrame(place);
         };
         Promise.resolve(onConfirm()).then(land, land);
     };

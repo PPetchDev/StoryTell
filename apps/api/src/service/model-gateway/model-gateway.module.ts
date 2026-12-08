@@ -19,6 +19,8 @@ import { RealModelGateway } from './real/real-model-gateway.js';
 import { buildTextHosts } from './real/text-hosts.js';
 import { VeniceClient } from './real/venice-client.js';
 import { AlibabaImageClient } from './real/alibaba-client.js';
+import { ModelScopeImageClient } from './real/modelscope-client.js';
+import { NanoGptImageClient } from './real/nanogpt-image-client.js';
 
 /** The `fetch` the real gateway uses. A test app overrides it to replay recorded responses. */
 export const GATEWAY_FETCH = Symbol('GATEWAY_FETCH');
@@ -64,6 +66,8 @@ function gatewayFor(config: AppConfig, fetchImpl: FetchLike, settings: SettingsM
         textHosts: buildTextHosts(config.textHosts, keys, fetchImpl, venice),
         venice,
         alibaba: keys.alibaba ? new AlibabaImageClient(keys.alibaba, fetchImpl, keys.alibabaBaseUrl) : undefined,
+        nanoGptImage: keys.nanoGpt ? new NanoGptImageClient(keys.nanoGpt, fetchImpl) : undefined,
+        modelScope: keys.modelScope ? new ModelScopeImageClient(keys.modelScope, fetchImpl, keys.modelScopeBaseUrl) : undefined,
         ownCutout: new OwnCutout(config.cutoutModelPath),
         softCutout: new SoftCutout(config.enlargeModelPath),
         ownEmbedder: new OwnEmbedder(config.embedModelDir),
@@ -73,9 +77,12 @@ function gatewayFor(config: AppConfig, fetchImpl: FetchLike, settings: SettingsM
                 const current = await settings.get();
                 return {
                     playModel: current.playModel,
+                    playProvider: current.playProvider,
+                    nanoGptPlayModel: current.nanoGptPlayModel,
                     imageModel: current.imageModel,
                     snapshotSize: current.snapshotSize,
                     samplers: current.samplers,
+                    imageRoutes: current.imageRoutes,
                 };
             },
         },

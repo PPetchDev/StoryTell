@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 // Memory, Personas and Settings save as you type (spec: "Saving"), used on a phone: 390px wide, with touch.
@@ -213,7 +214,8 @@ test('a Settings change saves once it is valid and is kept after a reload; an in
 
     try {
         await page.goto('/settings');
-        const warning = page.getByLabel('Text warning (%)');
+        await openSettingsCard(page, 'Credit');
+        const warning = page.getByLabel('Text credit warning (%)');
         await warning.fill('35');
         await expect(saveStatus(page)).toHaveText('Saved');
         await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
@@ -228,7 +230,7 @@ test('a Settings change saves once it is valid and is kept after a reload; an in
         await expect(saveStatus(page)).toHaveText('Saved');
 
         // A pool in USD takes cents, not fractions of a cent.
-        const pool = page.getByLabel('Text pool (USD)');
+        const pool = page.getByLabel('Text credit pool (USD)');
         await pool.fill('12.345');
         await expect(page.getByText('Enter an amount of 0 or more, to the cent.')).toBeVisible();
         await pool.fill('12.07');
@@ -236,8 +238,8 @@ test('a Settings change saves once it is valid and is kept after a reload; an in
         await expect(saveStatus(page)).toHaveText('Saved');
 
         await page.reload();
-        await expect(page.getByLabel('Text warning (%)')).toHaveValue('35');
-        await expect(page.getByLabel('Text pool (USD)')).toHaveValue('12.07');
+        await expect(page.getByLabel('Text credit warning (%)')).toHaveValue('35');
+        await expect(page.getByLabel('Text credit pool (USD)')).toHaveValue('12.07');
     } finally {
         await request.put('/api/settings', {
             data: { textLowCreditPercent: before.textLowCreditPercent, textCreditCapUsd: before.textCreditCapUsd },

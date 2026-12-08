@@ -1,17 +1,20 @@
 'use client';
 
+import Link from 'next/link';
 import { ReactNode, useState } from 'react';
 
 import { BackupBannerView, useBackupStatus } from '@/components/backup-banner';
 import { useApiQuery } from '@/components/connection';
 import { ErrorState, Loading } from '@/components/query-state';
-import { STICKY_HEADER } from '@/components/settings/sticky-header';
 import { Autosave, useAutosave } from '@/components/story-editor/autosave';
 import { SamplingFold } from '@/components/settings/sampling-fold';
 import { AppSavedRepliesCard } from '@/components/saved-replies/app-saved-replies-card';
 import { AppHardLimitsCard } from '@/components/hard-limits/app-hard-limits-card';
 import { AppReplaceRulesCard } from '@/components/replace-rules/app-replace-rules-card';
 import { SaveStatus } from '@/components/story-editor/save-status';
+import { SettingsCard } from '@/components/settings/settings-card';
+import { ModelsCard } from '@/components/settings/models-card';
+import { nanoPlayOption, PlayModelControl, usePlayText } from '@/components/settings/play-model-control';
 import { PeopleCard } from '@/components/settings/people-card';
 import { AlertsSetting } from '@/components/settings/alerts-setting';
 import { SignOutSetting } from '@/components/sign-in-gate';
@@ -20,8 +23,17 @@ import { TextSizeSetting } from '@/components/text-size-setting';
 import { ReplyCostSetting } from '@/components/reply-cost-setting';
 import { ThemeSetting } from '@/components/theme-setting';
 import { apiSend } from '@/lib/api';
-import { ImageModelOption, ModelOption, PictureRating, PlayModelOption, Settings, SettingsResponse, SnapshotSize } from '@/lib/types';
+import {
+    ImageModelOption,
+    ModelOption,
+    PictureRating,
+    PlayModelOption,
+    Settings,
+    SettingsResponse,
+    SnapshotSize,
+} from '@/lib/types';
 import { useLaterError } from '@/lib/use-settled';
+import { usd } from '@/lib/types';
 
 type ModelKey = 'playModel' | 'imageModel';
 
@@ -187,9 +199,19 @@ const GROUP_HEADING = 'm-0 mb-1 px-1 text-xs font-semibold tracking-wide text-mu
  * A group of Settings cards under one heading (docs/ui-audit-2026-11-13.md, M14): this device, your
  * writing, the Owner's for everyone, your account. Cards' titles sit a level under it.
  */
-function SettingsGroup({ id, title, note, children }: { id: string; title: string; note?: string; children: ReactNode }) {
+function SettingsGroup({
+    id,
+    title,
+    note,
+    children,
+}: {
+    id: string;
+    title: string;
+    note?: string;
+    children: ReactNode;
+}) {
     return (
-        <section aria-labelledby={id} className="mb-6">
+        <section aria-labelledby={id} id={`${id}-group`} className="mb-6 scroll-mt-32">
             <h2 id={id} className={GROUP_HEADING}>
                 {title}
             </h2>
@@ -199,24 +221,59 @@ function SettingsGroup({ id, title, note, children }: { id: string; title: strin
     );
 }
 
+/** A jump chip: a 44px pill that scrolls to one group of Settings. */
+function JumpChip({ href, children }: { href: string; children: ReactNode }) {
+    return (
+        <a
+            href={href}
+            className="inline-flex min-h-11 flex-none items-center rounded-full border border-line px-4 text-sm font-semibold whitespace-nowrap text-text no-underline active:bg-surface-raised"
+        >
+            {children}
+        </a>
+    );
+}
+
 /** Every setting saves as it changes, with the status in the page header. */
 function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosave: Autosave }) {
     const { isOwner } = useAccount();
     // The play model when the page opened: a different one now is a Drift risk.
-    const [loadedPlayModel] = useState(initial.settings.playModel);
+    const [loadedPlayModel] = useState(
+        initial.settings.playProvider === 'nanogpt' && initial.settings.nanoGptPlayModel
+            ? initial.settings.nanoGptPlayModel
+            : initial.settings.playModel,
+    );
+    const playText = usePlayText(initial.settings, autosave);
     const [models, setModels] = useState<Record<ModelKey, string>>({
         playModel: initial.settings.playModel,
         imageModel: initial.settings.imageModel,
     });
     const [snapshotSize, setSnapshotSize] = useState<SnapshotSize>(initial.settings.snapshotSize);
     const [pictureRating, setPictureRating] = useState<PictureRating>(initial.settings.pictureRating);
+    // The pools' sizes as typed, for the Credit card's folded line.
+    const [caps, setCaps] = useState({
+        text: initial.settings.textCreditCapUsd,
+        image: initial.settings.imageCreditCapUsd,
+    });
     const imageOption = initial.imageModels.find((option) => option.id === models.imageModel);
-    const playOption = initial.playModels.find((option) => option.id === models.playModel);
+    const builtinOption = initial.playModels.find((option) => option.id === models.playModel);
+    // On NanoGPT the chosen model is the Play model: its own name, privacy and Sampling.
+    const onNano = playText.provider === 'nanogpt';
+    const nanoOption =
+        onNano && playText.selected && playText.nano.list ? nanoPlayOption(playText.selected, playText.nano.list) : undefined;
+    const playOption = onNano ? nanoOption : builtinOption;
+    const playId = onNano && playText.model ? playText.model : models.playModel;
+    const playLabel = onNano ? (playOption?.label ?? playText.model ?? 'NanoGPT, no model yet') : (builtinOption?.label ?? models.playModel);
 
     const changeModel = (key: ModelKey, value: string) => {
         setModels((current) => ({ ...current, [key]: value }));
         if (key === 'imageModel') {
-            changeSnapshot(value, sizeFor(initial.imageModels.find((option) => option.id === value), snapshotSize));
+            changeSnapshot(
+                value,
+                sizeFor(
+                    initial.imageModels.find((option) => option.id === value),
+                    snapshotSize,
+                ),
+            );
             return;
         }
         autosave.queue(`settings.${key}`, saveSetting({ [key]: value }), keepTyped);
@@ -242,14 +299,22 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
             max={NUMBER_KINDS[kind].max}
             step={NUMBER_KINDS[kind].step}
             check={NUMBER_KINDS[kind].check}
-            onValid={(value) => autosave.queue(`settings.${key}`, saveSetting({ [key]: value }), keepTyped)}
+            onValid={(value) => {
+                if (key === 'textCreditCapUsd') setCaps((current) => ({ ...current, text: value }));
+                if (key === 'imageCreditCapUsd') setCaps((current) => ({ ...current, image: value }));
+                autosave.queue(`settings.${key}`, saveSetting({ [key]: value }), keepTyped);
+            }}
             onInvalid={() => autosave.cancel(`settings.${key}`)}
         />
     );
 
     return (
         <>
-            <SettingsGroup id="settings-writing" title="Your writing" note="For every Story you play, wherever you sign in.">
+            <SettingsGroup
+                id="settings-writing"
+                title="Your writing"
+                note="For every Story you play, wherever you sign in."
+            >
                 <AppSavedRepliesCard autosave={autosave} />
                 <AppReplaceRulesCard autosave={autosave} />
                 <AppHardLimitsCard autosave={autosave} />
@@ -257,51 +322,86 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
 
             {/* The Owner chooses the Models, Sampling and credit settings for everyone (.scratch/accounts/spec.md). */}
             {isOwner && (
-                <SettingsGroup id="settings-owner" title="Owner · for everyone" note="Only you, the Owner, can change these. They apply to everyone who plays.">
+                <SettingsGroup
+                    id="settings-owner"
+                    title="Owner · for everyone"
+                    note="Only you, the Owner, can change these. They apply to everyone who plays."
+                >
+                    <ModelsCard
+                        initial={initial}
+                        autosave={autosave}
+                        playName={playOption && onNano ? `${playOption.label} · NanoGPT` : playLabel}
+                        playFlags={[
+                            ...(playOption?.zdr === false ? ['Not private.'] : []),
+                            // Shown on the closed row too, so a changed model is not missed.
+                            ...(playId !== loadedPlayModel ? ['Drift risk'] : []),
+                        ]}
+                        onSaved={(saved) => {
+                            setSnapshotSize(saved.snapshotSize);
+                            setModels((current) => ({ ...current, imageModel: saved.imageModel }));
+                        }}
+                        play={
+                            <>
+                                <PlayModelControl
+                                    text={playText}
+                                    providers={initial.playProviders ?? []}
+                                    builtin={
+                                        <>
+                                            <ModelSelect
+                                                id="play-model"
+                                                label="Play model"
+                                                value={models.playModel}
+                                                options={initial.playModels}
+                                                note={builtinOption && priceLine(builtinOption)}
+                                                onChange={(value) => changeModel('playModel', value)}
+                                            />
+                                            {builtinOption?.zdr === false && (
+                                                <p role="note" className="warning">
+                                                    <strong>Not private.</strong> {builtinOption.label} cannot run with
+                                                    Zero Data Retention, so its maker may use Chat text, including
+                                                    mature Stories, to train its models. Other models keep it private.
+                                                </p>
+                                            )}
+                                        </>
+                                    }
+                                />
+                                {playId !== loadedPlayModel && (
+                                    <p role="alert" className="warning">
+                                        <strong>Drift warning.</strong> A different model plays Characters differently.
+                                        Chats whose last reply came from the old model will show a Drift notice before
+                                        the next send.
+                                    </p>
+                                )}
+                                {playOption && (
+                                    <SamplingFold
+                                        option={playOption}
+                                        initial={initial.settings.samplers}
+                                        autosave={autosave}
+                                    />
+                                )}
+                            </>
+                        }
+                    />
+
                     <section className="card">
-                        <h3 className="card-title">Models</h3>
-                        <ModelSelect
-                            id="play-model"
-                            label="Play model"
-                            value={models.playModel}
-                            options={initial.playModels}
-                            note={playOption && priceLine(playOption)}
-                            onChange={(value) => changeModel('playModel', value)}
-                        />
-                        {playOption?.zdr === false && (
-                            <p role="note" className="warning">
-                                <strong>Not private.</strong> {playOption.label} cannot run with Zero Data
-                                Retention, so its maker may use Chat text, including mature Stories, to train
-                                its models. Other models keep it private.
-                            </p>
-                        )}
-                        {models.playModel !== loadedPlayModel && (
-                            <p role="alert" className="warning">
-                                <strong>Drift warning.</strong> A different model plays Characters
-                                differently. Chats whose last reply came from the old model will show a
-                                Drift notice before the next send.
-                            </p>
-                        )}
-                        {playOption && <SamplingFold option={playOption} initial={initial.settings.samplers} autosave={autosave} />}
-                        <ModelSelect
-                            id="image-model"
-                            label="Snapshot model"
-                            value={models.imageModel}
-                            options={initial.imageModels}
-                            onChange={(value) => changeModel('imageModel', value)}
-                        />
                         <div className="field">
                             <label htmlFor="snapshot-size">Snapshot size</label>
                             <select
                                 id="snapshot-size"
                                 value={snapshotSize}
-                                aria-describedby={imageOption && imageOption.sizes.length < 2 ? 'snapshot-size-note' : undefined}
-                                onChange={(event) => changeSnapshot(models.imageModel, event.target.value as SnapshotSize)}
+                                aria-describedby={
+                                    imageOption && imageOption.sizes.length < 2 ? 'snapshot-size-note' : undefined
+                                }
+                                onChange={(event) =>
+                                    changeSnapshot(models.imageModel, event.target.value as SnapshotSize)
+                                }
                             >
                                 {(imageOption?.sizes ?? [{ size: snapshotSize, priceUsd: 0 }]).map((entry) => (
                                     <option key={entry.size} value={entry.size}>
-                                        {/* A size on a plan (Wan 2.7 on Alibaba) costs no money: its size alone. */}
-                                        {entry.priceUsd === 0 ? entry.size : `${entry.size} · $${entry.priceUsd.toFixed(2)}`}
+                                        {/* A size on a plan (Qwen Image 3 Pro on Alibaba) costs no money: its size alone. */}
+                                        {entry.priceUsd === 0
+                                            ? entry.size
+                                            : `${entry.size} · $${entry.priceUsd.toFixed(2)}`}
                                     </option>
                                 ))}
                             </select>
@@ -311,6 +411,9 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
                                 </p>
                             )}
                         </div>
+                    </section>
+
+                    <section className="card">
                         <div className="field">
                             <label htmlFor="picture-rating">Picture rating</label>
                             <select
@@ -332,22 +435,46 @@ function SettingsForm({ initial, autosave }: { initial: SettingsResponse; autosa
 
                     <PeopleCard />
 
-                    <section className="card">
-                        <h3 className="card-title">Credit</h3>
+                    <SettingsCard
+                        foldKey="settings:credit"
+                        headingId="settings-credit-heading"
+                        title="Credit"
+                        summary={`Text ${usd(caps.text)} · Picture and voice ${usd(caps.image)}`}
+                    >
                         <p className="muted">
-                            Warn when a pool&apos;s remaining credit is at or below this share of what it
-                            holds when topped up.
+                            Warn when a pool&apos;s remaining credit is at or below this share of what it holds when
+                            topped up. Usage shows how much is left.
                         </p>
-                        {/* The boxes of a row line up whatever their labels' lengths (audit L22). */}
-                        <div className="field-row mb-3 items-end">
-                            {numberField('textCreditCapUsd', 'text-cap', 'Text pool (USD)', 'usd')}
-                            {numberField('textLowCreditPercent', 'text-threshold', 'Text warning (%)', 'percent')}
+                        <p className="mt-0 mb-3">
+                            <Link href="/usage" className="inline-flex min-h-11 items-center">
+                                Go to Usage
+                            </Link>
+                        </p>
+                        {/* One column on a phone, so no label runs past two lines; the boxes of a row line up from 480px (audit L22). */}
+                        <div className="mb-3 grid grid-cols-1 items-end gap-3 min-[30rem]:grid-cols-2">
+                            {numberField('textCreditCapUsd', 'text-cap', 'Text credit pool (USD)', 'usd')}
+                            {numberField(
+                                'textLowCreditPercent',
+                                'text-threshold',
+                                'Text credit warning (%)',
+                                'percent',
+                            )}
                         </div>
-                        <div className="field-row items-end">
-                            {numberField('imageCreditCapUsd', 'image-cap', 'Images and audio (Venice) pool (USD)', 'usd')}
-                            {numberField('imageLowCreditPercent', 'image-threshold', 'Images and audio (Venice) warning (%)', 'percent')}
+                        <div className="grid grid-cols-1 items-end gap-3 min-[30rem]:grid-cols-2">
+                            {numberField(
+                                'imageCreditCapUsd',
+                                'image-cap',
+                                'Picture and voice credit pool (USD)',
+                                'usd',
+                            )}
+                            {numberField(
+                                'imageLowCreditPercent',
+                                'image-threshold',
+                                'Picture and voice credit warning (%)',
+                                'percent',
+                            )}
                         </div>
-                    </section>
+                    </SettingsCard>
                 </SettingsGroup>
             )}
         </>
@@ -358,20 +485,31 @@ export default function SettingsPage() {
     const settings = useApiQuery<SettingsResponse>('/settings');
     const autosave = useAutosave();
     const backup = useBackupStatus();
-    const { status } = useAccount();
+    const { status, isOwner } = useAccount();
     // The rest has arrived (or failed): Account goes under it, so nothing lands on top of Sign out.
     const settled = settings.status === 'error' || (settings.status === 'ready' && backup !== undefined);
 
     return (
         <main>
-            <div className={STICKY_HEADER}>
-                <h1>Settings</h1>
+            <div className="sticky top-0 z-sticky mb-2 bg-bg">
+                <div className="page-header mb-0 py-2">
+                    <h1>Settings</h1>
+                    {settings.status === 'ready' && (
+                        <div className="flex items-center gap-2">
+                            <SaveStatus state={autosave.state} />
+                        </div>
+                    )}
+                </div>
+                {/* A phone's way down a long page: each group's chip scrolls to it (brief 2026-12-08-settings-usage, 4.3). */}
                 {settings.status === 'ready' && (
-                    <div className="flex items-center gap-2">
-                        <SaveStatus state={autosave.state} />
-                    </div>
+                    <nav aria-label="Jump to" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-2 lg:hidden">
+                        <JumpChip href="#settings-device-group">This device</JumpChip>
+                        <JumpChip href="#settings-writing-group">Your writing</JumpChip>
+                        {isOwner && <JumpChip href="#settings-owner-group">Owner</JumpChip>}
+                    </nav>
                 )}
             </div>
+            <p className="mt-0 mb-4 text-md text-muted">Changes save by themselves.</p>
             {/*
              * This device's settings come first: they are there at once, so nothing that loads after
              * them (the form, the backup banner) pushes them down under a finger. The banner and the
@@ -389,8 +527,12 @@ export default function SettingsPage() {
                 <Loading label="Loading Settings…" className="card" />
             )}
             {backup !== undefined && settings.status !== 'loading' && <BackupBannerView status={backup} />}
-            {settings.status === 'error' && <ErrorState title="Couldn't load Settings." error={settings.error} onRetry={settings.retry} />}
-            {settings.status === 'ready' && backup !== undefined && <SettingsForm initial={settings.data} autosave={autosave} />}
+            {settings.status === 'error' && (
+                <ErrorState title="Couldn't load Settings." error={settings.error} onRetry={settings.retry} />
+            )}
+            {settings.status === 'ready' && backup !== undefined && (
+                <SettingsForm initial={settings.data} autosave={autosave} />
+            )}
             {/* Last: signing out is the rarest thing done here (audit M14). */}
             {settled && status?.required && status.account && (
                 <SettingsGroup id="settings-account" title="Account">

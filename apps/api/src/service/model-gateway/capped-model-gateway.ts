@@ -1,8 +1,10 @@
+import type { NanoGptPlayList, PlayProviderId } from './play-providers.js';
 import {
     DecisionRequest,
     DecisionResult,
     EmbeddingRequest,
     EmbeddingResult,
+    ImageCallKind,
     ImageData,
     ImageGenerationRequest,
     ImageGenerationResult,
@@ -19,6 +21,7 @@ import {
     TranscriptionRequest,
     TranscriptionResult,
 } from './model-gateway.js';
+import { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote } from './image-routes.js';
 import { SpendCap } from './spend-cap.js';
 
 /**
@@ -92,6 +95,26 @@ export class CappedModelGateway extends ModelGateway {
 
     alibabaAvailable(): boolean {
         return this.inner.alibabaAvailable();
+    }
+
+    imageProviderAvailable(provider: ImageProviderId): boolean {
+        return this.inner.imageProviderAvailable(provider);
+    }
+
+    imageProviders(): Promise<ImageProviderOffer[]> {
+        return this.inner.imageProviders();
+    }
+
+    playProviderAvailable(provider: PlayProviderId): boolean {
+        return this.inner.playProviderAvailable(provider);
+    }
+
+    nanoGptPlayModels(): Promise<NanoGptPlayList> {
+        return this.inner.nanoGptPlayModels();
+    }
+
+    quoteImage(kind: ImageCallKind, referenceCount: number, settings: ImagePlanSettings): Promise<ImageQuote> {
+        return this.inner.quoteImage(kind, referenceCount, settings);
     }
 
     softCutoutPlan(image: ImageData): Promise<'now' | 'later'> {

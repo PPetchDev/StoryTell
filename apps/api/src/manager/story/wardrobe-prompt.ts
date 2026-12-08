@@ -1,5 +1,5 @@
 /**
- * The Wan 2.7 edit that turns a Character's Reference image into one of their Wardrobes
+ * The Alibaba edit (Qwen Image 3 Pro) that turns a Character's Reference image into one of their Wardrobes
  * (.scratch/outfit-references/spec.md, "Drawing"): the hand test's prompt, the same person, pose and
  * plain background with only the clothing changed, and nothing of the old outfit kept unless named.
  */

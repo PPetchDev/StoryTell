@@ -7,6 +7,8 @@ import {
 } from '../../src/service/model-gateway/real/real-model-gateway.js';
 import { buildTextHosts } from '../../src/service/model-gateway/real/text-hosts.js';
 import { AlibabaImageClient } from '../../src/service/model-gateway/real/alibaba-client.js';
+import { ModelScopeImageClient } from '../../src/service/model-gateway/real/modelscope-client.js';
+import { NanoGptImageClient } from '../../src/service/model-gateway/real/nanogpt-image-client.js';
 import { VeniceClient } from '../../src/service/model-gateway/real/venice-client.js';
 
 export const TEST_KEYS = {
@@ -17,6 +19,7 @@ export const TEST_KEYS = {
     kyrune: 'kammii-test-not-a-real-key',
     kyruneUrl: 'https://kyrune.red/api/v1',
     alibaba: 'sk-sp-alibaba-test-not-a-real-key',
+    modelScope: 'ms-test-not-a-real-token',
 };
 
 export interface GatewayUnderTest {
@@ -48,8 +51,12 @@ export function gatewayUnderTest(
         ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
         /** The app's own speech (.scratch/own-speech/spec.md); none by default, as without its model files. */
         ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
-        /** An Alibaba key, so Wan 2.7 can draw Snapshots; none by default. */
+        /** An Alibaba key, so the Alibaba model can draw Snapshots; none by default. */
         alibabaKey?: string;
+        /** A ModelScope token, so routes may name ModelScope; none by default. */
+        modelScopeKey?: string;
+        /** Pictures on the NanoGPT subscription (its key is TEST_KEYS.nanoGpt); off by default. */
+        nanoGptImages?: boolean;
         /** How long a balance reading is reused; 0 (read every time) by default. */
         creditCacheMs?: number;
     } = {},
@@ -73,6 +80,8 @@ export function gatewayUnderTest(
         textHosts: buildTextHosts(options.textHosts ?? (options.textOnVenice ? ['venice'] : ['openrouter']), TEST_KEYS, fetchImpl, venice, sleep),
         venice,
         alibaba: options.alibabaKey ? new AlibabaImageClient(options.alibabaKey, fetchImpl) : undefined,
+        modelScope: options.modelScopeKey ? new ModelScopeImageClient(options.modelScopeKey, fetchImpl, undefined, sleep, () => clock.now) : undefined,
+        nanoGptImage: options.nanoGptImages ? new NanoGptImageClient(TEST_KEYS.nanoGpt, fetchImpl, undefined, sleep) : undefined,
         ownCutout: options.ownCutout,
         softCutout: options.softCutout,
         ownEmbedder: options.ownEmbedder,

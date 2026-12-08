@@ -191,18 +191,34 @@ function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void)
 }
 
 function SheetTop({ title, onClose, drag }: { title?: string; onClose(): void; drag: ReturnType<typeof useDragToClose> }) {
+    const close = (
+        <button
+            type="button"
+            className="bare-button press absolute top-0 -right-2 grid size-11 place-items-center rounded-full text-muted"
+            aria-label="Close"
+            onClick={onClose}
+        >
+            <CloseIcon size={20} strokeWidth={2} />
+        </button>
+    );
+    // A title gets a row of its own under the grip, so the two never overlap.
+    if (title) {
+        return (
+            <div className="flex-none touch-none" {...drag}>
+                <div className="flex h-5 items-center justify-center">
+                    <span className="h-1 w-10 cursor-grab rounded-full bg-field-line" aria-hidden="true" />
+                </div>
+                <div className="relative min-h-11">
+                    <h2 className="m-0 max-w-[calc(100%-3.25rem)] truncate text-base leading-11">{title}</h2>
+                    {close}
+                </div>
+            </div>
+        );
+    }
     return (
         <div className="relative flex min-h-10 flex-none touch-none items-center justify-center" {...drag}>
-            {title && <h2 className="absolute top-0 left-0 m-0 max-w-[calc(100%-3.25rem)] truncate text-base leading-11">{title}</h2>}
             <span className="h-1 w-10 cursor-grab rounded-full bg-field-line" aria-hidden="true" />
-            <button
-                type="button"
-                className="bare-button press absolute top-0 -right-2 grid size-11 place-items-center rounded-full text-muted"
-                aria-label="Close"
-                onClick={onClose}
-            >
-                <CloseIcon size={20} strokeWidth={2} />
-            </button>
+            {close}
         </div>
     );
 }

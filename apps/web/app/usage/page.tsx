@@ -1,12 +1,28 @@
 'use client';
 
 import Link from 'next/link';
+import { ReactNode, useId } from 'react';
 
 import { BackupBanner } from '@/components/backup-banner';
 import { useAccount } from '@/lib/account';
 import { useApiQuery } from '@/components/connection';
+import { FoldTitle, useFoldedState } from '@/components/fold/fold-button';
 import { ErrorState, Loading } from '@/components/query-state';
-import { allowanceReset, CALL_KIND_LABEL, CreditPool, millionTokens, NamedSpend, POOL_LABEL, PoolUsage, REPAIR_KIND_LABEL, RepairCount, TEXT_HOST_LABEL, UsageResponse, usd } from '@/lib/types';
+import { useWideScreen } from '@/lib/use-wide-screen';
+import {
+    allowanceReset,
+    CALL_KIND_LABEL,
+    CreditPool,
+    millionTokens,
+    NamedSpend,
+    POOL_LABEL,
+    PoolUsage,
+    REPAIR_KIND_LABEL,
+    RepairCount,
+    TEXT_HOST_LABEL,
+    UsageResponse,
+    usd,
+} from '@/lib/types';
 
 /**
  * Label and value, the label muted: the label over its value on a phone, so the value has the
@@ -16,6 +32,40 @@ const FACTS =
     'm-0 grid grid-cols-1 gap-x-4 min-[30rem]:grid-cols-[max-content_1fr] min-[30rem]:gap-y-1.5 [&>dd]:m-0 [&>dt]:text-muted [&>dt:not(:first-child)]:mt-3 min-[30rem]:[&>dt:not(:first-child)]:mt-0';
 
 const POOLS: CreditPool[] = ['text', 'image'];
+
+/** What a pool's tables are called to a screen reader: the text pool by its short name, as before. */
+const TABLE_POOL: Record<CreditPool, string> = { text: 'Text', image: POOL_LABEL.image };
+
+/**
+ * A pool's table behind a 44px fold on a phone (brief 2026-12-08-settings-usage, 5.4). `openWide`:
+ * from 1024px it stays open under no heading of its own, the table's own header saying what it is.
+ */
+function TableFold({
+    foldKey,
+    title,
+    openWide = false,
+    children,
+}: {
+    foldKey: string;
+    title: string;
+    openWide?: boolean;
+    children: ReactNode;
+}) {
+    const bodyId = useId();
+    const wide = useWideScreen();
+    const folded = useFoldedState(foldKey, true);
+    if (wide && openWide) return <>{children}</>;
+    return (
+        <div className="mt-3 border-t border-line pt-1">
+            <FoldTitle foldKey={foldKey} controls={bodyId} as="h3" startsFolded>
+                {title}
+            </FoldTitle>
+            <div id={bodyId} hidden={folded}>
+                {children}
+            </div>
+        </div>
+    );
+}
 
 function monthName(month: string): string {
     const [year, monthNumber] = month.split('-').map(Number);
@@ -47,7 +97,7 @@ function CreditBar({ pool, usage }: { pool: CreditPool; usage: PoolUsage }) {
     return (
         <div
             role="meter"
-            aria-label={`${POOL_LABEL[pool]} credit left`}
+            aria-label={`${POOL_LABEL[pool]} left`}
             aria-valuemin={0}
             aria-valuemax={usage.capUsd}
             aria-valuenow={Math.min(usage.remainingUsd, usage.capUsd)}
@@ -76,7 +126,9 @@ function MonthlyCapCard({ cap }: { cap: NonNullable<UsageResponse['monthlyCap']>
                 <dt>Left</dt>
                 <dd>
                     {cap.reached ? (
-                        <strong className="text-caution-text">None: new sends and pictures wait for next month, or ask the Owner to raise it.</strong>
+                        <strong className="text-caution-text">
+                            None: new sends and pictures wait for next month, or ask the Owner to raise it.
+                        </strong>
                     ) : (
                         usd(left)
                     )}
@@ -90,7 +142,10 @@ function MonthlyCapCard({ cap }: { cap: NonNullable<UsageResponse['monthlyCap']>
 function KindTable({ pool, usage }: { pool: CreditPool; usage: PoolUsage }) {
     const cell = 'py-1.5 text-right align-top';
     return (
-        <table className="mt-4 w-full border-collapse text-md tabular-nums" aria-label={`${POOL_LABEL[pool]} spend by kind`}>
+        <table
+            className="mt-4 w-full border-collapse text-md tabular-nums"
+            aria-label={`${TABLE_POOL[pool]} spend by kind`}
+        >
             <thead>
                 <tr className="text-sm text-muted">
                     <th scope="col" className="pb-1 text-left font-normal">
@@ -120,16 +175,29 @@ function KindTable({ pool, usage }: { pool: CreditPool; usage: PoolUsage }) {
 }
 
 /** A host as the Usage page names it: the text chain's names, and DeepInfra behind OpenRouter. */
-const HOST_LABEL: Record<string, string> = { ...TEXT_HOST_LABEL, deepinfra: 'DeepInfra' };
+const HOST_LABEL: Record<string, string> = { ...TEXT_HOST_LABEL, deepinfra: 'DeepInfra', alibaba: 'Alibaba', modelscope: 'ModelScope' };
 
 /**
  * This month's spend per model or per host (.scratch/cost-view/spec.md): a row each, the cached
  * share of its prompt tokens under its name, so the amounts keep their own column at 320px.
  */
-function NamedTable({ pool, title, rows, label }: { pool: CreditPool; title: string; rows: NamedSpend[]; label(name: string): string }) {
+function NamedTable({
+    pool,
+    title,
+    rows,
+    label,
+}: {
+    pool: CreditPool;
+    title: string;
+    rows: NamedSpend[];
+    label(name: string): string;
+}) {
     const cell = 'py-1.5 text-right align-top';
     return (
-        <table className="mt-4 w-full border-collapse text-md tabular-nums" aria-label={`${POOL_LABEL[pool]} spend by ${title.toLowerCase()}`}>
+        <table
+            className="mt-4 w-full border-collapse text-md tabular-nums"
+            aria-label={`${TABLE_POOL[pool]} spend by ${title.toLowerCase()}`}
+        >
             <thead>
                 <tr className="text-sm text-muted">
                     <th scope="col" className="pb-1 text-left font-normal">
@@ -148,9 +216,14 @@ function NamedTable({ pool, title, rows, label }: { pool: CreditPool; title: str
                     const cached = cachedShare(row.cache);
                     return (
                         <tr key={row.name} className="border-t border-line">
-                            <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal [overflow-wrap:anywhere]">
+                            <th
+                                scope="row"
+                                className="py-1.5 pr-2 text-left align-top font-normal [overflow-wrap:anywhere]"
+                            >
                                 {label(row.name)}
-                                {cached !== null && <span className="block text-sm text-muted">{cached}% read from cache</span>}
+                                {cached !== null && (
+                                    <span className="block text-sm text-muted">{cached}% read from cache</span>
+                                )}
                             </th>
                             <td className={cell}>{usd(row.spentUsd)}</td>
                             <td className={`${cell} pl-4 text-muted`}>{row.calls}</td>
@@ -163,32 +236,19 @@ function NamedTable({ pool, title, rows, label }: { pool: CreditPool; title: str
 }
 
 function PoolCard({ pool, usage, member }: { pool: CreditPool; usage: PoolUsage; member: boolean }) {
-    // The Venice pool's label already names its provider; text names the host of its chain serving now.
-    const provider = pool === 'text' ? (TEXT_HOST_LABEL[usage.host ?? 'openrouter'] ?? usage.host) : null;
+    // The host serving now: the text chain's, or the one that took most of the picture and voice spend.
+    // The same data as the By host table: the host that took most of this month's spend. With no spend yet, the text chain's own.
+    const top = usage.byHost?.[0]?.name;
+    const served = top ?? (pool === 'text' ? (usage.host ?? 'openrouter') : null);
+    const servedBy = served === null ? null : (HOST_LABEL[served] ?? served);
     const cached = cachedShare(usage.cache);
     return (
         <section className="card" aria-labelledby={`pool-${pool}`}>
-            <h2 id={`pool-${pool}`}>
+            <h2 id={`pool-${pool}`} className={servedBy ? 'mb-1' : undefined}>
                 {POOL_LABEL[pool]}
-                {provider && <> <span className="muted">({provider})</span></>}
             </h2>
+            {servedBy && <p className="mt-0 mb-3 text-sm text-muted">Served by {servedBy}</p>}
             <dl className={FACTS}>
-                <dt>Spent this month</dt>
-                <dd>
-                    {usd(usage.spentUsd)} <span className="muted">· {callCount(usage.calls)}</span>
-                </dd>
-                {/* .scratch/prompt-cache/spec.md: cached prompt tokens bill at a fraction of the price. */}
-                {cached !== null && usage.cache && (
-                    <>
-                        <dt>Read from cache</dt>
-                        <dd>
-                            {cached}% of prompt tokens{' '}
-                            <span className="muted">
-                                · {tokens.format(usage.cache.cachedTokens)} of {tokens.format(usage.cache.promptTokens)}
-                            </span>
-                        </dd>
-                    </>
-                )}
                 {!member && (
                     <>
                         <dt>Remaining credit</dt>
@@ -200,12 +260,22 @@ function PoolCard({ pool, usage, member }: { pool: CreditPool; usage: PoolUsage;
                                         // Why, in words (M15). Venice tells its balance to the ordinary key too, so unknown means the read failed.
                                         <>. Venice&apos;s balance could not be read just now.</>
                                     )}
-                                    {pool === 'text' && usage.host === 'free' && <>. Text is on a free model while the paid hosts are out of credit.</>}
-                                    {pool === 'text' && usage.host === 'nanogpt' && <>. Text is on NanoGPT&apos;s subscription, which charges nothing per call.</>}
+                                    {pool === 'text' && usage.host === 'free' && (
+                                        <>. Text is on a free model while the paid hosts are out of credit.</>
+                                    )}
+                                    {pool === 'text' && usage.host === 'nanogpt' && (
+                                        <>. Text is on NanoGPT&apos;s subscription, which charges nothing per call.</>
+                                    )}
                                 </span>
                             ) : (
                                 <>
-                                    {usage.remainingUsd <= 0 ? <strong className="text-caution-text">Used up</strong> : <>{usd(usage.remainingUsd)} of {usd(usage.capUsd)}</>}
+                                    {usage.remainingUsd <= 0 ? (
+                                        <strong className="text-caution-text">Used up</strong>
+                                    ) : (
+                                        <>
+                                            {usd(usage.remainingUsd)} of {usd(usage.capUsd)}
+                                        </>
+                                    )}
                                     <CreditBar pool={pool} usage={usage} />
                                 </>
                             )}
@@ -217,12 +287,20 @@ function PoolCard({ pool, usage, member }: { pool: CreditPool; usage: PoolUsage;
                                 <dd>
                                     {usage.weeklyAllowance.usedUp ? (
                                         <strong className="text-caution-text">
-                                            Used up: text runs on {TEXT_HOST_LABEL[usage.host ?? 'openrouter'] ?? usage.host} until {allowanceReset(usage.weeklyAllowance.resetAt)}
+                                            Used up: text runs on{' '}
+                                            {TEXT_HOST_LABEL[usage.host ?? 'openrouter'] ?? usage.host} until{' '}
+                                            {allowanceReset(usage.weeklyAllowance.resetAt)}
                                         </strong>
                                     ) : (
                                         <>
-                                            {millionTokens(usage.weeklyAllowance.limitTokens - usage.weeklyAllowance.usedTokens)} of {millionTokens(usage.weeklyAllowance.limitTokens)} input tokens left this
-                                            week <span className="muted">· resets {allowanceReset(usage.weeklyAllowance.resetAt)}</span>
+                                            {millionTokens(
+                                                usage.weeklyAllowance.limitTokens - usage.weeklyAllowance.usedTokens,
+                                            )}{' '}
+                                            of {millionTokens(usage.weeklyAllowance.limitTokens)} input tokens left this
+                                            week{' '}
+                                            <span className="muted">
+                                                · resets {allowanceReset(usage.weeklyAllowance.resetAt)}
+                                            </span>
                                         </>
                                     )}
                                 </dd>
@@ -244,11 +322,48 @@ function PoolCard({ pool, usage, member }: { pool: CreditPool; usage: PoolUsage;
                         </dd>
                     </>
                 )}
+                <dt>Spent this month</dt>
+                <dd>
+                    {usd(usage.spentUsd)} <span className="muted">· {callCount(usage.calls)}</span>
+                </dd>
+                {/* .scratch/prompt-cache/spec.md: cached prompt tokens bill at a fraction of the price. */}
+                {cached !== null && usage.cache && (
+                    <>
+                        <dt>Read from cache</dt>
+                        <dd>
+                            {cached}% of prompt tokens{' '}
+                            <span className="muted">
+                                · {tokens.format(usage.cache.cachedTokens)} of {tokens.format(usage.cache.promptTokens)}
+                            </span>
+                        </dd>
+                    </>
+                )}
             </dl>
-            {usage.byKind.length > 0 && <KindTable pool={pool} usage={usage} />}
+            {usage.byKind.length > 0 && (
+                <TableFold
+                    foldKey={`usage:${pool}:kinds`}
+                    title={`Spent on · ${usage.byKind.length} ${usage.byKind.length === 1 ? 'kind' : 'kinds'}`}
+                    openWide
+                >
+                    <KindTable pool={pool} usage={usage} />
+                </TableFold>
+            )}
             {/* The Owner's only: where the month's money went, by model and by host (.scratch/cost-view/spec.md). */}
-            {(usage.byModel?.length ?? 0) > 0 && <NamedTable pool={pool} title="Model" rows={usage.byModel!} label={(name) => name} />}
-            {(usage.byHost?.length ?? 0) > 0 && <NamedTable pool={pool} title="Host" rows={usage.byHost!} label={(name) => HOST_LABEL[name] ?? name} />}
+            {(usage.byModel?.length ?? 0) > 0 && (
+                <TableFold foldKey={`usage:${pool}:models`} title="By model">
+                    <NamedTable pool={pool} title="Model" rows={usage.byModel!} label={(name) => name} />
+                </TableFold>
+            )}
+            {(usage.byHost?.length ?? 0) > 0 && (
+                <TableFold foldKey={`usage:${pool}:hosts`} title="By host">
+                    <NamedTable
+                        pool={pool}
+                        title="Host"
+                        rows={usage.byHost!}
+                        label={(name) => HOST_LABEL[name] ?? name}
+                    />
+                </TableFold>
+            )}
         </section>
     );
 }
@@ -281,9 +396,14 @@ function RepairsCard({ repairs }: { repairs: RepairCount[] }) {
                     <tbody>
                         {repairs.map((repair) => (
                             <tr key={`${repair.kind} ${repair.model}`} className="border-t border-line">
-                                <th scope="row" className="py-1.5 pr-2 text-left align-top font-normal [overflow-wrap:anywhere]">
+                                <th
+                                    scope="row"
+                                    className="py-1.5 pr-2 text-left align-top font-normal [overflow-wrap:anywhere]"
+                                >
                                     {REPAIR_KIND_LABEL[repair.kind] ?? repair.kind}
-                                    {repair.model !== null && <span className="block text-sm text-muted">{repair.model}</span>}
+                                    {repair.model !== null && (
+                                        <span className="block text-sm text-muted">{repair.model}</span>
+                                    )}
                                 </th>
                                 <td className="py-1.5 text-right align-top">{repair.made}</td>
                                 <td className="py-1.5 pl-4 text-right align-top">{repair.refused}</td>
@@ -303,14 +423,22 @@ export default function UsagePage() {
     return (
         <main>
             <h1>Usage</h1>
+            <p className="mt-0 mb-2 text-md text-muted">What this month cost and how much credit is left.</p>
             {usage.status === 'loading' && <Loading label="Loading Usage…" className="card" />}
-            {usage.status === 'error' && <ErrorState title="Couldn't load Usage." error={usage.error} onRetry={usage.retry} />}
+            {usage.status === 'error' && (
+                <ErrorState title="Couldn't load Usage." error={usage.error} onRetry={usage.retry} />
+            )}
             {usage.status === 'ready' && (
                 <>
                     <p className="muted">{monthName(usage.data.month)}</p>
                     {usage.data.monthlyCap && <MonthlyCapCard cap={usage.data.monthlyCap} />}
                     {POOLS.map((pool) => (
-                        <PoolCard key={pool} pool={pool} usage={usage.data.pools[pool]} member={usage.data.monthlyCap !== null} />
+                        <PoolCard
+                            key={pool}
+                            pool={pool}
+                            usage={usage.data.pools[pool]}
+                            member={usage.data.monthlyCap !== null}
+                        />
                     ))}
                     <RepairsCard repairs={usage.data.repairs ?? []} />
                     {/* Once for both pools, not under each (M15). Their sizes are the Owner's (.scratch/accounts/spec.md). */}

@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 // ✍️ is a phone gesture (spec: "Phone width"): 390px wide, with touch.
@@ -192,6 +193,7 @@ test('the Usage page lists what Write for me and Thai readings spent, each under
     );
 
     await page.goto('/usage');
+    await openUsageFolds(page);
 
     const kinds = page.getByRole('table', { name: 'Text spend by kind' });
     await expect(kinds.getByRole('rowheader')).toHaveText(['Write for me', 'Thai readings']);

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openModelsRow } from './harness/settings';
 
 // A play model that cannot run with Zero Data Retention says so under the Play model select.
 for (const width of [390, 320]) {
@@ -14,6 +15,7 @@ for (const width of [390, 320]) {
             await route.fulfill({ response, json: body });
         });
         await page.goto('/settings');
+        await openModelsRow(page, 'Play model');
 
         const warning = page.getByRole('note').filter({ hasText: 'Not private.' });
         await expect(warning).toContainText('cannot run with Zero Data Retention');
@@ -41,5 +43,5 @@ test('a Kyrune model says it is on the Kyrune plan and falls back to GLM-5.3', a
     });
     await page.goto('/settings');
     await expect(page.getByText("On your Kyrune plan: no charge per turn. When Kyrune can't answer, GLM-5.3 does.")).toBeVisible();
-    await expect(page.getByText('Not private.')).toBeVisible();
+    await expect(page.getByRole('note').filter({ hasText: 'Not private.' })).toBeVisible();
 });

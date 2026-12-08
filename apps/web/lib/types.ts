@@ -4,7 +4,13 @@ export type CreditPool = 'text' | 'image';
 
 export interface Settings {
     playModel: string;
+    /** Where Chat text is written: the built-in list, or the NanoGPT subscription's own list. */
+    playProvider: PlayProviderId;
+    /** The NanoGPT model chosen; kept when the provider goes back to the built-in list. */
+    nanoGptPlayModel: string | null;
     imageModel: string;
+    /** Where each picture job draws; null is "Same as Snapshot" (Snapshot itself is never null). */
+    imageRoutes: ImageRoutes;
     snapshotSize: SnapshotSize;
     /** How far a Snapshot may go: fanservice at most at 16+ unless the story is explicit. */
     pictureRating: PictureRating;
@@ -31,6 +37,35 @@ export interface SamplerOption {
     suggested: number | null;
 }
 
+export type PlayProviderId = 'builtin' | 'nanogpt';
+
+export interface PlayProvider {
+    id: PlayProviderId;
+    label: string;
+    available: boolean;
+}
+
+/** One model of the NanoGPT subscription list (GET /settings/nanogpt-play-models). */
+export interface NanoGptPlayModel {
+    id: string;
+    name: string;
+    contextLength: number;
+    priceUsdPerMillion: { input: number; output: number };
+    reasoning: boolean;
+    structuredOutput: boolean;
+    /** False when its calls cannot require Zero Data Retention. */
+    zdr: boolean;
+    /** Only a model that fits a turn's prompt can be chosen. */
+    fitsTurns: boolean;
+}
+
+export interface NanoGptPlayList {
+    models: NanoGptPlayModel[];
+    samplers: SamplerOption[];
+    minContextTokens: number;
+    status: { listFetchedAt: string | null; listFailed: boolean };
+}
+
 export interface ModelOption {
     id: string;
     label: string;
@@ -43,6 +78,37 @@ export type PictureRating = '16+' | '18+';
 export interface ImageModelOption extends ModelOption {
     /** The sizes the model draws at, smallest first, each with the list price of one Snapshot. */
     sizes: Array<{ size: SnapshotSize; priceUsd: number }>;
+}
+
+/** The picture jobs a provider and model are chosen for. */
+export type ImageSlot = 'snapshot' | 'expression' | 'place' | 'outfit_sprite' | 'wardrobe';
+export interface ImageRoute {
+    provider: string;
+    model: string;
+}
+export type ImageRoutes = Record<ImageSlot, ImageRoute | null>;
+
+export interface ImageProviderModel {
+    id: string;
+    label: string;
+    /** Whether it can edit a picture from a Reference image. */
+    takesReference: boolean;
+    /** How many Reference images it takes at once. */
+    maxReferences: number;
+    priceNote: string;
+    free: boolean;
+    /** The jobs it is offered for, where not all. */
+    onlyOn: ImageSlot[] | null;
+}
+
+export interface ImageProvider {
+    id: string;
+    label: string;
+    available: boolean;
+    /** Whether any model id may be typed (ModelScope). */
+    anyModelId: boolean;
+    models: ImageProviderModel[];
+    status: { listFetchedAt: string | null; listFailed: boolean };
 }
 
 export interface PlayModelOption extends ModelOption {
@@ -61,7 +127,11 @@ export interface PlayModelOption extends ModelOption {
 export interface SettingsResponse {
     settings: Settings;
     playModels: PlayModelOption[];
+    /** The text hosts the Play model can be chosen from. */
+    playProviders?: PlayProvider[];
     imageModels: ImageModelOption[];
+    /** The providers a picture job can draw on, each with the models it offers. */
+    imageProviders?: ImageProvider[];
     /** What cutting one picture out costs now: 0 with the app's own background remover (.scratch/own-cutout/spec.md). */
     cutoutPriceUsd?: number;
     /** Whether a free cut-out, by the app's own remover, can be asked for. */
@@ -263,7 +333,7 @@ export const REPAIR_KIND_LABEL: Record<RepairKind, string> = {
 };
 
 /** The Venice pool is named for everything it pays for; its id stays `image` (.scratch/dictation/spec.md). */
-export const POOL_LABEL: Record<CreditPool, string> = { text: 'Text', image: 'Images and audio (Venice)' };
+export const POOL_LABEL: Record<CreditPool, string> = { text: 'Text credit', image: 'Picture and voice credit' };
 
 /** Dollars to the cent; a non-zero amount under a cent shows as "<$0.01", so small spend is never "$0.00". */
 export function usd(amount: number): string {

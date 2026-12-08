@@ -85,7 +85,7 @@ function TryIt({ fields, runnable }: { fields: ReplaceRuleFields; runnable: bool
  * and a save the API refuses shows its reason under Find, keeping what is typed while the last
  * saved version stays in force.
  */
-export function ReplaceRuleList({ initial, store, autosave, saveKey, ruleHeading: RuleHeading = 'h3' }: {
+export function ReplaceRuleList({ initial, store, autosave, saveKey, ruleHeading: RuleHeading = 'h3', onCount }: {
     initial: ReplaceRule[];
     store: ReplaceRuleStore;
     autosave: Autosave;
@@ -93,11 +93,14 @@ export function ReplaceRuleList({ initial, store, autosave, saveKey, ruleHeading
     saveKey: string;
     /** Each rule's heading level: one under the card's title (Settings' cards sit under a group's h2, so h4). */
     ruleHeading?: 'h3' | 'h4';
+    /** Told how many rules the list holds, now and as it changes (Settings' folded card says it). */
+    onCount?(count: number): void;
 }) {
     const [cards, setCards] = useState<Card[]>(() => initial.map((rule) => ({ key: `rule-${rule.id}`, fields: fieldsOf(rule), error: null })));
     /** Each card's id once saved, read when its next save runs, so a draft is added once and then edited. */
     const ids = useRef(new Map(initial.map((rule) => [`rule-${rule.id}`, rule.id])));
     const [focusKey, setFocusKey] = useState<string | null>(null);
+    useEffect(() => onCount?.(cards.length), [cards.length, onCount]);
     const list = useRef<HTMLDivElement>(null);
     const addButton = useRef<HTMLButtonElement>(null);
     /** A Find's own problem, waiting to be shown until the typing stops. */

@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { expect, test } from '@playwright/test';
 
 // .scratch/nanogpt-provider/spec.md: NanoGPT's Weekly allowance on the Usage page, and the banner
@@ -28,9 +29,11 @@ test('the Usage page says how much of the Weekly allowance is left, while NanoGP
     const allowance = { host: 'nanogpt', usedTokens: 18_800_000, limitTokens: 60_000_000, resetAt: RESET_AT, usedUp: false };
     await page.route('**/api/usage', (route) => route.fulfill({ json: usage(pool({ weeklyAllowance: allowance })) }));
     await page.goto('/usage');
+    await openUsageFolds(page);
 
     const text = page.getByRole('region', { name: /^Text/ });
-    await expect(text.getByRole('heading', { name: 'Text (NanoGPT)' })).toBeVisible();
+    await expect(text.getByRole('heading', { name: 'Text credit' })).toBeVisible();
+    await expect(text.getByText('Served by NanoGPT')).toBeVisible();
     await expect(text.getByRole('definition').filter({ hasText: 'subscription' })).toContainText("Text is on NanoGPT's subscription, which charges nothing per call.");
     await expect(text.getByRole('term').filter({ hasText: 'Weekly allowance' })).toBeVisible();
     await expect(text.getByRole('definition').filter({ hasText: 'input tokens left this week' })).toContainText('41.2M of 60M input tokens left this week');
@@ -45,7 +48,8 @@ test('once the Weekly allowance is used up, the Usage page and a banner say text
     await page.goto('/usage');
 
     const text = page.getByRole('region', { name: /^Text/ });
-    await expect(text.getByRole('heading', { name: 'Text (OpenRouter)' })).toBeVisible();
+    await expect(text.getByRole('heading', { name: 'Text credit' })).toBeVisible();
+    await expect(text.getByText('Served by OpenRouter')).toBeVisible();
     await expect(text.getByText(/^Used up: text runs on OpenRouter until \w+ \d\d:\d\d$/)).toBeVisible();
 
     await page.goto('/');

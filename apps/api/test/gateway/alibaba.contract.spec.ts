@@ -5,7 +5,7 @@ import { gatewayUnderTest, TEST_KEYS } from '../harness/gateway-under-test.js';
 import { recordedFetch, RecordedResponse } from '../harness/recorded-fetch.js';
 
 // .scratch/alibaba-snapshots/spec.md, Testing Decisions 1 and 2: the Alibaba picture host's request
-// and answers, and the real gateway's Wan-then-Venice Snapshot. Every response is synthetic.
+// and answers, and the real gateway's Alibaba-then-Venice Snapshot. Every response is synthetic.
 
 const GENERATION = `${ALIBABA_BASE_URL}/api/v1/services/aigc/multimodal-generation/generation`;
 const PICTURE_URL = 'https://dashscope-test.oss.invalid/out/picture.png?Expires=1';
@@ -42,7 +42,7 @@ describe('Alibaba picture host contract', () => {
         expect(request.headers.Authorization).toBe(`Bearer ${TEST_KEYS.alibaba}`);
         const dataUri = `data:${FAKE_PNG.mimeType};base64,${FAKE_PNG.bytes.toString('base64')}`;
         expect(request.body).toEqual({
-            model: 'wan2.7-image',
+            model: 'qwen-image-3.0-pro',
             input: { messages: [{ role: 'user', content: [{ image: dataUri }, { image: dataUri }, { text: 'A synthetic test scene.' }] }] },
             parameters: { size: '1024*1536', watermark: false },
         });
@@ -59,7 +59,7 @@ describe('Alibaba picture host contract', () => {
         expect(net.requests[0].body.parameters).toEqual({ size: '1344*2016', watermark: false });
     });
 
-    it('cuts a prompt longer than Wan takes', async () => {
+    it('cuts a prompt longer than Alibaba takes', async () => {
         const net = recordedFetch([drawn, picture]);
         await new AlibabaImageClient(TEST_KEYS.alibaba, net.fetch).generate({ prompt: 'x'.repeat(9_000), size: '1K' });
 
@@ -91,20 +91,20 @@ describe('Alibaba picture host contract', () => {
     });
 });
 
-describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
-    it('draws a Snapshot on Alibaba when Wan is chosen, and records it under its own host at $0', async () => {
+describe('Snapshots drawn on Alibaba through the real gateway', () => {
+    it('draws a Snapshot on Alibaba when the Alibaba model is chosen, and records it under its own host at $0', async () => {
         const net = recordedFetch([drawn, picture]);
-        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image', snapshotSize: '1K' }, alibabaKey: TEST_KEYS.alibaba });
+        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro', snapshotSize: '1K' }, alibabaKey: TEST_KEYS.alibaba });
 
         const result = await gateway.generateImage({ kind: 'snapshot_image', prompt: 'A scene.', referenceImages: [FAKE_PNG], servedFor: { storyId: 2, chatId: 5 } });
 
         expect(net.requests.map((request) => request.url)).toEqual([GENERATION, PICTURE_URL]);
-        expect(result).toEqual({ image: { bytes: PNG, mimeType: 'image/png' }, model: 'wan2.7-image', costUsd: 0 });
+        expect(result).toEqual({ image: { bytes: PNG, mimeType: 'image/png' }, model: 'qwen-image-3.0-pro', costUsd: 0 });
         expect(records).toEqual([
             {
                 kind: 'snapshot_image',
                 pool: 'image',
-                model: 'wan2.7-image',
+                model: 'qwen-image-3.0-pro',
                 host: 'alibaba',
                 promptTokens: null,
                 completionTokens: null,
@@ -119,7 +119,7 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
 
     it('redraws a Snapshot Alibaba refuses at once with qwen-edit-uncensored on Venice, at its price', async () => {
         const net = recordedFetch([refused, ...veniceDraws]);
-        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' }, alibabaKey: TEST_KEYS.alibaba });
+        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' }, alibabaKey: TEST_KEYS.alibaba });
 
         const result = await gateway.generateImage({ kind: 'snapshot_image', prompt: 'A scene.', referenceImages: [FAKE_PNG] });
 
@@ -132,7 +132,7 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
 
     it('falls back the same way when Alibaba is down, and from text alone with qwen-image-3', async () => {
         const net = recordedFetch([{ status: 503, json: { code: 'ServiceUnavailable', message: 'busy' } }, ...veniceModels, { fixture: 'venice/generate.json' }]);
-        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' }, alibabaKey: TEST_KEYS.alibaba });
+        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' }, alibabaKey: TEST_KEYS.alibaba });
 
         const result = await gateway.generateImage({ kind: 'snapshot_image', prompt: 'A scene.' });
 
@@ -141,9 +141,9 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
         expect(result.model).toBe('qwen-image-3');
     });
 
-    it('never sends an Expression to Alibaba: it is drawn with qwen-edit-uncensored while Wan is chosen', async () => {
+    it('never sends an Expression to Alibaba: it is drawn with qwen-edit-uncensored while the Alibaba model is chosen', async () => {
         const net = recordedFetch(veniceDraws);
-        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' }, alibabaKey: TEST_KEYS.alibaba });
+        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' }, alibabaKey: TEST_KEYS.alibaba });
 
         const result = await gateway.generateImage({ kind: 'expression_image', prompt: 'Smiling.', referenceImages: [FAKE_PNG] });
 
@@ -151,9 +151,9 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
         expect(result.model).toBe('qwen-edit-uncensored');
     });
 
-    it('draws with qwen-edit-uncensored, and offers no Wan, when no Alibaba key is set', async () => {
+    it('draws with qwen-edit-uncensored, and offers no Alibaba model, when no Alibaba key is set', async () => {
         const net = recordedFetch(veniceDraws);
-        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'wan2.7-image' } });
+        const { gateway } = gatewayUnderTest(net.fetch, { settings: { imageModel: 'qwen-image-3.0-pro' } });
 
         const result = await gateway.generateImage({ kind: 'snapshot_image', prompt: 'A scene.', referenceImages: [FAKE_PNG] });
 

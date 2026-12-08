@@ -20,9 +20,10 @@ import {
 
 /**
  * How reasoning is turned off, or as low as it goes, on a host: `effort` where OpenRouter maps
- * it (`none` or `minimal`), else `enabled: false`.
+ * it (`none` or `minimal`), else `enabled: false`. A model from NanoGPT's list may list only `xhigh` or
+ * `max` as its least effort.
  */
-export type ReasoningSetting = { effort: 'minimal' } | { effort: 'none' } | { enabled: false } | { effort: ThinkingEffort };
+export type ReasoningSetting = { effort: 'minimal' } | { effort: 'none' } | { enabled: false } | { effort: ThinkingEffort } | { effort: 'xhigh' | 'max' };
 
 /** How hard a model thinks before it answers, where it is let think at all (an eval run's `--think`). */
 export type ThinkingEffort = 'low' | 'medium' | 'high';
@@ -293,6 +294,8 @@ export interface ImageModelSpec {
     prices: { '1K': number; '2K'?: number };
     /** The list price of each input image past the first, where Venice charges for them (`pricing.inputImages`). */
     extraInputImageUsd?: number;
+    /** How many input images the price includes before extraInputImageUsd applies (Venice's `inputImages.included`); 1 when not set. */
+    includedInputImages?: number;
     /**
      * `GET /models` reports `constraints.promptCharacterLimit`; this is the value read on
      * 2026-11-04, used when that call fails.
@@ -430,7 +433,7 @@ export function drawnSize(model: ImageModelSpec, wanted: SnapshotSize): Snapshot
 
 /** The list price of one image of `model` at `size`, with Venice's price for each input image past the first. */
 export function imageListPrice(model: ImageModelSpec, size: SnapshotSize, inputImages: number): number {
-    const extra = (model.extraInputImageUsd ?? 0) * Math.max(0, inputImages - 1);
+    const extra = (model.extraInputImageUsd ?? 0) * Math.max(0, inputImages - (model.includedInputImages ?? 1));
     // Whole millionths of a dollar, so $0.06 + 2 × $0.00345 records as 0.0669 and not 0.06690000000000001.
     return Math.round(((model.prices[size] ?? model.prices['1K']) + extra) * 1e6) / 1e6;
 }
@@ -448,7 +451,7 @@ export function snapshotListPrice(settings: { imageModel: SnapshotModel; snapsho
 /** A Snapshot with no reference image goes to its model's text-to-image sibling, which needs no base image. */
 export function imageModelForKind(kind: ImageCallKind, snapshotModel: SnapshotModel, referenceCount: number): ImageModel {
     if (kind === 'reference_image') return REFERENCE_IMAGE_MODEL;
-    // Wan is not on Venice: its stand-in draws here (.scratch/alibaba-snapshots/spec.md).
+    // The Alibaba model is not on Venice: its stand-in draws here (.scratch/alibaba-snapshots/spec.md).
     const model = veniceSnapshotModel(snapshotModel);
     return referenceCount === 0 ? TEXT_ONLY_SNAPSHOT_MODELS[model] : model;
 }

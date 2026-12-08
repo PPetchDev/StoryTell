@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 // UI audit rows finished after the Tailwind move (docs/ui-audit.md: M3, M38, H19, the Memory drawer on a jump), on a phone:
@@ -124,8 +125,9 @@ test('M38: on Settings the backup banner and the form show together, so neither 
     });
     await page.goto('/settings');
     const banner = page.getByRole('status', { name: 'Backup' });
-    const field = page.getByLabel('Text pool (USD)');
+    const field = page.getByLabel('Text credit pool (USD)');
     await expect(page.getByRole('status').filter({ hasText: 'Loading Settings…' })).toBeVisible();
+    await openSettingsCard(page, 'Credit');
     await expect(field).toBeVisible();
     // The form only shows once the banner is there too.
     expect(await banner.isVisible()).toBe(true);

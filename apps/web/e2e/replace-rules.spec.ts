@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { readFileSync } from 'node:fs';
 import { readFile as readFileAsync } from 'node:fs/promises';
 import path from 'node:path';
@@ -90,6 +91,7 @@ test.describe('Replace rules', () => {
 
     test("Settings' card adds, edits, switches, reorders and removes app-wide rules, each surviving a reload", async ({ page, request }) => {
         await page.goto('/settings');
+        await openSettingsCard(page, 'Replace rules');
         const list = page.getByRole('region', { name: 'Replace rules', exact: true });
         await list.getByRole('button', { name: '+ Add replace rule' }).tap();
         const first = rule(list, 1);
@@ -199,6 +201,7 @@ test.describe('Replace rules', () => {
     test("a bad regex shows the web's compile error at once; a refused save shows the API's reason with the typed text kept", async ({ page, request }) => {
         await request.post('/api/replace-rules', { data: { find: 'grin', replace: 'smile' } });
         await page.goto('/settings');
+        await openSettingsCard(page, 'Replace rules');
         const card = rule(page.getByRole('region', { name: 'Replace rules', exact: true }), 1);
 
         await setSwitch(card.check('Regex'), true);
@@ -226,6 +229,7 @@ test.describe('Replace rules', () => {
     test('"Try it" gives what the table of cases expects, for every single-rule case', async ({ page }) => {
         test.setTimeout(120_000);
         await page.goto('/settings');
+        await openSettingsCard(page, 'Replace rules');
         const list = page.getByRole('region', { name: 'Replace rules', exact: true });
         await list.getByRole('button', { name: '+ Add replace rule' }).tap();
         const card = rule(list, 1);
@@ -246,6 +250,7 @@ test.describe('Replace rules', () => {
 
     test('"Try it" on a catastrophic pattern says it is too slow, and the page stays responsive', async ({ page }) => {
         await page.goto('/settings');
+        await openSettingsCard(page, 'Replace rules');
         const list = page.getByRole('region', { name: 'Replace rules', exact: true });
         await list.getByRole('button', { name: '+ Add replace rule' }).tap();
         const card = rule(list, 1);

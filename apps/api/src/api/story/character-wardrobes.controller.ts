@@ -39,7 +39,7 @@ export class CharacterWardrobesApiController {
     @Post(':wardrobeId/draw')
     @ApiCreatedResponse({
         type: StoryResponseBodyDTO,
-        description: "One Wan 2.7 edit of the Reference image on the Alibaba Token Plan, waited on; it replaces the Wardrobe's picture. A failure is answered in words and keeps the old picture.",
+        description: "One Qwen Image 3 Pro edit of the Reference image on the Alibaba Token Plan, waited on; it replaces the Wardrobe's picture. A failure is answered in words and keeps the old picture.",
     })
     draw(@Id('storyId') storyId: number, @Id('characterId') characterId: number, @Id('wardrobeId') wardrobeId: number): Promise<StoryResponseBodyDTO> {
         return this.wardrobes.draw(storyId, characterId, wardrobeId);

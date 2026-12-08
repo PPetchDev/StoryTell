@@ -10,6 +10,7 @@ import {
 import {
     BACKGROUND_MODEL,
     CallKind,
+    DEFAULT_PLAY_MODEL,
     CreditBalance,
     CreditPool,
     DecisionRequest,
@@ -17,6 +18,7 @@ import {
     EMBEDDING_MODEL,
     EmbeddingRequest,
     EmbeddingResult,
+    ImageCallKind,
     ImageData,
     ImageGenerationRequest,
     ImageGenerationResult,
@@ -27,13 +29,14 @@ import {
     isPlayModel,
     PLAY_MODEL_CATALOGUE,
     PlayModel,
+    PlayModelFacts,
     playModelName,
     PlaySamplers,
     RemainingCredit,
+    SamplerParam,
+    SamplerValues,
     SnapshotModel,
     SnapshotSize,
-    ALIBABA_SNAPSHOT_MODEL,
-    WAN_STAND_IN,
     englishVoice,
     SPEECH_MODEL,
     SpeechRequest,
@@ -53,17 +56,14 @@ import {
 import {
     backgroundSamplers,
     BACKGROUND_BUSY_MODEL,
-    drawnSize,
     PLAY_BUSY_FALLBACK,
     PLAY_BUSY_WAIT_MS,
-    imageListPrice,
     EMBEDDING_MODELS,
-    IMAGE_MODELS,
-    imageModelForKind,
     isPlayModelKind,
     isSampledKind,
     SPEECH_MODELS,
     TEXT_MODELS,
+    TextModelSpec,
     TRANSCRIPTION_MODELS,
     VENICE_HOST,
 } from './model-table.js';
@@ -72,13 +72,21 @@ import { OpenRouterChatRequest, OpenRouterChatResult, SamplerRefusedError, TextB
 import { SCENE_DECISION_MODELS } from './decision-models.js';
 import { NANOGPT_HOST, NanoGptTextClient } from './nanogpt-text-client.js';
 import { TextHost } from './text-hosts.js';
-import { AlibabaNotSetUpError, OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
+import { OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
 import { OWN_CUTOUT_HOST, OWN_CUTOUT_MODEL } from './own-cutout.js';
 import { OWN_EMBEDDING_HOST } from './own-embedding.js';
 import { OWN_SPEECH_HOST } from './own-speech.js';
 import { SOFT_CUTOUT_MODEL } from './soft-cutout.js';
 import { VeniceClient } from './venice-client.js';
 import { ALIBABA_HOST, AlibabaImageClient } from './alibaba-client.js';
+import { ImageCatalogue } from './image-catalogue.js';
+import { ImagePlan, planImage, quoteOf, veniceDefaultPlan } from './image-plan.js';
+import { MODELSCOPE_HOST, ModelScopeImageClient } from './modelscope-client.js';
+import { NanoGptImageClient } from './nanogpt-image-client.js';
+import { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote, ImageRoutes } from '../image-routes.js';
+import { ModelScopeQuotaUsedUpError } from '../../../errors/model-gateway.errors.js';
+import { NANOGPT_PLAY_SAMPLERS, NANOGPT_PLAY_STAND_IN, NanoGptPlayList, NanoGptPlayModel, PlayProviderId } from '../play-providers.js';
+import { NanoGptPlayCatalogue } from './nanogpt-play-catalogue.js';
 
 /** How long a host that answered out of credit is passed over for the next one (.scratch/text-fallback/spec.md). */
 export const OUT_OF_CREDIT_SKIP_MS = 10 * 60_000;
@@ -90,7 +98,25 @@ export interface GatewayModelSettings {
     snapshotSize: SnapshotSize;
     /** Sampling per play model; only the current play model's values are ever read. */
     samplers: PlaySamplers;
+    /** Each image slot's provider and model, as stored (.scratch/task-model-routes/spec.md). */
+    imageRoutes?: Partial<ImageRoutes>;
+    /** Where the play model is chosen from (.scratch/task-model-routes/spec.md, "Text"); the built-in list when left out. */
+    playProvider?: PlayProviderId;
+    /** The model on NanoGPT's subscription list played while `playProvider` is `nanogpt`. */
+    nanoGptPlayModel?: string | null;
 }
+
+/** A model from NanoGPT's list as one play call sends it. */
+interface ListedPlay {
+    id: string;
+    spec: TextModelSpec;
+}
+
+/** A play call's Settings, with the NanoGPT model it plays when one from the list does. */
+type PlaySettings = GatewayModelSettings & { listed?: ListedPlay };
+
+/** A thinking model from the list gets this room on top of the reply's length cap, as Muse Spark does. */
+const LISTED_THINKING_ROOM_TOKENS = 4_000;
 
 export interface NewUsageRecord {
     kind: CallKind;
@@ -136,10 +162,18 @@ export interface RealModelGatewayDeps {
      */
     ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
     /**
-     * Wan 2.7 on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md): draws Snapshots
-     * only, and only when it is the Settings model. Absent without ALIBABA_API_KEY.
+     * Qwen Image 3 Pro on the user's Alibaba Token Plan (.scratch/alibaba-snapshots/spec.md): draws Snapshots
+     * (only when it is the Settings model) and Wardrobe pictures. Absent without ALIBABA_API_KEY.
      */
     alibaba?: AlibabaImageClient;
+    /** Pictures on the user's NanoGPT subscription (.scratch/task-model-routes/spec.md). Absent without NANOGPT_API_KEY. */
+    nanoGptImage?: NanoGptImageClient;
+    /** Pictures on ModelScope's free daily quota. Absent without MODELSCOPE_API_TOKEN. */
+    modelScope?: ModelScopeImageClient;
+    /** The image models Settings offers; built from the clients above when left out. */
+    imageCatalogue?: ImageCatalogue;
+    /** NanoGPT's text models for the play model; read through the chain's NanoGPT host when left out. */
+    nanoGptPlayCatalogue?: NanoGptPlayCatalogue;
     settings: { current(): Promise<GatewayModelSettings> };
     usage: { record(record: NewUsageRecord): Promise<void> };
     /** How long a credit reading is reused, so the banner doesn't hit the providers per page. */
@@ -176,6 +210,10 @@ export class RealModelGateway extends ModelGateway {
     private readonly hostCredit = new Map<TextHost['name'], { readAt: number; reading: Promise<CreditBalance> }>();
     /** Each host passed over for a balance at or below zero, and until when that is not logged again. */
     private readonly usedUpLoggedUntil = new Map<TextHost['name'], number>();
+    private readonly catalogue: ImageCatalogue;
+    private readonly playCatalogue: NanoGptPlayCatalogue;
+    /** Each saved NanoGPT model found gone from the list, logged once. */
+    private readonly goneLogged = new Set<string>();
 
     constructor(private readonly deps: RealModelGatewayDeps) {
         super();
@@ -184,6 +222,24 @@ export class RealModelGateway extends ModelGateway {
         this.sleep = deps.sleep ?? defaultSleep;
         this.outOfCreditSkipMs = deps.outOfCreditSkipMs ?? OUT_OF_CREDIT_SKIP_MS;
         this.now = deps.now ?? Date.now;
+        this.catalogue = deps.imageCatalogue ?? new ImageCatalogue({ venice: deps.venice, nanoGpt: deps.nanoGptImage, now: deps.now });
+        const nanoGpt = this.nanoGptTextClient();
+        this.playCatalogue = deps.nanoGptPlayCatalogue ?? new NanoGptPlayCatalogue({ list: nanoGpt ? () => nanoGpt.listPlayModels() : undefined, now: deps.now });
+    }
+
+    /** The chain's NanoGPT text client, where TEXT_HOSTS names NanoGPT. */
+    private nanoGptTextClient(): NanoGptTextClient | undefined {
+        const host = this.deps.textHosts.find((candidate) => candidate.client instanceof NanoGptTextClient);
+        return host?.client as NanoGptTextClient | undefined;
+    }
+
+    playProviderAvailable(provider: PlayProviderId): boolean {
+        if (provider === 'builtin') return true;
+        return this.nanoGptTextClient()?.keySet() === true;
+    }
+
+    nanoGptPlayModels(): Promise<NanoGptPlayList> {
+        return this.playCatalogue.list();
     }
 
     /**
@@ -215,9 +271,9 @@ export class RealModelGateway extends ModelGateway {
     private async chatOn(
         host: TextHost,
         request: TextCompletionRequest,
-        modelName: TextModel,
+        modelName: string,
         chat: OpenRouterChatRequest,
-    ): Promise<{ modelName: TextModel; result: OpenRouterChatResult; endpoint?: string }> {
+    ): Promise<{ modelName: string; result: OpenRouterChatResult; endpoint?: string }> {
         try {
             return { modelName, result: await host.client.chat(chat) };
         } catch (error) {
@@ -239,12 +295,12 @@ export class RealModelGateway extends ModelGateway {
     private async onBusyPlay<T>(
         host: TextHost,
         request: TextCompletionRequest,
-        modelName: TextModel,
+        modelName: string,
         chat: OpenRouterChatRequest,
-        settings: GatewayModelSettings,
+        settings: PlaySettings,
         send: (chat: OpenRouterChatRequest) => Promise<T>,
         mayRetry: () => boolean = () => true,
-    ): Promise<{ modelName: TextModel; result: T; endpoint?: string }> {
+    ): Promise<{ modelName: string; result: T; endpoint?: string }> {
         try {
             return { modelName, result: await send(chat) };
         } catch (error) {
@@ -416,7 +472,7 @@ export class RealModelGateway extends ModelGateway {
      * The model a text call runs on, from its kind and Settings, and the request OpenRouter gets;
      * with the Settings read for a play call, which its busy fallback needs.
      */
-    private async textCall(request: TextCompletionRequest): Promise<{ modelName: TextModel; chat: OpenRouterChatRequest; settings?: GatewayModelSettings }> {
+    private async textCall(request: TextCompletionRequest): Promise<{ modelName: string; chat: OpenRouterChatRequest; settings?: PlaySettings }> {
         const { messages, maxTokens, json, stop } = request;
         if (!isPlayModelKind(request.kind)) {
             const samplers = backgroundSamplers(request.kind);
@@ -425,9 +481,49 @@ export class RealModelGateway extends ModelGateway {
                 chat: { model: TEXT_MODELS[BACKGROUND_MODEL], messages, maxTokens, json, stop, ...(samplers ? { samplers } : {}) },
             };
         }
-        const settings = await this.deps.settings.current();
-        const modelName = settings.playModel;
+        const settings: PlaySettings = await this.deps.settings.current();
+        const { modelName, listed } = await this.playModelFor(request, settings);
+        if (listed) settings.listed = listed;
         return { modelName, chat: this.playChat(request, modelName, settings), settings };
+    }
+
+    /**
+     * The model a play call plays (.scratch/task-model-routes/spec.md, "Text"): the built-in Settings
+     * model, or the chosen model from NanoGPT's list with the safe defaults. A NanoGPT model gone from
+     * the list plays as DEFAULT_PLAY_MODEL, and so does any where the chain has no NanoGPT host; a
+     * call that needs JSON goes to GLM-5.3 on a model that does not keep to JSON.
+     */
+    private async playModelFor(request: TextCompletionRequest, settings: GatewayModelSettings): Promise<{ modelName: string; listed?: ListedPlay }> {
+        const id = settings.playProvider === 'nanogpt' ? settings.nanoGptPlayModel : null;
+        if (!id) return { modelName: settings.playModel };
+        if (!this.nanoGptTextClient()) return { modelName: DEFAULT_PLAY_MODEL };
+        const lookup = await this.playCatalogue.lookup(id);
+        if ('gone' in lookup) {
+            if (!this.goneLogged.has(id)) {
+                this.goneLogged.add(id);
+                this.logger.warn(`The NanoGPT play model ${id} is no longer on the subscription list; playing ${DEFAULT_PLAY_MODEL} until another is chosen.`);
+            }
+            return { modelName: DEFAULT_PLAY_MODEL };
+        }
+        // With no list read, the saved model is played as a thinking model that may not keep to JSON.
+        const model: Pick<NanoGptPlayModel, 'reasoning' | 'reasoningEffort' | 'structuredOutput'> =
+            'found' in lookup ? lookup.found : { reasoning: true, reasoningEffort: 'low', structuredOutput: false };
+        if (request.json && !model.structuredOutput) return { modelName: NANOGPT_PLAY_STAND_IN };
+        const spec: TextModelSpec = {
+            id,
+            host: NANOGPT_HOST,
+            reasoning: { effort: model.reasoningEffort } as TextModelSpec['reasoning'],
+            stopStrings: true,
+            ...(model.reasoning ? { thinkingRoomTokens: LISTED_THINKING_ROOM_TOKENS } : {}),
+        };
+        return { modelName: id, listed: { id, spec } };
+    }
+
+    /** The one host a play model is served on and its stand-in elsewhere, if it has them. */
+    private onlyOnOf(asked: string, settings: PlaySettings | undefined): PlayModelFacts['onlyOn'] {
+        if (!settings) return undefined;
+        if (settings.listed?.id === asked) return { host: 'nanogpt', standIn: NANOGPT_PLAY_STAND_IN };
+        return isPlayModel(asked) ? PLAY_MODEL_CATALOGUE[asked].onlyOn : undefined;
     }
 
     /**
@@ -438,13 +534,17 @@ export class RealModelGateway extends ModelGateway {
     private servedOn(
         host: TextHost,
         request: TextCompletionRequest,
-        asked: TextModel,
+        asked: string,
         chat: OpenRouterChatRequest,
-        settings: GatewayModelSettings | undefined,
-    ): { asked: TextModel; chat: OpenRouterChatRequest } {
-        const onlyOn = settings && isPlayModel(asked) ? PLAY_MODEL_CATALOGUE[asked].onlyOn : undefined;
+        settings: PlaySettings | undefined,
+    ): { asked: string; chat: OpenRouterChatRequest } {
+        const onlyOn = this.onlyOnOf(asked, settings);
+        if (!settings || !onlyOn) return { asked, chat };
+        const listed = settings.listed?.id === asked;
+        // A model from the list is not sent where NanoGPT would bill the balance for it (.scratch/nanogpt-paygo/spec.md).
+        const paysHere = listed && host.client instanceof NanoGptTextClient && host.client.paysFromBalance;
         // A host that serves the model itself (Kyrune serves GLM-5.3 Flash Uncensored) gets it as asked.
-        if (!settings || !onlyOn || host.name === onlyOn.host || host.ownModel || host.serves?.(asked)) return { asked, chat };
+        if (!paysHere && (host.name === onlyOn.host || host.ownModel || (!listed && host.serves?.(asked as TextModel)))) return { asked, chat };
         return { asked: onlyOn.standIn, chat: this.playChat(request, onlyOn.standIn, settings) };
     }
 
@@ -453,29 +553,37 @@ export class RealModelGateway extends ModelGateway {
      * be sent (.scratch/kyrune-provider/spec.md: Kyrune has play models only) is passed over before
      * anything is sent to it. Start-up refuses a chain where that could leave none.
      */
-    private hostsFor(asked: TextModel, settings: GatewayModelSettings | undefined): TextHost[] {
-        const onlyOn = settings && isPlayModel(asked) ? PLAY_MODEL_CATALOGUE[asked].onlyOn : undefined;
+    private hostsFor(asked: string, settings: PlaySettings | undefined): TextHost[] {
+        const onlyOn = this.onlyOnOf(asked, settings);
+        // A model from NanoGPT's list is on NanoGPT alone; every other host is asked for its stand-in.
+        const listed = settings?.listed?.id === asked;
+        const servesAsAsked = (host: TextHost) => host.name === onlyOn?.host || (!listed && host.serves?.(asked as TextModel) === true);
         const hosts = this.deps.textHosts.filter((host) => {
             if (!host.serves) return true;
-            return host.serves(asked) || (onlyOn !== undefined && host.name !== onlyOn.host && host.serves(onlyOn.standIn));
+            return servesAsAsked(host) || (onlyOn !== undefined && host.name !== onlyOn.host && host.serves(onlyOn.standIn));
         });
         if (hosts.length === 0) throw new ProviderOutageError(`No text host in TEXT_HOSTS serves ${asked}.`);
         if (!onlyOn) return hosts;
         // A model one host serves goes there first, wherever the chain puts it; the others follow with its
         // stand-in (Kyrune Mini on nanogpt,kyrune,openrouter goes to Kyrune, then to NanoGPT as GLM-5.3).
-        const servesAsAsked = (host: TextHost) => host.name === onlyOn.host || host.serves?.(asked) === true;
-        return [...hosts.filter(servesAsAsked), ...hosts.filter((host) => !servesAsAsked(host))];
+        // NanoGPT refusing a model from its list (gone since the list was read, or a prompt too long for it)
+        // moves the call on to the stand-in too.
+        const first = hosts.filter(servesAsAsked).map((host) => (listed ? { ...host, movesOnWhenDown: true } : host));
+        return [...first, ...hosts.filter((host) => !servesAsAsked(host))];
     }
 
     /**
      * A play call's request on one play model: only that model's Sampling values, and only on a
      * sampled kind; a model that thinks gets its thinking room on top of the length cap.
      */
-    private playChat(request: TextCompletionRequest, modelName: PlayModel, settings: GatewayModelSettings): OpenRouterChatRequest {
+    private playChat(request: TextCompletionRequest, modelName: string, settings: PlaySettings): OpenRouterChatRequest {
         const { messages, json, stop } = request;
-        const model = TEXT_MODELS[modelName];
+        const listed = settings.listed?.id === modelName ? settings.listed : undefined;
+        const model = listed?.spec ?? TEXT_MODELS[modelName as PlayModel];
         const maxTokens = request.maxTokens !== undefined && model.thinkingRoomTokens ? request.maxTokens + model.thinkingRoomTokens : request.maxTokens;
-        const samplers = isSampledKind(request.kind) ? settings.samplers[modelName] : undefined;
+        const own = isSampledKind(request.kind) ? settings.samplers[modelName] : undefined;
+        // A model from the list is sent only the samplers every NanoGPT model takes.
+        const samplers = listed && own ? onlyListedSamplers(own) : own;
         return { model, messages, maxTokens, json, stop, ...(samplers ? { samplers } : {}) };
     }
 
@@ -516,12 +624,13 @@ export class RealModelGateway extends ModelGateway {
     }
 
     /** One text-pool UsageRecord for what a call billed, naming the host (and its own model, if it has one) that answered. */
-    private recordText(request: TextCompletionRequest, modelName: TextModel, bill: TextBill, host: TextHost, endpoint?: string): Promise<void> {
+    private recordText(request: TextCompletionRequest, modelName: string, bill: TextBill, host: TextHost, endpoint?: string): Promise<void> {
         return this.deps.usage.record({
             kind: request.kind,
             pool: 'text',
             model: host.ownModel ?? modelName,
-            host: host.recordedHost ?? endpoint ?? TEXT_MODELS[modelName].host,
+            // A model from NanoGPT's list is answered only by NanoGPT, whose host is recorded above.
+            host: host.recordedHost ?? endpoint ?? TEXT_MODELS[modelName as TextModel]?.host ?? NANOGPT_HOST,
             promptTokens: bill.promptTokens,
             completionTokens: bill.completionTokens,
             cachedTokens: bill.cachedTokens ?? null,
@@ -626,77 +735,76 @@ export class RealModelGateway extends ModelGateway {
         if (referenceCount > MAX_REFERENCE_IMAGES) {
             throw new RangeError(`At most ${MAX_REFERENCE_IMAGES} reference images, got ${referenceCount}`);
         }
-        if (request.kind === 'wardrobe_reference') return this.drawWardrobeOnAlibaba(request);
         const settings = await this.deps.settings.current();
-        if (request.kind === 'snapshot_image' && settings.imageModel === ALIBABA_SNAPSHOT_MODEL && this.deps.alibaba) {
-            const drawn = await this.drawOnAlibaba(this.deps.alibaba, request, settings.snapshotSize);
-            if (drawn) return drawn;
-        }
-        const modelName = imageModelForKind(request.kind, settings.imageModel, referenceCount);
-        const model = IMAGE_MODELS[modelName];
-        // Reference images ask for 2K, Expressions for 1K (their price in the editor), Snapshots for the Settings size.
-        const wanted = request.kind === 'reference_image' ? '2K' : request.kind === 'snapshot_image' ? settings.snapshotSize : '1K';
-        const size = drawnSize(model, wanted);
+        const plan = await planImage(request.kind, referenceCount, settings, { available: (p) => this.imageProviderAvailable(p), catalogue: this.catalogue });
+        if (plan.provider === 'venice') return this.drawOnVenice(request, plan);
 
+        // A Wardrobe picture has no Venice default: a failure is the error, in words.
+        const wardrobe = request.kind === 'wardrobe_reference';
+        let image: ImageData;
+        try {
+            image = await this.drawOffVenice(request, plan);
+        } catch (error) {
+            if (wardrobe || error instanceof ModelScopeQuotaUsedUpError) throw error;
+            const fallback = veniceDefaultPlan(request.kind, referenceCount, settings);
+            this.logger.warn(
+                `${request.kind}: ${plan.model} on ${plan.provider} could not draw it, so ${fallback.provider === 'venice' ? fallback.spec.id : ''} on Venice draws it instead (${(error as Error).message}).`,
+            );
+            return this.drawOnVenice(request, fallback);
+        }
+        await this.recordFreeDraw(request, plan.model, plan.provider === 'alibaba' ? ALIBABA_HOST : plan.provider === 'modelscope' ? MODELSCOPE_HOST : NANOGPT_HOST);
+        return { image, model: plan.model, costUsd: 0 };
+    }
+
+    /** One draw on the Alibaba plan, the NanoGPT subscription or ModelScope's free quota. */
+    private drawOffVenice(request: ImageGenerationRequest, plan: Exclude<ImagePlan, { provider: 'venice' }>): Promise<ImageData> {
+        const { prompt, referenceImages } = request;
+        switch (plan.provider) {
+            case 'alibaba':
+                return this.deps.alibaba!.generate({ prompt, referenceImages, size: plan.size });
+            case 'modelscope':
+                return this.deps.modelScope!.generate({ model: plan.model, prompt, referenceImages });
+            case 'nanogpt':
+                return this.deps.nanoGptImage!.generate({
+                    model: plan.model,
+                    prompt,
+                    referenceImages,
+                    ...(plan.listed ? { resolutions: plan.listed.resolutions, promptLimit: plan.listed.maxPromptCharacters } : {}),
+                });
+        }
+    }
+
+    /** One Venice draw at its list price, recorded under Venice. */
+    private async drawOnVenice(request: ImageGenerationRequest, plan: Extract<ImagePlan, { provider: 'venice' }>): Promise<ImageGenerationResult> {
         const image = await this.deps.venice.generate({
-            model,
+            model: plan.spec,
             prompt: request.prompt,
             referenceImages: request.referenceImages,
-            ...(size === '2K' ? { resolution: '2K' as const } : {}),
+            ...(plan.size === '2K' ? { resolution: '2K' as const } : {}),
         });
-        const costUsd = imageListPrice(model, size, referenceCount);
-
         await this.deps.usage.record({
             kind: request.kind,
             pool: 'image',
-            model: modelName,
+            model: plan.spec.id,
             host: VENICE_HOST,
             promptTokens: null,
             completionTokens: null,
             images: 1,
-            costUsd,
+            costUsd: plan.priceUsd,
             storyId: request.servedFor?.storyId ?? null,
             chatId: request.servedFor?.chatId ?? null,
             messageId: request.servedFor?.messageId ?? null,
         });
-
-        return { image, model: modelName, costUsd };
+        return { image, model: plan.spec.id, costUsd: plan.priceUsd };
     }
 
-    /**
-     * One Wan draw, recorded at $0 under its own host. Any failure, a refusal by Alibaba's moderation
-     * included, answers undefined so the same press redraws the Snapshot on Venice.
-     */
-    private async drawOnAlibaba(alibaba: AlibabaImageClient, request: ImageGenerationRequest, size: SnapshotSize): Promise<ImageGenerationResult | undefined> {
-        let image: ImageData;
-        try {
-            image = await alibaba.generate({ prompt: request.prompt, referenceImages: request.referenceImages, size });
-        } catch (error) {
-            this.logger.warn(`Snapshot: Alibaba could not draw it, so ${WAN_STAND_IN} on Venice draws it instead (${(error as Error).message}).`);
-            return undefined;
-        }
-        await this.recordAlibabaDraw(request);
-        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
-    }
-
-    /**
-     * A Wardrobe's picture (.scratch/outfit-references/spec.md): one Wan 2.7 edit at 1024×1536 on the
-     * author's press. Unlike a Snapshot it has no Venice fallback: a failure is the error, in words.
-     */
-    private async drawWardrobeOnAlibaba(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
-        if (!this.deps.alibaba) throw new AlibabaNotSetUpError();
-        const image = await this.deps.alibaba.generate({ prompt: request.prompt, referenceImages: request.referenceImages, size: '1K' });
-        await this.recordAlibabaDraw(request);
-        return { image, model: ALIBABA_SNAPSHOT_MODEL, costUsd: 0 };
-    }
-
-    /** A Wan draw, recorded at $0 under its own host: the Alibaba plan's Credits pay for it. */
-    private async recordAlibabaDraw(request: ImageGenerationRequest): Promise<void> {
+    /** A draw that costs no money in Usage ($0) under its own host: the Alibaba plan's Credits, the NanoGPT subscription or ModelScope's free quota pay for it. */
+    private async recordFreeDraw(request: ImageGenerationRequest, model: string, host: string): Promise<void> {
         await this.deps.usage.record({
             kind: request.kind,
             pool: 'image',
-            model: ALIBABA_SNAPSHOT_MODEL,
-            host: ALIBABA_HOST,
+            model,
+            host,
             promptTokens: null,
             completionTokens: null,
             images: 1,
@@ -717,6 +825,27 @@ export class RealModelGateway extends ModelGateway {
 
     alibabaAvailable(): boolean {
         return this.deps.alibaba !== undefined;
+    }
+
+    imageProviderAvailable(provider: ImageProviderId): boolean {
+        switch (provider) {
+            case 'venice':
+                return true;
+            case 'alibaba':
+                return this.deps.alibaba !== undefined;
+            case 'nanogpt':
+                return this.deps.nanoGptImage !== undefined;
+            case 'modelscope':
+                return this.deps.modelScope !== undefined;
+        }
+    }
+
+    imageProviders(): Promise<ImageProviderOffer[]> {
+        return this.catalogue.providers((provider) => this.imageProviderAvailable(provider));
+    }
+
+    async quoteImage(kind: ImageCallKind, referenceCount: number, settings: ImagePlanSettings): Promise<ImageQuote> {
+        return quoteOf(await planImage(kind, referenceCount, settings, { available: (p) => this.imageProviderAvailable(p), catalogue: this.catalogue }));
     }
 
     async softCutoutPlan(image: ImageData): Promise<'now' | 'later'> {
@@ -901,12 +1030,18 @@ export class RealModelGateway extends ModelGateway {
 }
 
 /** A host refusing a Sampling value, worded so the user knows what to do about it. */
-function forUser(error: unknown, modelName: TextModel): unknown {
+function forUser(error: unknown, modelName: string): unknown {
     // Only a play model runs on the user's Sampling; a background kind's fixed values are not theirs to reset.
     if (!(error instanceof SamplerRefusedError) || !isPlayModel(modelName)) return error;
     return new ProviderOutageError(
         `DeepInfra no longer takes one of the Sampling values for ${playModelName(modelName)}. Reset Sampling for it in Settings.`,
     );
+}
+
+/** Only the samplers a model from NanoGPT's list is sent (NANOGPT_PLAY_SAMPLERS); undefined when none is set. */
+function onlyListedSamplers(values: SamplerValues): SamplerValues | undefined {
+    const kept = Object.fromEntries(Object.entries(values).filter(([param]) => NANOGPT_PLAY_SAMPLERS.includes(param as SamplerParam)));
+    return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
 /** An image's list price: the model's price, plus each input image past the first where the model charges for them. */

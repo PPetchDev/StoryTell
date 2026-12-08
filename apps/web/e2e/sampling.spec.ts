@@ -1,3 +1,4 @@
+import { openModelsRow } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 // Used on a phone (spec: "Phone width"): 390px wide, with touch.
@@ -32,6 +33,7 @@ test.afterEach(async ({ request }) => {
 
 test('a temperature saves as it is typed and survives a reload', async ({ page, request }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     await expect(page.getByText("Blank uses the host's default and sends nothing. Used for turns, Suggested replies and Write for me.")).toBeVisible();
     const temperature = page.getByLabel('Temperature');
@@ -44,6 +46,7 @@ test('a temperature saves as it is typed and survives a reload', async ({ page, 
     expect(stored.settings.samplers).toEqual({ 'glm-5.3': { temperature: 0.85 } });
 
     await page.reload();
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     await expect(page.getByLabel('Temperature')).toHaveValue('0.85');
 
@@ -56,6 +59,7 @@ test('a temperature saves as it is typed and survives a reload', async ({ page, 
 
 test('an out-of-range temperature is refused beside the field and not saved', async ({ page, request }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     const temperature = page.getByLabel('Temperature');
 
@@ -77,6 +81,7 @@ test('an out-of-range temperature is refused beside the field and not saved', as
 
 test('every offered parameter has its field, explanation and the maker’s suggestion', async ({ page }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
 
     for (const [label, explanation] of [
@@ -98,6 +103,7 @@ test('every offered parameter has its field, explanation and the maker’s sugge
 
 test('min-p and top-p save and survive a reload; Reset blanks every field and saves that', async ({ page, request }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     const reset = page.getByRole('button', { name: 'Reset to defaults' });
     await expect(reset).toBeDisabled();
@@ -108,6 +114,7 @@ test('min-p and top-p save and survive a reload; Reset blanks every field and sa
     await saved(page);
 
     await page.reload();
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     await expect(page.getByLabel('Min-p')).toHaveValue('0.05');
     await expect(page.getByLabel('Top-p')).toHaveValue('0.9');
@@ -125,12 +132,14 @@ test('min-p and top-p save and survive a reload; Reset blanks every field and sa
     expect(cleared.settings.samplers).toEqual({});
 
     await page.reload();
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     await expect(page.getByLabel('Min-p')).toHaveValue('');
 });
 
 test('Reset also drops an edit still waiting to be sent', async ({ page, request }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
 
     await page.getByLabel('Temperature').fill('1.1');
@@ -146,6 +155,7 @@ test('Reset also drops an edit still waiting to be sent', async ({ page, request
 
 test('switching the play model shows that model’s values, and switching back the first one’s', async ({ page, request }) => {
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
     await page.getByLabel('Temperature').fill('0.6');
     await saved(page);
@@ -175,6 +185,7 @@ test('a parameter the model is not offered has no field', async ({ page }) => {
         await route.fulfill({ response, json: body });
     });
     await page.goto('/settings');
+    await openModelsRow(page, 'Play model');
     await openSampling(page);
 
     await expect(page.getByLabel('Temperature')).toBeVisible();

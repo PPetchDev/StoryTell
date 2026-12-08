@@ -2,6 +2,7 @@ import { ProviderBusyError, ProviderOutageError } from '../../../errors/model-ga
 import { CreditBalance, SamplerParam, TextStream, WeeklyAllowance } from '../model-gateway.js';
 import { defaultSleep, FetchLike, NetworkError, readJson, sendRequest, SleepFn } from './http.js';
 import { DecisionAnswers } from './decision-models.js';
+import { leastEffort, MIN_PLAY_CONTEXT_TOKENS, NanoGptPlayModel } from '../play-providers.js';
 import { ReasoningSetting } from './model-table.js';
 import { OpenRouterChatRequest, OpenRouterChatResult, OpenRouterClient, OpenRouterEmbeddingRequest, OpenRouterStreamResult, TextBill } from './openrouter-client.js';
 
@@ -33,6 +34,12 @@ export const NANOGPT_TEXT_MODELS: Record<string, { id: string; zdr: boolean }> =
     // The user chose it without ZDR (2026-12-06): it has no ZDR route, and Meta may train on its prompts.
     'meta/muse-spark-1.3-contributor': { id: 'meta/muse-spark-1.3-contributor', zdr: false },
 };
+
+/** The subscription's text models with their details (.scratch/task-model-routes/spec.md, "Text"). Read without the key. */
+export const NANOGPT_TEXT_MODELS_URL = 'https://nano-gpt.com/api/subscription/v1/models?detailed=true';
+
+/** How long the list may take; it is about 300 models. */
+const LIST_TIMEOUT_MS = 20_000;
 
 const NANOGPT_SAMPLER_NAMES: Record<SamplerParam, string> = {
     temperature: 'temperature',
@@ -94,7 +101,8 @@ export class NanoGptTextClient extends OpenRouterClient {
 
     /** The JSON body a request becomes on NanoGPT. Exposed so contract tests can check it. */
     static buildNanoGptBody(request: OpenRouterChatRequest): Record<string, unknown> {
-        const model = NANOGPT_TEXT_MODELS[request.model.id];
+        // A model from the subscription list (host `nanogpt`, not in the table) is sent as listed, with no ZDR route required.
+        const model = NANOGPT_TEXT_MODELS[request.model.id] ?? (request.model.host === NANOGPT_HOST ? { id: request.model.id, zdr: false } : undefined);
         if (!model) throw new RangeError(`No NanoGPT model for ${request.model.id}`);
         const body: Record<string, unknown> = {
             model: model.id,
@@ -116,6 +124,44 @@ export class NanoGptTextClient extends OpenRouterClient {
      * reading, which the gateway takes before each call while another host follows.
      */
     private paygo = false;
+
+    /** Whether a key is set, so NanoGPT can be chosen as the play provider. */
+    keySet(): boolean {
+        return Boolean(this.nanoKey);
+    }
+
+    /** Whether the last allowance reading moved calls onto the balance: a model from the list is then not sent here. */
+    get paysFromBalance(): boolean {
+        return this.paygo;
+    }
+
+    /**
+     * The subscription's text models, read without the key. A model with no id is left out; a field
+     * missing from an entry gets the safe reading (no reasoning, no JSON, no context).
+     */
+    async listPlayModels(): Promise<NanoGptPlayModel[]> {
+        const response = await sendRequest(this.nanoFetch, NANOGPT_TEXT_MODELS_URL, { method: 'GET', signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
+        const json = await readJson(response);
+        if (!response.ok || !Array.isArray(json?.data)) throw new Error(`GET subscription text models answered ${response.status}`);
+        const models: NanoGptPlayModel[] = [];
+        for (const entry of json.data) {
+            if (typeof entry?.id !== 'string' || entry.id === '') continue;
+            const reasoning = entry.capabilities?.reasoning === true;
+            const contextLength = typeof entry.context_length === 'number' && entry.context_length > 0 ? entry.context_length : 0;
+            models.push({
+                id: entry.id,
+                name: typeof entry.name === 'string' && entry.name !== '' ? entry.name : entry.id,
+                contextLength,
+                priceUsdPerMillion: { input: priceOf(entry.pricing?.prompt), output: priceOf(entry.pricing?.completion) },
+                reasoning,
+                reasoningEffort: leastEffort(reasoning, Array.isArray(entry.reasoning_efforts) ? entry.reasoning_efforts : null),
+                structuredOutput: entry.capabilities?.structured_output === true,
+                zdr: NANOGPT_TEXT_MODELS[entry.id]?.zdr ?? false,
+                fitsTurns: contextLength >= MIN_PLAY_CONTEXT_TOKENS,
+            });
+        }
+        return models;
+    }
 
     protected chatBody(request: OpenRouterChatRequest): Record<string, unknown> {
         const body = NanoGptTextClient.buildNanoGptBody(request);
@@ -210,4 +256,9 @@ export class NanoGptTextClient extends OpenRouterClient {
             paygoAllowed: json?.active === true && json?.routing?.recommendedMode === 'paygo' && json?.routing?.paidSpendPolicyAllowsBalance !== false,
         };
     }
+}
+
+/** A list price in USD per million tokens; 0 where the list gives none. */
+function priceOf(value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0;
 }

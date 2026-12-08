@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 // Cost view (.scratch/cost-view/spec.md), on a phone: what each reply cost behind a Settings switch,
@@ -140,6 +141,9 @@ test("the Usage page shows the month's spend by model and by host, with each one
     await page.goto('/usage');
 
     const text = page.getByRole('region', { name: /^Text/ });
+    // By model and By host fold shut, whatever the width (brief 2026-12-08-settings-usage, 5.4).
+    await text.getByRole('button', { name: 'By model' }).click();
+    await text.getByRole('button', { name: 'By host' }).click();
     const byModel = text.getByRole('table', { name: 'Text spend by model' });
     await expect(byModel.getByRole('row')).toHaveCount(3);
     await expect(byModel.getByRole('rowheader').first()).toContainText('deepseek-v4-pro');
@@ -148,7 +152,9 @@ test("the Usage page shows the month's spend by model and by host, with each one
     const byHost = text.getByRole('table', { name: 'Text spend by host' });
     await expect(byHost.getByRole('rowheader').first()).toHaveText('DeepInfra');
     // The image pool's By model is the Snapshot spend per model.
-    const images = page.getByRole('region', { name: /^Images/ }).getByRole('table', { name: /spend by model/ });
+    const imageCard = page.getByRole('region', { name: /^Picture and voice/ });
+    await imageCard.getByRole('button', { name: 'By model' }).click();
+    const images = imageCard.getByRole('table', { name: /spend by model/ });
     await expect(images.getByRole('rowheader')).toHaveText(['seedream-v5-pro-edit', 'qwen-image-3']);
     for (const width of [360, 320]) await fitsAt(page, width);
 });
@@ -159,6 +165,7 @@ test("a Member's Usage page has no By model or By host", async ({ page }) => {
         route.fulfill({ json: { month: '2026-11', monthlyCap: { capUsd: 5, spentUsd: 0.5, reached: false }, pools: { text: pool, image: { ...pool, host: null } } } }),
     );
     await page.goto('/usage');
+    await openUsageFolds(page);
     await expect(page.getByRole('table', { name: 'Text spend by kind' })).toBeVisible();
     await expect(page.getByRole('table', { name: /spend by (model|host)/ })).toHaveCount(0);
 });

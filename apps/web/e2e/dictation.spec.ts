@@ -1,3 +1,4 @@
+import { openSettingsCard, openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 // Dictation is a phone gesture (spec: "Phone width"): 390px wide, with touch. Chromium's fake
@@ -536,7 +537,7 @@ test('the recorder asks for the first type the browser can record: WebM/Opus, th
     expect(await page.evaluate(() => (window as unknown as { askedTypes: Array<string | null> }).askedTypes)).toEqual(cases.map(([, asked]) => asked));
 });
 
-test('the low-credit banner names the Venice pool "Images and audio (Venice)"', async ({ page }) => {
+test('the low-credit banner names the Venice pool "Picture and voice credit"', async ({ page }) => {
     const pool = (remainingUsd: number, lowCredit: boolean) => ({
         spentUsd: 8 - remainingUsd,
         calls: 3,
@@ -595,7 +596,7 @@ test('🎤 is hidden where the browser cannot record, and disabled with Venice c
     await expect(composerParts(page).mic).toHaveCount(0);
 });
 
-test('the Usage page lists Dictation under "Images and audio (Venice)", and Settings names the pool the same', async ({ page }) => {
+test('the Usage page lists Dictation under "Picture and voice credit", and Settings names the pool the same', async ({ page }) => {
     const pool = (byKind: object[]) => ({
         spentUsd: 0.05,
         calls: 2,
@@ -621,12 +622,14 @@ test('the Usage page lists Dictation under "Images and audio (Venice)", and Sett
     );
 
     await page.goto('/usage');
-    await expect(page.getByRole('heading', { name: 'Images and audio (Venice)', exact: true })).toBeVisible();
-    const kinds = page.getByRole('table', { name: 'Images and audio (Venice) spend by kind' });
+    await openUsageFolds(page);
+    await expect(page.getByRole('heading', { name: 'Picture and voice credit', exact: true })).toBeVisible();
+    const kinds = page.getByRole('table', { name: 'Picture and voice credit spend by kind' });
     await expect(kinds.getByRole('rowheader')).toHaveText(['Snapshots', 'Dictation']);
     await expect(kinds.getByRole('cell')).toHaveText(['$0.05', '1', '<$0.01', '1']);
 
     await page.goto('/settings');
-    await expect(page.getByLabel('Images and audio (Venice) pool (USD)')).toBeVisible();
-    await expect(page.getByLabel('Images and audio (Venice) warning (%)')).toBeVisible();
+    await openSettingsCard(page, 'Credit');
+    await expect(page.getByLabel('Picture and voice credit pool (USD)')).toBeVisible();
+    await expect(page.getByLabel('Picture and voice credit warning (%)')).toBeVisible();
 });

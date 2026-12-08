@@ -19,7 +19,10 @@ export type SettingsPatch = Partial<
     Pick<
         SettingsEntity,
         | 'playModel'
+        | 'playProvider'
+        | 'nanoGptPlayModel'
         | 'imageModel'
+        | 'imageRoutes'
         | 'snapshotSize'
         | 'pictureRating'
         | 'textLowCreditPercent'
@@ -32,6 +35,8 @@ export type SettingsPatch = Partial<
 /** Spec: a suggested split of the $30 cap is about $22 text and $8 image. */
 export const DEFAULT_SETTINGS: SettingsPatch = {
     playModel: DEFAULT_PLAY_MODEL,
+    playProvider: 'builtin',
+    nanoGptPlayModel: null,
     imageModel: DEFAULT_SNAPSHOT_MODEL,
     snapshotSize: DEFAULT_SNAPSHOT_SIZE,
     pictureRating: '16+',
@@ -58,8 +63,8 @@ export class SettingsModelService {
         return this.settings.save(current);
     }
 
-    /** Changes one play model's Sampling; a model left with no value set loses its key. */
-    async updateSamplers(model: PlayModel, patch: SamplersPatch): Promise<SettingsEntity> {
+    /** Changes one play model's Sampling (a NanoGPT model by its id); a model left with no value set loses its key. */
+    async updateSamplers(model: PlayModel | string, patch: SamplersPatch): Promise<SettingsEntity> {
         const current = await this.get();
         const values: SamplerValues = { ...current.samplers[model] };
         for (const [param, value] of Object.entries(patch) as Array<[SamplerParam, number | null | undefined]>) {

@@ -10,9 +10,9 @@ import { SUBSECTION, SUBSECTION_LEGEND } from './folding-card';
 import { referenceImageUrl } from '@/lib/story';
 
 /** The model id Settings offers only where an Alibaba key is set (apps/api's ALIBABA_SNAPSHOT_MODEL). */
-const ALIBABA_MODEL = 'wan2.7-image';
+const ALIBABA_MODEL = 'qwen-image-3.0-pro';
 
-/** Whether an Alibaba key is set, as Settings says it: Wan 2.7 is offered only then. Read each time the section mounts, so a key set in Settings shows without a reload. */
+/** Whether an Alibaba key is set, as Settings says it: Qwen Image 3 Pro is offered only then. Read each time the section mounts, so a key set in Settings shows without a reload. */
 function loadAlibaba(): Promise<boolean> {
     return apiFetch<SettingsResponse>('/settings').then(({ imageModels }) => imageModels.some((model) => model.id === ALIBABA_MODEL));
 }

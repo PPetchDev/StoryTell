@@ -10,6 +10,7 @@ import {
     SamplerParam,
 } from '../../service/model-gateway/model-gateway.js';
 import { REPLY_LENGTH_WORDS, TURN_PROMPT_TOKEN_BUDGET } from '../chat/turn/prompt.js';
+import { MIN_PLAY_CONTEXT_TOKENS, NANOGPT_PLAY_SAMPLERS, NanoGptPlayList, NanoGptPlayModel } from '../../service/model-gateway/play-providers.js';
 
 export interface PlayModelOption {
     id: PlayModel;
@@ -63,4 +64,24 @@ function longTurnUsd(price: { input: number; output: number }): number {
     const usd =
         (TURN_PROMPT_TOKEN_BUDGET * price.input + REPLY_LENGTH_WORDS[ReplyLength.Long].maxTokens * price.output) / 1_000_000;
     return Math.max(0.01, Math.round(usd * 100) / 100);
+}
+
+/** NanoGPT's subscription text models as Settings lists them (.scratch/task-model-routes/spec.md, "Text"). */
+export interface NanoGptPlayOptions {
+    /** Every listed model, by name; only one with `fitsTurns` can be chosen. */
+    models: NanoGptPlayModel[];
+    /** The samplers every listed model is offered, with their ranges; no maker suggestions. */
+    samplers: PlayModelOption['samplers'];
+    /** The least context a model needs to be chosen, in tokens. */
+    minContextTokens: number;
+    status: NanoGptPlayList['status'];
+}
+
+export function nanoGptPlayOptions(list: NanoGptPlayList): NanoGptPlayOptions {
+    return {
+        models: list.models,
+        samplers: SAMPLER_PARAMS.filter((param) => NANOGPT_PLAY_SAMPLERS.includes(param)).map((param) => ({ param, ...SAMPLER_RANGES[param], suggested: null })),
+        minContextTokens: MIN_PLAY_CONTEXT_TOKENS,
+        status: list.status,
+    };
 }

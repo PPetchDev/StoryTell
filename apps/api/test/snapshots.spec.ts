@@ -998,8 +998,8 @@ describe('Snapshots through the real gateway', () => {
     });
 });
 
-// .scratch/alibaba-snapshots/spec.md, Testing Decision 2: Wan 2.7 on stubbed Alibaba and Venice hosts.
-describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
+// .scratch/alibaba-snapshots/spec.md, Testing Decision 2: the Alibaba model on stubbed Alibaba and Venice hosts.
+describe('Snapshots drawn on Alibaba through the real gateway', () => {
     const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
     const generation = '/api/v1/services/aigc/multimodal-generation/generation';
     const pictureUrl = 'https://dashscope-test.oss.invalid/out/picture.png';
@@ -1061,9 +1061,9 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
             answers.venice = 'draws';
         });
 
-        it('offers "Wan 2.7 (Alibaba plan)" at 1K and 2K, and draws the Snapshot on it at $0', async () => {
-            const settings = await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '2K' }).expect(200);
-            expect(settings.body.imageModels).toContainEqual({ id: 'wan2.7-image', label: 'Wan 2.7 (Alibaba plan)', sizes: [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }] });
+        it('offers "Qwen Image 3 Pro (Alibaba plan)" at 1K and 2K, and draws the Snapshot on it at $0', async () => {
+            const settings = await t.http.put('/api/settings').send({ imageModel: 'qwen-image-3.0-pro', snapshotSize: '2K' }).expect(200);
+            expect(settings.body.imageModels).toContainEqual({ id: 'qwen-image-3.0-pro', label: 'Qwen Image 3 Pro (Alibaba plan)', sizes: [{ size: '1K', priceUsd: 0 }, { size: '2K', priceUsd: 0 }] });
             const { storyId, chatId } = await chatFor(t);
 
             const written = await t.http.post(`/api/stories/${storyId}/chats/${chatId}/snapshot-prompts`).send({}).expect(201);
@@ -1071,14 +1071,14 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
             await t.http.post(`/api/stories/${storyId}/chats/${chatId}/snapshots`).send({ promptId: written.body.id, text: written.body.text }).expect(202);
             const state = await settled(t, storyId, chatId);
 
-            expect(state.snapshots).toMatchObject([{ imageModel: 'wan2.7-image', costUsd: 0 }]);
+            expect(state.snapshots).toMatchObject([{ imageModel: 'qwen-image-3.0-pro', costUsd: 0 }]);
             expect(requests.find((request) => request.url.endsWith(generation))!.body.parameters).toEqual({ size: '1344*2016', watermark: false });
             const usage = await t.http.get('/api/usage').expect(200);
             expect(usage.body.pools.image).toMatchObject({ calls: 1, spentUsd: 0 });
         });
 
         it('redraws a Snapshot Alibaba refuses with the Venice stand-in, recorded as that model', async () => {
-            await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '1K' }).expect(200);
+            await t.http.put('/api/settings').send({ imageModel: 'qwen-image-3.0-pro', snapshotSize: '1K' }).expect(200);
             answers.alibaba = 'refuses';
             const { storyId, chatId } = await chatFor(t);
 
@@ -1089,8 +1089,8 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
             expect(alibabaCalls()).toBe(1);
         });
 
-        it('sends no automatic retry to Alibaba when Wan and its stand-in both fail, and Retry tries Wan again', async () => {
-            await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image', snapshotSize: '1K' }).expect(200);
+        it('sends no automatic retry to Alibaba when Alibaba and its stand-in both fail, and Retry tries Alibaba again', async () => {
+            await t.http.put('/api/settings').send({ imageModel: 'qwen-image-3.0-pro', snapshotSize: '1K' }).expect(200);
             answers.alibaba = 'down';
             answers.venice = 'fails';
             const { storyId, chatId } = await chatFor(t);
@@ -1106,7 +1106,7 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
             const done = await settled(t, storyId, chatId);
 
             expect(done.jobs).toEqual([]);
-            expect(done.snapshots).toMatchObject([{ imageModel: 'wan2.7-image', costUsd: 0 }]);
+            expect(done.snapshots).toMatchObject([{ imageModel: 'qwen-image-3.0-pro', costUsd: 0 }]);
             expect(alibabaCalls()).toBe(2);
         });
     });
@@ -1122,11 +1122,11 @@ describe('Snapshots drawn by Wan 2.7 through the real gateway', () => {
             await t.close();
         });
 
-        it('does not offer Wan and refuses to save it', async () => {
+        it('does not offer the Alibaba model and refuses to save it', async () => {
             const settings = await t.http.get('/api/settings').expect(200);
-            expect(settings.body.imageModels.map((option: { id: string }) => option.id)).not.toContain('wan2.7-image');
+            expect(settings.body.imageModels.map((option: { id: string }) => option.id)).not.toContain('qwen-image-3.0-pro');
 
-            const refused = await t.http.put('/api/settings').send({ imageModel: 'wan2.7-image' }).expect(409);
+            const refused = await t.http.put('/api/settings').send({ imageModel: 'qwen-image-3.0-pro' }).expect(409);
             expect(refused.body.error.code).toBe('409.002.017');
         });
     });

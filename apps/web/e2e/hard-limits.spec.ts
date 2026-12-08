@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
@@ -25,6 +26,7 @@ test.describe("Settings' Hard limits card", () => {
 
     test('writes Account limits with a count, and they survive a reload', async ({ page, request }) => {
         await page.goto('/settings');
+        await openSettingsCard(page, 'Hard limits');
         const card = page.getByRole('region', { name: 'Hard limits' });
         await expect(card.getByText('Holds in every Story you play.')).toBeVisible();
         const box = card.getByRole('textbox', { name: 'Hard limits' });
@@ -42,6 +44,7 @@ test.describe("Settings' Hard limits card", () => {
 
     test('a 1,000-character paste is cut at the cap, and clearing empties the box', async ({ page, request }) => {
         await page.goto('/settings');
+        await openSettingsCard(page, 'Hard limits');
         const card = page.getByRole('region', { name: 'Hard limits' });
         const box = card.getByRole('textbox', { name: 'Hard limits' });
         await expect(box).toHaveAttribute('maxlength', '1000');

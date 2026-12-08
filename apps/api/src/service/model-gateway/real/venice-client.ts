@@ -359,6 +359,22 @@ export class VeniceClient {
         return limits;
     }
 
+    /**
+     * The raw `data` entries of `GET /models?type=image` (draws from text) or `?type=inpaint`
+     * (edits from pictures), for Settings' image model list (.scratch/task-model-routes/spec.md).
+     * Free to read; throws when the list cannot be read, so the caller keeps its fixed list.
+     */
+    async listImageModels(type: 'image' | 'inpaint'): Promise<Record<string, any>[]> {
+        const response = await sendRequest(this.fetchImpl, `${this.baseUrl}/models?type=${type}`, {
+            method: 'GET',
+            headers: this.inferenceHeaders(),
+            signal: AbortSignal.timeout(20_000),
+        });
+        const json = await readJson(response);
+        if (!response.ok || !Array.isArray(json?.data)) throw new Error(`GET /models?type=${type} answered ${response.status}`);
+        return json.data.filter((entry: unknown): entry is Record<string, any> => typeof entry === 'object' && entry !== null);
+    }
+
     private inferenceHeaders(): Record<string, string> {
         if (!this.apiKey) throw new ProviderOutageError('VENICE_API_KEY is not set.');
         return { Authorization: `Bearer ${this.apiKey}` };

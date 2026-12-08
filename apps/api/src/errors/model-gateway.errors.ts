@@ -60,3 +60,27 @@ export class UnparseableOutputError extends ModelGatewayError {
         super('502.001.005', message);
     }
 }
+
+/**
+ * ModelScope answered 429 "insufficient balance": today's free quota is used up. Never retried and
+ * never drawn on a paid host instead (.scratch/task-model-routes/spec.md).
+ */
+export class ModelScopeQuotaUsedUpError extends ModelGatewayError {
+    constructor() {
+        super('429.001.007', "Today's free ModelScope quota is used up.");
+    }
+}
+
+/** NanoGPT chosen as the play provider where its key is not set or TEXT_HOSTS does not name it. Nothing is saved. */
+export class PlayProviderNotSetUpError extends AppError {
+    constructor() {
+        super('409.001.008', 'NanoGPT is not set up for text here: it needs NANOGPT_API_KEY and nanogpt in TEXT_HOSTS.');
+    }
+}
+
+/** A NanoGPT play model that cannot be chosen: not on the subscription list, or too small for a turn. Nothing is saved. */
+export class PlayModelRefusedError extends AppError {
+    constructor(message: string) {
+        super('422.001.009', message);
+    }
+}

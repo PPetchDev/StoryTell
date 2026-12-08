@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import { expressionTile, openCard, openExpression } from './harness/editor';
@@ -238,7 +239,7 @@ test('a draw that takes longer than half a minute still arrives in its row', asy
     expect(await expressionCalls(request)).toHaveLength(1);
 });
 
-test('the Usage page lists Expression pictures under "Images and audio (Venice)"', async ({ page }) => {
+test('the Usage page lists Expression pictures under "Picture and voice credit"', async ({ page }) => {
     const pool = (byKind: object[]) => ({ spentUsd: 0.1, calls: 2, byKind, remainingUsd: 8, capUsd: 8, lowCreditPercent: 20, lowCredit: false });
     await page.route('**/api/usage', (route) =>
         route.fulfill({
@@ -250,8 +251,9 @@ test('the Usage page lists Expression pictures under "Images and audio (Venice)"
     );
 
     await page.goto('/usage');
+    await openUsageFolds(page);
 
-    const kinds = page.getByRole('table', { name: 'Images and audio (Venice) spend by kind' });
+    const kinds = page.getByRole('table', { name: 'Picture and voice credit spend by kind' });
     await expect(kinds.getByRole('rowheader')).toHaveText(['Expression pictures']);
     await expect(kinds.getByRole('cell')).toHaveText(['$0.10', '2']);
 });

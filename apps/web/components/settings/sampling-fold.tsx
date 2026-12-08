@@ -75,7 +75,7 @@ function SamplerField({
         onSaved(checked ?? undefined);
         autosave.queue(
             key,
-            () => apiSend<SettingsResponse>('PUT', `/settings/samplers/${model}`, { [option.param]: checked }),
+            () => apiSend<SettingsResponse>('PUT', `/settings/samplers/${encodeURIComponent(model)}`, { [option.param]: checked }),
             keepTyped,
         );
     };
@@ -148,12 +148,12 @@ export function SamplingFold({
         for (const param of Object.keys(ALL_DEFAULT) as SamplerParam[]) autosave.cancel(samplerKey(model, param));
         setValues((all) => ({ ...all, [model]: {} }));
         setResets((count) => count + 1);
-        void autosave.commit(() => apiSend<SettingsResponse>('PUT', `/settings/samplers/${model}`, ALL_DEFAULT), keepTyped);
+        void autosave.commit(() => apiSend<SettingsResponse>('PUT', `/settings/samplers/${encodeURIComponent(model)}`, ALL_DEFAULT), keepTyped);
     };
 
     // Between the Play model and the Snapshot model: kept apart from the next field.
     return (
-        <div className="mt-1 mb-5 border-b border-line pb-4">
+        <div className="mt-1">
             <FoldTitle foldKey={FOLD_KEY} controls="sampling-body" as="h4" startsFolded>
                 Sampling
             </FoldTitle>

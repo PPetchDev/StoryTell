@@ -5,6 +5,7 @@ import { FormEvent, useId, useState } from 'react';
 import { useApiQuery } from '@/components/connection';
 import { ErrorState, Loading } from '@/components/query-state';
 import { ApiError, apiSend } from '@/lib/api';
+import { SettingsCard } from '@/components/settings/settings-card';
 import { usd } from '@/lib/types';
 
 /** One row of `GET /api/people` (.scratch/accounts/spec.md). */
@@ -67,8 +68,7 @@ export function PeopleCard() {
     };
 
     return (
-        <section className="card" aria-labelledby={`${id}-heading`}>
-            <h3 id={`${id}-heading`} className="card-title">People</h3>
+        <SettingsCard foldKey="settings:people" title="People" headingId={`${id}-heading`} summary={people.status === 'ready' ? `${people.data.people.length} ${people.data.people.length === 1 ? 'person' : 'people'}` : undefined}>
             <p className="muted">
                 Who may sign in with Google or email. Each Member plays on your credit up to their Monthly cap, counted from the first of the month (UTC).
                 Their Stories are their own.
@@ -112,7 +112,7 @@ export function PeopleCard() {
                     {busy ? 'Adding…' : 'Add'}
                 </button>
             </form>
-        </section>
+        </SettingsCard>
     );
 }
 

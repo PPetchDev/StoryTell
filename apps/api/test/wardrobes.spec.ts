@@ -219,7 +219,7 @@ describe('Wardrobe References', () => {
             expect(wardrobePrompt('Riding boots!')).toContain('Change only the clothing to: Riding boots! Nothing else');
         });
 
-        it('sends the Reference image and the Wardrobe’s words to one Wan edit, stores the picture, and a redraw replaces it', async () => {
+        it('sends the Reference image and the Wardrobe’s words to one Alibaba edit, stores the picture, and a redraw replaces it', async () => {
             const { storyId, characterId } = await createCharacter();
             const [day] = wardrobesOf(await addWardrobe(storyId, characterId));
 

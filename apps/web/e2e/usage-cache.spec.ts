@@ -27,7 +27,7 @@ test('the text pool shows the share of its prompt tokens read from the cache', a
     await expect(text.getByRole('term').filter({ hasText: 'Read from cache' })).toBeVisible();
     await expect(text.getByRole('definition').filter({ hasText: '62% of prompt tokens' })).toContainText('744K of 1.2M');
     // Images report no cache: no line there.
-    await expect(page.getByRole('region', { name: /^Images/ }).getByText('Read from cache')).toHaveCount(0);
+    await expect(page.getByRole('region', { name: /^Picture and voice/ }).getByText('Read from cache')).toHaveCount(0);
 });
 
 test('no cache line while no call reported one', async ({ page }) => {

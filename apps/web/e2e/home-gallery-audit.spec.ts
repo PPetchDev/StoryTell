@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { takeSnapshot } from './harness/snapshot';
+import { openSettingsCard } from './harness/settings';
 
 // The UI audit's fixes on Home, the Gallery, Personas and Settings (docs/ui-audit.md), on a phone:
 // 390px wide, with touch.
@@ -198,7 +199,7 @@ test('Remove on a Saved reply asks first, Cancel keeps it, and focus moves on on
     await request.post('/api/saved-replies', { data: { text: 'Second line.' } });
     try {
         await page.goto('/settings');
-        const list = page.getByRole('region', { name: 'Saved replies' });
+        const list = await openSettingsCard(page, 'Saved replies');
         await expect(list.getByRole('textbox', { name: 'Saved reply 2' })).toHaveValue('Second line.');
 
         // H3: one tap only asks; Cancel keeps the line and gives focus back.

@@ -28,17 +28,20 @@ let nextDraft = 0;
  * "Management UI"): one text box each, autosaved, with Remove, and "Add saved reply" at the end.
  * A new card is saved once it holds some text; a blank box isn't sent and says why.
  */
-export function SavedReplyList({ initial, store, autosave, saveKey }: {
+export function SavedReplyList({ initial, store, autosave, saveKey, onCount }: {
     initial: SavedReply[];
     store: SavedReplyStore;
     autosave: Autosave;
     /** Prefixes this list's autosave keys, so two lists on a page never replace each other's edits. */
     saveKey: string;
+    /** Told how many lines the list holds, now and as it changes (Settings' folded card says it). */
+    onCount?(count: number): void;
 }) {
     const [cards, setCards] = useState<Card[]>(() => initial.map((line) => ({ key: `line-${line.id}`, id: line.id, text: line.text, error: null })));
     /** Each card's id once saved, read when its next save runs, so a draft is added once and then edited. */
     const ids = useRef(new Map(initial.map((line) => [`line-${line.id}`, line.id])));
     const [focusKey, setFocusKey] = useState<string | null>(null);
+    useEffect(() => onCount?.(cards.length), [cards.length, onCount]);
     const list = useRef<HTMLDivElement>(null);
     const addButton = useRef<HTMLButtonElement>(null);
 

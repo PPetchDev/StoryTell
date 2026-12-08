@@ -1,3 +1,7 @@
+import { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote } from './image-routes.js';
+import { ImageCatalogue } from './real/image-catalogue.js';
+import { NanoGptPlayList, NanoGptPlayModel, PlayProviderId } from './play-providers.js';
+import { planImage, quoteOf } from './real/image-plan.js';
 import { ModelGatewayError, ProviderOutageError } from '../../errors/model-gateway.errors.js';
 import { fakeEmbedding } from './fake-embedding.js';
 import {
@@ -44,6 +48,43 @@ export interface FakeStreamOptions {
 }
 
 const DEFAULT_PIECE_SIZE = 12;
+
+/** What the fake lists as NanoGPT's subscription text models (shapes as the real list gives them). */
+export const FAKE_NANOGPT_PLAY_MODELS: NanoGptPlayModel[] = [
+    {
+        id: 'z-ai/glm-5.3',
+        name: 'GLM 5.3',
+        contextLength: 1_048_576,
+        priceUsdPerMillion: { input: 0.6, output: 1.1 },
+        reasoning: true,
+        reasoningEffort: 'low',
+        structuredOutput: true,
+        zdr: true,
+        fitsTurns: true,
+    },
+    {
+        id: 'sao10k/l3.3-euryale-70b',
+        name: 'Euryale 70B',
+        contextLength: 131_072,
+        priceUsdPerMillion: { input: 0.65, output: 0.75 },
+        reasoning: false,
+        reasoningEffort: 'none',
+        structuredOutput: false,
+        zdr: false,
+        fitsTurns: true,
+    },
+    {
+        id: 'gryphe/mythomax-l2-13b',
+        name: 'MythoMax 13B',
+        contextLength: 4_096,
+        priceUsdPerMillion: { input: 0.06, output: 0.06 },
+        reasoning: false,
+        reasoningEffort: 'none',
+        structuredOutput: false,
+        zdr: false,
+        fitsTurns: false,
+    },
+];
 
 /** A reply is plain text, a partial result to override defaults, or an error to reject with. */
 export type FakeTextReply = string | (Partial<TextCompletionResult> & FakeStreamOptions) | ModelGatewayError;
@@ -398,11 +439,50 @@ export class FakeModelGateway extends ModelGateway {
         return true;
     }
 
-    /** Whether the fake says an Alibaba key is set: yes unless a test turns it off, so Settings offers Wan in e2e. */
+    /** Whether the fake says an Alibaba key is set: yes unless a test turns it off, so Settings offers the Alibaba model in e2e. */
     alibaba = true;
 
     alibabaAvailable(): boolean {
         return this.alibaba;
+    }
+
+    /** Whether the fake says a NanoGPT key and a ModelScope token are set: yes unless a test turns one off. */
+    nanoGpt = true;
+    modelScope = true;
+    /** The fake reads no list: each provider offers its fixed models. */
+    private readonly imageCatalogue = new ImageCatalogue({});
+
+    imageProviderAvailable(provider: ImageProviderId): boolean {
+        switch (provider) {
+            case 'venice':
+                return true;
+            case 'alibaba':
+                return this.alibaba;
+            case 'nanogpt':
+                return this.nanoGpt;
+            case 'modelscope':
+                return this.modelScope;
+        }
+    }
+
+    imageProviders(): Promise<ImageProviderOffer[]> {
+        return this.imageCatalogue.providers((provider) => this.imageProviderAvailable(provider));
+    }
+
+    /** NanoGPT as the play provider goes with the `nanoGpt` key above. */
+    playProviderAvailable(provider: PlayProviderId): boolean {
+        return provider === 'builtin' || this.nanoGpt;
+    }
+
+    /** The fake's NanoGPT text list: a few fixed models, one too small for a turn; a test may replace it. */
+    nanoGptPlayList: NanoGptPlayList = { models: FAKE_NANOGPT_PLAY_MODELS, status: { listFetchedAt: '2026-12-08T00:00:00.000Z', listFailed: false } };
+
+    async nanoGptPlayModels(): Promise<NanoGptPlayList> {
+        return this.nanoGptPlayList;
+    }
+
+    async quoteImage(kind: ImageCallKind, referenceCount: number, settings: ImagePlanSettings): Promise<ImageQuote> {
+        return quoteOf(await planImage(kind, referenceCount, settings, { available: (p) => this.imageProviderAvailable(p), catalogue: this.imageCatalogue }));
     }
 
     /**

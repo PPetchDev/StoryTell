@@ -7,6 +7,9 @@
  * is no path for a caller to switch model silently. Failures reject with a
  * `ModelGatewayError` subclass from src/errors/model-gateway.errors.ts.
  */
+import type { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote } from './image-routes.js';
+import type { NanoGptPlayList, PlayProviderId } from './play-providers.js';
+
 export abstract class ModelGateway {
     abstract completeText(request: TextCompletionRequest): Promise<TextCompletionResult>;
 
@@ -79,8 +82,26 @@ export abstract class ModelGateway {
     /** Whether the app's own background remover is set up here, so a cut-out can be had for nothing. Makes no call. */
     abstract ownCutoutAvailable(): boolean;
 
-    /** Whether an Alibaba key is set, so Wan 2.7 can draw Snapshots (.scratch/alibaba-snapshots/spec.md). Makes no call. */
+    /** Whether an Alibaba key is set, so Qwen Image 3 Pro can draw Snapshots (.scratch/alibaba-snapshots/spec.md). Makes no call. */
     abstract alibabaAvailable(): boolean;
+
+    /** Whether an image provider's key is set here, so it can be chosen for a slot (.scratch/task-model-routes/spec.md). Makes no call. */
+    abstract imageProviderAvailable(provider: ImageProviderId): boolean;
+
+    /** Every image provider with the models Settings offers. Reads only the free model lists, kept an hour. */
+    abstract imageProviders(): Promise<ImageProviderOffer[]>;
+
+    /** Whether a play provider can be chosen here: NanoGPT needs its key and `nanogpt` in TEXT_HOSTS. Makes no call. */
+    abstract playProviderAvailable(provider: PlayProviderId): boolean;
+
+    /** The text models on the NanoGPT subscription, for the play model (.scratch/task-model-routes/spec.md, "Text"). Reads only the free list, kept an hour. */
+    abstract nanoGptPlayModels(): Promise<NanoGptPlayList>;
+
+    /**
+     * Where a picture of `kind` would be drawn now with these Settings, and its list price there
+     * ($0 on the Alibaba plan, the NanoGPT subscription or ModelScope's free quota). Makes no paid call.
+     */
+    abstract quoteImage(kind: ImageCallKind, referenceCount: number, settings: ImagePlanSettings): Promise<ImageQuote>;
 
     /**
      * How a soft cut-out of this picture would be made (.scratch/soft-cutout/spec.md): `now`, within
@@ -135,7 +156,7 @@ export type TextCallKind =
  * with transparency, for the Visual novel stage (.scratch/stage-pictures/spec.md); its prompt is not used.
  * `place_picture`: a place with no one in it, behind the stage; `outfit_sprite`: a Character in the outfit
  * the Chat has them in (.scratch/dressed-stage/spec.md).
- * `wardrobe_reference`: a Character's Wardrobe, edited from their Reference image by Wan 2.7 on the Alibaba
+ * `wardrobe_reference`: a Character's Wardrobe, edited from their Reference image by Qwen Image 3 Pro on the Alibaba
  * Token Plan, only on the author's press, never retried and never on Venice (.scratch/outfit-references/spec.md).
  */
 export type ImageCallKind = 'snapshot_image' | 'reference_image' | 'expression_image' | 'image_cutout' | 'place_picture' | 'outfit_sprite' | 'wardrobe_reference';
@@ -197,21 +218,21 @@ export const SPEECH_CHARACTER_LIMIT = 4096;
 /** The voice a Story with no Narration voice is read in. */
 export const DEFAULT_NARRATION_VOICE = 'af_sky';
 
-export const SNAPSHOT_MODELS = ['seedream-v4-edit', 'seedream-v5-pro-edit', 'qwen-edit-uncensored', 'wan2.7-image'] as const;
+export const SNAPSHOT_MODELS = ['seedream-v4-edit', 'seedream-v5-pro-edit', 'qwen-edit-uncensored', 'qwen-image-3.0-pro'] as const;
 export type SnapshotModel = (typeof SNAPSHOT_MODELS)[number];
 /**
- * The one Snapshot model not on Venice: Wan 2.7 on the user's Alibaba Token Plan
- * (.scratch/alibaba-snapshots/spec.md). It draws only Snapshots, only from a user's press, and
- * only while an Alibaba key is set. Every other picture, and a Snapshot Alibaba could not draw,
- * goes to its Venice stand-in.
+ * The one Snapshot model not on Venice: Qwen Image 3 Pro on the user's Alibaba Token Plan
+ * (.scratch/alibaba-snapshots/spec.md; it replaced Wan 2.7 on 2026-12-08 at the user's word). It
+ * draws only Snapshots and Wardrobe pictures, only from a user's press, and only while an Alibaba
+ * key is set. Every other picture, and a Snapshot Alibaba could not draw, goes to its Venice stand-in.
  */
-export const ALIBABA_SNAPSHOT_MODEL = 'wan2.7-image' satisfies SnapshotModel;
+export const ALIBABA_SNAPSHOT_MODEL = 'qwen-image-3.0-pro' satisfies SnapshotModel;
 export type VeniceSnapshotModel = Exclude<SnapshotModel, typeof ALIBABA_SNAPSHOT_MODEL>;
-/** What draws in Wan's place on Venice: the fallback for a refused or failed Wan Snapshot, and every non-Snapshot picture while Wan is chosen. */
-export const WAN_STAND_IN: VeniceSnapshotModel = 'qwen-edit-uncensored';
+/** What draws in the Alibaba model's place on Venice: the fallback for a refused or failed Alibaba Snapshot, and every non-Snapshot picture while it is chosen. */
+export const ALIBABA_STAND_IN: VeniceSnapshotModel = 'qwen-edit-uncensored';
 /** The Venice model a Settings Snapshot model draws with on Venice. */
 export function veniceSnapshotModel(model: SnapshotModel): VeniceSnapshotModel {
-    return model === ALIBABA_SNAPSHOT_MODEL ? WAN_STAND_IN : model;
+    return model === ALIBABA_SNAPSHOT_MODEL ? ALIBABA_STAND_IN : model;
 }
 /** The text-to-image model of the qwen family: the one a qwen-edit-uncensored Snapshot is drawn with when nothing in frame has a Reference image. */
 export const QWEN_TEXT_IMAGE_MODEL = 'qwen-image-3';
@@ -242,8 +263,8 @@ export const SAMPLER_PARAMS = ['temperature', 'minP', 'topP', 'repetitionPenalty
 export type SamplerParam = (typeof SAMPLER_PARAMS)[number];
 /** A value is set only when its key is present; an absent key is never sent. */
 export type SamplerValues = Partial<Record<SamplerParam, number>>;
-/** Sampling as Settings stores it: per play model. A key for a model that has left the list is kept but never read. */
-export type PlaySamplers = Partial<Record<PlayModel, SamplerValues>>;
+/** Sampling as Settings stores it: per play model, a NanoGPT model by its id. A key for a model that has left the list is kept but never read. */
+export type PlaySamplers = Partial<Record<PlayModel | (string & {}), SamplerValues>>;
 
 /**
  * What each parameter may be set to, inclusive, at most two decimal places, and the step the
@@ -403,8 +424,8 @@ export const SNAPSHOT_MODEL_PRICES: Record<SnapshotModel, { '1K': number; '2K'?:
     'seedream-v4-edit': { '1K': 0.05 },
     'seedream-v5-pro-edit': { '1K': 0.06, '2K': 0.11 },
     'qwen-edit-uncensored': { '1K': 0.04 },
-    // Paid for by the Alibaba plan's monthly Credits (about 45 a picture), so no money per Snapshot.
-    'wan2.7-image': { '1K': 0, '2K': 0 },
+    // Paid for by the Alibaba plan's monthly Credits (about 45-55 a picture), so no money per Snapshot.
+    'qwen-image-3.0-pro': { '1K': 0, '2K': 0 },
 };
 
 /** The sizes a Snapshot model is offered at, smallest first. */

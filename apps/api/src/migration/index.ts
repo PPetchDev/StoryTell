@@ -80,6 +80,9 @@ import { HideUnmet1764630000000 } from './1764630000000-HideUnmet.js';
 import { PlayersNotebook1764640000000 } from './1764640000000-PlayersNotebook.js';
 import { PictureRating1764660000000 } from './1764660000000-PictureRating.js';
 import { CharacterWardrobes1764670000000 } from './1764670000000-CharacterWardrobes.js';
+import { QwenImageOnAlibaba1764680000000 } from './1764680000000-QwenImageOnAlibaba.js';
+import { ImageRoutes1764690000000 } from './1764690000000-ImageRoutes.js';
+import { PlayProvider1764700000000 } from './1764700000000-PlayProvider.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -191,4 +194,7 @@ export const migrations = [
     HardLimits1764650000000,
     PictureRating1764660000000,
     CharacterWardrobes1764670000000,
+    QwenImageOnAlibaba1764680000000,
+    ImageRoutes1764690000000,
+    PlayProvider1764700000000,
 ];

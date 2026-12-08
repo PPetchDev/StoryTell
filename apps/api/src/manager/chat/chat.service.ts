@@ -128,6 +128,7 @@ import {
     PromptScene,
 } from './turn/prompt.js';
 import { promptBudgetFor } from './turn/prompt-budget.js';
+import { chosenPlayModel } from '../../service/model-gateway/play-providers.js';
 import { bondGateInWords } from './judge/bond-gates.js';
 import { chosenLore, LoreInPlay, loreInPlayOf, promptLore, selectLoreAt } from './lore/lore-select.js';
 import { documentQuery } from '../document/document-search.js';
@@ -2623,7 +2624,7 @@ export class ChatManagerService {
 
     /** The current play model's prompt budget (`promptBudgetFor`). */
     private async promptBudget(): Promise<number> {
-        return promptBudgetFor((await this.settingsModel.get()).playModel);
+        return promptBudgetFor(chosenPlayModel(await this.settingsModel.get()));
     }
 
     private async detail(story: StoryEntity, chat: ChatEntity): Promise<ChatDetail> {
@@ -2656,6 +2657,7 @@ export class ChatManagerService {
         const details = currentDetails(detailChanges);
         const scene = story.scenes.find((candidate) => candidate.id === chat.currentSceneId);
         const lastModel = lastAiModel(chat);
+        const playing = chosenPlayModel(settings);
         const identity = wornIdentity(story, chat);
         return {
             ...chat.toSummary(),
@@ -2708,14 +2710,14 @@ export class ChatManagerService {
             ...playableStatus(story),
             textCreditOut: creditOut.text,
             imageCreditOut: creditOut.image,
-            playModel: settings.playModel,
+            playModel: playing,
             drift:
-                lastModel !== null && lastModel !== settings.playModel
+                lastModel !== null && lastModel !== playing
                     ? {
                           lastModel,
-                          playModel: settings.playModel,
+                          playModel: playing,
                           lastModelLabel: playModelName(lastModel),
-                          playModelLabel: playModelName(settings.playModel),
+                          playModelLabel: playModelName(playing),
                       }
                     : null,
             branchedFrom: source ? { chatId: source.id, title: source.title, messageId: chat.branchedFromMessageId } : null,

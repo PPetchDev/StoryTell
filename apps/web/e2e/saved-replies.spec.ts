@@ -1,3 +1,4 @@
+import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
@@ -51,6 +52,7 @@ test.describe('managing Saved replies', () => {
 
     test("Settings' card adds, edits and removes app-wide lines, each surviving a reload", async ({ page, request }) => {
         await page.goto('/settings');
+        await openSettingsCard(page, 'Saved replies');
         const card = page.getByRole('region', { name: 'Saved replies' });
         await addLine(card, 1, '*leans back and listens*');
         await addLine(card, 2, 'What now, {user}?');

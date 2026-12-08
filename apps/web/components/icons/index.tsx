@@ -71,6 +71,7 @@ export const ChevronDownIcon = icon('ChevronDownIcon', <path d="M6 9l6 6 6-6" />
 
 /** × Close, remove. */
 export const CloseIcon = icon('CloseIcon', <path d="M6 6l12 12M18 6L6 18" />);
+export const CheckIcon = icon('CheckIcon', <path d="M5 13l4 4L19 7" />);
 /** ✎ Edit. */
 export const PencilIcon = icon('PencilIcon', <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />);
 /** ☰ The thread: lines of a Chat, as Edit in thread opens it. */

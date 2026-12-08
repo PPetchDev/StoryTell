@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
-import { AlibabaNotSetUpError } from '../../errors/image.errors.js';
 import { InvalidWardrobeError, NoWardrobeWordsError, NoReferenceImageForWardrobeError, WardrobeLimitError, WardrobeNotFoundError } from '../../errors/wardrobe.errors.js';
 import { CharacterNotFoundError, StoryNotFoundError } from '../../errors/story.errors.js';
 import { CharacterWardrobeEntity, MAX_WARDROBES } from '../../model/story/entities/character-wardrobe.entity.js';
 import { CharacterEntity } from '../../model/story/entities/character.entity.js';
+import { SettingsModelService } from '../../model/settings/settings.service.js';
 import { StoryModelService } from '../../model/story/story.service.js';
 import { ModelGateway } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
@@ -32,7 +32,7 @@ export function wardrobeImagePath(storyId: number, characterId: number, wardrobe
 
 /**
  * A Character's Wardrobes (.scratch/outfit-references/spec.md, "API"): create, update, delete, and draw
- * or remove a Wardrobe's picture. Each change answers the whole Story. The picture is drawn by Wan 2.7
+ * or remove a Wardrobe's picture. Each change answers the whole Story. The picture is drawn by Qwen Image 3 Pro
  * on the Alibaba Token Plan only here, on the author's press, never in the background. Removing a
  * Character or a Story, and Duplicate, handle Wardrobe files in the Story authoring module.
  */
@@ -45,6 +45,7 @@ export class CharacterWardrobesManagerService {
         private readonly storyManager: StoryManagerService,
         private readonly imageStore: ImageStoreService,
         private readonly gateway: ModelGateway,
+        private readonly settingsModel: SettingsModelService,
     ) {}
 
     /** A new Wardrobe with no picture at the end of the Character's list; refused past four or under a name it already has. */
@@ -87,9 +88,10 @@ export class CharacterWardrobesManagerService {
     }
 
     /**
-     * Draws the Wardrobe's picture from the Character's Reference image: one Wan 2.7 edit, waited on
-     * here, then stored, replacing any picture there and its file. Refused before any call without a
-     * Reference image, without words, or without an Alibaba key. A failed draw is the error, in words,
+     * Draws the Wardrobe's picture from the Character's Reference image: one edit by the Wardrobe route
+     * (Qwen Image 3 Pro on Alibaba unless Settings say otherwise), waited on here, then stored, replacing
+     * any picture there and its file. Refused before any call without a Reference image, without words,
+     * or without a key for the route's provider. A failed draw is the error, in words,
      * and the picture it had stays.
      */
     async draw(storyId: number, characterId: number, wardrobeId: number): Promise<StoryDetail> {
@@ -98,7 +100,8 @@ export class CharacterWardrobesManagerService {
         if (!character.referenceImagePath) throw new NoReferenceImageForWardrobeError();
         const words = wardrobe.words.trim();
         if (words === '') throw new NoWardrobeWordsError();
-        if (!this.gateway.alibabaAvailable()) throw new AlibabaNotSetUpError();
+        // Wardrobe has no Venice fallback: a route whose provider has no key here, or whose model cannot edit, is refused before any call.
+        await this.gateway.quoteImage('wardrobe_reference', 1, await this.settingsModel.get());
         const reference = await this.imageStore.read(character.referenceImagePath);
         const result = await this.gateway.generateImage({
             kind: 'wardrobe_reference',

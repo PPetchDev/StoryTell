@@ -1,3 +1,4 @@
+import { openUsageFolds } from './harness/settings';
 import { expect, test } from '@playwright/test';
 
 // ⚡ is a phone gesture (spec: "Phone width"): 390px wide, with touch.
@@ -112,10 +113,11 @@ test('the Usage page lists what Suggested replies spent, in plain words', async 
     );
 
     await page.goto('/usage');
+    await openUsageFolds(page);
 
     const text = page.getByRole('region', { name: /Text/ });
     const kinds = text.getByRole('table', { name: 'Text spend by kind' });
     await expect(kinds.getByRole('rowheader')).toHaveText(['Turns', 'Suggested replies']);
     await expect(kinds.getByRole('cell')).toHaveText(['$0.42', '120', '$0.01', '3']);
-    await expect(page.getByRole('table', { name: 'Images and audio (Venice) spend by kind' })).toHaveCount(0);
+    await expect(page.getByRole('table', { name: 'Picture and voice credit spend by kind' })).toHaveCount(0);
 });

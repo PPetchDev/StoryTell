@@ -1,3 +1,4 @@
+import { openSettingsCard, openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
@@ -436,7 +437,7 @@ test.describe('Read replies aloud', () => {
     });
 });
 
-test('the Usage page lists Read aloud and Voice samples under "Images and audio (Venice)"', async ({ page }) => {
+test('the Usage page lists Read aloud and Voice samples under "Picture and voice credit"', async ({ page }) => {
     const pool = (byKind: object[]) => ({
         spentUsd: 0.05,
         calls: 3,
@@ -463,12 +464,14 @@ test('the Usage page lists Read aloud and Voice samples under "Images and audio 
     );
 
     await page.goto('/usage');
-    await expect(page.getByRole('heading', { name: 'Images and audio (Venice)', exact: true })).toBeVisible();
-    const kinds = page.getByRole('table', { name: 'Images and audio (Venice) spend by kind' });
+    await openUsageFolds(page);
+    await expect(page.getByRole('heading', { name: 'Picture and voice credit', exact: true })).toBeVisible();
+    const kinds = page.getByRole('table', { name: 'Picture and voice credit spend by kind' });
     await expect(kinds.getByRole('rowheader')).toHaveText(['Snapshots', 'Read aloud', 'Voice samples']);
     await expect(kinds.getByRole('cell')).toHaveText(['$0.05', '1', '<$0.01', '4', '<$0.01', '1']);
 
     await page.goto('/settings');
-    await expect(page.getByLabel('Images and audio (Venice) pool (USD)')).toBeVisible();
-    await expect(page.getByLabel('Images and audio (Venice) warning (%)')).toBeVisible();
+    await openSettingsCard(page, 'Credit');
+    await expect(page.getByLabel('Picture and voice credit pool (USD)')).toBeVisible();
+    await expect(page.getByLabel('Picture and voice credit warning (%)')).toBeVisible();
 });
