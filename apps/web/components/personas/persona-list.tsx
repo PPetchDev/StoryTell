@@ -1,8 +1,9 @@
 'use client';
 
-import { ChangeEvent, useRef, useState } from 'react';
+import { ChangeEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
+import { FoldTitle } from '@/components/fold/fold-button';
 import { initialOf } from '@/components/portrait/character-portrait';
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { PortraitCropper } from '@/components/story-editor/portrait-cropper';
@@ -12,13 +13,19 @@ import { ConfirmButton } from '@/components/story-editor/fields';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { preparedForUpload } from '@/lib/cover';
 import { expressionEndpoints } from '@/lib/expression-endpoints';
+import { setFolded, useFoldedKeys } from '@/lib/folds';
 import { Persona, personaApi, personaImageUrl } from '@/lib/persona';
+import { useWideScreen } from '@/lib/use-wide-screen';
 
 interface PersonaCardProps {
     persona: Persona;
     autosave: Autosave;
     /** A Persona just made with "New Persona": its name is focused and selected. */
     justCreated: boolean;
+    /** With two or more Personas every card is a row that folds; with one it is just the card. */
+    foldable: boolean;
+    open: boolean;
+    onToggle(): void;
     onSaved(persona: Persona): void;
     onDelete(): Promise<unknown>;
     /** Where focus goes once this Persona is deleted (audit M50). */
@@ -31,10 +38,18 @@ interface PersonaCardProps {
  * (.scratch/persona-image/spec.md) is uploaded from the phone and saved at once, apart from the
  * autosave: it shows beside the user's lines in a Chat that wears the Persona.
  */
-function PersonaCard({ persona, autosave, justCreated, onSaved, onDelete, focusAfterDelete }: PersonaCardProps) {
+function PersonaCard({ persona, autosave, justCreated, foldable, open, onToggle, onSaved, onDelete, focusAfterDelete }: PersonaCardProps) {
     const [name, setName] = useState(persona.name);
     const [description, setDescription] = useState(persona.description);
     const idPrefix = `persona-${persona.id}`;
+    const bodyId = `${idPrefix}-body`;
+    const card = useRef<HTMLLIElement>(null);
+    // A Persona just made opens under the sticky header, with its Name focused (the input's autoFocus).
+    useEffect(() => {
+        if (justCreated && foldable) card.current?.scrollIntoView({ block: 'start' });
+        // Once, when it is made.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const nameMissing = name.trim() === '';
     const { reportUnreachable } = useConnection();
     const [picture, setPicture] = useState(persona.imagePath);
@@ -95,7 +110,29 @@ function PersonaCard({ persona, autosave, justCreated, onSaved, onDelete, focusA
     };
 
     return (
-        <li id={idPrefix} className="card m-0 grid gap-2" aria-label={persona.name}>
+        <li ref={card} id={idPrefix} className={`card m-0 grid scroll-mt-20 gap-2${foldable && !open ? ' py-1.5' : ''}`} aria-label={persona.name}>
+            {foldable && (
+                <FoldTitle foldKey={`personas:${persona.id}`} controls={bodyId} as="h2" foldedNow={!open} onToggle={onToggle} buttonClassName="min-h-14">
+                    {open ? (
+                        <span className="min-w-0 truncate">{name.trim() === '' ? 'Unnamed Persona' : name}</span>
+                    ) : (
+                        <>
+                            {picture ? (
+                                <PortraitImage portrait={{ src: personaImageUrl(picture, 320), crop }} className="size-10 shrink-0" />
+                            ) : (
+                                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-fill text-base leading-none font-bold text-accent-text" aria-hidden="true">
+                                    {initialOf(name)}
+                                </span>
+                            )}
+                            <span className="grid min-w-0 gap-0.5">
+                                <span className="truncate">{name.trim() === '' ? 'Unnamed Persona' : name}</span>
+                                <span className="truncate text-sm font-normal text-muted">{description.trim() === '' ? 'No description yet' : description}</span>
+                            </span>
+                        </>
+                    )}
+                </FoldTitle>
+            )}
+            <div id={bodyId} hidden={!open} className="grid gap-2">
             <div className="flex items-center gap-3">
                 {picture ? (
                     <PortraitImage portrait={{ src: personaImageUrl(picture, 320), crop }} className="size-16 shrink-0" alt={`Picture of ${persona.name}`} />
@@ -274,6 +311,7 @@ function PersonaCard({ persona, autosave, justCreated, onSaved, onDelete, focusA
                     focusAfter={focusAfterDelete}
                 />
             </div>
+            </div>
         </li>
     );
 }
@@ -290,6 +328,17 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const newButton = useRef<HTMLButtonElement>(null);
+    const wide = useWideScreen();
+    // Cards start folded: the stored key means "open" (lib/folds.ts), as for the Settings cards.
+    const openKeys = useFoldedKeys();
+    const foldable = personas.length >= 2;
+    const isOpen = (id: number) => !foldable || openKeys.has(personaFoldKey(id));
+
+    /** Opens or folds one row. On a phone one row is open at a time; from 1024px several may be. */
+    const setOpen = (id: number, open: boolean, others: Persona[] = personas) => {
+        if (open && !wide) for (const other of others) if (other.id !== id) setFolded(personaFoldKey(other.id), false);
+        setFolded(personaFoldKey(id), open);
+    };
 
     const saved = (persona: Persona) =>
         setPersonas((current) => current.map((each) => (each.id === persona.id ? persona : each)));
@@ -301,6 +350,8 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
         await autosave.commit(
             () => personaApi.create({ name: 'New Persona', description: '' }),
             (created) => {
+                // Its row opens by itself (the others fold on a phone) before it is drawn, so its Name takes focus.
+                setOpen(created.id, true);
                 setPersonas((current) => [...current, created]);
                 setJustCreated(created.id);
             },
@@ -333,20 +384,27 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
             {personas.length === 0 ? (
                 <p className="muted">No Personas yet. Until you make one, every Chat is played as its Story&apos;s Role.</p>
             ) : (
-                <ul className="mt-4 mb-0 grid list-none gap-4 p-0" aria-label="Personas">
+                <ul className={`mt-4 mb-0 grid list-none p-0 ${foldable ? 'gap-3' : 'gap-4'}`} aria-label="Personas">
                     {personas.map((persona, index) => (
                         <PersonaCard
                             key={persona.id}
                             persona={persona}
                             autosave={autosave}
                             justCreated={persona.id === justCreated}
+                            foldable={foldable}
+                            open={isOpen(persona.id)}
+                            onToggle={() => setOpen(persona.id, !isOpen(persona.id))}
                             onSaved={saved}
                             onDelete={() => remove(persona.id)}
                             focusAfterDelete={() => {
                                 // Still there: the delete failed, and focus goes back to its button.
                                 if (document.getElementById(`persona-${persona.id}`)) return null;
                                 const next = personas[index + 1] ?? personas[index - 1];
-                                return (next && document.getElementById(`persona-${next.id}-name`)) || newButton.current;
+                                if (!next) return newButton.current;
+                                // A folded row opens first, so its Name can take focus and focus never falls to the page.
+                                if (personas.length > 2 && !isOpen(next.id)) setOpen(next.id, true, []);
+                                const name = document.getElementById(`persona-${next.id}-name`);
+                                return name && !name.closest('[hidden]') ? name : null;
                             }}
                         />
                     ))}
@@ -355,3 +413,5 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
         </>
     );
 }
+
+const personaFoldKey = (id: number) => `personas:${id}`;

@@ -7,7 +7,7 @@ import { FoldTitle } from '@/components/fold/fold-button';
 import { ErrorState, Loading } from '@/components/query-state';
 import { SnapshotViewer, snapshotAlt } from '@/components/snapshot/snapshot-viewer';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
-import { setFolded, useFolded } from '@/lib/folds';
+import { setFolded, useFoldChoice } from '@/lib/folds';
 import { coverThumbBackground } from '@/lib/home';
 import { EARLIER_VERSION, GalleryItem, galleryPath, snapshotApi, snapshotImageUrl, snapshotThumbUrl } from '@/lib/snapshot';
 import { StorySummary, storyTitle } from '@/lib/story';
@@ -170,15 +170,23 @@ export function Gallery({ stories, byStory = false, initialChatId = null }: Gall
         });
     };
 
+    // The newest Chat (the first the page lists) starts open, and in the main Gallery its Story;
+    // a Chat the page was opened on counts as the open one. The user's own folds win.
+    const newestChatKey = openChatKey ?? chats[0]?.key ?? null;
+    const newestStoryId = groups[0]?.storyId ?? null;
+
     return (
         <>
             {error && <ErrorState title="Couldn't load the Gallery again." error={error} onRetry={() => void load()} className="mb-4" />}
+            <p className="muted mt-0 mb-4">Snapshots taken in your Chats. Tap one to see it bigger.</p>
             <div className="grid gap-5">
                 {groups.map((story) =>
                     single ? (
-                        story.chats.map((chat) => <ChatSection key={chat.key} chat={chat} level="h2" onOpen={open} />)
+                        story.chats.map((chat) => (
+                            <ChatSection key={chat.key} chat={chat} level="h2" onOpen={open} startsOpen={chat.key === newestChatKey} />
+                        ))
                     ) : (
-                        <StorySection key={story.storyId} story={story} onOpen={open} />
+                        <StorySection key={story.storyId} story={story} onOpen={open} startsOpen={story.storyId === newestStoryId} />
                     ),
                 )}
             </div>
@@ -195,7 +203,10 @@ export function Gallery({ stories, byStory = false, initialChatId = null }: Gall
     );
 }
 
-const storyFoldKey = (storyId: number) => `galleryStory:${storyId}`;
+/** Tiles a long Chat draws before "Show all". */
+const FIRST_TILES = 12;
+
+const storyFoldKey =(storyId: number) => `galleryStory:${storyId}`;
 const chatFoldKey = (chatKey: string) => `galleryChat:${chatKey}`;
 const chatSectionId = (chatKey: string) => `gallery-chat-${chatKey.replace(':', '-')}`;
 
@@ -207,23 +218,28 @@ function Count({ count }: { count: number }) {
 }
 
 /** One Story on the main Gallery: its title and count, folding, its Chats inside. */
-function StorySection({ story, onOpen }: { story: StoryGroup; onOpen: Open }) {
+function StorySection({ story, onOpen, startsOpen }: { story: StoryGroup; onOpen: Open; startsOpen: boolean }) {
     const foldKey = storyFoldKey(story.storyId);
-    const folded = useFolded(foldKey);
+    const [folded, toggle] = useFoldChoice(foldKey, !startsOpen);
     const bodyId = `gallery-story-${story.storyId}`;
     return (
-        <section className="grid gap-2 rounded-lg border border-line bg-surface px-4 pt-3 pb-4 text-lg" aria-label={story.title}>
-            <FoldTitle foldKey={foldKey} controls={bodyId} as="h2">
-                {/* The Cover as Home shows it; decorative, the title names the section. */}
-                <span className="block aspect-[3/4] w-18 flex-none rounded-md lg:w-24" style={{ background: story.cover }} aria-hidden="true" />
+        <section className="grid gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-lg" aria-label={story.title}>
+            <FoldTitle foldKey={foldKey} controls={bodyId} as="h2" foldedNow={folded} onToggle={toggle} buttonClassName="min-h-14">
+                {/* The Cover as Home shows it; decorative, the title names the section. Small while the row is closed. */}
+                <span
+                    className="block aspect-[3/4] w-12 flex-none rounded-md group-aria-[expanded=true]:w-18 lg:group-aria-[expanded=true]:w-24"
+                    style={{ background: story.cover }}
+                    aria-hidden="true"
+                />
                 <span className="grid min-w-0 gap-0.5">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{story.title}</span>
+                    <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{story.title}</span>
                     <Count count={story.count} />
                 </span>
             </FoldTitle>
             {/* Folded, it holds nothing: no picture is fetched for a group nobody opened. */}
-            <div id={bodyId} hidden={folded} className="grid gap-4 text-base">
-                {!folded && story.chats.map((chat) => <ChatSection key={chat.key} chat={chat} level="h3" onOpen={onOpen} />)}
+            <div id={bodyId} hidden={folded} className="grid gap-4 pb-2 text-base">
+                {!folded &&
+                    story.chats.map((chat, index) => <ChatSection key={chat.key} chat={chat} level="h3" onOpen={onOpen} startsOpen={index === 0} />)}
             </div>
         </section>
     );
@@ -241,14 +257,25 @@ const EARLIER_BADGE =
     'pointer-events-none absolute inset-x-1 bottom-1 rounded-sm border border-line bg-surface px-1.5 py-0.5 text-xs font-semibold text-earlier-text';
 
 /** One Chat's Snapshots: its title and count, folding, then the grid. */
-function ChatSection({ chat, level, onOpen }: { chat: ChatGroup; level: 'h2' | 'h3'; onOpen: Open }) {
+function ChatSection({ chat, level, onOpen, startsOpen }: { chat: ChatGroup; level: 'h2' | 'h3'; onOpen: Open; startsOpen: boolean }) {
     const foldKey = chatFoldKey(chat.key);
-    const folded = useFolded(foldKey);
+    const [folded, toggle] = useFoldChoice(foldKey, !startsOpen);
+    const [showAll, setShowAll] = useState(false);
     const sectionId = chatSectionId(chat.key);
     const bodyId = `${sectionId}-body`;
+    // A long Chat draws its first tiles; the rest are neither fetched nor drawn until asked for.
+    const cut = !showAll && chat.items.length > FIRST_TILES;
+    const shown = cut ? chat.items.slice(0, FIRST_TILES) : chat.items;
     return (
         <section id={sectionId} className="grid gap-2" aria-label={chat.title}>
-            <FoldTitle foldKey={foldKey} controls={bodyId} as={level}>
+            <FoldTitle foldKey={foldKey} controls={bodyId} as={level} foldedNow={folded}
+                onToggle={() => {
+                    // Folding resets "Show all": the Chat draws its first tiles again when reopened.
+                    if (!folded) setShowAll(false);
+                    toggle();
+                }}
+                buttonClassName="min-h-14"
+            >
                 <span className="min-w-0 [overflow-wrap:anywhere]">{chat.title}</span>
                 <Count count={chat.items.length} />
             </FoldTitle>
@@ -259,7 +286,7 @@ function ChatSection({ chat, level, onOpen }: { chat: ChatGroup; level: 'h2' | '
                 aria-label={`Snapshots of ${chat.title}`}
             >
                 {!folded &&
-                    chat.items.map((item) => (
+                    shown.map((item) => (
                         <li key={item.id} className="grid content-start gap-1">
                             <button type="button" className={THUMB} data-snapshot-thumb={item.id} onClick={() => onOpen(chat, item)}>
                                 {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail the API makes; the full image is the fallback */}
@@ -282,6 +309,11 @@ function ChatSection({ chat, level, onOpen }: { chat: ChatGroup; level: 'h2' | '
                         </li>
                     ))}
             </ul>
+            {!folded && cut && (
+                <button type="button" className="button button-quiet min-h-12 w-full justify-center" onClick={() => setShowAll(true)}>
+                    Show all {chat.items.length} pictures
+                </button>
+            )}
         </section>
     );
 }

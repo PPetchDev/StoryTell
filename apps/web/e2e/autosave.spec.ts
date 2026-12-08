@@ -1,3 +1,4 @@
+import { openPersona } from './harness/personas';
 import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
@@ -78,16 +79,15 @@ test('hiding the page sends a waiting edit at once, without waiting for a save s
             await route.continue();
         });
         await page.goto('/personas');
-        const personas = page.getByRole('list', { name: 'Personas' });
         const rinSent = page.waitForRequest((sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/personas/${rinId}`));
-        await personas.getByRole('listitem', { name: 'Rin' }).getByLabel('Description').fill('Rin, held up.');
+        await (await openPersona(page, 'Rin')).getByLabel('Description').fill('Rin, held up.');
         await rinSent;
 
         // Tam's edit is still waiting out the typing pause when the tab is switched away.
         const tamSent = page.waitForRequest((sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/personas/${tamId}`), {
             timeout: 3_000,
         });
-        await personas.getByRole('listitem', { name: 'Tam' }).getByLabel('Description').fill('Tam, sent on the way out.');
+        await (await openPersona(page, 'Tam')).getByLabel('Description').fill('Tam, sent on the way out.');
         await page.evaluate(() => {
             Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
             document.dispatchEvent(new Event('visibilitychange'));

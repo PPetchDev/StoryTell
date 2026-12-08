@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { takeSnapshot } from './harness/snapshot';
+import { openPersona } from './harness/personas';
 import { openSettingsCard } from './harness/settings';
 
 // The UI audit's fixes on Home, the Gallery, Personas and Settings (docs/ui-audit.md), on a phone:
@@ -222,21 +223,40 @@ test('Remove on a Saved reply asks first, Cancel keeps it, and focus moves on on
     }
 });
 
-test('deleting a Persona moves focus to the next one, and the save status stays in view', async ({ page, request }) => {
+test('deleting a Persona moves focus to the next one, even a closed row, and the save status stays in view', async ({ page, request }) => {
     const made: number[] = [];
-    for (const name of ['Wren', 'Juniper']) {
+    for (const name of ['Wren', 'Juniper', 'Sage']) {
         made.push((await (await request.post('/api/personas', { data: { name, description: '' } })).json()).id as number);
     }
     try {
         await page.goto('/personas');
-        const wren = page.getByRole('listitem', { name: 'Wren' });
+        // Three Personas: each is a closed row until it is opened.
+        const rows = page.getByRole('list', { name: 'Personas' }).locator('li > h2 > button[aria-expanded]');
+        await expect(rows).toHaveCount(3);
+        await expect(page.getByRole('list', { name: 'Personas' }).locator('li > h2 > button[aria-expanded="false"]')).toHaveCount(3);
+        const wren = await openPersona(page, 'Wren');
         // L21: what to write is a hint under the box, not a placeholder.
         await expect(wren.getByLabel('Description')).toHaveAccessibleDescription(/Who you are while wearing it/);
         await wren.getByRole('button', { name: 'Delete Wren' }).tap();
         await wren.getByRole('group', { name: /Delete "Wren"/ }).getByRole('button', { name: 'Delete' }).tap();
         await expect(wren).toHaveCount(0);
-        // Focus moves a frame after the delete settles, so wait for it rather than read it once.
+        // Juniper was a closed row: it opens, and focus lands on its Name, not on the page. Focus moves a frame after the delete settles, so wait for it rather than read it once.
         await expect.poll(() => focusedName(page)).toBe(`persona-${made[1]}-name`);
+
+        // Deleting Juniper leaves Sage alone: its card is open and has no row, and takes focus.
+        const juniper = page.getByRole('listitem', { name: 'Juniper' });
+        await juniper.getByRole('button', { name: 'Delete Juniper' }).tap();
+        await juniper.getByRole('group', { name: /Delete "Juniper"/ }).getByRole('button', { name: 'Delete' }).tap();
+        await expect(juniper).toHaveCount(0);
+        await expect.poll(() => focusedName(page)).toBe(`persona-${made[2]}-name`);
+        await expect(page.getByRole('list', { name: 'Personas' }).locator('li > h2 > button[aria-expanded]')).toHaveCount(0);
+
+        // Deleting the last one puts focus on New Persona.
+        const sage = page.getByRole('listitem', { name: 'Sage' });
+        await sage.getByRole('button', { name: 'Delete Sage' }).tap();
+        await sage.getByRole('group', { name: /Delete "Sage"/ }).getByRole('button', { name: 'Delete' }).tap();
+        await expect(sage).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'New Persona' })).toBeFocused();
 
         // M17: the header with the save status is sticky.
         await expect(page.getByRole('heading', { name: 'Personas', level: 1 }).locator('..')).toHaveCSS('position', 'sticky');

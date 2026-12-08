@@ -62,5 +62,5 @@ export function devicePreference<T>({
         return useSyncExternalStore(subscribe, read, () => fallback);
     }
 
-    return { useValue, set };
+    return { useValue, set, get: read };
 }

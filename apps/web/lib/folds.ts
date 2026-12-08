@@ -78,6 +78,29 @@ export function useFolded(key: string): boolean {
     return folded.has(key);
 }
 
+/**
+ * A fold whose starting state is chosen by the page (the Gallery opens its newest Chat, the rest
+ * start folded). The existing key still means "the user folded it"; `openKey` (`<key>:open`) means
+ * "the user opened it". With neither stored, `defaultFolded` decides.
+ */
+export function useFoldChoice(foldKey: string, defaultFolded: boolean): [folded: boolean, toggle: () => void] {
+    const stored = useSyncExternalStore(subscribe, read, () => EMPTY);
+    const folded = stored.has(foldKey) ? true : stored.has(`${foldKey}:open`) ? false : defaultFolded;
+    const toggle = () => setFoldChoice(foldKey, !folded);
+    return [folded, toggle];
+}
+
+/** Records the user's choice for a fold made with `useFoldChoice`. */
+export function setFoldChoice(foldKey: string, folded: boolean): void {
+    setFolded(foldKey, folded);
+    setFolded(`${foldKey}:open`, !folded);
+}
+
+/** Every key the user has turned from its starting state, for a list that needs several at once. */
+export function useFoldedKeys(): ReadonlySet<string> {
+    return useSyncExternalStore(subscribe, read, () => EMPTY);
+}
+
 /** Whether a card is folded, read once outside React (for a jump that must unfold it first). */
 export function isFolded(key: string): boolean {
     return read().has(key);

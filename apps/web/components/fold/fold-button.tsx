@@ -25,6 +25,14 @@ interface FoldTitleProps {
      * follow the title or not, so the chevron stays in one place on every card (audit Low, Editor).
      */
     chevronFirst?: boolean;
+    /**
+     * For a fold whose starting state depends on the page (the Gallery opens its newest Chat):
+     * the caller says whether it is folded and what a tap does, and the key is not read here.
+     */
+    foldedNow?: boolean;
+    onToggle?: () => void;
+    /** Extra classes on the button, such as a taller row. */
+    buttonClassName?: string;
     children: ReactNode;
 }
 
@@ -39,10 +47,23 @@ export function useFoldedState(foldKey: string, startsFolded = false): boolean {
  * and unfolds the body named by `controls`. The heading keeps the title's text as its name; a
  * picture in it (a Character's Portrait) is decorative and part of what can be tapped.
  */
-export function FoldTitle({ foldKey, controls, as: Heading = 'h3', startsFolded = false, id, className, chevronFirst = false, children }: FoldTitleProps) {
-    const folded = useFoldedState(foldKey, startsFolded);
+export function FoldTitle({
+    foldKey,
+    controls,
+    as: Heading = 'h3',
+    startsFolded = false,
+    id,
+    className,
+    chevronFirst = false,
+    foldedNow,
+    onToggle,
+    buttonClassName,
+    children,
+}: FoldTitleProps) {
+    const stored = useFoldedState(foldKey, startsFolded);
+    const folded = foldedNow ?? stored;
     // The stored key means "open" for a fold that starts folded, "folded" otherwise.
-    const toggle = () => setFolded(foldKey, startsFolded ? folded : !folded);
+    const toggle = onToggle ?? (() => setFolded(foldKey, startsFolded ? folded : !folded));
     // Points down while folded (there is more), up while open.
     const chevron = (
         <ChevronDownIcon
@@ -55,7 +76,12 @@ export function FoldTitle({ foldKey, controls, as: Heading = 'h3', startsFolded 
         <Heading id={id} className={['m-0 min-w-0 flex-1 text-[length:inherit]', className].filter(Boolean).join(' ')}>
             <button
                 type="button"
-                className="group bare-button flex min-h-11 w-full items-center gap-2 rounded-[0.6rem] py-1 font-bold [overflow-wrap:anywhere] text-text [-webkit-tap-highlight-color:transparent] active:bg-surface-raised"
+                className={[
+                    'group bare-button flex min-h-11 w-full items-center gap-2 rounded-[0.6rem] py-1 font-bold [overflow-wrap:anywhere] text-text [-webkit-tap-highlight-color:transparent] active:bg-surface-raised',
+                    buttonClassName,
+                ]
+                    .filter(Boolean)
+                    .join(' ')}
                 aria-expanded={!folded}
                 aria-controls={controls}
                 onClick={toggle}
