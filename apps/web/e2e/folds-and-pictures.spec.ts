@@ -21,9 +21,14 @@ async function createStory(request: APIRequestContext): Promise<Fixture> {
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
     await request.patch(`/api/stories/${storyId}`, {
-        data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: 'The lamp went out an hour ago.' },
+        data: {
+            setting: 'A lighthouse on a storm-cut island, 1890s.',
+            opening: 'The lamp went out an hour ago.',
+        },
     });
-    await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
+    await request.patch(`/api/stories/${storyId}/role`, {
+        data: { name: 'Ash', description: 'The new keeper.' },
+    });
     const character = async (name: string, voice: string) => {
         const made = await request.post(`/api/stories/${storyId}/characters`, {
             data: { name, appearance: 'Tall, grey eyes.', personality: 'Guarded and dry.', voice },
@@ -37,11 +42,20 @@ async function createStory(request: APIRequestContext): Promise<Fixture> {
     const jonahId = await character('Jonah', 'Slow and kind.');
 
     await request.delete(FAKE);
-    await request.post(`${FAKE}/image`, { data: { kind: 'reference_image', replies: [{}, {}, {}] } });
-    const round = await (await request.post(`/api/stories/${storyId}/characters/${miraId}/reference-image/candidates`)).json();
-    const picked = await request.put(`/api/stories/${storyId}/characters/${miraId}/reference-image`, {
-        data: { candidateId: round.candidates[0].id },
+    await request.post(`${FAKE}/image`, {
+        data: { kind: 'reference_image', replies: [{}, {}, {}] },
     });
+    const round = await (
+        await request.post(
+            `/api/stories/${storyId}/characters/${miraId}/reference-image/candidates`,
+        )
+    ).json();
+    const picked = await request.put(
+        `/api/stories/${storyId}/characters/${miraId}/reference-image`,
+        {
+            data: { candidateId: round.candidates[0].id },
+        },
+    );
     expect(picked.ok()).toBe(true);
 
     const chat = await request.post(`/api/stories/${storyId}/chats`);
@@ -58,8 +72,13 @@ async function createStory(request: APIRequestContext): Promise<Fixture> {
 
 async function openMemory(page: Page): Promise<Locator> {
     await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
-    const drawer = page.getByRole('complementary', { name: 'Memory' }).or(page.getByRole('dialog', { name: 'Memory' }));
+    await page
+        .getByRole('dialog', { name: 'Chat menu' })
+        .getByRole('button', { name: /^Memory/ })
+        .click();
+    const drawer = page
+        .getByRole('complementary', { name: 'Memory' })
+        .or(page.getByRole('dialog', { name: 'Memory' }));
     await expect(drawer).toBeVisible();
     return drawer;
 }
@@ -69,7 +88,10 @@ const REFERENCE = 'img[src*="reference-images"]';
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test('the Story so far folds, and stays folded after a reload and in another Chat', async ({ page, request }) => {
+    test('the Story so far folds, and stays folded after a reload and in another Chat', async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -85,28 +107,36 @@ test.describe('on a phone', () => {
 
             await page.reload();
             drawer = await openMemory(page);
-            await expect(drawer.getByRole('region', { name: 'Story so far' }).getByRole('button', { name: 'Story so far' })).toHaveAttribute(
-                'aria-expanded',
-                'false',
-            );
+            await expect(
+                drawer
+                    .getByRole('region', { name: 'Story so far' })
+                    .getByRole('button', { name: 'Story so far' }),
+            ).toHaveAttribute('aria-expanded', 'false');
 
             // The fold is one for every Chat.
             const other = await request.post(`/api/stories/${storyId}/chats`);
             await page.goto(`/stories/${storyId}/chats/${(await other.json()).id}`);
             drawer = await openMemory(page);
-            const otherFold = drawer.getByRole('region', { name: 'Story so far' }).getByRole('button', { name: 'Story so far' });
+            const otherFold = drawer
+                .getByRole('region', { name: 'Story so far' })
+                .getByRole('button', { name: 'Story so far' });
             await expect(otherFold).toHaveAttribute('aria-expanded', 'false');
 
             await otherFold.click();
             await page.reload();
             drawer = await openMemory(page);
-            await expect(drawer.getByRole('region', { name: 'Story so far' }).getByText('Not needed yet')).toBeVisible();
+            await expect(
+                drawer.getByRole('region', { name: 'Story so far' }).getByText('Not needed yet'),
+            ).toBeVisible();
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
     });
 
-    test('the Memory graph shows a Character\'s picture in their node, and the initial of one without', async ({ page, request }) => {
+    test("the Memory graph shows a Character's picture in their node, and the initial of one without", async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -123,17 +153,24 @@ test.describe('on a phone', () => {
             await expect(jonah.locator('.memory-graph-initial')).toHaveText('J');
 
             // The worn identity has no picture: its initial.
-            await expect(graph.getByRole('button', { name: /^Ash \(you\),/ }).locator('.memory-graph-initial')).toHaveText('A');
+            await expect(
+                graph
+                    .getByRole('button', { name: /^Ash \(you\),/ })
+                    .locator('.memory-graph-initial'),
+            ).toHaveText('A');
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
     });
 
-    test('the Dashboard shows each Character\'s picture or initial, and their feelings start folded to one line and stay open once opened', async ({ page, request }) => {
+    test("the Dashboard shows each Character's picture or initial, and their feelings start folded to one line and stay open once opened", async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}/dashboard`);
-            const feel = page.getByRole('region', { name: 'How the Characters feel' });
+            const feel = page.getByRole('region', { name: 'Characters', exact: true });
             const mira = feel.getByRole('region', { name: 'Mira' });
             const jonah = feel.getByRole('region', { name: 'Jonah' });
             await expect(mira.locator(REFERENCE)).toHaveCount(1);
@@ -141,11 +178,13 @@ test.describe('on a phone', () => {
             await expect(jonah.getByText('J', { exact: true })).toBeVisible();
 
             // Folded at first (docs/ui-audit-2026-11-13.md, M6): one line says how they feel, the Bonds stay shut.
-            const fold = jonah.getByRole('button', { name: 'Jonah', exact: true });
+            const fold = jonah.getByRole('button', { name: /^Jonah/ });
             const body = jonah.locator(`[id="${await fold.getAttribute('aria-controls')}"]`);
             await expect(fold).toHaveAttribute('aria-expanded', 'false');
             await expect(body).toBeHidden();
-            await expect(jonah.getByText('A stranger to everyone so far.').filter({ visible: true })).toHaveCount(1);
+            await expect(
+                jonah.getByText('A stranger to everyone so far.').filter({ visible: true }),
+            ).toHaveCount(1);
             await fold.click();
             await expect(fold).toHaveAttribute('aria-expanded', 'true');
             await expect(body).toBeVisible();
@@ -154,33 +193,49 @@ test.describe('on a phone', () => {
             await expect(jonah.getByText('A stranger to everyone so far.')).toHaveCount(1);
 
             await page.reload();
-            const reloaded = page.getByRole('region', { name: 'How the Characters feel' });
-            await expect(reloaded.getByRole('region', { name: 'Jonah' }).getByRole('button', { name: 'Jonah', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'true',
-            );
-            await expect(reloaded.getByRole('region', { name: 'Mira' }).getByRole('button', { name: 'Mira', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'false',
-            );
-            await expect(reloaded.getByRole('region', { name: 'Mira' }).getByText('A stranger to everyone so far.').filter({ visible: true })).toHaveCount(1);
+            const reloaded = page.getByRole('region', { name: 'Characters', exact: true });
+            await expect(
+                reloaded
+                    .getByRole('region', { name: 'Jonah' })
+                    .getByRole('button', { name: /^Jonah/ }),
+            ).toHaveAttribute('aria-expanded', 'true');
+            await expect(
+                reloaded
+                    .getByRole('region', { name: 'Mira' })
+                    .getByRole('button', { name: /^Mira/ }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                reloaded
+                    .getByRole('region', { name: 'Mira' })
+                    .getByText('A stranger to everyone so far.')
+                    .filter({ visible: true }),
+            ).toHaveCount(1);
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
     });
 
-    test('Story editor cards start folded and remember being opened; a missing field\'s link opens its card', async ({ page, request }) => {
+    test("Story editor cards start folded and remember being opened; a missing field's link opens its card", async ({
+        page,
+        request,
+    }) => {
         const { storyId, jonahId } = await createStory(request);
         // Jonah loses his Voice, which a Story needs to be played.
-        await request.patch(`/api/stories/${storyId}/characters/${jonahId}`, { data: { voice: '' } });
+        await request.patch(`/api/stories/${storyId}/characters/${jonahId}`, {
+            data: { voice: '' },
+        });
         try {
             await page.goto(`/stories/${storyId}?tab=characters`);
             const mira = page.getByRole('region', { name: 'Character 1' });
             const jonah = page.getByRole('region', { name: 'Character 2' });
             const miraFold = mira.getByRole('button', { name: 'Mira', exact: true });
-            const jonahFold = jonah.getByRole('button', { name: 'Jonah', exact: true });
-            await expect(mira.getByRole('heading', { name: 'Mira' }).locator(REFERENCE)).toHaveCount(1);
-            await expect(jonah.getByRole('heading', { name: 'Jonah' }).getByText('J', { exact: true })).toBeVisible();
+            const jonahFold = jonah.getByRole('button', { name: /^Jonah/ });
+            await expect(
+                mira.getByRole('heading', { name: 'Mira' }).locator(REFERENCE),
+            ).toHaveCount(1);
+            await expect(
+                jonah.getByRole('heading', { name: 'Jonah' }).getByText('J', { exact: true }),
+            ).toBeVisible();
 
             // Both start folded, to their header (docs/ui-audit-2026-11-13.md, H2).
             await expect(miraFold).toHaveAttribute('aria-expanded', 'false');
@@ -196,43 +251,63 @@ test.describe('on a phone', () => {
             await expect(miraFold).toHaveAttribute('aria-expanded', 'true');
             await expect(mira.getByLabel('Name')).toBeVisible();
             await page.reload();
-            await expect(page.getByRole('region', { name: 'Character 1' }).getByRole('button', { name: 'Mira', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'true',
-            );
-            await expect(page.getByRole('region', { name: 'Character 1' }).getByLabel('Name')).toBeVisible();
-            await expect(page.getByRole('region', { name: 'Character 2' }).getByRole('button', { name: 'Jonah', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'false',
-            );
-            await expect(page.getByRole('region', { name: 'Character 2' }).getByLabel('Name')).toBeHidden();
+            await expect(
+                page
+                    .getByRole('region', { name: 'Character 1' })
+                    .getByRole('button', { name: 'Mira', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'true');
+            await expect(
+                page.getByRole('region', { name: 'Character 1' }).getByLabel('Name'),
+            ).toBeVisible();
+            await expect(
+                page
+                    .getByRole('region', { name: 'Character 2' })
+                    .getByRole('button', { name: 'Jonah', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                page.getByRole('region', { name: 'Character 2' }).getByLabel('Name'),
+            ).toBeHidden();
 
             // Folded again, it stays folded after a reload.
             await miraFold.click();
             await expect(miraFold).toHaveAttribute('aria-expanded', 'false');
             await expect(mira.getByLabel('Name')).toBeHidden();
             await page.reload();
-            await expect(page.getByRole('region', { name: 'Character 1' }).getByRole('button', { name: 'Mira', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'false',
-            );
-            await expect(page.getByRole('region', { name: 'Character 1' }).getByLabel('Name')).toBeHidden();
+            await expect(
+                page
+                    .getByRole('region', { name: 'Character 1' })
+                    .getByRole('button', { name: 'Mira', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+                page.getByRole('region', { name: 'Character 1' }).getByLabel('Name'),
+            ).toBeHidden();
 
             // The missing item's link opens Jonah's folded card on the field.
             await expect(jonah.getByText('Needs filling in')).toBeVisible();
             // The list starts folded to its count (audit M47).
-            await page.getByRole('region', { name: 'Playable status' }).getByRole('button', { name: /to fill in/ }).click();
-            await page.getByRole('region', { name: 'Playable status' }).getByRole('button', { name: /Jonah: Voice/ }).click();
+            await page
+                .getByRole('region', { name: 'Playable status' })
+                .getByRole('button', { name: /to fill in/ })
+                .click();
+            await page
+                .getByRole('region', { name: 'Playable status' })
+                .getByRole('button', { name: /Jonah: Voice/ })
+                .click();
             await expect(jonahFold).toHaveAttribute('aria-expanded', 'true');
             await expect(jonah.getByLabel('Voice', { exact: true })).toBeFocused();
             await expect(jonah.getByText('Needs filling in')).toHaveCount(0);
             // Opened by the link, it is remembered as open too.
             await page.reload();
-            await expect(page.getByRole('region', { name: 'Character 2' }).getByRole('button', { name: 'Jonah', exact: true })).toHaveAttribute(
-                'aria-expanded',
-                'true',
-            );
-            await expect(page.getByRole('region', { name: 'Character 2' }).getByLabel('Voice', { exact: true })).toBeVisible();
+            await expect(
+                page
+                    .getByRole('region', { name: 'Character 2' })
+                    .getByRole('button', { name: 'Jonah', exact: true }),
+            ).toHaveAttribute('aria-expanded', 'true');
+            await expect(
+                page
+                    .getByRole('region', { name: 'Character 2' })
+                    .getByLabel('Voice', { exact: true }),
+            ).toBeVisible();
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
@@ -242,7 +317,10 @@ test.describe('on a phone', () => {
 test.describe('on a desktop', () => {
     test.use({ viewport: { width: 1440, height: 900 }, hasTouch: false, isMobile: false });
 
-    test('the nav is a side rail on every page, the Chat included, and Memory docks beside the thread', async ({ page, request }) => {
+    test('the nav is a side rail on every page, the Chat included, and Memory docks beside the thread', async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto('/');
@@ -266,7 +344,9 @@ test.describe('on a desktop', () => {
 
             // The editor's tabs are a list down the left of the panel.
             await page.goto(`/stories/${storyId}?tab=characters`);
-            const tabs = (await page.getByRole('tablist', { name: 'Story sections' }).boundingBox())!;
+            const tabs = (await page
+                .getByRole('tablist', { name: 'Story sections' })
+                .boundingBox())!;
             const panel = (await page.getByRole('tabpanel').boundingBox())!;
             expect(tabs.x + tabs.width).toBeLessThanOrEqual(panel.x);
             expect(tabs.height).toBeGreaterThan(tabs.width);

@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useId, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
-import { BranchIcon, ChevronRightIcon, EndingIcon } from '@/components/icons';
+import { BranchIcon, ChevronRightIcon, EndingIcon, MoreIcon } from '@/components/icons';
+import { Sheet } from '@/components/sheet/sheet';
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi, ChatListItem, formatWhen } from '@/lib/chat';
@@ -24,7 +25,15 @@ export function failure(caught: unknown, reportUnreachable: () => void): string 
  * A Chat's new title (audit M55): a label you can see, Escape cancels, and a failed save says why
  * under the field, keeping what was typed.
  */
-function RenameForm({ title, onSave, onCancel }: { title: string; onSave(title: string): Promise<string | null>; onCancel(): void }) {
+function RenameForm({
+    title,
+    onSave,
+    onCancel,
+}: {
+    title: string;
+    onSave(title: string): Promise<string | null>;
+    onCancel(): void;
+}) {
     const [value, setValue] = useState(title);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -62,7 +71,12 @@ function RenameForm({ title, onSave, onCancel }: { title: string; onSave(title: 
                 )}
             </div>
             <div className="toolbar">
-                <button type="submit" className="button button-quiet" disabled={saving} aria-busy={saving || undefined}>
+                <button
+                    type="submit"
+                    className="button button-quiet"
+                    disabled={saving}
+                    aria-busy={saving || undefined}
+                >
                     Save
                 </button>
                 <button type="button" className="button button-quiet" onClick={onCancel}>
@@ -92,20 +106,32 @@ export function ChatList({
     const [chats, setChats] = useState(initial);
     const [archivedCount, setArchivedCount] = useState(initialArchivedCount);
     /** The Chat just archived, and where it stood, for Undo. */
-    const [justArchived, setJustArchived] = useState<{ chat: ChatListItem; at: number } | null>(null);
+    const [justArchived, setJustArchived] = useState<{ chat: ChatListItem; at: number } | null>(
+        null,
+    );
     const undoButton = useRef<HTMLButtonElement>(null);
     const [renaming, setRenaming] = useState<number | null>(null);
+    /** The Chat whose More menu is open (brief 4.1). */
+    const [menuFor, setMenuFor] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const list = useRef<HTMLUListElement>(null);
 
-    /** Focus on a Chat's Rename button once React has drawn it again. */
+    /** Focus on a Chat's More button once React has drawn it again. */
     const focusRename = (chatId: number) =>
-        requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-chat-id="${chatId}"] [data-rename]`)?.focus());
+        requestAnimationFrame(() =>
+            list.current
+                ?.querySelector<HTMLElement>(`[data-chat-id="${chatId}"] [data-chat-more]`)
+                ?.focus(),
+        );
 
     const rename = async (chatId: number, title: string): Promise<string | null> => {
         try {
             const saved = await chatApi.rename(storyId, chatId, title);
-            setChats((current) => current.map((chat) => (chat.id === chatId ? { ...chat, title: saved.title } : chat)));
+            setChats((current) =>
+                current.map((chat) =>
+                    chat.id === chatId ? { ...chat, title: saved.title } : chat,
+                ),
+            );
             setRenaming(null);
             focusRename(chatId);
             return null;
@@ -150,16 +176,29 @@ export function ChatList({
             setChats((current) => [...current.slice(0, at), chat, ...current.slice(at)]);
             setArchivedCount((count) => Math.max(0, count - 1));
             setJustArchived(null);
-            requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-chat-id="${chat.id}"] a`)?.focus());
+            requestAnimationFrame(() =>
+                list.current?.querySelector<HTMLElement>(`[data-chat-id="${chat.id}"] a`)?.focus(),
+            );
         } catch (caught) {
             setError(failure(caught, reportUnreachable));
         }
     };
 
     const archivedNotice = justArchived && (
-        <p role="status" className="notice flex flex-wrap items-center gap-x-2" data-archived-notice>
-            <span className="min-w-0 [overflow-wrap:anywhere]">Archived “{justArchived.chat.title}”</span>
-            <button ref={undoButton} type="button" className="button button-quiet button-small" onClick={() => void undoArchive()}>
+        <p
+            role="status"
+            className="notice flex flex-wrap items-center gap-x-2"
+            data-archived-notice
+        >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+                Archived “{justArchived.chat.title}”
+            </span>
+            <button
+                ref={undoButton}
+                type="button"
+                className="button button-quiet button-small"
+                onClick={() => void undoArchive()}
+            >
                 Undo
             </button>
         </p>
@@ -167,7 +206,11 @@ export function ChatList({
 
     const archivedLink = archivedCount > 0 && (
         <p className="mt-4 mb-0">
-            <Link href={`/stories/${storyId}/chats/archived`} className="text-sm font-semibold" data-archived-link>
+            <Link
+                href={`/stories/${storyId}/chats/archived`}
+                className="text-sm font-semibold"
+                data-archived-link
+            >
                 Archived ({archivedCount})
             </Link>
         </p>
@@ -183,6 +226,8 @@ export function ChatList({
             emptyFocus?.();
     };
 
+    const menuChat = chats.find((chat) => chat.id === menuFor);
+
     if (chats.length === 0) {
         // Every Chat archived: only the way to them (.scratch/archive-a-chat/spec.md, story 19).
         return (
@@ -193,7 +238,9 @@ export function ChatList({
                     </p>
                 )}
                 {archivedNotice}
-                {archivedCount === 0 && <p className="muted">No Chats yet. Start one to play this Story.</p>}
+                {archivedCount === 0 && (
+                    <p className="muted">No Chats yet. Start one to play this Story.</p>
+                )}
                 {archivedLink}
             </>
         );
@@ -207,9 +254,16 @@ export function ChatList({
                 </p>
             )}
             {archivedNotice}
+            <p className="mt-0 mb-3 text-md text-muted" data-chats-intro>
+                Each Chat is one playthrough. Open one to keep playing.
+            </p>
             <ul ref={list} className="m-0 grid list-none gap-3.5 p-0" aria-label="Chats">
                 {chats.map((chat) => (
-                    <li key={chat.id} data-chat-id={chat.id} className="rounded-lg bg-surface px-4 pt-3 pb-4">
+                    <li
+                        key={chat.id}
+                        data-chat-id={chat.id}
+                        className="relative rounded-lg bg-surface px-4 py-3"
+                    >
                         {renaming === chat.id ? (
                             <RenameForm
                                 title={chat.title}
@@ -223,11 +277,14 @@ export function ChatList({
                             // The whole card above the buttons opens the Chat, and says so with a › (docs/ui-audit-2026-11-13.md, M1).
                             <Link
                                 href={`/stories/${storyId}/chats/${chat.id}`}
-                                className="-mx-2 grid gap-1 rounded-md px-2 pt-1.5 pb-3 text-text no-underline press active:bg-surface-raised"
+                                className="-mx-2 grid gap-1 rounded-md py-1.5 pr-12 pl-2 text-text no-underline press active:bg-surface-raised"
                             >
                                 <span className="flex items-start justify-between gap-3">
                                     <span className="font-semibold">{chat.title}</span>
-                                    <ChevronRightIcon size={20} className="mt-0.5 shrink-0 text-muted" />
+                                    <ChevronRightIcon
+                                        size={20}
+                                        className="mt-0.5 shrink-0 text-muted"
+                                    />
                                 </span>
                                 {chat.branchedFrom && (
                                     <span className="flex items-center gap-1 text-sm text-muted italic">
@@ -235,48 +292,86 @@ export function ChatList({
                                         Branched from {chat.branchedFrom.title}
                                     </span>
                                 )}
-                                <span className="text-xs font-bold tracking-wide text-accent">{chat.sceneName ?? 'Free play'}</span>
+                                <span className="text-xs font-bold tracking-wide text-accent">
+                                    {chat.sceneName ?? 'Free play'}
+                                </span>
                                 {chat.ending && (
-                                    <span className="flex items-center gap-1 text-sm text-text" data-chat-ending>
+                                    <span
+                                        className="flex items-center gap-1 text-sm text-text"
+                                        data-chat-ending
+                                    >
                                         <EndingIcon size={14} className="shrink-0 text-accent" />
                                         Ending: {chat.ending.name}
                                     </span>
                                 )}
-                                {chat.latestLine && <span className="line-clamp-2 text-md text-text">{chat.latestLine}</span>}
+                                {chat.latestLine && (
+                                    <span className="line-clamp-2 text-md text-text">
+                                        {chat.latestLine}
+                                    </span>
+                                )}
                                 <span className="text-sm text-muted">
-                                    Started {formatWhen(chat.createdAt)} · Last played {formatWhen(chat.lastPlayedAt)}
+                                    Started {formatWhen(chat.createdAt)} · Last played{' '}
+                                    {formatWhen(chat.lastPlayedAt)}
                                 </span>
                             </Link>
                         )}
-                        {/* Small and quiet, so the card reads before them (M1); Delete still asks first. */}
-                        <div className="toolbar">
+                        {renaming !== chat.id && (
                             <button
                                 type="button"
-                                data-rename
-                                className="button button-quiet button-small"
-                                onClick={() => setRenaming(chat.id)}
-                                aria-label={`Rename ${chat.title}`}
-                                disabled={renaming === chat.id}
+                                data-chat-more
+                                className="bare-button press absolute top-1.5 right-1.5 grid size-11 place-items-center rounded-full text-muted"
+                                aria-label={`Chat actions for ${chat.title}`}
+                                aria-haspopup="dialog"
+                                onClick={() => setMenuFor(chat.id)}
                             >
-                                Rename
+                                <MoreIcon size={20} />
                             </button>
-                            <button type="button" className="button button-quiet button-small" onClick={() => void archive(chat)} aria-label={`Archive ${chat.title}`}>
-                                Archive
-                            </button>
-                            <ConfirmButton
-                                label="Delete"
-                                ariaLabel={`Delete ${chat.title}`}
-                                className="button-small text-danger"
-                                question={`Delete "${chat.title}" and everything in it?`}
-                                confirmLabel="Delete"
-                                onConfirm={() => remove(chat.id)}
-                                focusAfter={focusAfter(chat.id)}
-                            />
-                        </div>
+                        )}
                     </li>
                 ))}
             </ul>
             {archivedLink}
+            {menuChat && (
+                <Sheet label="Chat actions" title={menuChat.title} onClose={() => setMenuFor(null)}>
+                    <div className="grid pb-2" data-chat-menu>
+                        <button
+                            type="button"
+                            data-rename
+                            className="button button-quiet min-h-12 w-full justify-start"
+                            aria-label={`Rename ${menuChat.title}`}
+                            onClick={() => {
+                                setMenuFor(null);
+                                setRenaming(menuChat.id);
+                            }}
+                        >
+                            Rename
+                        </button>
+                        <button
+                            type="button"
+                            className="button button-quiet min-h-12 w-full justify-start"
+                            aria-label={`Archive ${menuChat.title}`}
+                            onClick={() => {
+                                setMenuFor(null);
+                                void archive(menuChat);
+                            }}
+                        >
+                            Archive
+                        </button>
+                        <ConfirmButton
+                            label="Delete"
+                            ariaLabel={`Delete ${menuChat.title}`}
+                            className="min-h-12 w-full justify-start text-danger"
+                            question={`Delete "${menuChat.title}" and everything in it?`}
+                            confirmLabel="Delete"
+                            onConfirm={async () => {
+                                await remove(menuChat.id);
+                                setMenuFor(null);
+                            }}
+                            focusAfter={focusAfter(menuChat.id)}
+                        />
+                    </div>
+                </Sheet>
+            )}
         </>
     );
 }

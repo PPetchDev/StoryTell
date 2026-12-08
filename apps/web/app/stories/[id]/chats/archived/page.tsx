@@ -33,7 +33,8 @@ export default function ArchivedChatsPage({ params }: { params: Promise<{ id: st
         );
     }
     if (story.status === 'error' || archived.status === 'error') {
-        const failed = story.status === 'error' ? story.error : (archived as { error: ApiError }).error;
+        const failed =
+            story.status === 'error' ? story.error : (archived as { error: ApiError }).error;
         return (
             <main>
                 <ErrorState
@@ -78,22 +79,37 @@ export default function ArchivedChatsPage({ params }: { params: Promise<{ id: st
             )}
             {unarchived.length > 0 && (
                 <p role="status" className="notice">
-                    {unarchived.length === 1 ? 'Back in the Chat list.' : `${unarchived.length} Chats are back in the Chat list.`}
+                    {unarchived.length === 1
+                        ? 'Back in the Chat list.'
+                        : `${unarchived.length} Chats are back in the Chat list.`}
                 </p>
             )}
             {chats.length === 0 ? (
-                <p className="muted">No archived Chats.</p>
+                <>
+                    <p className="muted mb-1">No archived Chats.</p>
+                    <p className="mt-0 text-md text-muted">
+                        Archive a Chat from its menu to keep it out of the list. You can bring it
+                        back any time.
+                    </p>
+                </>
             ) : (
                 <ul className="m-0 grid list-none gap-3.5 p-0" aria-label="Archived Chats">
                     {chats.map((chat) => (
-                        <li key={chat.id} data-chat-id={chat.id} className="rounded-lg bg-surface px-4 pt-3 pb-4">
+                        <li
+                            key={chat.id}
+                            data-chat-id={chat.id}
+                            className="rounded-lg bg-surface px-4 pt-3 pb-4"
+                        >
                             <Link
                                 href={`/stories/${storyId}/chats/${chat.id}`}
                                 className="-mx-2 grid gap-1 rounded-md px-2 pt-1.5 pb-3 text-text no-underline press active:bg-surface-raised"
                             >
                                 <span className="flex items-start justify-between gap-3">
                                     <span className="font-semibold">{chat.title}</span>
-                                    <ChevronRightIcon size={20} className="mt-0.5 shrink-0 text-muted" />
+                                    <ChevronRightIcon
+                                        size={20}
+                                        className="mt-0.5 shrink-0 text-muted"
+                                    />
                                 </span>
                                 {chat.ending && (
                                     <span className="flex items-center gap-1 text-sm text-text">
@@ -101,16 +117,21 @@ export default function ArchivedChatsPage({ params }: { params: Promise<{ id: st
                                         Ending: {chat.ending.name}
                                     </span>
                                 )}
-                                {chat.latestLine && <span className="line-clamp-2 text-md text-text">{chat.latestLine}</span>}
+                                {chat.latestLine && (
+                                    <span className="line-clamp-2 text-md text-text">
+                                        {chat.latestLine}
+                                    </span>
+                                )}
                                 <span className="text-sm text-muted">
                                     Last played {formatWhen(chat.lastPlayedAt)}
-                                    {chat.archivedAt && ` · Archived ${formatWhen(chat.archivedAt)}`}
+                                    {chat.archivedAt &&
+                                        ` · Archived ${formatWhen(chat.archivedAt)}`}
                                 </span>
                             </Link>
                             <div className="toolbar">
                                 <button
                                     type="button"
-                                    className="button button-quiet button-small"
+                                    className="button button-quiet"
                                     onClick={() => void unarchive(chat.id)}
                                     aria-label={`Unarchive ${chat.title}`}
                                 >

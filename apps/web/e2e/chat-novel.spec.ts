@@ -99,7 +99,9 @@ test('a Chat becomes a Book: priced, written, read chapter by chapter, edited, r
         await expect(article.getByRole('heading', { name: "Mare's milk" })).toBeVisible();
         await expect(article.getByText('Chapter 1', { exact: true })).toBeVisible();
         await expect(article.getByText('Not written yet.')).toBeVisible();
-        await expect(article.getByRole('button', { name: /^Write chapter · ~\$0\.\d+$/ })).toBeVisible();
+        await expect(article.getByText('The AI writes this chapter from your Chat.')).toBeVisible();
+        await expect(article.getByRole('button', { name: 'Write chapter' })).toBeVisible();
+        await expect(article.getByText(/^Uses text credit · ~\$0\.\d+$/)).toBeVisible();
         await expect(page.getByText('1 of 2')).toBeVisible();
         await expectFits(page, 360);
         await expectFits(page, 320);
@@ -110,7 +112,11 @@ test('a Chat becomes a Book: priced, written, read chapter by chapter, edited, r
         await script(request, 'book_chapter', [{ text: CHAPTER_ONE, pieceDelayMs: 150, pieceSize: 40 }, CHAPTER_TWO]);
         await page.getByRole('button', { name: 'Contents', exact: true }).tap();
         const contents = page.getByRole('dialog', { name: 'Contents' });
-        await expect(contents.getByRole('button', { name: /^Write all 2 · ~\$0\.\d+$/ })).toBeVisible();
+        await expect(contents.getByRole('button', { name: 'Write all 2' })).toBeVisible();
+        await expect(contents.getByText(/^Uses text credit · ~\$0\.\d+$/)).toBeVisible();
+        await expect(contents.getByRole('heading', { name: 'Chapters' })).toBeVisible();
+        await expect(contents.getByRole('heading', { name: 'Export' })).toBeVisible();
+        await expect(contents.getByText('Write a chapter first.')).toBeVisible();
         await expect(contents.getByRole('button', { name: 'Download EPUB' })).toBeDisabled();
         await contents.getByRole('button', { name: /^Write all 2/ }).tap();
         await contents.getByRole('button', { name: 'Close' }).tap();
@@ -119,7 +125,8 @@ test('a Chat becomes a Book: priced, written, read chapter by chapter, edited, r
         await expect(article.getByRole('heading', { name: 'Mare’s Milk' })).toBeVisible({ timeout: 30_000 });
         await expect(article.getByText('"Drink, guest," Nara said, and pushed the bowl across.')).toBeVisible();
         await expect(article.getByText('Writing…')).toHaveCount(0);
-        await expect(article.getByRole('button', { name: /^Rewrite · ~\$/ })).toBeVisible();
+        await expect(article.getByRole('button', { name: 'Rewrite' })).toBeVisible();
+        await expect(article.getByText(/^Uses text credit · ~\$/)).toBeVisible();
         await expectFits(page, 360);
         await expectFits(page, 320);
         await page.setViewportSize({ width: 390, height: 844 });

@@ -26,14 +26,25 @@ async function createStory(request: APIRequestContext) {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
-    await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING } });
-    await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
+    await request.patch(`/api/stories/${storyId}`, {
+        data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING },
+    });
+    await request.patch(`/api/stories/${storyId}/role`, {
+        data: { name: 'Ash', description: 'The new keeper.' },
+    });
     const character = async (name: string) => {
         const made = await request.post(`/api/stories/${storyId}/characters`, {
-            data: { name, appearance: 'Tall, grey eyes.', personality: 'Guarded and dry.', voice: 'Short sentences.' },
+            data: {
+                name,
+                appearance: 'Tall, grey eyes.',
+                personality: 'Guarded and dry.',
+                voice: 'Short sentences.',
+            },
         });
         expect(made.ok()).toBe(true);
-        return ((await made.json()) as { characters: { id: number; name: string }[] }).characters.find((each) => each.name === name)!.id;
+        return (
+            (await made.json()) as { characters: { id: number; name: string }[] }
+        ).characters.find((each) => each.name === name)!.id;
     };
     const mira = await character('Mira');
     const jonah = await character('Jonah');
@@ -43,20 +54,33 @@ async function createStory(request: APIRequestContext) {
     return { storyId, chatId, mira, jonah };
 }
 
-async function addMemory(request: APIRequestContext, storyId: number, chatId: number, text: string, knownBy: number[]) {
-    const added = await request.post(`/api/stories/${storyId}/chats/${chatId}/memories`, { data: { text, knownBy } });
+async function addMemory(
+    request: APIRequestContext,
+    storyId: number,
+    chatId: number,
+    text: string,
+    knownBy: number[],
+) {
+    const added = await request.post(`/api/stories/${storyId}/chats/${chatId}/memories`, {
+        data: { text, knownBy },
+    });
     expect(added.ok()).toBe(true);
     return (await added.json()).id as number;
 }
 
 async function openMemoryFromMenu(page: Page) {
     await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await page
+        .getByRole('dialog', { name: 'Chat menu' })
+        .getByRole('button', { name: /^Memory/ })
+        .click();
 }
 
 /** Whether the element is inside something inert: out of reach of focus and taps. */
 async function isInert(page: Page, name: string) {
-    return page.getByRole('textbox', { name }).evaluate((element) => element.closest('[inert]') !== null);
+    return page
+        .getByRole('textbox', { name })
+        .evaluate((element) => element.closest('[inert]') !== null);
 }
 
 test.describe('on a phone', () => {
@@ -79,13 +103,19 @@ test.describe('on a phone', () => {
             // Tab and Shift+Tab never leave the drawer.
             for (let step = 0; step < 25; step++) {
                 await page.keyboard.press('Tab');
-                expect(await drawer.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+                expect(await drawer.evaluate((node) => node.contains(document.activeElement))).toBe(
+                    true,
+                );
             }
             await page.keyboard.press('Shift+Tab');
-            expect(await drawer.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+            expect(await drawer.evaluate((node) => node.contains(document.activeElement))).toBe(
+                true,
+            );
 
             // Clear of the notch: its top padding is at least the safe area's (none in the test browser, so 16px).
-            const top = await drawer.evaluate((node) => parseFloat(getComputedStyle(node).paddingTop));
+            const top = await drawer.evaluate((node) =>
+                parseFloat(getComputedStyle(node).paddingTop),
+            );
             expect(top).toBeGreaterThanOrEqual(16);
 
             await page.keyboard.press('Escape');
@@ -102,7 +132,9 @@ test.describe('on a phone', () => {
         request,
     }) => {
         const { storyId, chatId, mira, jonah } = await createStory(request);
-        const lamp = await addMemory(request, storyId, chatId, '{user} gave Mira the lamp.', [mira]);
+        const lamp = await addMemory(request, storyId, chatId, '{user} gave Mira the lamp.', [
+            mira,
+        ]);
         await addMemory(request, storyId, chatId, 'The storm lasted three days.', [jonah]);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -119,10 +151,16 @@ test.describe('on a phone', () => {
                     const box = element.getBoundingClientRect();
                     return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
                 };
-                const target = svg.querySelector(`[data-node="${key}"] circle:not(.memory-graph-hit)`)!;
+                const target = svg.querySelector(
+                    `[data-node="${key}"] circle:not(.memory-graph-hit)`,
+                )!;
                 const at = centre(target);
                 const others = [...svg.querySelectorAll('[data-node]')]
-                    .filter((node) => node.getAttribute('data-node') !== key && !node.getAttribute('data-node')!.startsWith('b:'))
+                    .filter(
+                        (node) =>
+                            node.getAttribute('data-node') !== key &&
+                            !node.getAttribute('data-node')!.startsWith('b:'),
+                    )
                     .map((node) => {
                         const ring = node.querySelector('circle:not(.memory-graph-hit)')!;
                         return { ...centre(ring), r: ring.getBoundingClientRect().width / 2 };
@@ -132,7 +170,9 @@ test.describe('on a phone', () => {
                     const angle = (step / 16) * 2 * Math.PI;
                     const x = at.x + 18 * Math.cos(angle);
                     const y = at.y + 18 * Math.sin(angle);
-                    const clear = Math.min(...others.map((other) => Math.hypot(x - other.x, y - other.y) - other.r));
+                    const clear = Math.min(
+                        ...others.map((other) => Math.hypot(x - other.x, y - other.y) - other.r),
+                    );
                     if (clear > best.clear) best = { x, y, clear };
                 }
                 return { ...best, drawn: target.getBoundingClientRect().width };
@@ -141,7 +181,9 @@ test.describe('on a phone', () => {
             expect(point.drawn).toBeLessThan(18);
             await page.touchscreen.tap(point.x, point.y);
             await expect(dot).toHaveAttribute('aria-pressed', 'true');
-            await expect(drawer.getByRole('list', { name: 'Picked Memory' })).toContainText('Ash gave Mira the lamp.');
+            await expect(drawer.getByRole('list', { name: 'Picked Memory' })).toContainText(
+                'Ash gave Mira the lamp.',
+            );
 
             // One Tab stop: the first person takes it, and arrows move on through the people to the dots.
             const people = graph.getByRole('button', { name: /Memor(y|ies)$/ });
@@ -156,48 +198,83 @@ test.describe('on a phone', () => {
             await expect(graph.locator('[tabindex="0"]')).toHaveCount(1);
 
             // A person's name reads 12px or more as drawn.
-            const nameSize = await graph.locator('.memory-graph-name').first().evaluate((text) => (text as SVGTextElement).getBoundingClientRect().height);
+            const nameSize = await graph
+                .locator('.memory-graph-name')
+                .first()
+                .evaluate((text) => (text as SVGTextElement).getBoundingClientRect().height);
             expect(nameSize).toBeGreaterThanOrEqual(12);
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
     });
 
-    test('a Bond chart says its axes in words, its labels are 12px or more, and its time runs from Start to Now', async ({ page, request }) => {
+    test('a Bond chart says its axes in words, its labels are 12px or more, and its time runs from Start to Now', async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId, mira } = await createStory(request);
         await request.post(`/api/stories/${storyId}/starting-bonds`, {
-            data: { fromCharacterId: mira, toCharacterId: null, label: 'Wary', description: 'She expects the new keeper to leave.', trust: -1 },
+            data: {
+                fromCharacterId: mira,
+                toCharacterId: null,
+                label: 'Wary',
+                description: 'She expects the new keeper to leave.',
+                trust: -1,
+            },
         });
         await request.delete('/api/testing/fake-gateway');
         await request.post('/api/testing/fake-gateway/text', {
-            data: { kind: 'turn', replies: [{ text: 'Mira looks up at last.\n\n@Mira: In this weather?', model: 'glm-5.3' }] },
+            data: {
+                kind: 'turn',
+                replies: [
+                    { text: 'Mira looks up at last.\n\n@Mira: In this weather?', model: 'glm-5.3' },
+                ],
+            },
         });
-        await request.post('/api/testing/fake-gateway/text', { data: { kind: 'judge', replies: [JUDGEMENT] } });
-        await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: ['{"operations":[]}'] } });
+        await request.post('/api/testing/fake-gateway/text', {
+            data: { kind: 'judge', replies: [JUDGEMENT] },
+        });
+        await request.post('/api/testing/fake-gateway/text', {
+            data: { kind: 'memory_extraction', replies: ['{"operations":[]}'] },
+        });
         // The Chat made before the Bond was seeded has none: play in a new one.
         const chat = await request.post(`/api/stories/${storyId}/chats`);
         const playedId = (await chat.json()).id as number;
-        await request.post(`/api/stories/${storyId}/chats/${playedId}/messages`, { data: { text: 'I climbed the cliff path in the storm.' } });
+        await request.post(`/api/stories/${storyId}/chats/${playedId}/messages`, {
+            data: { text: 'I climbed the cliff path in the storm.' },
+        });
         await expect
-            .poll(async () => (await (await request.get(`/api/stories/${storyId}/chats/${playedId}`)).json()).messages[2].judge.status as string)
+            .poll(
+                async () =>
+                    (await (await request.get(`/api/stories/${storyId}/chats/${playedId}`)).json())
+                        .messages[2].judge.status as string,
+            )
             .toBe('done');
         try {
             await page.goto(`/stories/${storyId}/chats/${playedId}/dashboard`);
-            const feel = page.getByRole('region', { name: 'How the Characters feel' });
-            const bond = (await openCard(feel, 'Mira')).getByRole('group', { name: 'Mira toward Ash' });
+            const feel = page.getByRole('region', { name: 'Characters', exact: true });
+            const bond = (await openCard(feel, 'Mira')).getByRole('group', {
+                name: 'Mira toward Ash',
+            });
             await bond.locator('summary').click();
-            const chart = bond.getByRole('group', { name: 'How Mira feels toward Ash over the Chat' });
+            const chart = bond.getByRole('group', {
+                name: 'How Mira feels toward Ash over the Chat',
+            });
             await expect(chart).toHaveAccessibleDescription(
                 'Trust went from wary to unsure; Affection went from indifferent to fond; Desire stayed no pull; Tension went from at ease to uneasy.',
             );
             await expect(chart.getByText('Start', { exact: true })).toBeVisible();
             await expect(chart.getByText('Now', { exact: true })).toBeVisible();
             for (const words of ['Trust', 'betrayed … trusts completely']) {
-                const size = await chart.getByText(words, { exact: true }).evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
+                const size = await chart
+                    .getByText(words, { exact: true })
+                    .evaluate((node) => parseFloat(getComputedStyle(node).fontSize));
                 expect(size).toBeGreaterThanOrEqual(12);
             }
             // The pin is a 44px target.
-            const pin = (await chart.getByRole('button', { name: /^Turning point/ }).boundingBox())!;
+            const pin = (await chart
+                .getByRole('button', { name: /^Turning point/ })
+                .boundingBox())!;
             expect(pin.width).toBeGreaterThanOrEqual(44);
             expect(pin.height).toBeGreaterThanOrEqual(44);
         } finally {
@@ -206,19 +283,26 @@ test.describe('on a phone', () => {
         }
     });
 
-    test('Rename on the Chats list has a label you can see, Escape cancels it, and focus comes back to Rename', async ({ page, request }) => {
+    test('Rename on the Chats list has a label you can see, Escape cancels it, and focus comes back to the More button', async ({
+        page,
+        request,
+    }) => {
         const { storyId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats`);
             await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
             const chat = page.getByRole('list', { name: 'Chats' }).getByRole('listitem').first();
-            await chat.getByRole('button', { name: /^Rename/ }).click();
+            await chat.getByRole('button', { name: /^Chat actions for/ }).click();
+            await page
+                .getByRole('dialog', { name: 'Chat actions' })
+                .getByRole('button', { name: /^Rename/ })
+                .click();
             const field = chat.getByLabel('Chat title');
             await expect(field).toBeFocused();
             await expect(chat.locator('label', { hasText: 'Chat title' })).toBeVisible();
             await page.keyboard.press('Escape');
             await expect(field).toHaveCount(0);
-            await expect(chat.getByRole('button', { name: /^Rename/ })).toBeFocused();
+            await expect(chat.getByRole('button', { name: /^Chat actions for/ })).toBeFocused();
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
@@ -228,7 +312,10 @@ test.describe('on a phone', () => {
 test.describe('between a phone and a desktop', () => {
     test.use({ viewport: { width: 800, height: 900 } });
 
-    test('the drawer covers part of the Chat over a scrim, as a dialog, and a tap on the scrim closes it', async ({ page, request }) => {
+    test('the drawer covers part of the Chat over a scrim, as a dialog, and a tap on the scrim closes it', async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -249,7 +336,10 @@ test.describe('between a phone and a desktop', () => {
 test.describe('on a desktop', () => {
     test.use({ viewport: { width: 1440, height: 900 } });
 
-    test('the docked drawer leaves the Chat in use, and Escape closes it while focus is in it', async ({ page, request }) => {
+    test('the docked drawer leaves the Chat in use, and Escape closes it while focus is in it', async ({
+        page,
+        request,
+    }) => {
         const { storyId, chatId } = await createStory(request);
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);

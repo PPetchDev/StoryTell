@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { openCard } from './harness/editor';
 
 // Arc changes on the Dashboard (.scratch/arc-changes/issues/01-arc-changes-on-the-dashboard.md),
 // read on a phone: 390px wide, with touch.
@@ -17,34 +18,62 @@ const JUDGEMENT = JSON.stringify({
 });
 
 /** A Chat one turn in, whose Judge changed Kai's Arc once and left Mira's alone. */
-async function createChangedChat(request: APIRequestContext): Promise<{ storyId: number; chatId: number; replyId: number }> {
+async function createChangedChat(
+    request: APIRequestContext,
+): Promise<{ storyId: number; chatId: number; replyId: number }> {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
-    await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING } });
-    await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper, arrived this morning.' } });
-    await request.post(`/api/stories/${storyId}/characters`, {
-        data: { name: 'Mira', appearance: 'Tall, grey eyes.', personality: 'Guarded and dry.', voice: 'Short sentences.' },
+    await request.patch(`/api/stories/${storyId}`, {
+        data: { setting: 'A lighthouse on a storm-cut island, 1890s.', opening: OPENING },
+    });
+    await request.patch(`/api/stories/${storyId}/role`, {
+        data: { name: 'Ash', description: 'The new keeper, arrived this morning.' },
     });
     await request.post(`/api/stories/${storyId}/characters`, {
-        data: { name: 'Kai', appearance: 'Wiry, sunburnt.', personality: 'Cheerful, nosy.', voice: 'Rambling.', arcDirections: DIRECTION },
+        data: {
+            name: 'Mira',
+            appearance: 'Tall, grey eyes.',
+            personality: 'Guarded and dry.',
+            voice: 'Short sentences.',
+        },
+    });
+    await request.post(`/api/stories/${storyId}/characters`, {
+        data: {
+            name: 'Kai',
+            appearance: 'Wiry, sunburnt.',
+            personality: 'Cheerful, nosy.',
+            voice: 'Rambling.',
+            arcDirections: DIRECTION,
+        },
     });
 
     await request.delete('/api/testing/fake-gateway');
     await request.post('/api/testing/fake-gateway/text', {
-        data: { kind: 'turn', replies: [{ text: 'Kai eats in silence.\n\n@Kai: Thanks, keeper.', model: 'glm-5.3' }] },
+        data: {
+            kind: 'turn',
+            replies: [{ text: 'Kai eats in silence.\n\n@Kai: Thanks, keeper.', model: 'glm-5.3' }],
+        },
     });
-    await request.post('/api/testing/fake-gateway/text', { data: { kind: 'judge', replies: [JUDGEMENT] } });
-    await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: [NO_OPS] } });
+    await request.post('/api/testing/fake-gateway/text', {
+        data: { kind: 'judge', replies: [JUDGEMENT] },
+    });
+    await request.post('/api/testing/fake-gateway/text', {
+        data: { kind: 'memory_extraction', replies: [NO_OPS] },
+    });
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     expect(chat.ok()).toBe(true);
     const chatId = (await chat.json()).id as number;
-    const sent = await request.post(`/api/stories/${storyId}/chats/${chatId}/messages`, { data: { text: 'I hand Kai the bread.' } });
+    const sent = await request.post(`/api/stories/${storyId}/chats/${chatId}/messages`, {
+        data: { text: 'I hand Kai the bread.' },
+    });
     expect(sent.ok()).toBe(true);
     let replyId = 0;
     await expect
         .poll(async () => {
-            const current = await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json();
+            const current = await (
+                await request.get(`/api/stories/${storyId}/chats/${chatId}`)
+            ).json();
             replyId = current.messages[2].id as number;
             return current.messages[2].judge.status as string;
         })
@@ -67,9 +96,10 @@ test('a changed Character folds to "Changed 1 time", opening to the cause and it
     const { storyId, chatId, replyId } = await createChangedChat(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}/dashboard`);
-        const changed = page.getByRole('region', { name: "How they've changed" });
-        const kai = changed.getByRole('region', { name: 'Kai' });
-        const mira = changed.getByRole('region', { name: 'Mira' });
+        // On a phone each Character is one folding row; open both to read "How they've changed".
+        const characters = page.getByRole('region', { name: 'Characters', exact: true });
+        const kai = await openCard(characters, 'Kai');
+        const mira = await openCard(characters, 'Mira');
 
         // Folded at first: the count shows, the cause does not.
         const fold = kai.getByRole('button', { name: 'Changed 1 time' });
@@ -87,12 +117,19 @@ test('a changed Character folds to "Changed 1 time", opening to the cause and it
 
         // The fold is remembered on this device.
         await page.reload();
-        await expect(kai.getByRole('button', { name: 'Changed 1 time' })).toHaveAttribute('aria-expanded', 'true');
+        await expect(kai.getByRole('button', { name: 'Changed 1 time' })).toHaveAttribute(
+            'aria-expanded',
+            'true',
+        );
         await expect(kai.getByText(`After ${CAUSE}`)).toBeVisible();
 
         await kai.getByRole('link', { name: 'Go to the Message' }).click();
-        await expect(page).toHaveURL(new RegExp(`/stories/${storyId}/chats/${chatId}#message-${replyId}$`));
-        await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Thanks, keeper.');
+        await expect(page).toHaveURL(
+            new RegExp(`/stories/${storyId}/chats/${chatId}#message-${replyId}$`),
+        );
+        await expect(page.getByRole('article', { name: 'AI reply' })).toContainText(
+            'Thanks, keeper.',
+        );
     } finally {
         // Leaves the shared e2e database as it was found, Chats included.
         await request.delete(`/api/stories/${storyId}`);

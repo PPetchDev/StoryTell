@@ -34,11 +34,15 @@ test.describe('Archive a Chat', () => {
         await page.goto(`/stories/${storyId}/chats`);
         const chats = page.getByRole('list', { name: 'Chats' });
         await expect(chats.getByRole('listitem')).toHaveCount(2);
-        // Rename, Archive and Delete stay on one row at 360px.
-        const toolbar = chats.locator(`[data-chat-id="${first}"] .toolbar`);
-        expect((await toolbar.boundingBox())!.height).toBeLessThanOrEqual(48);
+        // Rename, Archive and Delete sit behind one 44px More button (brief 2026-12-08-chats-dashboard-book, 4.1).
+        const more = chats.locator(`[data-chat-id="${first}"]`).getByRole('button', { name: 'Chat actions for Chat 1' });
+        const box = (await more.boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        await expect(chats.getByRole('button', { name: 'Archive Chat 1' })).toHaveCount(0);
 
-        await chats.getByRole('button', { name: 'Archive Chat 1' }).tap();
+        await more.tap();
+        await page.getByRole('dialog', { name: 'Chat actions' }).getByRole('button', { name: 'Archive Chat 1' }).tap();
         const notice = page.locator('[data-archived-notice]');
         await expect(notice).toContainText('Archived “Chat 1”');
         await expect(chats.getByRole('listitem')).toHaveCount(1);
@@ -52,7 +56,9 @@ test.describe('Archive a Chat', () => {
         await expect(chats.locator(`[data-chat-id="${first}"]`)).toBeVisible();
 
         // Archived for good, it waits on the archived page, and stays gone after a reload.
-        await chats.getByRole('button', { name: 'Archive Chat 1' }).tap();
+        await chats.getByRole('button', { name: 'Chat actions for Chat 1' }).tap();
+        await page.getByRole('dialog', { name: 'Chat actions' }).getByRole('button', { name: 'Archive Chat 1' }).tap();
+        await expect(chats.getByRole('listitem')).toHaveCount(1);
         await page.reload();
         await expect(page.getByRole('list', { name: 'Chats' }).getByRole('listitem')).toHaveCount(1);
         await expect(page.locator(`[data-chat-id="${second}"]`)).toBeVisible();
