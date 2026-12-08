@@ -1,10 +1,11 @@
 'use client';
 
-import { ReactNode, useContext, useId } from 'react';
+import { Children, cloneElement, isValidElement, ReactElement, ReactNode, useContext, useId } from 'react';
 
 import { FoldTitle, useFoldedState } from '@/components/fold/fold-button';
 import { isFolded, setFolded } from '@/lib/folds';
 import { FieldMarksContext } from './field-marks';
+import { ConfirmButton, Toolbar } from './fields';
 
 /** An editor card: the surface, rounded, with room round its fields. Wider padding on a desktop. */
 export const EDITOR_CARD = 'mb-4 rounded-xl bg-surface px-4.5 py-4 lg:px-7 lg:py-6';
@@ -38,6 +39,27 @@ interface FoldingCardProps {
     /** Lays out the fields, e.g. the Character card's columns on a wide screen. */
     bodyClassName?: string;
     children: ReactNode;
+}
+
+interface SplitTools {
+    /** The order buttons: they stay in the closed row. */
+    row: ReactNode[];
+    /** The Remove button: it moves to the foot of the opened card (brief 2026-12-08-story-editor, C3). */
+    remove: ReactElement<{ label: string; ariaLabel?: string }> | null;
+}
+
+/** Splits a card's `<Toolbar>` into what stays in the closed row and its Remove button. */
+/** The foot word (brief C3): "Remove Character", and "Remove Lore entry" for a Lore card. */
+function footLabel(ariaLabel: string | undefined): string {
+    const noun = (ariaLabel ?? 'Remove').replace(/^Remove /, '').replace(/ \d+$/, '');
+    return `Remove ${noun === 'Lore' ? 'Lore entry' : noun}`;
+}
+
+function splitTools(tools: ReactNode): SplitTools {
+    if (!isValidElement<{ children?: ReactNode }>(tools) || tools.type !== Toolbar) return { row: tools ? [tools] : [], remove: null };
+    const parts = Children.toArray(tools.props.children);
+    const remove = parts.find((part) => isValidElement(part) && part.type === ConfirmButton) as SplitTools['remove'] | undefined;
+    return { row: parts.filter((part) => part !== remove), remove: remove ?? null };
 }
 
 /**
@@ -79,17 +101,20 @@ export function FoldingCard({ foldKey, label, title, fieldPrefixes, tools, bodyC
     const folded = useFoldedState(openKey(foldKey), true);
     const { needed } = useContext(FieldMarksContext);
     const needsFilling = folded && [...needed].some((domId) => fieldPrefixes.some((prefix) => domId.startsWith(prefix)));
+    const { row, remove } = splitTools(tools);
 
     return (
         <section className="mb-4 rounded-xl bg-surface px-4.5 py-1.5 lg:px-7 lg:py-2" aria-label={label}>
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <FoldTitle foldKey={openKey(foldKey)} startsFolded controls={bodyId} as="h2" className="basis-32" chevronFirst>
-                    {title}
-                </FoldTitle>
-                {needsFilling && (
-                    <span className="flex-none rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning">Needs filling in</span>
-                )}
-                {tools && <div className="ml-auto">{tools}</div>}
+            <div className="flex min-h-14 items-center gap-1">
+                <div className="min-w-0 flex-1">
+                    <FoldTitle foldKey={openKey(foldKey)} startsFolded controls={bodyId} as="h2" chevronFirst>
+                        {title}
+                    </FoldTitle>
+                    {needsFilling && (
+                        <span className="mb-1 ml-7 inline-block rounded-full bg-warning-soft px-2.5 py-0.5 text-xs font-semibold text-warning">Needs filling in</span>
+                    )}
+                </div>
+                {row.length > 0 && <div className="flex flex-none items-center gap-1 [&_.button]:min-w-11 [&_.button]:px-2.5">{row}</div>}
             </div>
             <div
                 id={bodyId}
@@ -98,6 +123,11 @@ export function FoldingCard({ foldKey, label, title, fieldPrefixes, tools, bodyC
                 className={['mt-1.5 border-t border-line pt-4 pb-3.5 lg:py-5', bodyClassName].filter(Boolean).join(' ')}
             >
                 {children}
+                {remove && (
+                    <div className="col-span-full mt-4 border-t border-line pt-2">
+                        {cloneElement(remove, { label: footLabel(remove.props.ariaLabel) })}
+                    </div>
+                )}
             </div>
         </section>
     );

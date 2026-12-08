@@ -155,7 +155,7 @@ function RewriteButton({ label, busy, onRewrite }: { label: string; busy: boolea
                 'text-sm font-semibold text-rewrite-text',
                 'press focus-ring hover:bg-accent-soft active:bg-accent-soft aria-disabled:cursor-progress',
             )}
-            title={`Rewrite ${label}`}
+            title={`Rewrite ${label} with AI. Uses text credit.`}
             aria-busy={busy}
             aria-disabled={busy || undefined}
             onClick={busy ? undefined : onRewrite}
@@ -571,6 +571,7 @@ export function OrderButtons({ index, count, what, onMove }: OrderButtonsProps) 
                 className="button button-quiet"
                 data-order-move=""
                 aria-label={moveLabel(what, -1)}
+                title={moveLabel(what, -1)}
                 aria-disabled={index === 0 || undefined}
                 onClick={() => move(-1)}
             >
@@ -581,6 +582,7 @@ export function OrderButtons({ index, count, what, onMove }: OrderButtonsProps) 
                 className="button button-quiet"
                 data-order-move=""
                 aria-label={moveLabel(what, 1)}
+                title={moveLabel(what, 1)}
                 aria-disabled={index === count - 1 || undefined}
                 onClick={() => move(1)}
             >

@@ -206,7 +206,7 @@ export function StoryAssistantSheet({ assistant, onShow }: { assistant: StoryAss
                 {assistant.entries.length === 0 && (
                     <p className="m-0 flex-none text-md text-muted">
                         Say what to change, e.g. &quot;give Mira a sister&quot; or &quot;add Scenes&quot;. Changes land in the editor at once,
-                        each with an Undo here. The conversation stays until you leave the editor.
+                        each with an Undo here. The conversation stays until you leave the editor. Each message uses text credit.
                     </p>
                 )}
                 {assistant.entries.length > 0 && (

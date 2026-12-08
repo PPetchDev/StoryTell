@@ -8,9 +8,9 @@ import { Sheet } from '@/components/sheet/sheet';
 import { setChatTourSeen } from '@/lib/chat-tour';
 
 /** What a tool costs, always in words (brief 2026-12-08-chat, section 9.3); Roll and Face call no AI, so they are Free. */
-type Tag = 'Uses credit' | 'Free';
+export type Tag = 'Uses credit' | 'Free';
 
-interface Row {
+export interface Row {
     name: string;
     icon: ReactNode;
     text: string;
@@ -18,8 +18,10 @@ interface Row {
     sub?: string;
 }
 
-interface Step {
+export interface Step {
     title: string;
+    /** A line under the title, before the rows. */
+    intro?: string;
     rows: Row[];
     after?: string;
 }
@@ -81,8 +83,8 @@ function TourRow({ row }: { row: Row }) {
                 {row.icon}
             </span>
             <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <span className="font-semibold text-text">{row.name}</span>
+                <span className="flex items-start justify-between gap-x-2">
+                    <span className="min-w-0 font-semibold text-text">{row.name}</span>
                     {row.tag && (
                         <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-text ${TAG_LOOK[row.tag]}`}>{row.tag}</span>
                     )}
@@ -95,25 +97,22 @@ function TourRow({ row }: { row: Row }) {
 }
 
 /**
- * The Chat tour (brief 2026-12-08-chat, section 9): four steps in a sheet over the Chat that name
- * every tool shown as an icon only. Finishing, Skip, Close, Escape and a tap on the dimmed page all
- * mark it seen, so it never opens by itself again; the Chat menu's "Show the Chat tour" brings it back.
+ * The frame of a tour (brief 2026-12-08-chat, section 9; the Story editor's tour reuses it): steps in
+ * a sheet, a counter with dots, Next / Got it, and Skip. Every way out (finishing, Skip, Close, Escape,
+ * a tap on the dimmed page) calls `onFinish`.
  */
-export function ChatTour({ onClose }: { onClose(): void }) {
+export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish(): void; name: string }) {
     const [step, setStep] = useState(0);
-    const current = STEPS[step];
-    const last = step === STEPS.length - 1;
-
-    const finish = () => {
-        setChatTourSeen(true);
-        onClose();
-    };
+    const current = steps[step];
+    const last = step === steps.length - 1;
+    const finish = onFinish;
 
     return (
         <Sheet label={current.title} onClose={finish}>
             {/* Tight enough that step 3, the longest, shows Next and Skip at 320x640 with no scroll (review, 9.3). */}
-            <div className="flex flex-col gap-2.5" data-chat-tour="">
+            <div className="flex flex-col gap-2" {...{ [`data-${name}`]: '' }}>
                 <h2 className="m-0 text-lg">{current.title}</h2>
+                {current.intro && <p className="m-0 text-sm text-muted">{current.intro}</p>}
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                     {current.rows.map((row) => (
                         <TourRow key={row.name} row={row} />
@@ -123,10 +122,10 @@ export function ChatTour({ onClose }: { onClose(): void }) {
                 <p className="m-0 flex items-center justify-center gap-2 text-sm text-muted" role="status">
                     <span>
                         <span className="sr-only">Step </span>
-                        {step + 1} of {STEPS.length}
+                        {step + 1} of {steps.length}
                     </span>
                     <span className="flex gap-1.5" aria-hidden="true">
-                        {STEPS.map((entry, index) => (
+                        {steps.map((entry, index) => (
                             <span key={entry.title} className={`size-2 rounded-full ${index === step ? 'bg-accent' : 'bg-quiet-fill'}`} />
                         ))}
                     </span>
@@ -144,4 +143,17 @@ export function ChatTour({ onClose }: { onClose(): void }) {
             </div>
         </Sheet>
     );
+}
+
+/**
+ * The Chat tour (brief 2026-12-08-chat, section 9): four steps in a sheet over the Chat that name
+ * every tool shown as an icon only. Finishing, Skip, Close, Escape and a tap on the dimmed page all
+ * mark it seen, so it never opens by itself again; the Chat menu's "Show the Chat tour" brings it back.
+ */
+export function ChatTour({ onClose }: { onClose(): void }) {
+    const finish = () => {
+        setChatTourSeen(true);
+        onClose();
+    };
+    return <TourSheet steps={STEPS} onFinish={finish} name="chat-tour" />;
 }

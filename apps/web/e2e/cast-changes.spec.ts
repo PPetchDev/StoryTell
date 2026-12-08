@@ -46,7 +46,9 @@ test('removing a Character warns first, and an existing Chat keeps its old speec
         await page.goto(`/stories/${storyId}?tab=characters`);
         const kai = page.getByRole('region', { name: 'Character 2' });
         await expect(kai.getByLabel('Name')).toHaveValue('Kai');
-        await kai.getByRole('button', { name: 'Remove' }).click();
+        // Remove sits at the foot of the opened card (brief 2026-12-08-story-editor, C3).
+        await kai.getByRole('heading', { level: 2 }).getByRole('button').click();
+        await kai.getByRole('button', { name: 'Remove Character 2' }).click();
 
         const confirm = kai.getByRole('group', { name: 'Remove Kai?' });
         await expect(confirm).toContainText("In every Chat of this Story, Kai's Bonds (both ways, with their history), Arc steps and Arc directions are deleted");
@@ -55,7 +57,7 @@ test('removing a Character warns first, and an existing Chat keeps its old speec
         // Cancel keeps him; confirming removes him.
         await confirm.getByRole('button', { name: 'Cancel' }).click();
         await expect(kai.getByLabel('Name')).toHaveValue('Kai');
-        await kai.getByRole('button', { name: 'Remove' }).click();
+        await kai.getByRole('button', { name: 'Remove Character 2' }).click();
         await kai.getByRole('group', { name: 'Remove Kai?' }).getByRole('button', { name: 'Remove' }).click();
         await expect(page.getByRole('region', { name: 'Character 2' })).toHaveCount(0);
         await expect

@@ -27,7 +27,7 @@ test('an entry added in the Lore tab autosaves and survives a reload', async ({ 
         await page.goto(`/stories/${storyId}`);
         await page.getByRole('tab', { name: 'Lore', exact: true }).tap();
         const panel = page.getByRole('region', { name: 'Lore' });
-        await expect(panel.getByText(/Notes about your world/)).toBeVisible();
+        await expect(page.getByText(/Notes about your world/)).toBeVisible();
 
         await panel.getByRole('button', { name: '+ Add Lore entry' }).tap();
         const card = panel.getByRole('region', { name: 'Lore 1' });

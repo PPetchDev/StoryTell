@@ -62,8 +62,18 @@ export function EditorHeader({ title, save, playable, missingCount, onAssistant,
                 </h1>
                 <SaveStatus state={save} className="text-sm" />
             </div>
-            <button type="button" className={ICON_BUTTON} aria-label="Assistant" title="Story assistant" onClick={onAssistant}>
+            {/* The word beside the icon (brief 2026-12-08-story-editor, E1, E3): the bubble alone read as the Chat icon. */}
+            <button
+                type="button"
+                className="bare-button flex min-h-11 w-14 flex-none flex-col items-center justify-center gap-0.5 rounded-lg px-0 text-muted press focus-ring hover:bg-surface-raised active:bg-surface-raised lg:w-auto lg:flex-row lg:gap-2 lg:rounded-full lg:border lg:border-line lg:px-4"
+                aria-label="Assistant"
+                title="Story assistant"
+                onClick={onAssistant}
+            >
                 <AssistantIcon size={22} />
+                <span className="text-xs leading-none font-semibold lg:text-sm" aria-hidden="true">
+                    Assistant
+                </span>
             </button>
             <div className="relative flex-none">
                 {/* aria-disabled, not disabled, so a tap or long-press can still say why. 44px tall (H26). */}

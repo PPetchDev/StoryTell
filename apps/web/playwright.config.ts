@@ -21,7 +21,7 @@ export default defineConfig({
         // The first-run tour opens over Home for anyone who has never played, and would cover every
         // Home test. Tests start with it seen; the tour's own spec starts without (welcome-tour.spec.ts).
         // The same for the Chat tour on a new Chat and the Visual novel view's first-use hint
-        // (chat-tour.spec.ts starts without both).
+        // (chat-tour.spec.ts starts without both). And the editor tour on a Story not yet playable (editor-tour.spec.ts starts without).
         storageState: {
             cookies: [],
             origins: [
@@ -31,6 +31,7 @@ export default defineConfig({
                         { name: 'storytell.tourSeen', value: '1' },
                         { name: 'storytell.chatTourSeen', value: '1' },
                         { name: 'storytell.novelHintSeen', value: '1' },
+                        { name: 'storytell.editorTourSeen', value: '1' },
                     ],
                 },
             ],

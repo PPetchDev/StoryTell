@@ -90,6 +90,8 @@ import { StartingBeliefsCard } from './starting-beliefs-card';
 import { OpeningQuestionsCard, savableQuestions } from './opening-questions-card';
 import { StartingBondsCard } from './starting-bonds-card';
 import { StatusBox } from './status-box';
+import { EditorTour } from './editor-tour';
+import { useEditorTourSeen } from '@/lib/editor-tour';
 
 type StoryText = 'title' | 'setting' | 'opening';
 type StyleKey = keyof Story['style'];
@@ -143,6 +145,17 @@ function useSideTabs(): boolean {
     }, []);
     return side;
 }
+
+/** The one line that opens every tab (brief 2026-12-08-story-editor, T3), exactly. */
+const TAB_INTRO: Record<TabKey, string> = {
+    story: 'The name, the world, and how every Chat begins.',
+    style: 'How the story is told: voice, pace, length, pictures and sound.',
+    role: 'Who you play in this Story. In a Chat you can wear a Persona instead.',
+    characters: 'Everyone else in the Story. The AI plays them. A Story needs at least one.',
+    bonds: 'Where the Characters stand with each other, and with you, when a Chat starts.',
+    scenes: 'Optional. The stages the plot moves through, one after another. Without Scenes the story unfolds freely.',
+    lore: 'Optional. Notes about your world: places, peoples, customs, things. Each reaches the story only when its name or a keyword comes up, so the Setting can stay short.',
+};
 
 /** Under the first Sample on a page (.scratch/read-aloud/spec.md, "Story editor"). */
 const SAMPLE_COST_HINT = 'A sample costs a fraction of a cent, once per voice; after that it plays for free.';
@@ -204,6 +217,11 @@ export function StoryEditor({ initial }: { initial: Story }) {
     const [flashed, setFlashed] = useState<string | null>(null);
     const [previewOpen, setPreviewOpen] = useState(false);
     const [coverOpen, setCoverOpen] = useState(false);
+    // The tour opens by itself once per device, on a Story that is not playable yet; "Show the editor tour" opens it again.
+    const tourSeen = useEditorTourSeen();
+    const [tourDone, setTourDone] = useState(false);
+    const [tourAsked, setTourAsked] = useState(false);
+    const touring = tourAsked || (initial.missing.length > 0 && !tourSeen && !tourDone);
     /** Just made from a Character card: the one-time notice shows until dismissed or the page is left. */
     const [fromCard, setFromCard] = useState(() => searchParams.get(FROM_CARD_PARAM) !== null);
     const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -700,6 +718,8 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
                 <FieldMarksContext.Provider value={marks}>
                     <div id="editor-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+                        {/* One plain line first on every tab: what it is for (T3). A Characters tab with none says the rest below it. */}
+                        <p className={NOTE}>{tab === 'characters' && story.characters.length === 0 ? 'Everyone else in the Story. The AI plays them.' : TAB_INTRO[tab]}</p>
                         {tab === 'story' && (
                             <>
                                 <section className={EDITOR_CARD} aria-label="Story">
@@ -741,6 +761,15 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                     texts={[story.opening, story.role.name, story.role.description, ...roleSectionTexts(story.role.sections ?? [])]}
                                     onChange={setOpeningQuestions}
                                 />
+                                <div className="mt-4 text-center">
+                                    <button
+                                        type="button"
+                                        className="button button-quiet"
+                                        onClick={() => setTourAsked(true)}
+                                    >
+                                        Show the editor tour
+                                    </button>
+                                </div>
                                 {/* Delete Story: quiet, at the very foot of the Story tab, and it asks first. */}
                                 <div className="mt-6 mb-2 text-center [&_.confirm]:justify-center [&_.confirm]:text-left">
                                     <ConfirmButton
@@ -761,6 +790,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                         {tab === 'style' && (
                             <>
                                 <section className={EDITOR_CARD} aria-label="Style">
+                                    <h2 className="mt-0 mb-3 text-base font-semibold">How it is told</h2>
                                     <SegmentedField
                                         label="Point of view"
                                         value={story.style.pov}
@@ -816,6 +846,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         highlighted={styleHighlighted('difficulty')}
                                         domId={fieldDomId({ target: 'story', field: 'difficulty' })}
                                     />
+                                    <h2 className="mt-6 mb-3 text-base font-semibold">Pictures</h2>
                                     <TextField
                                         label="Image style"
                                         value={story.style.imageStyle}
@@ -825,6 +856,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         onChange={(v) => setStyle('imageStyle', v)}
                                         {...rewritable({ target: 'story', field: 'imageStyle' })}
                                     />
+                                    <h2 className="mt-6 mb-3 text-base font-semibold">Sound</h2>
                                     <VoiceField
                                         label="Narration voice"
                                         value={story.narrationVoice}
@@ -852,6 +884,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                             onChange={setDubNarrationVoice}
                                         />
                                     )}
+                                    <h2 className="mt-6 mb-3 text-base font-semibold">Chat look</h2>
                                     <SegmentedField
                                         label="Chat backdrop"
                                         value={story.backdrop}
@@ -1031,7 +1064,6 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
                         {tab === 'bonds' && (
                             <section aria-label="Bonds">
-                                <p className={NOTE}>Where the Characters stand with each other, and with you, when a Chat starts.</p>
                                 {story.characters.length === 0 && <p className={NOTE}>Add a Character first, on the Characters tab.</p>}
                                 {story.characters.map((character, index) => (
                                     <StartingBondsCard
@@ -1061,7 +1093,6 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
                         {tab === 'scenes' && (
                             <section aria-label="Scenes">
-                                {story.scenes.length === 0 && <p className={NOTE}>Optional. Without Scenes the story unfolds freely.</p>}
                                 {story.scenes.map((scene, index) => (
                                     <SceneCard
                                         key={scene.id}
@@ -1158,12 +1189,6 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
                         {tab === 'lore' && (
                             <section aria-label="Lore">
-                                {story.lore.length === 0 && (
-                                    <p className={NOTE}>
-                                        Optional. Notes about your world: places, peoples, customs, things. Each reaches the story only when
-                                        its name or a keyword comes up, so the Setting can stay short.
-                                    </p>
-                                )}
                                 {story.lore.map((entry, index) => (
                                     <LoreCard
                                         key={entry.id}
@@ -1210,6 +1235,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                 </FieldMarksContext.Provider>
             </div>
 
+            {touring && <EditorTour onClose={() => { setTourDone(true); setTourAsked(false); }} />}
             {coverOpen && (
                 <CoverSheet story={story} commit={(run, onError) => commit(run, applyWhole, onError)} onClose={() => setCoverOpen(false)} />
             )}
