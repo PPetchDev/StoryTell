@@ -107,7 +107,9 @@ export function CharacterCard(props: CharacterCardProps) {
             title={
                 <>
                     <CharacterPortrait name={heading} colour={props.colour} portrait={props.portrait} className="size-9 flex-none text-note" />
-                    {heading}
+                    <span className="line-clamp-2 min-w-0" title={heading}>
+                        {heading}
+                    </span>
                 </>
             }
             tools={
