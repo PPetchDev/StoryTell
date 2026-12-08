@@ -153,10 +153,8 @@ test('New Story moves focus to the Idea and back, Cancel works while drafting, a
         ids.push((await (await request.post('/api/stories', { data: { title } })).json()).id as number);
     }
     try {
-        await page.goto('/');
-        // M35: the Idea takes focus, and Cancel gives it back to New Story.
-        await page.getByRole('button', { name: 'New Story' }).tap();
-        await expect(page.getByLabel('Idea')).toBeFocused();
+        // The New Story form is on Make now (brief home-make-me); Cancel stops waiting and puts the cursor back in the Idea.
+        await page.goto('/make');
         await page.getByLabel('Idea').fill('A ferry that never docks.');
 
         // M37: Cancel stays usable while the draft is being written.
@@ -168,10 +166,11 @@ test('New Story moves focus to the Idea and back, Cancel works while drafting, a
         const cancel = page.getByRole('region', { name: 'New Story' }).getByRole('button', { name: 'Cancel' });
         await expect(cancel).toBeEnabled();
         // The draft is paid for, so it finishes all the same: the note under Cancel says so.
-        await expect(cancel).toHaveAccessibleDescription('Cancel closes this. A draft already under way still finishes and appears in your Stories.');
+        await expect(cancel).toHaveAccessibleDescription('Cancel stops waiting. A draft already under way still finishes and appears in your Stories.');
         await cancel.tap();
-        await expect(page.getByRole('region', { name: 'New Story' })).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'New Story' })).toBeFocused();
+        await expect(cancel).toHaveCount(0);
+        await expect(page.getByLabel('Idea')).toBeFocused();
+        await page.goto('/');
 
         // L17: a search over the titles, and the Draft / Playable filter.
         const search = page.getByRole('searchbox', { name: 'Search Stories' });

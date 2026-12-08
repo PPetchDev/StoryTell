@@ -4,7 +4,8 @@ import { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, useE
 import { useRoleCutout, useYourFace } from '@/components/chat/persona-pictures';
 
 import { useCastCharacter, useCastLookup, useCharacterProfile } from '@/components/chat/character-profile';
-import { COLUMN } from '@/components/chat/chat-classes';
+import { BAND_BUTTON, COLUMN } from '@/components/chat/chat-classes';
+import { setNovelHintSeen, useNovelHintSeen } from '@/lib/chat-tour';
 import { VersionSwitch, WritingLine } from '@/components/chat/chat-thread';
 import { RollLine, withActions } from '@/components/chat/message-body';
 import { ReadAloudControls, useReadAloud } from '@/components/chat/read-aloud';
@@ -110,6 +111,7 @@ const TAP_SLOP_PX = 8;
 export function NovelView(props: NovelViewProps) {
     const { messages, pending, writing, replySoFar, replacing, snapshots, busy, canAct, blocked, request } = props;
     const shown = useShownText();
+    const novelHintSeen = useNovelHintSeen();
     const steps = useMemo(
         () => novelSteps({ messages, pending, replySoFar, replacing, snapshots: snapshots.snapshots, shown }),
         [messages, pending, replySoFar, replacing, snapshots.snapshots, shown],
@@ -353,6 +355,17 @@ export function NovelView(props: NovelViewProps) {
             <p id={keysId} hidden>
                 Next: Space, Enter or the right arrow, or a tap. Back: the left arrow.
             </p>
+            {/* First use on this device (brief 2026-12-08-chat, N2): what the view is and the way back, above the stage, never over it. */}
+            {!novelHintSeen && (
+                <div className="mb-2 flex min-h-11 shrink-0 items-start gap-1 rounded-md border border-notice-line bg-notice-surface pl-3 text-sm" data-band="novel-hint">
+                    <p className="m-0 min-w-0 flex-1 py-2.5 leading-snug text-text">
+                        Visual novel view: one part of the story at a time, with the speaker&apos;s picture. Tap Novel again to go back to the full Chat.
+                    </p>
+                    <button type="button" className={BAND_BUTTON} aria-label="Got it, hide this hint" onClick={() => setNovelHintSeen(true)}>
+                        Got it
+                    </button>
+                </div>
+            )}
             <div
                 ref={stageRef}
                 className={STAGE}

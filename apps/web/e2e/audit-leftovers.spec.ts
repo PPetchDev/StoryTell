@@ -61,7 +61,7 @@ test('M3: the low-credit banner arrives at the foot of a page, above the bottom 
     const before = await topOf(page, heading);
 
     const banner = page.getByRole('status').filter({ hasText: 'credit is low' });
-    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Images and audio (Venice) credit is low: $1.00 of $8.00 left.']);
+    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Picture and voice credit is low: $1.00 of $8.00 left.']);
     expect(await topOf(page, heading)).toBe(before);
 
     // It sits over the page, just above the nav, until Hide puts it away.
@@ -73,7 +73,7 @@ test('M3: the low-credit banner arrives at the foot of a page, above the bottom 
     await expect(banner.getByRole('paragraph')).toHaveCount(0);
 });
 
-test('M3: on the Chat screen the low-credit line lies over the thread, so the top bar stays put', async ({ page, request }) => {
+test('M3: on the Chat screen the low-credit line is one band in the footer, never over the story, and Hide puts it away', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
         await lowImageCredit(page, 1_500);
@@ -83,14 +83,22 @@ test('M3: on the Chat screen the low-credit line lies over the thread, so the to
         const opening = page.getByText('Boots off, keeper.');
         await expect(opening).toBeVisible();
         const menuAt = await topOf(page, menu);
-        const openingAt = await topOf(page, opening);
 
-        const line = page.getByRole('status').filter({ hasText: 'Credit is low' });
-        await expect(line).toContainText('Images and audio (Venice) credit is low: $1.00 of $8.00 left.');
+        // Brief 2026-12-08-chat, section 7: the band sits in the composer, above the reply box, under the story.
+        const composer = page.getByRole('form', { name: 'Composer' });
+        // The footer's notice slot, just above the Composer form.
+        const line = page.locator('footer').filter({ has: composer }).getByRole('status').filter({ hasText: 'Credit is low' });
+        await expect(line).toContainText('Picture and voice credit is low: $1.00 of $8.00 left.');
+        await expect(line.getByRole('link', { name: 'See usage' })).toBeVisible();
+        const band = (await line.locator('[data-band="credit"]').boundingBox())!;
+        expect(band.height).toBeGreaterThanOrEqual(44);
+        expect(band.y).toBeGreaterThan((await opening.boundingBox())!.y);
+        expect(band.y + band.height).toBeLessThanOrEqual((await composer.getByRole('textbox').boundingBox())!.y);
         expect(await topOf(page, menu)).toBe(menuAt);
-        expect(await topOf(page, opening)).toBe(openingAt);
 
-        await line.getByRole('button', { name: 'Hide the credit warning' }).tap();
+        const hide = line.getByRole('button', { name: 'Hide the credit warning' });
+        await expect(hide).toHaveText('Hide');
+        await hide.tap();
         await expect(line.getByText('Credit is low')).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);

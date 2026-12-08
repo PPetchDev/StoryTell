@@ -18,6 +18,23 @@ export default defineConfig({
         // localhost counts as a secure context, so the service worker and install checks run.
         baseURL: `http://localhost:${E2E_WEB_PORT}`,
         trace: 'retain-on-failure',
+        // The first-run tour opens over Home for anyone who has never played, and would cover every
+        // Home test. Tests start with it seen; the tour's own spec starts without (welcome-tour.spec.ts).
+        // The same for the Chat tour on a new Chat and the Visual novel view's first-use hint
+        // (chat-tour.spec.ts starts without both).
+        storageState: {
+            cookies: [],
+            origins: [
+                {
+                    origin: `http://localhost:${E2E_WEB_PORT}`,
+                    localStorage: [
+                        { name: 'storytell.tourSeen', value: '1' },
+                        { name: 'storytell.chatTourSeen', value: '1' },
+                        { name: 'storytell.novelHintSeen', value: '1' },
+                    ],
+                },
+            ],
+        },
     },
     projects: [
         {

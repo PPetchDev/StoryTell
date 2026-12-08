@@ -182,7 +182,9 @@ test('a Book opens from the Chapters sheet, and says so when there are no Chapte
         const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
 
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chapters', exact: true }).tap();
+        // On a phone, Chapters is a row of the opened Scene strip (brief 2026-12-08-chat, S3).
+        await page.locator('button[aria-expanded]').filter({ has: page.locator('[data-strip-line]') }).tap();
+        await page.getByRole('button', { name: /^Chapters/ }).tap();
         await page.getByRole('dialog', { name: 'Chapters' }).getByRole('link', { name: 'Read as a Book' }).tap();
         await expect(page).toHaveURL(new RegExp(`/book$`));
         await expect(page.getByText('This Chat has no Chapters yet.')).toBeVisible();

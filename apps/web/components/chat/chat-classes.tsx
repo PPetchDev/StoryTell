@@ -83,6 +83,17 @@ export const TEXT_BOX = [
 ].join(' ');
 
 /** A small heading over a group of lines (the Saved replies tray, Suggested reply kinds). */
+/**
+ * A band's one way to close it, as a word (brief 2026-12-08-chat, section 6.3): Dismiss, Clear, Hide,
+ * Got it. 44px tall; its name for screen readers adds what it closes ("Clear the Cue").
+ */
+export const BAND_BUTTON = [
+    'bare-button inline-flex min-h-11 shrink-0 items-center px-3',
+    'text-sm font-semibold text-text whitespace-nowrap',
+    'cursor-pointer press focus-ring-inset',
+    'disabled:cursor-not-allowed disabled:text-faint',
+].join(' ');
+
 export const LABEL_CAPS = 'text-xs font-semibold tracking-wide text-muted uppercase';
 
 /** A quiet line under the box or in a panel: "Thinking up replies…", "Transcribing…". */

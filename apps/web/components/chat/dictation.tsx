@@ -4,6 +4,7 @@ import { Ref, useEffect, useId, useRef, useState } from 'react';
 
 import { announce } from '@/components/announcer';
 import { ICON_BUTTON, SEND_BUTTON } from '@/components/chat/chat-classes';
+import { MicGlyph } from '@/components/chat/chat-glyphs';
 import { useConnection } from '@/components/connection';
 import { CloseIcon } from '@/components/icons';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
@@ -340,7 +341,7 @@ export function DictateButton({ dictation, disabledReason, ref }: { dictation: D
                 type="button"
                 className={`${MIC} ${look}`}
                 aria-label="Dictate"
-                title={disabledReason ?? 'Speak instead of typing'}
+                title={disabledReason ?? 'Dictate: speak instead of typing. Paid from the picture and voice credit.'}
                 aria-busy={dictation.transcribing}
                 aria-disabled={unavailable}
                 aria-describedby={disabledReason ? reasonId : undefined}
@@ -349,10 +350,7 @@ export function DictateButton({ dictation, disabledReason, ref }: { dictation: D
                     if (!unavailable) dictation.start();
                 }}
             >
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <rect x="9" y="3" width="6" height="11" rx="3" />
-                    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-                </svg>
+                <MicGlyph />
             </button>
             {disabledReason && (
                 <span id={reasonId} hidden>

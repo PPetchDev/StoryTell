@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { COLUMN, ICON_BUTTON, SHORT_HIDDEN } from '@/components/chat/chat-classes';
+import { BAND_BUTTON, COLUMN, SHORT_HIDDEN } from '@/components/chat/chat-classes';
 import { useConnection } from '@/components/connection';
-import { CloseIcon } from '@/components/icons';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { RecapEntry, recapApi } from '@/lib/recap';
 
@@ -37,21 +36,25 @@ export function RecapCard({ storyId, chatId, newestMessageId, openRequest }: Rec
     const [whole, setWhole] = useState(false);
     /** Folded, it hides lines: only then is there more to read. */
     const [cut, setCut] = useState(false);
-    const textRef = useRef<HTMLParagraphElement>(null);
+    /** The text as an element, not a ref: it is a new element once it moves into its Read more button, and that one is measured. */
+    const [textEl, setTextEl] = useState<HTMLSpanElement | null>(null);
     // A new recap, or the card shown again, starts folded.
     useEffect(() => {
         setWhole(false);
     }, [recap?.messageId, open]);
     // Measured on every change of size too: hidden on a short screen it measures nothing, and a turned phone re-wraps it.
     useEffect(() => {
-        const el = textRef.current;
-        if (!el || whole) return;
-        const measure = () => setCut(el.scrollHeight > el.clientHeight + 1);
+        if (!textEl || whole) return;
+        const measure = () => {
+            // Hidden (a short screen), it has no size to tell.
+            if (textEl.clientHeight === 0) return;
+            setCut(textEl.scrollHeight > textEl.clientHeight + 1);
+        };
         measure();
         const resized = new ResizeObserver(measure);
-        resized.observe(el);
+        resized.observe(textEl);
         return () => resized.disconnect();
-    }, [whole, recap, phase, open]);
+    }, [textEl, whole, recap, phase, open]);
     const alive = useRef(true);
     const newestRef = useRef(newestMessageId);
     newestRef.current = newestMessageId;
@@ -142,43 +145,53 @@ export function RecapCard({ storyId, chatId, newestMessageId, openRequest }: Rec
 
     return (
         <section
-            className={`-mx-2 shrink-0 border-b border-line bg-surface px-2 py-1.5 max-lg:-mx-4 max-lg:px-4 ${COLUMN} ${SHORT_HIDDEN}`}
+            className={`-mx-2 shrink-0 border-b border-line bg-surface px-2 pb-1.5 max-lg:-mx-4 max-lg:px-4 ${COLUMN} ${SHORT_HIDDEN}`}
             aria-labelledby={`recap-heading-${chatId}`}
             data-recap
         >
+            {/* The heading and its one way to close, a word (brief 2026-12-08-chat, R1, R4): in every state. */}
             <div className="flex items-center gap-2">
                 <h2 id={`recap-heading-${chatId}`} className="m-0 min-w-0 flex-1 text-sm font-semibold italic text-text">
                     Previously on…
                 </h2>
-                <button type="button" className={ICON_BUTTON} aria-label="Dismiss the recap" onClick={dismiss}>
-                    <CloseIcon size={18} />
+                <button type="button" className={`${BAND_BUTTON} -mr-3`} aria-label="Dismiss the recap" onClick={dismiss}>
+                    Dismiss
                 </button>
             </div>
             {phase === 'written' && recap ? (
-                <>
-                    <p
-                        ref={textRef}
-                        id={`recap-text-${chatId}`}
-                        className={[
-                            'm-0 text-sm leading-relaxed whitespace-pre-wrap text-text [overflow-wrap:anywhere]',
-                            whole ? 'max-h-[30vh] overflow-y-auto' : 'line-clamp-3',
-                        ].join(' ')}
-                        data-recap-text
-                    >
-                        {recap.text}
-                    </p>
-                    {(cut || whole) && (
-                    <button
-                        type="button"
-                        className="button button-quiet button-small min-h-11"
-                        aria-expanded={whole}
-                        aria-controls={`recap-text-${chatId}`}
-                        onClick={() => setWhole((was) => !was)}
-                    >
-                        {whole ? 'Show less' : 'Read more'}
-                    </button>
-                    )}
-                </>
+                (() => {
+                    // Two lines at first; whole, at most half the window, scrolling inside (R2, R3).
+                    const text = (
+                        <span
+                            ref={setTextEl}
+                            id={`recap-text-${chatId}`}
+                            className={[
+                                // No display class beside line-clamp-2: a block would undo its clamp.
+                                'text-sm whitespace-pre-wrap text-text [overflow-wrap:anywhere]',
+                                whole ? 'block max-h-[50dvh] overflow-y-auto overscroll-contain leading-relaxed' : 'line-clamp-2 leading-snug',
+                            ].join(' ')}
+                            data-recap-text
+                        >
+                            {recap.text}
+                        </span>
+                    );
+                    return cut || whole ? (
+                        // The text itself is what to tap, with its Read more or Show less.
+                        <button
+                            type="button"
+                            className="bare-button block w-full cursor-pointer rounded-md text-left focus-ring-inset"
+                            aria-expanded={whole}
+                            aria-controls={`recap-text-${chatId}`}
+                            onClick={() => setWhole((was) => !was)}
+                        >
+                            {text}
+                            <span className="block text-sm leading-5 font-semibold text-rewrite-text">{whole ? 'Show less' : 'Read more'}</span>
+                        </button>
+                    ) : (
+                        // Room under the second line, as under Read more (review, R2).
+                        <p className="m-0 pb-1">{text}</p>
+                    );
+                })()
             ) : phase === 'writing' ? (
                 <p role="status" className="m-0 pb-1 text-sm text-muted motion-safe:animate-pulse-soft">
                     Writing a recap of where the story stands…

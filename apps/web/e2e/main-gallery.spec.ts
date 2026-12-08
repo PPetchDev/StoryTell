@@ -54,9 +54,10 @@ test('the main menu Gallery groups every Story, then its Chats, each folding and
     try {
         await page.goto('/');
         const nav = page.getByRole('navigation', { name: 'Main' });
-        await nav.getByRole('link', { name: 'Gallery' }).tap();
+        // The Gallery is one row under Play (brief home-make-me, section 5).
+        await page.getByRole('link', { name: /Pictures from your Chats/ }).tap();
         await expect(page).toHaveURL(/\/gallery$/);
-        await expect(nav.getByRole('link', { name: 'Gallery' })).toHaveAttribute('aria-current', 'page');
+        await expect(nav.getByRole('link', { name: 'Play' })).toHaveAttribute('aria-current', 'page');
         await expect(page.getByRole('heading', { name: 'Gallery', exact: true })).toBeVisible();
 
         // Each Story is a section with its count, its Chats inside, each a list of its own.
@@ -98,9 +99,9 @@ test('the main menu Gallery groups every Story, then its Chats, each folding and
         await expect(orchSection).toHaveCount(0);
         await expect(lightSection.getByRole('listitem')).toHaveCount(3);
 
-        // A Story's own Gallery groups by Chat only, and counts as the Gallery in the menu.
+        // A Story's own Gallery groups by Chat only, and lights Play in the menu.
         await page.goto(`/stories/${light.storyId}/gallery?chat=${light.chatIds[0]}`);
-        await expect(nav.getByRole('link', { name: 'Gallery' })).toHaveAttribute('aria-current', 'page');
+        await expect(nav.getByRole('link', { name: 'Play' })).toHaveAttribute('aria-current', 'page');
         await expect(page.getByRole('region', { name: lighthouse })).toHaveCount(0);
         await expect(page.getByRole('list', { name: 'Snapshots of Chat 1' })).toBeInViewport();
         await expect(page.getByRole('list', { name: 'Snapshots of Chat 2' }).getByRole('listitem')).toHaveCount(1);

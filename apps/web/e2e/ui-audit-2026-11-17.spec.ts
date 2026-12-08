@@ -48,7 +48,7 @@ test('H2: text credit below zero reads "used up", once, and the Usage page leave
     await textUsedUp(page);
     await page.goto('/settings');
     const banner = page.getByRole('status').filter({ hasText: 'credit is used up' });
-    await expect(banner.locator('strong')).toHaveText('Text credit is used up.');
+    await expect(banner.locator('strong')).toHaveText('Text credit is used up, so you can read but not send.');
     await expect(banner).not.toContainText('$-0.01');
     // One 44px line, not a block over the page.
     expect((await banner.getByRole('paragraph').boundingBox())!.height).toBeLessThanOrEqual(48);
@@ -62,7 +62,7 @@ test('H2: text credit below zero reads "used up", once, and the Usage page leave
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByText('Boots off, keeper.')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: 'Text credit is used up.' }).locator('strong')).toHaveCount(0);
+        await expect(page.getByRole('status').filter({ hasText: 'Text credit is used up, so you can read but not send.' }).locator('strong')).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

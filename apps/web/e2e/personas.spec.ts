@@ -41,7 +41,8 @@ test('makes a Persona, swaps to it mid-Chat, and sees the next User Message unde
     try {
         // The Personas page, from the nav.
         await page.goto('/');
-        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Personas' }).click();
+        await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Me' }).click();
+        await page.getByRole('link', { name: /^Personas/ }).click();
         await expect(page.getByRole('heading', { name: 'Personas', level: 1 })).toBeVisible();
         // "New Persona" makes one at once; its Name and Description save as they are typed.
         await page.getByRole('button', { name: 'New Persona' }).click();

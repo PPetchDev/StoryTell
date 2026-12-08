@@ -44,6 +44,6 @@ test('a session that is gone mid-use brings the sign-in screen back', async ({ p
     await expect(page.getByRole('heading', { name: 'Stories', level: 1 })).toBeVisible();
 
     await context.clearCookies();
-    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Make' }).click();
     await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
 });

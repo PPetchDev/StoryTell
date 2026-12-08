@@ -45,8 +45,10 @@ test('the Scene strip shows no time until the judge sets one, then the night', a
         await page.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Lamp, now.');
 
-        // Once the turn's judge settles, the strip shows the night, after the Scene and before its goal.
+        // Once the turn's judge settles, the strip shows the night, after the Scene; on a phone the goal waits in the opened detail (brief 2026-12-08-chat, S1).
         await expect(strip).toContainText('Night');
+        await expect(strip).toHaveAccessibleName(/^Scene: The stair Time: Night/);
+        await strip.tap();
         await expect(strip).toHaveAccessibleName(/^Scene: The stair Time: Night Goal: Get past Mira/);
         const box = await strip.boundingBox();
         expect(box!.width).toBeLessThanOrEqual(390);

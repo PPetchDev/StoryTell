@@ -6,6 +6,7 @@ import { FormEvent, ReactNode, Ref, useEffect, useId, useState } from 'react';
 import { COLUMN, TEXT_BOX } from '@/components/chat/chat-classes';
 import { EPILOGUE_COST } from '@/components/chat/ending-banner';
 import { useApiQuery } from '@/components/connection';
+import { NovelGlyph } from '@/components/chat/chat-glyphs';
 import { ChevronLeftIcon, ChevronRightIcon, MoreIcon, SearchIcon } from '@/components/icons';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { ConfirmDialog } from '@/components/sheet/confirm-dialog';
@@ -36,13 +37,12 @@ const BAR_ICON = [
  * (docs/ui-audit-2026-11-13.md, M2: the figure alone did not say what it did).
  */
 const BAR_TOGGLE = [
-    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2.5',
+    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-transparent px-2.5',
     'text-xs font-semibold text-text',
     'cursor-pointer press focus-ring active:bg-surface-raised',
     // Small text on the tint: the accent made for text, as the composer's pressed tools use.
-    'aria-pressed:bg-accent-soft aria-pressed:text-rewrite-text',
-    // The word gives way below 360: the title had about nine characters left (docs/ui-audit-2026-11-21.md, L4).
-    '[&>span]:max-[359px]:hidden',
+    'aria-pressed:border-accent-line aria-pressed:bg-accent-soft aria-pressed:text-rewrite-text',
+    // The word stays at 320 too: the title keeps more than 72px there (brief 2026-12-08-chat, H4).
 ].join(' ');
 
 /** A row of the ⋯ menu, a link or a button: 44px, its ring inside (the sheet's edge would clip one outside). */
@@ -458,6 +458,8 @@ interface ChatTopBarProps {
     novelToggleRef?: Ref<HTMLButtonElement>;
     /** 🔍 Opens "Find in this Chat": Search and Bookmarks (.scratch/chat-search/spec.md). */
     onOpenFind?(): void;
+    /** "Show the Chat tour" in the menu: sets the tour back to not seen and opens it. */
+    onShowTour?(): void;
 }
 
 /**
@@ -504,6 +506,7 @@ export function ChatTopBar({
     menuButtonRef,
     novelToggleRef,
     onOpenFind,
+    onShowTour,
 }: ChatTopBarProps) {
     const [menu, setMenu] = useState<'closed' | 'menu' | 'rename' | 'note' | 'notebook' | 'who' | 'reach'>('closed');
     // The Player's notebook saves itself (.scratch/players-notebook/spec.md); the autosave lives here,
@@ -563,7 +566,7 @@ export function ChatTopBar({
         <>
             {/* At most 56px; half-way into the page's side padding on a phone; the page colour, so a Backdrop shows behind the Messages only. */}
             <header className={`flex max-h-14 max-lg:-mx-4 max-lg:px-2 min-h-12 shrink-0 items-center gap-1 border-b border-line bg-bg py-1 ${COLUMN}`}>
-                <Link href={`/stories/${chat.storyId}/chats`} className={BAR_ICON} aria-label="Back to Chats">
+                <Link href={`/stories/${chat.storyId}/chats`} className={BAR_ICON} aria-label="Back to Chats" title="Back to Chats">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
                 {/* Cut to one line each; the whole title and name are in their `title` (audit L8). */}
@@ -576,29 +579,23 @@ export function ChatTopBar({
                     </span>
                 </div>
                 {onOpenFind && (
-                    <button type="button" className={BAR_ICON} aria-label="Search this Chat" aria-haspopup="dialog" onClick={onOpenFind}>
+                    <button type="button" className={BAR_ICON} aria-label="Search this Chat" title="Search this Chat" aria-haspopup="dialog" onClick={onOpenFind}>
                         <SearchIcon size={21} strokeWidth={2} />
                     </button>
                 )}
                 {onToggleNovel && (
-                    <button ref={novelToggleRef} type="button" className={BAR_TOGGLE} aria-label="Visual novel view" aria-pressed={novel} onClick={onToggleNovel}>
-                        {/* A figure over a text box: the speaker large, their words below. */}
-                        <svg
-                            viewBox="0 0 24 24"
-                            width="20"
-                            height="20"
-                            aria-hidden="true"
-                            fill={novel ? 'currentColor' : 'none'}
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <circle cx="12" cy="6.5" r="2.5" />
-                            <path d="M7.5 14c.6-2.4 2.3-3.8 4.5-3.8s3.9 1.4 4.5 3.8" fill="none" />
-                            <rect x="3" y="15" width="18" height="6" rx="1.5" />
-                        </svg>
-                        <span className={novel ? 'sr-only' : undefined}>Novel</span>
+                    // The word stays when it is on too: that is when a person needs it to get back (brief 2026-12-08-chat, H2, H3).
+                    <button
+                        ref={novelToggleRef}
+                        type="button"
+                        className={BAR_TOGGLE}
+                        aria-label={novel ? 'Novel, back to the full Chat' : 'Novel, visual novel view'}
+                        title={novel ? 'Back to the full Chat' : 'Visual novel view: one part of the story at a time. Free.'}
+                        aria-pressed={novel}
+                        onClick={onToggleNovel}
+                    >
+                        <NovelGlyph on={novel} />
+                        <span>Novel</span>
                     </button>
                 )}
                 <button
@@ -606,6 +603,7 @@ export function ChatTopBar({
                     type="button"
                     className={BAR_ICON}
                     aria-label="Chat menu"
+                    title="Chat menu"
                     aria-haspopup="dialog"
                     aria-expanded={menu !== 'closed'}
                     onClick={() => setMenu('menu')}
@@ -763,6 +761,12 @@ export function ChatTopBar({
                                 <MenuButton onClick={() => setMenu('who')} title={sittingOut}>
                                     <MenuText label="Who's in this Chat" sub={sittingOut} />
                                 </MenuButton>
+                                {/* The Chat tour again (brief 2026-12-08-chat, section 9.5): the menu closes, then the tour opens. */}
+                                {onShowTour && (
+                                    <MenuButton onClick={choose(onShowTour)}>
+                                        <MenuText label="Show the Chat tour" sub="A short tour of the buttons." />
+                                    </MenuButton>
+                                )}
                                 {/* A real switch (M5): a track and a knob, not a pill. The menu stays open. */}
                                 <button
                                     type="button"

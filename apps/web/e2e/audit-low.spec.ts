@@ -30,15 +30,19 @@ async function lines(locator: Locator): Promise<number> {
     });
 }
 
-test('Home: "Continue" is one short line, and New Story is quiet beside its Play', async ({ page, request }) => {
+test('Home: "Continue" is one short line on its button, and no New Story button is left beside it', async ({ page, request }) => {
     const { storyId } = await createChat(request);
     try {
         await page.goto('/');
-        const row = page.getByRole('link', { name: /^Continue/ });
+        const row = page.getByRole('link', { name: /Continue/ });
         const label = row.getByText('Continue', { exact: true });
         await expect(label).toBeVisible();
-        expect(await lines(label)).toBe(1);
-        await expect(page.getByRole('button', { name: 'New Story' })).toHaveClass(/button-quiet/);
+        // One line: a button with an icon beside its word is no taller than a 44px button plus its padding.
+        expect((await label.boundingBox())!.height).toBeLessThanOrEqual(48);
+        await expect(row.getByText('Last played', { exact: true })).toBeVisible();
+        // New Story lives on Make now; the Continue button is the only filled one.
+        await expect(page.getByRole('button', { name: 'New Story' })).toHaveCount(0);
+        await expect(label).toHaveClass(/button/);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

@@ -19,16 +19,18 @@ export function ContinueRow({ story }: { story: ContinuableStory }) {
         <Link href={`/stories/${story.id}/chats/${story.latestChat.id}`} className={ROW}>
             <CoverPicture story={story} className="size-16 flex-none rounded-md" />
             <span className="flex min-w-0 flex-1 flex-col">
-                {/* One word, so it never breaks to a line of its own on a phone (audit Low, Home). */}
-                <span className="mb-0.5 text-xs font-bold tracking-wider text-accent uppercase">Continue</span>
+                {/* Two short words: the button beside it says Continue (brief home-make-me, 5). */}
+                <span className="mb-0.5 text-xs font-bold tracking-wider text-accent uppercase">Last played</span>
                 {/* Two lines before it is cut, never one with an ellipsis (audit L8). */}
                 <strong className="line-clamp-2 [overflow-wrap:anywhere]">{storyTitle(story)}</strong>
                 <span className="line-clamp-2 text-sm text-muted">
                     {where} · {playedAgo(story.lastPlayedAt)}
                 </span>
             </span>
-            <span className="mr-1 grid size-11 flex-none place-items-center rounded-full bg-accent-fill text-accent-text" aria-hidden="true">
-                <PlayIcon />
+            {/* The one filled purple button of Home; the whole row is the link, so this is its label. */}
+            <span className="button mr-1 min-h-11 flex-none gap-1.5 whitespace-nowrap px-3.5 max-[340px]:px-2.5">
+                <PlayIcon size={18} className="max-[340px]:hidden" />
+                Continue
             </span>
         </Link>
     );

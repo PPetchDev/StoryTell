@@ -152,8 +152,9 @@ test('the Scene strip shows the Scene and its goal, moves on after a turn the ju
         await expect(strip).toContainText('The lamp');
         await expect(strip).toContainText('Light the lamp before the ship passes.');
 
-        // Its own ✕ hides it (a tap on it opens it to read whole), and it stays hidden on this device after a reload.
-        await page.getByRole('button', { name: 'Hide Scene strip' }).tap();
+        // A tap opens it to read whole, and its Hide Scene strip row hides it (brief 2026-12-08-chat, S3); it stays hidden on this device after a reload.
+        await strip.tap();
+        await page.getByRole('button', { name: /^Hide Scene strip/ }).tap();
         await expect(strip).toHaveCount(0);
         await page.reload();
         await expect(page.getByRole('heading', { name: 'Chat 1' })).toBeVisible();
@@ -172,6 +173,11 @@ test('the Scene strip shows the Scene and its goal, moves on after a turn the ju
                 .getByRole('dialog', { name: 'Chat menu' })
                 .getByRole('button', { name: /Show Scene strip/ }),
         ).toHaveCount(0);
+        await page.keyboard.press('Escape');
+
+        // The X at the end of the closed strip hides it too, in one tap (the owner, 2026-12-08).
+        await page.getByRole('button', { name: 'Hide the Scene strip', exact: true }).tap();
+        await expect(strip).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

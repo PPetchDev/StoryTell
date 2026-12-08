@@ -61,6 +61,8 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
 
     return (
         <section className="mb-1 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface px-2.5 py-2" aria-label="Saved replies">
+            {/* Where a tap on the bookmark landed (brief 2026-12-08-chat, section 8.1). */}
+            <h2 className="mt-0 mb-1 text-sm font-semibold text-text">Saved replies</h2>
             {lines.length === 0 && (
                 <p className="mt-0 mb-2 text-md text-muted">
                     No saved replies yet. Save a draft here, or add them in Settings or the Story editor&apos;s Style tab.
@@ -71,8 +73,8 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
                 if (group.length === 0) return null;
                 return (
                     <div key={scope} role="group" aria-label={heading}>
-                        {/* h2 under the page's h1, the Chat's title (audit M12). */}
-                        <h2 className={`mt-0 mb-1 ${LABEL_CAPS}`}>{heading}</h2>
+                        {/* h3 under the tray's h2, which sits under the page's h1, the Chat's title (audit M12). */}
+                        <h3 className={`mt-0 mb-1 ${LABEL_CAPS}`}>{heading}</h3>
                         <ul className="m-0 mb-2 flex list-none flex-col gap-2 p-0">
                             {group.map((line) => (
                                 <li key={line.id}>

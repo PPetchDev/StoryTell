@@ -63,6 +63,9 @@ test('the Scene editor adds a Bond gate by its word, which makes the Scene playa
         const chatId = (await chat.json()).id as number;
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const strip = page.getByRole('button', { name: /Scene: Arrival/ });
+        // On a phone the closed strip keeps only the Scene (brief 2026-12-08-chat, S1): what it waits for is in the opened detail.
+        await strip.tap();
+        await expect(strip).toHaveAttribute('aria-expanded', 'true');
         await expect(strip).toContainText('Waiting for: Nara toward you, Trust at least trusts');
         await expect(strip).not.toContainText(/\d/);
         // Read whole on a phone: it wraps onto its own line instead of being cut off with "…".

@@ -125,7 +125,7 @@ test('🎤 records, and Done appends the Thai it heard to the typed draft; ⚡ a
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     const { composer, box, mic, bar, suggest, pen } = composerParts(page);
     await box.fill('*I lock the door.*');
-    await expect(mic).toHaveAttribute('title', 'Speak instead of typing');
+    await expect(mic).toHaveAttribute('title', 'Dictate: speak instead of typing. Paid from the picture and voice credit.');
 
     await mic.tap();
 
@@ -476,14 +476,15 @@ test('🎤 waits while transcribing, while Write for me writes, and while a turn
     await expect(mic).toBeEnabled();
 });
 
-test('while recording, the whole tool row waits', async ({ page, request }) => {
+test('while recording, the five tools of the icon row wait', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     const { composer, mic, bar } = composerParts(page);
+    // The icon row under the box (brief 2026-12-08-chat, 8.1): the five tools first, then the divider and the box's own.
     const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
-    const names = ['Suggest replies', 'Write for me', 'Saved replies', 'Write an action', 'Cue the Narrator'];
-    await expect(tools.getByRole('button')).toHaveCount(names.length);
+    const names = ['Suggest replies', 'Write for me', 'Saved replies', 'Action: write what you do', 'Cue the Narrator'];
+    await expect(tools.getByRole('button').first()).toHaveAccessibleName(names[0]);
     for (const name of names) await expect(tools.getByRole('button', { name })).toBeEnabled();
 
     await mic.tap();
@@ -549,7 +550,7 @@ test('the low-credit banner names the Venice pool "Images and audio (Venice)"', 
 
     await page.goto('/');
     const banner = page.getByRole('status').filter({ hasText: 'credit is low' });
-    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Images and audio (Venice) credit is low: $1.00 of $8.00 left.']);
+    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Picture and voice credit is low: $1.00 of $8.00 left.']);
 });
 
 test('Cancel while the browser still asks for the microphone records nothing', async ({ page, request }) => {

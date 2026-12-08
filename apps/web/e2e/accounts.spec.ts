@@ -86,7 +86,7 @@ test('the Owner adds a Member, who signs in to an empty Story list and never see
         expect(signedIn.status()).toBe(204);
 
         await member.goto('/');
-        await expect(member.getByText('No Stories yet.')).toBeVisible();
+        await expect(member.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
         await expect(member.getByText('Owner Secret Tale')).toHaveCount(0);
         expect((await memberContext.request.get(`/api/stories/${ownerStoryId}`)).status()).toBe(404);
 

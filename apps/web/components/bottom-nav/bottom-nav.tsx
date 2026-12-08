@@ -24,38 +24,22 @@ const icon = (children: ReactNode, fill = false) => (
 const LINKS = [
     {
         href: '/',
-        label: 'Stories',
-        icon: icon(<path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0zM12 5c2.5-1.5 5-1.5 8 0v14c-3-1.5-5.5-1.5-8 0z" />),
+        label: 'Play',
+        // An outline triangle, like the other tabs' strokes.
+        icon: icon(<path d="M8 5.5v13l10.5-6.5z" />),
     },
     {
-        href: '/gallery',
-        label: 'Gallery',
-        icon: icon(
-            <>
-                <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
-                <circle cx="9" cy="10" r="1.6" />
-                <path d="M4 17.5l5-4.5 3.5 3 3-2.5 4.5 4" />
-            </>,
-        ),
+        href: '/make',
+        label: 'Make',
+        icon: icon(<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4" />),
     },
     {
-        href: '/personas',
-        label: 'Personas',
+        href: '/me',
+        label: 'Me',
         icon: icon(
             <>
                 <circle cx="12" cy="8" r="3.5" />
                 <path d="M5 20c1-4 4-5.5 7-5.5s6 1.5 7 5.5" />
-            </>,
-        ),
-    },
-    { href: '/usage', label: 'Usage', icon: icon(<path d="M5 20V12M12 20V5M19 20v-5" />) },
-    {
-        href: '/settings',
-        label: 'Settings',
-        icon: icon(
-            <>
-                <circle cx="12" cy="12" r="3" />
-                <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
             </>,
         ),
     },
@@ -103,18 +87,25 @@ export function hidesBottomNav(pathname: string): boolean {
     return CHAT_SCREEN.test(pathname) || CHAT_DASHBOARD.test(pathname) || CHAT_BOOK.test(pathname);
 }
 
-/** A Story's own Gallery counts as the Gallery in the menu, not as Stories. */
+/** A Story's own Gallery counts as Play, like the Gallery. */
 const STORY_GALLERY = /^\/stories\/[^/]+\/gallery\/?$/;
+const STORY_PLAY = /^\/stories\/[^/]+\/(chats|new-chat)(\/|$)/;
+/** The Story editor itself: /stories/1, any tab (the tab is a query). */
+const STORY_EDITOR = /^\/stories\/[^/]+\/?$/;
 
+/**
+ * Which tab is lit (.scratch brief home-make-me, section 2): Play is Home, the Galleries, and
+ * everything of a Chat; Make is the Make page and the Story editor; Me is its page, Personas,
+ * Usage and Settings.
+ */
 function isCurrent(href: string, pathname: string): boolean {
-    if (href === '/gallery') return pathname === '/gallery' || STORY_GALLERY.test(pathname);
-    if (href === '/') return pathname === '/' || (pathname.startsWith('/stories') && !STORY_GALLERY.test(pathname));
-    return pathname === href || pathname.startsWith(`${href}/`);
+    if (href === '/') return pathname === '/' || pathname === '/gallery' || STORY_GALLERY.test(pathname) || STORY_PLAY.test(pathname);
+    if (href === '/make') return pathname === '/make' || STORY_EDITOR.test(pathname);
+    return ['/me', '/personas', '/usage', '/settings'].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 /**
- * The main nav (spec story 46): Stories, Gallery, Personas, Usage and Settings, each an icon and a
- * label. On a phone it is a fixed bottom bar, left off the Chat screen, and a spacer of its
+ * The main nav (spec story 46): Play, Make and Me, each an icon and a label. On a phone it is a fixed bottom bar, left off the Chat screen, and a spacer of its
  * height ends the page so nothing scrolls out of reach behind it. From 1024px wide it is a side
  * rail on the left of every page, the Chat included (spec: "Desktop layout").
  */

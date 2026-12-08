@@ -19,7 +19,7 @@ test('stopping the API shows the can\'t-connect screen, and Retry recovers once 
     page,
 }) => {
     await page.goto('/');
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 
     await stopApi();
     await page.reload();
@@ -31,7 +31,7 @@ test('stopping the API shows the can\'t-connect screen, and Retry recovers once 
     await startApi();
     await page.getByRole('button', { name: 'Retry' }).click();
     await expect(page.getByRole('heading', { name: 'Stories' })).toBeVisible();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });
 
 test('an edit that finds the API gone is kept in the tab and saved when Retry connects', async ({ page, request }) => {
@@ -70,7 +70,7 @@ test('the service worker shows the same screen when the app itself can\'t be rea
     });
     // The worker claims the page on activation; reload so this page is controlled by it.
     await page.reload();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 
     await context.setOffline(true);
     await page.reload();
@@ -78,5 +78,5 @@ test('the service worker shows the same screen when the app itself can\'t be rea
 
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

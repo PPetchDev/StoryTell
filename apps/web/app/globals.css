@@ -1127,4 +1127,8 @@
     .composer-icons [role='toolbar'] > button:disabled::before {
         border-color: var(--color-line);
     }
+    /* Dimmed as plainly as Continue is, ring and icon alike (brief 2026-12-08-chat, 8.1): a tool that waits never looks ready. */
+    .composer-icons [role='toolbar'] > button:disabled {
+        opacity: 0.4;
+    }
 }

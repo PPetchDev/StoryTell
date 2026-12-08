@@ -139,7 +139,7 @@ function EditAction({ onEdit }: { onEdit(): void }) {
 /** ⑂ Branch (.scratch/branch/spec.md): always the last action, in the action row and under a tapped Message. */
 function BranchAction({ onBranch }: { onBranch(): void }) {
     return (
-        <button type="button" className={ACTION} onClick={onBranch}>
+        <button type="button" className={ACTION} title="New Chat from here. The original stays." onClick={onBranch}>
             <BranchIcon size={16} className={ACTION_ICON} />
             Branch
         </button>
@@ -149,7 +149,7 @@ function BranchAction({ onBranch }: { onBranch(): void }) {
 /** ❝ Bring back (.scratch/bring-a-line-back/spec.md): just before ⑂ Branch, in the action row and under a tapped Message. */
 function BringBackAction({ onBringBack }: { onBringBack(): void }) {
     return (
-        <button type="button" className={ACTION} onClick={onBringBack}>
+        <button type="button" className={ACTION} title="Put a line into the Cue for the next reply. Free." onClick={onBringBack}>
             <QuoteIcon size={16} className={ACTION_ICON} />
             Bring back
         </button>
@@ -346,7 +346,7 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
         items.push({
             key: 'again',
             node: (
-                <button type="button" className={ACTION} onClick={onAgain}>
+                <button type="button" className={ACTION} title="Write this reply again. Uses credit like a reply." onClick={onAgain}>
                     <UndoIcon size={16} className={ACTION_ICON} />
                     Again
                 </button>
@@ -357,7 +357,7 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
     items.push({
         key: 'snapshot',
         node: (
-            <button type="button" className={ACTION} onClick={onSnapshot}>
+            <button type="button" className={ACTION} title="Draw this moment. Asks first." onClick={onSnapshot}>
                 <CameraIcon size={16} className={ACTION_ICON} />
                 Snapshot
             </button>

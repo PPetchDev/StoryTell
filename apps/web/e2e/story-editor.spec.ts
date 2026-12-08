@@ -13,8 +13,7 @@ async function openTab(page: Page, name: string) {
 test('writes a Story by hand, sees it become playable, and the edits survive a reload', async ({
     page,
 }) => {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New Story' }).click();
+    await page.goto('/make');
     // The blank path beside "Draft from idea" (ticket 22).
     await page.getByRole('region', { name: 'New Story' }).getByRole('button', { name: 'Start blank' }).click();
     await expect(page).toHaveURL(/\/stories\/\d+$/);
@@ -135,5 +134,5 @@ test('writes a Story by hand, sees it become playable, and the edits survive a r
     await page.getByRole('button', { name: 'Delete Story' }).click();
     await page.getByRole('group', { name: 'Delete this Story and everything under it?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

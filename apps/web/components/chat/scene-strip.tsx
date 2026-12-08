@@ -1,10 +1,11 @@
 'use client';
 
-import { ComponentType, useState } from 'react';
+import { ComponentType, useId, useState } from 'react';
 
 import { COLUMN, SHORTEST_HIDDEN } from '@/components/chat/chat-classes';
 import {
     AfternoonIcon,
+    ChevronDownIcon,
     ChevronRightIcon,
     ChaptersIcon,
     CloseIcon,
@@ -25,6 +26,9 @@ import {
 import { bondGateInWords } from '@/lib/bonds';
 import { Chat, signedStat, TimeOfDay } from '@/lib/chat';
 import { RoleStat, Scene } from '@/lib/story';
+
+/** A row of the opened detail: Established facts, Conditions, Items, Chapters, Hide Scene strip. */
+const DETAIL_ROW = 'bare-button flex min-h-11 basis-full items-center justify-between gap-2 border-t border-line px-2 text-left text-sm text-muted cursor-pointer focus-ring-inset';
 
 interface SceneStripProps {
     /** The Chat's current Scene; null in free play. */
@@ -102,6 +106,7 @@ export function SceneStrip({
     onHide,
 }: SceneStripProps) {
     const [open, setOpen] = useState(false);
+    const hideNoteId = useId();
     const scene = current ? scenes.find((candidate) => candidate.id === current.id) : undefined;
     const goal = scene?.situation ?? '';
     // Its Bond gates in plain words (.scratch/bond-axes/spec.md): what the Scene waits for, toward "you".
@@ -124,10 +129,11 @@ export function SceneStrip({
         <div className={`-mx-2 flex shrink-0 max-lg:-mx-4 max-lg:px-2 flex-wrap items-start border-b border-line bg-surface ${COLUMN} ${SHORTEST_HIDDEN}`}>
             <button
                 type="button"
-                className="bare-button flex min-h-11 min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 px-2 py-1.5 text-left text-sm text-muted cursor-pointer focus-ring-inset"
+                className="bare-button flex min-h-11 min-w-0 flex-1 items-start gap-2 px-2 py-1.5 text-left text-sm text-muted cursor-pointer focus-ring-inset"
                 aria-expanded={open}
                 onClick={() => setOpen((was) => !was)}
             >
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
                 {/*
                   * Closed, beside a Place: the name, the Time and the Place are one line of their own, and where they
                   * don't all fit the name and the Place give way together, each by its own length. The Place used to get
@@ -168,14 +174,16 @@ export function SceneStrip({
                 {goal !== '' && (
                     // Two lines at most while closed; whole once opened. Beside a Place it takes a row of its own, one line while closed,
                     // so the two never squeeze each other into a sliver.
-                    <span className={`min-w-0 [overflow-wrap:anywhere] ${place ? 'flex-[1_0_100%]' : 'flex-1'} ${open ? '' : place ? 'line-clamp-1' : 'line-clamp-2'}`}>
+                    // On a phone the closed strip is one line, and the goal waits in the opened detail (brief 2026-12-08-chat, S1, S2, Q2);
+                    // opened, it always takes a row of its own, so it is never squeezed beside the name.
+                    <span className={`min-w-0 [overflow-wrap:anywhere] ${place || open ? 'flex-[1_0_100%]' : 'flex-1'} ${open ? '' : `max-lg:hidden ${place ? 'line-clamp-1' : 'line-clamp-2'}`}`}>
                         <span className="sr-only">Goal: </span>
                         <TargetIcon size={14} className={STRIP_ICON} />
                         {goal}
                     </span>
                 )}
                 {/* What the Scene's Bond gates wait for (.scratch/bond-axes/spec.md): a line of its own, wrapping, never cut off. */}
-                {waiting.length > 0 && <span className="min-w-0 flex-[1_0_100%] [overflow-wrap:anywhere]">Waiting for: {waiting.join('; ')}</span>}
+                {waiting.length > 0 && <span className={`min-w-0 flex-[1_0_100%] [overflow-wrap:anywhere] ${open ? '' : 'max-lg:hidden'}`}>Waiting for: {waiting.join('; ')}</span>}
                 {/* What each Character is wearing now (.scratch/info-box/spec.md), once opened: a line each. */}
                 {open &&
                     wearing.map((entry) => (
@@ -202,25 +210,35 @@ export function SceneStrip({
                         {stats.map((stat) => `${stat.name} ${signedStat(stat.value)}`).join(' · ')}
                     </span>
                 )}
+                </span>
+                {/* The whole row opens the detail; the chevron says so. */}
+                <ChevronDownIcon size={18} className={`mt-0.5 shrink-0 text-muted transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
             </button>
+            {/* From 1024px, Chapters keeps a word button on the strip (S5); on a phone it is a row of the opened detail. */}
             {onOpenChapters && (
                 <button
                     type="button"
-                    className="bare-button grid size-11 shrink-0 cursor-pointer place-items-center text-muted press focus-ring-inset"
-                    aria-label="Chapters"
-                    title="Chapters, and Move on"
+                    className="bare-button hidden min-h-11 shrink-0 cursor-pointer items-center gap-1.5 px-3 text-sm font-semibold text-text press focus-ring-inset lg:inline-flex"
+                    title="Chapters: each Scene so far, and Move on"
                     aria-haspopup="dialog"
                     onClick={onOpenChapters}
                 >
-                    <ChaptersIcon size={20} />
+                    <ChaptersIcon size={18} className="text-muted" />
+                    Chapters
                 </button>
             )}
+            {/*
+              * The owner looked for the X and found no way to close the strip (2026-12-08, overriding brief S4): it is back at the
+              * end of the strip on every size, closed or opened, beside the opened detail's Hide Scene strip row. Named apart from
+              * that row, so each name is one control's, and with no "Chat menu" in it beside the real one.
+              */}
             <button
                 type="button"
                 className="bare-button grid size-11 shrink-0 cursor-pointer place-items-center text-muted press focus-ring-inset"
-                aria-label="Hide Scene strip"
+                aria-label="Hide the Scene strip"
                 title="Hide the Scene strip (the Chat menu brings it back)"
                 onClick={onHide}
+                data-hide-strip-x
             >
                 <CloseIcon size={18} />
             </button>
@@ -228,7 +246,7 @@ export function SceneStrip({
             {open && onOpenFacts && (
                 <button
                     type="button"
-                    className="bare-button flex min-h-11 basis-full items-center justify-between gap-2 border-t border-line px-2 text-left text-sm text-muted cursor-pointer focus-ring-inset"
+                    className={DETAIL_ROW}
                     aria-haspopup="dialog"
                     onClick={onOpenFacts}
                     data-open-facts
@@ -243,7 +261,7 @@ export function SceneStrip({
             {open && onOpenConditions && (
                 <button
                     type="button"
-                    className="bare-button flex min-h-11 basis-full items-center justify-between gap-2 border-t border-line px-2 text-left text-sm text-muted cursor-pointer focus-ring-inset"
+                    className={DETAIL_ROW}
                     aria-haspopup="dialog"
                     onClick={onOpenConditions}
                     data-open-conditions
@@ -258,7 +276,7 @@ export function SceneStrip({
             {open && onOpenItems && (
                 <button
                     type="button"
-                    className="bare-button flex min-h-11 basis-full items-center justify-between gap-2 border-t border-line px-2 text-left text-sm text-muted cursor-pointer focus-ring-inset"
+                    className={DETAIL_ROW}
                     aria-haspopup="dialog"
                     onClick={onOpenItems}
                     data-open-items
@@ -266,6 +284,28 @@ export function SceneStrip({
                     <span>
                         <span className="font-semibold text-text">Items</span> · {itemCount === 0 ? 'none yet' : itemCount}
                     </span>
+                    <ChevronRightIcon size={16} className="shrink-0" />
+                </button>
+            )}
+            {/* The Chapters, as a row on a phone (S3): the same sheet as the menu's. */}
+            {open && onOpenChapters && (
+                <button type="button" className={`${DETAIL_ROW} lg:hidden`} aria-haspopup="dialog" onClick={onOpenChapters} data-open-chapters>
+                    <span className="flex min-w-0 flex-col py-1">
+                        <span className="font-semibold text-text">Chapters</span>
+                        <span>Each Scene so far, and Move on</span>
+                    </span>
+                    <ChevronRightIcon size={16} className="shrink-0" />
+                </button>
+            )}
+            {/* Its way to close in words too (S3), beside the X; the Chat menu's "Show Scene strip" brings it back. */}
+            {open && (
+                // Named by its own words only: the sub-line describes it, so its name never holds "Chat menu" beside the real one.
+                <button type="button" className={DETAIL_ROW} aria-label="Hide Scene strip" aria-describedby={hideNoteId} onClick={onHide} data-hide-strip>
+                    <span className="flex min-w-0 flex-col py-1">
+                        <span className="font-semibold text-text">Hide Scene strip</span>
+                        <span id={hideNoteId}>The Chat menu brings it back.</span>
+                    </span>
+                    {/* A row like Chapters, with its arrow, so it reads as something to tap (review, S3). */}
                     <ChevronRightIcon size={16} className="shrink-0" />
                 </button>
             )}

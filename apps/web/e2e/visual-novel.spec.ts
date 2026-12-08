@@ -114,7 +114,7 @@ function view(page: Page) {
 }
 
 async function toggle(page: Page): Promise<Locator> {
-    const button = page.getByRole('button', { name: 'Visual novel view' });
+    const button = page.getByRole('button', { name: /^Novel,/ });
     await button.click();
     return button;
 }
@@ -127,7 +127,7 @@ test.describe('stored Messages', () => {
         const { storyId, chatId } = await storyWithReply(page, request);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Hush, both of you.');
-        const button = page.getByRole('button', { name: 'Visual novel view' });
+        const button = page.getByRole('button', { name: /^Novel,/ });
         await expect(button).toHaveAttribute('aria-pressed', 'false');
         await expect(view(page).root).toHaveCount(0);
 
@@ -237,17 +237,21 @@ test.describe('stored Messages', () => {
         await expect(composer.getByRole('textbox')).toBeFocused();
         const suggest = composer.getByRole('toolbar', { name: 'Composer tools' }).getByRole('button', { name: 'Suggest replies' });
         await expect(suggest).toBeVisible();
-        expect(await suggest.locator('span').evaluate((span) => span.getBoundingClientRect().width)).toBeLessThanOrEqual(1);
+        // An icon only (brief 2026-12-08-chat): no word on it, its name and title in words.
+        expect(await suggest.evaluate((button) => (button as HTMLElement).innerText.trim())).toBe('');
+        await expect(suggest).toHaveAttribute('title', /\S/);
         await expect(vn.root.getByRole('button', { name: 'Write a message' })).toHaveCount(0);
-        // One card: the box across the top at the whole width, its buttons on a row under it.
+        // One card (brief 2026-12-08-chat, section 8): the box with Send at its right end, the icon row under both.
         await composer.getByRole('textbox').fill('A long line that runs on past the width of the box, so that it wraps onto a second line and more.');
         const tall = await composer.evaluate((form) => {
             const box = form.querySelector('textarea')!.getBoundingClientRect();
-            const send = form.querySelector('[aria-label="Send"]')!.getBoundingClientRect();
-            return { box: box.width, form: form.getBoundingClientRect().width, sendTop: send.top, boxBottom: box.bottom };
+            const send = form.querySelector('button[type="submit"]')!.getBoundingClientRect();
+            const tools = form.querySelector('[role="toolbar"][aria-label="Composer tools"]')!.getBoundingClientRect();
+            return { boxRight: box.right, boxBottom: box.bottom, sendLeft: send.left, toolsTop: tools.top };
         });
-        expect(tall.box).toBeGreaterThan(tall.form - 24);
-        expect(tall.sendTop).toBeGreaterThanOrEqual(tall.boxBottom - 1);
+        await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
+        expect(tall.sendLeft).toBeGreaterThanOrEqual(tall.boxRight - 1);
+        expect(tall.toolsTop).toBeGreaterThanOrEqual(tall.boxBottom - 1);
         // A draft keeps it out even when hidden is asked for; an empty one goes.
         await composer.getByRole('textbox').fill('A draft.');
         await composer.getByRole('button', { name: 'Hide the composer' }).click();

@@ -43,8 +43,8 @@ test('the home screen lists no Stories on a fresh install, and offers nothing to
     await page.goto('/');
 
     await expect(page.getByRole('heading', { name: 'Stories' })).toBeVisible();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
-    await expect(page.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Continue/ })).toHaveCount(0);
 });
 
 test('the Continue row opens the newest-played Chat, and the Chat screen has no bottom nav', async ({ page, request }) => {
@@ -60,7 +60,7 @@ test('the Continue row opens the newest-played Chat, and the Chat screen has no 
 
     try {
         await page.goto('/');
-        const row = page.getByRole('link', { name: /^Continue/ });
+        const row = page.getByRole('link', { name: /Continue/ });
         await expect(row).toContainText('The Lighthouse');
         await expect(row).toContainText('The lamp room');
 
@@ -140,21 +140,22 @@ test("a Story's Chat list shows each Chat's latest line and Scene", async ({ pag
     }
 });
 
-test('the bottom nav reaches Stories, Gallery, Personas, Usage and Settings, and marks where you are', async ({ page }) => {
+test('the bottom nav is Play, Make and Me, reaches every page, and lights the tab you are in', async ({ page }) => {
     await page.goto('/');
+    const nav = page.getByRole('navigation', { name: 'Main' });
+    await expect(nav.getByRole('link')).toHaveText(['Play', 'Make', 'Me']);
 
+    // Each tab opens its page; the lit one follows the route (brief home-make-me, section 2).
     for (const [label, path, heading] of [
-        ['Gallery', '/gallery', 'Gallery'],
-        ['Personas', '/personas', 'Personas'],
-        ['Usage', '/usage', 'Usage'],
-        ['Settings', '/settings', 'Settings'],
-        ['Stories', '/', 'Stories'],
+        ['Make', '/make', 'Make'],
+        ['Me', '/me', 'Me'],
+        ['Play', '/', 'Stories'],
     ] as const) {
-        const nav = page.getByRole('navigation', { name: 'Main' });
         await nav.getByRole('link', { name: label }).click();
         await expect(page).toHaveURL(path);
         await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
         await expect(nav.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
+        await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
 
         // It sits at the bottom of the screen.
         const box = (await nav.boundingBox())!;

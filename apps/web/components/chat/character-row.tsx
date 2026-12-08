@@ -60,14 +60,18 @@ export function CharacterRow({ characters, unmet = false, cast, portraits, sitti
     const fade = useScrollFade(scroller);
     if (characters.length + (unmet ? 1 : 0) < 2) return null;
     const out = sittingOut.length;
+    const nudged = nudge === null ? undefined : characters.find((character) => character.id === nudge);
     return (
+        <div className="flex min-w-0 flex-col">
         <div
             ref={scroller}
-            className={`flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[fade]}`}
+            className={`flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[fade]}`}
             role="group"
             aria-label="Nudge a Character"
             data-fade={fade}
         >
+            {/* A plain word beside the Nudge faces (brief 2026-12-08-chat, section 8.4): text, not a button. */}
+            <span className="shrink-0 text-sm whitespace-nowrap text-muted">Speak next:</span>
             {characters
                 .filter((character) => !sittingOut.includes(character.id))
                 .map((character) => {
@@ -97,6 +101,11 @@ export function CharacterRow({ characters, unmet = false, cast, portraits, sitti
             <button type="button" className={`${CHIP} px-3 text-muted`} disabled={disabled} onClick={onWhosHere}>
                 {out > 0 ? `${out} sitting out` : "Who's here"}
             </button>
+        </div>
+            {/* What the nudge does, in words, while one is set. */}
+            <div role="status">
+                {nudged && <p className="m-0 pt-1 text-sm text-muted">{nudged.name} is asked to speak in the next reply. Free. Tap again to undo.</p>}
+            </div>
         </div>
     );
 }

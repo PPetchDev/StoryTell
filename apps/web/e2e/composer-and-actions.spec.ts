@@ -182,7 +182,7 @@ test('* opens an action pair at the caret, wraps a selection, and the sent line 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const box = page.getByRole('textbox', { name: 'Write as Ash' });
-        const action = page.getByRole('button', { name: 'Write an action' });
+        const action = page.getByRole('button', { name: 'Action: write what you do' });
 
         // Nothing selected: an empty pair, with the caret inside it.
         await box.fill('');

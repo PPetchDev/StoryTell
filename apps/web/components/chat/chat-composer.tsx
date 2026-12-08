@@ -3,11 +3,13 @@
 import Link from 'next/link';
 import { FormEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
-import { COLUMN, ICON_BUTTON, LABEL_CAPS, PANEL_NOTE, SEND_BUTTON, TOOL_CHIP } from '@/components/chat/chat-classes';
+import { BAND_BUTTON, COLUMN, ICON_BUTTON, LABEL_CAPS, PANEL_NOTE, SHORT_HIDDEN } from '@/components/chat/chat-classes';
+import { ActionGlyph, CueGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
+import { ChatCreditBand } from '@/components/low-credit-banner';
 import { useConnection } from '@/components/connection';
 import type { Expression, FaceEmotion } from '@/lib/expressions';
 import { FacePicker } from '@/components/chat/face-picker';
-import { CloseIcon, DiceIcon, PencilIcon, PlayIcon, StopIcon, UndoIcon, ChevronDownIcon } from '@/components/icons';
+import { DiceIcon, PencilIcon, PlayIcon, StopIcon, UndoIcon, ChevronDownIcon } from '@/components/icons';
 import { ApiUnreachableError } from '@/lib/api';
 import { backgroundNotice, Chat, chatApi, SuggestedReply, RollStat, signedStat } from '@/lib/chat';
 import { insertSavedReply, SavedReply, TraySavedReply } from '@/lib/saved-replies';
@@ -73,6 +75,10 @@ function Notices({ chat, failedSnapshots, onRetryBackground, retrying }: Notices
     const [drift, dismissDrift] = useDismissableDrift(chat);
     return (
         <>
+            {/* The Chat's one credit band (brief 2026-12-08-chat, section 7), first in the notice slot. */}
+            <Status>
+                <ChatCreditBand textOut={chat.textCreditOut} />
+            </Status>
             <Status>
                 {failed && (
                     <p className="notice">
@@ -92,21 +98,14 @@ function Notices({ chat, failedSnapshots, onRetryBackground, retrying }: Notices
                 )}
             </Status>
             <Status>
-                {chat.textCreditOut && (
-                    <p className="notice">
-                        Text credit is used up. <Link href="/usage">See usage</Link>
-                    </p>
-                )}
-            </Status>
-            <Status>
                 {drift && (
                     <p className="notice flex items-start gap-2">
                         <span className="min-w-0 flex-1">
-                            Drift notice: the last reply came from {drift.lastModelLabel}; the play model is now {drift.playModelLabel}. Characters may
-                            sound different from here on.
+                            Drift notice: the last reply came from {drift.lastModelLabel}; the play model is now {drift.playModelLabel}. Characters may sound different
+                            from here on.
                         </span>
-                        <button type="button" className={`${ICON_BUTTON} -my-2 -mr-2 shrink-0`} aria-label="Dismiss the Drift notice" onClick={dismissDrift}>
-                            <CloseIcon size={18} />
+                        <button type="button" className={`${BAND_BUTTON} -my-2 -mr-2`} aria-label="Dismiss the Drift notice" onClick={dismissDrift}>
+                            Dismiss
                         </button>
                     </p>
                 )}
@@ -262,16 +261,20 @@ const SUGGESTION_CARD = [
 function SuggestionCards({ suggestions, onPick }: { suggestions: Suggestions; onPick(text: string): void }) {
     if (suggestions.status !== 'ready') return null;
     return (
-        <ul className="m-0 mb-1 flex list-none flex-col gap-2 p-0" aria-label="Suggested replies">
-            {suggestions.replies.map((reply) => (
-                <li key={reply.kind}>
-                    <button type="button" className={SUGGESTION_CARD} onClick={() => onPick(reply.text)}>
-                        <span className={LABEL_CAPS}>{SUGGESTION_KIND_LABEL[reply.kind]}</span>
-                        <span>{reply.text}</span>
-                    </button>
-                </li>
-            ))}
-        </ul>
+        // A heading says where a tap on ⚡ landed (brief 2026-12-08-chat, section 8.1).
+        <div className="mb-1">
+            <h2 className="mt-0 mb-1 text-sm font-semibold text-text">Suggested replies</h2>
+            <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Suggested replies">
+                {suggestions.replies.map((reply) => (
+                    <li key={reply.kind}>
+                        <button type="button" className={SUGGESTION_CARD} onClick={() => onPick(reply.text)}>
+                            <span className={LABEL_CAPS}>{SUGGESTION_KIND_LABEL[reply.kind]}</span>
+                            <span>{reply.text}</span>
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 
@@ -282,7 +285,10 @@ function SuggestionCards({ suggestions, onPick }: { suggestions: Suggestions; on
 function useSavedRepliesTray(chat: Chat) {
     const [open, setOpen] = useState(false);
     const chatKey = JSON.stringify(chat.savedReplies);
-    const [lines, setLines] = useState<{ key: string; lines: TraySavedReply[] }>({ key: chatKey, lines: chat.savedReplies });
+    const [lines, setLines] = useState<{ key: string; lines: TraySavedReply[] }>({
+        key: chatKey,
+        lines: chat.savedReplies,
+    });
     // A fresh Chat answer (after a send, say) carries the lines as stored.
     if (lines.key !== chatKey) setLines({ key: chatKey, lines: chat.savedReplies });
 
@@ -351,11 +357,19 @@ function enterSends(): boolean {
 /** A pointer press that leaves focus where it was: the box keeps it, and a phone keeps its keyboard up. */
 const keepFocus = (event: { preventDefault(): void }) => event.preventDefault();
 
-/** ■ Stop, in the send button's place while a reply is written: quieter, so it reads as "end", not "go". */
-const STOP_BUTTON = [
-    'bare-button grid shrink-0 place-items-center',
-    'size-11 rounded-full bg-surface-raised inset-ring inset-ring-muted',
-    'text-text',
+/** The send slot (brief 2026-12-08-chat, section 8.2): a word pill, 44px tall, its icon before the word. */
+const SEND_PILL = [
+    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4',
+    'bg-accent-fill text-sm font-semibold text-accent-text',
+    'cursor-pointer press focus-ring',
+    // Dimmed, it keeps its place and its word.
+    'disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-muted',
+].join(' ');
+
+/** ■ Stop, in the send slot while a reply is written: quieter, so it reads as "end", not "go". */
+const STOP_PILL = [
+    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4',
+    'bg-surface-raised inset-ring inset-ring-muted text-sm font-semibold text-text',
     'cursor-pointer press focus-ring',
 ].join(' ');
 
@@ -370,7 +384,7 @@ const BOX = [
     'min-w-0 flex-1 resize-none overflow-y-auto',
     // One line is 44px tall, a phone's smallest comfortable field; five lines at most.
     'max-h-[calc(5*1.4em_+_1.25rem_+_2px)]',
-    'order-first basis-full rounded-xl border border-transparent bg-transparent px-2.5 py-2',
+    'rounded-xl border border-transparent bg-transparent px-2.5 py-2',
     'font-[inherit] text-base leading-[1.4] text-text',
     // The placeholder stays on its one line: the box is sized by its text, so a wrapped placeholder was cut in half.
     'placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap',
@@ -501,11 +515,7 @@ export function ChatComposer({
     const dictating = dictation.active;
     const micRef = useRef<HTMLButtonElement>(null);
     // .scratch/dictation/spec.md: 🎤 waits like the box does, and says why when the Venice pool is out.
-    const micDisabledReason = chat.imageCreditOut
-        ? 'Venice credit is used up'
-        : writing || busy || writingForMe
-          ? 'Wait for the current write to finish'
-          : null;
+    const micDisabledReason = chat.imageCreditOut ? 'Venice credit is used up' : writing || busy || writingForMe ? 'Wait for the current write to finish' : null;
     const empty = draft.trim() === '';
     /** Sending waits on every write in flight (audit M28), not only on a turn. */
     const cantSend = writing || busy || blocked || writingForMe || dictating;
@@ -535,6 +545,23 @@ export function ChatComposer({
     // The tool row scrolls sideways where a phone is too narrow for all five tools; it fades at an end that hides more.
     const toolRow = useRef<HTMLDivElement>(null);
     const toolFade = useScrollFade(toolRow);
+    // A face picked or the dice armed rides on the next Send: the row keeps that tool in sight, scrolled sideways if a narrow phone hides it.
+    useEffect(() => {
+        const row = toolRow.current;
+        if (!row) return;
+        const reveal = () => {
+            const armed = Array.from(row.querySelectorAll<HTMLElement>('[data-armed], [aria-pressed="true"]')).at(-1);
+            if (!armed) return;
+            const shown = row.getBoundingClientRect();
+            const tool = armed.getBoundingClientRect();
+            if (tool.right > shown.right) row.scrollLeft += tool.right - shown.right + 4;
+            else if (tool.left < shown.left) row.scrollLeft -= shown.left - tool.left + 4;
+        };
+        reveal();
+        const resized = new ResizeObserver(reveal);
+        resized.observe(row);
+        return () => resized.disconnect();
+    }, [face, roll]);
     const ownsFocus = useRef(false);
     useEffect(() => {
         const onDown = (event: Event) => {
@@ -645,6 +672,13 @@ export function ChatComposer({
             )}
             {/* Integration, "The composer, top to bottom": panel · Character row · tool row · box row. */}
             <form className="composer-icons flex flex-col gap-1" onSubmit={send} aria-label="Composer" hidden={away}>
+                {/* The first-Chat hint (brief 2026-12-08-chat, section 8.5): only until the Chat has a User Message. */}
+                {!chat.messages.some((message) => message.kind === 'user') && (
+                    <p className={`m-0 text-sm leading-snug text-faint ${SHORT_HIDDEN}`} data-hint="first-chat">
+                        Write what you do or say as {chat.identityName}, then Send. Or tap Continue to let the story go on. Send, Continue, Suggest and Write for me use a
+                        little text credit.
+                    </p>
+                )}
                 {/* Band 1, the panel: one thing at a time. Its status line is a region of its own, there throughout. */}
                 <Status>{panelStatus && <p className={PANEL_NOTE}>{panelStatus}</p>}</Status>
                 {panelAlert}
@@ -682,8 +716,8 @@ export function ChatComposer({
                                 <span className="min-w-0 flex-1 truncate" title={cue}>
                                     <span className="font-semibold text-rewrite-text">Cue</span> {cue}
                                 </span>
-                                <button type="button" className={ICON_BUTTON} aria-label="Clear the Cue" disabled={writing} onClick={onClearCue}>
-                                    <CloseIcon size={18} />
+                                <button type="button" className={BAND_BUTTON} aria-label="Clear the Cue" disabled={writing} onClick={onClearCue}>
+                                    Clear
                                 </button>
                             </div>
                         )}
@@ -734,155 +768,187 @@ export function ChatComposer({
                     </label>
                 )}
                 {/*
-                 * Band 3: the tools, icons in 36px rings with 44px to tap (audit H28; docs/ui-audit-2026-11-13.md M3).
-                 * Always one row, from the left with 8px between, like the Character row above, so the two
-                 * rows' rings stand in the same columns (the user, 2026-11-19: spread across, they stood
-                 * crooked under the portraits). It never wraps: a second row took 48px from the Chat on a 360px
-                 * phone; on a phone too narrow for it the row scrolls sideways and fades at the end that hides more. Who the box writes as is its placeholder and name (L14); the label stays for screen readers.
+                 * The reply box frame (brief 2026-12-08-chat, section 8): one card, the box and the send slot on its
+                 * first row, under them every tool as an icon in a 36px ring with 44px to tap. The tools never wrap:
+                 * a row too narrow for them scrolls sideways and fades at the end that hides more. On a phone the card
+                 * reaches 8px from the screen's edges and the row runs past the card's padding, so all eight fit at
+                 * 390px (section 8.1: 8 x 44 plus the divider is about 369). While recording,
+                 * the recording bar stands in for the box row, and the icons under it wait, as the tool row did.
                  */}
                 <div
-                    ref={toolRow}
-                    className={`flex min-w-0 flex-nowrap items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[toolFade]}`}
-                    role="toolbar"
-                    aria-label="Composer tools"
-                    data-fade={toolFade}
+                    className="flex min-w-0 flex-col rounded-2xl border border-field-line bg-surface p-1 max-lg:-mx-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent has-[textarea:focus-visible]:outline-solid"
+                    data-band="box"
                 >
-                    {/* Spec: "Suggested replies". Asks only when tapped, so they never spend credit unasked. */}
-                    <button
-                        type="button"
-                        className={TOOL_CHIP}
-                        aria-label="Suggest replies"
-                        title="Suggest replies"
-                        aria-pressed={suggestions.shown.status !== 'closed'}
-                        aria-busy={suggestions.shown.status === 'loading'}
-                        disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                        onClick={() => {
-                            writer.dismiss();
-                            tray.setOpen(false);
-                            void suggestions.toggle();
-                        }}
+                    {dictation.recording ? (
+                        <RecordingBar dictation={dictation} />
+                    ) : (
+                        <div className="flex min-w-0 items-end gap-1">
+                            {compact && onTuck && (
+                                // Back to reading (.scratch/novel-reading/spec.md).
+                                <button type="button" className={ICON_BUTTON} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
+                                    <ChevronDownIcon size={20} />
+                                </button>
+                            )}
+                            <textarea
+                                ref={box}
+                                id={boxId}
+                                // The card's top: the card draws the edge.
+                                className={BOX}
+                                aria-label={`Write as ${chat.identityName}`}
+                                placeholder={
+                                    chat.textCreditOut
+                                        ? 'Text credit is used up.'
+                                        : chat.identityName.length > PLACEHOLDER_NAME_MAX
+                                          ? 'Write…'
+                                          : `Write as ${chat.identityName}…`
+                                }
+                                value={draft}
+                                rows={1}
+                                disabled={blocked}
+                                readOnly={writingForMe || dictating}
+                                onChange={(event) => onDraft(event.target.value)}
+                                onFocus={() => {
+                                    boxFocused.current = true;
+                                }}
+                                onKeyDown={(event) => {
+                                    if (event.key !== 'Enter' || event.shiftKey || !enterSends()) return;
+                                    // An Enter that confirms an input method's word (Thai, say) only confirms it; Safari reports it as 229.
+                                    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+                                    event.preventDefault();
+                                    event.currentTarget.form?.requestSubmit();
+                                }}
+                            />
+                            {/* The send slot: a pill with its word, at the box's end, at its foot when the text grows (section 8.2). */}
+                            {writing ? (
+                                // Spec: streaming replies. Ends the reply; the API keeps nothing of it.
+                                <button type="button" className={STOP_PILL} title="Stop the reply" onPointerDown={keepFocus} onClick={onStop}>
+                                    <StopIcon size={18} />
+                                    Stop
+                                </button>
+                            ) : empty ? (
+                                // Spec: "Continue". Refused while a User Message awaits its reply: Retry is the way on.
+                                <button
+                                    type="button"
+                                    className={SEND_PILL}
+                                    title="Let the story go on. Uses a little text credit."
+                                    disabled={writing || busy || blocked || chat.awaitingReply || writingForMe || dictating || watching}
+                                    onPointerDown={keepFocus}
+                                    onClick={() => {
+                                        suggestions.close();
+                                        onContinue();
+                                    }}
+                                >
+                                    <PlayIcon size={18} />
+                                    Continue
+                                </button>
+                            ) : (
+                                <button
+                                    type="submit"
+                                    className={SEND_PILL}
+                                    title="Send your message. Uses a little text credit."
+                                    disabled={cantSend}
+                                    onPointerDown={keepFocus}
+                                >
+                                    <SendGlyph />
+                                    Send
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    <div
+                        ref={toolRow}
+                        className={`-mx-1 flex min-w-0 flex-nowrap items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[toolFade]}`}
+                        role="toolbar"
+                        aria-label="Composer tools"
+                        data-fade={toolFade}
                     >
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-                            <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" />
-                        </svg>
-                        <span>Suggest</span>
-                    </button>
-                    {/* .scratch/write-for-me/spec.md: the draft, Thai or notes or nothing, becomes the worn identity's next Message. A second tap cancels. */}
-                    <button
-                        type="button"
-                        className={TOOL_CHIP}
-                        aria-label="Write for me"
-                        title="Write for me"
-                        aria-pressed={writingForMe}
-                        aria-busy={writingForMe}
-                        disabled={writing || busy || blocked || dictating || watching}
-                        onClick={() => {
-                            suggestions.close();
-                            void writer.toggle();
-                        }}
-                    >
-                        <PencilIcon size={18} />
-                        <span>Write</span>
-                    </button>
-                    {/* .scratch/saved-replies-and-replace-rules/spec.md: lines kept for this Story or all; opening it closes ⚡'s cards. */}
-                    <button
-                        type="button"
-                        className={TOOL_CHIP}
-                        aria-label="Saved replies"
-                        title="Saved replies"
-                        aria-pressed={tray.open}
-                        disabled={dictation.recording}
-                        // Keep the box's caret, where a Saved reply goes in.
-                        onPointerDown={keepFocus}
-                        onClick={() => {
-                            writer.dismiss();
-                            suggestions.close();
-                            tray.setOpen(!tray.open);
-                        }}
-                    >
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z" />
-                        </svg>
-                        <span>Saved</span>
-                    </button>
-                    {/* Wraps the selection in *…* (an action, shown in italics), or opens an empty pair at the caret. */}
-                    <button
-                        type="button"
-                        className={TOOL_CHIP}
-                        aria-label="Write an action"
-                        title="Action: *like this*"
-                        disabled={writing || blocked || writingForMe || dictating}
-                        // Keep the box's focus and selection: a tap on a button would otherwise take them.
-                        onPointerDown={keepFocus}
-                        onClick={() => {
-                            const el = box.current;
-                            if (!el) return;
-                            const { next, caret } = wrapAction(draft, el.selectionStart, el.selectionEnd);
-                            onDraft(next);
-                            requestAnimationFrame(() => {
-                                el.focus();
-                                el.setSelectionRange(caret, caret);
-                            });
-                        }}
-                    >
-                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                            <path d="M12 4v16M5.1 8l13.8 8M5.1 16l13.8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                        </svg>
-                        <span>Action</span>
-                    </button>
-                    {/* CONTEXT.md, "Cue": a few words to the Narrator for the next reply only; it rides on the next Send, Continue or Again. */}
-                    <button
-                        type="button"
-                        className={TOOL_CHIP}
-                        aria-label="Cue the Narrator"
-                        title="Cue the Narrator for the next reply"
-                        aria-pressed={cue !== null}
-                        disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                        onClick={onCue}
-                    >
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M4 10v4h3l6 4V6l-6 4H4z" />
-                            <path d="M16.5 9.5a3.5 3.5 0 0 1 0 5" />
-                        </svg>
-                        <span>Cue</span>
-                    </button>
-                </div>
-                {/* Band 4: the box, 🎤 and the send slot; while recording, the recording bar. */}
-                {dictation.recording ? (
-                    <RecordingBar dictation={dictation} />
-                ) : (
-                    // One card (the user, 2026-11-19, with a picture of another app's): the box across the top at the
-                    // whole width, so a long draft doesn't wrap every few words, and under it ⌄, 🎲 and 🎤, Send at the end.
-                    <div className="flex flex-wrap items-center gap-x-1 rounded-2xl border border-field-line bg-surface p-1 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent has-[textarea:focus-visible]:outline-solid" data-band="box">
-                        {compact && onTuck && (
-                            // Back to reading (.scratch/novel-reading/spec.md).
-                            <button type="button" className={ICON_BUTTON} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
-                                <ChevronDownIcon size={20} />
-                            </button>
-                        )}
-                        <textarea
-                            ref={box}
-                            id={boxId}
-                            // The card's top: the card draws the edge.
-                            className={BOX}
-                            aria-label={`Write as ${chat.identityName}`}
-                            placeholder={chat.identityName.length > PLACEHOLDER_NAME_MAX ? 'Write…' : `Write as ${chat.identityName}…`}
-                            value={draft}
-                            rows={1}
-                            disabled={blocked}
-                            readOnly={writingForMe || dictating}
-                            onChange={(event) => onDraft(event.target.value)}
-                            onFocus={() => {
-                                boxFocused.current = true;
+                        {/* Spec: "Suggested replies". Asks only when tapped, so they never spend credit unasked. */}
+                        <button
+                            type="button"
+                            className={ICON_BUTTON}
+                            aria-label="Suggest replies"
+                            title="Suggest replies: the AI offers a few. Uses a little text credit."
+                            aria-pressed={suggestions.shown.status !== 'closed'}
+                            aria-busy={suggestions.shown.status === 'loading'}
+                            disabled={writing || busy || blocked || writingForMe || dictating || watching}
+                            onClick={() => {
+                                writer.dismiss();
+                                tray.setOpen(false);
+                                void suggestions.toggle();
                             }}
-                            onKeyDown={(event) => {
-                                if (event.key !== 'Enter' || event.shiftKey || !enterSends()) return;
-                                // An Enter that confirms an input method's word (Thai, say) only confirms it; Safari reports it as 229.
-                                if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-                                event.preventDefault();
-                                event.currentTarget.form?.requestSubmit();
+                        >
+                            <SuggestGlyph />
+                        </button>
+                        {/* .scratch/write-for-me/spec.md: the draft, Thai or notes or nothing, becomes the worn identity's next Message. A second tap cancels. */}
+                        <button
+                            type="button"
+                            className={ICON_BUTTON}
+                            aria-label="Write for me"
+                            title="Write for me: the AI writes your message. Uses a little text credit."
+                            aria-pressed={writingForMe}
+                            aria-busy={writingForMe}
+                            disabled={writing || busy || blocked || dictating || watching}
+                            onClick={() => {
+                                suggestions.close();
+                                void writer.toggle();
                             }}
-                        />
+                        >
+                            <PencilIcon size={18} />
+                        </button>
+                        {/* .scratch/saved-replies-and-replace-rules/spec.md: lines kept for this Story or all; opening it closes ⚡'s cards. */}
+                        <button
+                            type="button"
+                            className={ICON_BUTTON}
+                            aria-label="Saved replies"
+                            title="Saved replies: put one of your own lines in the box. Free."
+                            aria-pressed={tray.open}
+                            disabled={dictation.recording}
+                            // Keep the box's caret, where a Saved reply goes in.
+                            onPointerDown={keepFocus}
+                            onClick={() => {
+                                writer.dismiss();
+                                suggestions.close();
+                                tray.setOpen(!tray.open);
+                            }}
+                        >
+                            <SavedGlyph />
+                        </button>
+                        {/* Wraps the selection in *…* (an action, shown in italics), or opens an empty pair at the caret. */}
+                        <button
+                            type="button"
+                            className={ICON_BUTTON}
+                            aria-label="Action: write what you do"
+                            title="Action: puts *stars* around what you do. Free."
+                            disabled={writing || blocked || writingForMe || dictating}
+                            // Keep the box's focus and selection: a tap on a button would otherwise take them.
+                            onPointerDown={keepFocus}
+                            onClick={() => {
+                                const el = box.current;
+                                if (!el) return;
+                                const { next, caret } = wrapAction(draft, el.selectionStart, el.selectionEnd);
+                                onDraft(next);
+                                requestAnimationFrame(() => {
+                                    el.focus();
+                                    el.setSelectionRange(caret, caret);
+                                });
+                            }}
+                        >
+                            <ActionGlyph />
+                        </button>
+                        {/* CONTEXT.md, "Cue": a few words to the Narrator for the next reply only; it rides on the next Send, Continue or Again. */}
+                        <button
+                            type="button"
+                            className={ICON_BUTTON}
+                            aria-label="Cue the Narrator"
+                            title="Cue: a few words that steer the next reply only. Free."
+                            aria-pressed={cue !== null}
+                            disabled={writing || busy || blocked || writingForMe || dictating || watching}
+                            onClick={onCue}
+                        >
+                            <CueGlyph />
+                        </button>
+                        {/* The help tools and the message's own: a thin line between, 8px each side. */}
+                        <span className="mx-2 h-6 w-px shrink-0 bg-line" aria-hidden="true" data-divider="" />
                         {/* CONTEXT.md, "Roll": arms the dice for the Message about to be sent; the app throws them, never the browser. */}
                         <button
                             type="button"
@@ -910,44 +976,8 @@ export function ChatComposer({
                         )}
                         {/* .scratch/dictation/spec.md: only where the browser can record. */}
                         {dictation.supported && <DictateButton ref={micRef} dictation={dictation} disabledReason={micDisabledReason} />}
-                        <span className="flex-1" aria-hidden="true" />
-                        {writing ? (
-                            // Spec: streaming replies. Ends the reply; the API keeps nothing of it.
-                            <button
-                                type="button"
-                                className={STOP_BUTTON}
-                                aria-label="Stop"
-                                title="Stop the reply"
-                                onPointerDown={keepFocus}
-                                onClick={onStop}
-                            >
-                                <StopIcon size={18} />
-                            </button>
-                        ) : empty ? (
-                            // Spec: "Continue". Refused while a User Message awaits its reply: Retry is the way on.
-                            <button
-                                type="button"
-                                className={SEND_BUTTON}
-                                aria-label="Continue"
-                                title="Let the story go on"
-                                disabled={writing || busy || blocked || chat.awaitingReply || writingForMe || dictating || watching}
-                                onPointerDown={keepFocus}
-                                onClick={() => {
-                                    suggestions.close();
-                                    onContinue();
-                                }}
-                            >
-                                <PlayIcon size={20} />
-                            </button>
-                        ) : (
-                            <button type="submit" className={SEND_BUTTON} aria-label="Send" disabled={cantSend} onPointerDown={keepFocus}>
-                                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-                                    <path d="M3.4 20.4l17.4-7.5c.8-.4.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.3-1.3 1l1.5 6.1c.1.4.5.7.9.8L12 12l-7.5.5c-.4 0-.8.4-.9.8l-1.5 6.1c-.1.7.6 1.3 1.3 1z" />
-                                </svg>
-                            </button>
-                        )}
                     </div>
-                )}
+                </div>
             </form>
         </footer>
     );

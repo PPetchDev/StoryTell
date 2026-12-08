@@ -13,6 +13,7 @@ import { CharacterRow } from '@/components/chat/character-row';
 import { ChatComposer } from '@/components/chat/chat-composer';
 import { ChatThread, OpenAt, PendingLine } from '@/components/chat/chat-thread';
 import { ChatTopBar } from '@/components/chat/chat-top-bar';
+import { ChatTour } from '@/components/chat/chat-tour';
 import { ChatGlance } from '@/components/chat/chat-glance';
 import { BringBackSheet } from '@/components/chat/bring-back-sheet';
 import { CueSheet } from '@/components/chat/cue-sheet';
@@ -36,11 +37,11 @@ import { SnapshotSheet } from '@/components/chat/snapshot-sheet';
 import { SnapshotViewer, useChatSnapshots } from '@/components/chat/snapshots';
 import { useThaiReadings } from '@/components/chat/thai-reading';
 import { useConnection } from '@/components/connection';
-import { LowCreditLine } from '@/components/low-credit-banner';
 import { ApiError, apiFetch, ApiUnreachableError, StreamBrokenError, StreamStoppedError, TurnLostError } from '@/lib/api';
 import { backdropOf } from '@/lib/backdrop';
 import { handOffBranch, takeBranchHandoff } from '@/lib/branch';
 import { Cast, Portraits } from '@/lib/character-colour';
+import { setChatTourSeen, useChatTourSeen } from '@/lib/chat-tour';
 import { setChatView, useChatView } from '@/lib/chat-view';
 import { backgroundPending, Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, rollbackNotice, RollStat, shownCast, signedStat, TurnStream } from '@/lib/chat';
 import { Memory, memoryApi, renderUser } from '@/lib/memory';
@@ -244,6 +245,16 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     /** Stops the reading when it is this Message's: ↺ Again, an edit or another version changes its words. */
     /** The Visual novel view (.scratch/chat-looks/spec.md): this device's choice, the moves the screen asks of it, and where it is. */
     const novel = useChatView() === 'novel';
+    /**
+     * The Chat tour (brief 2026-12-08-chat, section 9): once per device, by itself only on a Chat with
+     * no User Message yet, never in the novel view or while a reply is written. The Chat menu's
+     * "Show the Chat tour" opens it again at any time.
+     */
+    const chatTourSeen = useChatTourSeen();
+    const [tourAsked, setTourAsked] = useState(false);
+    const [tourClosed, setTourClosed] = useState(false);
+    const firstChat = !chat.messages.some((message) => message.kind === 'user');
+    const touring = tourAsked || (firstChat && !chatTourSeen && !tourClosed && !novel && !writing);
     /** In the novel view the composer is put away for reading until ✎ brings it out (.scratch/novel-reading/spec.md). */
     const [writeOpen, setWriteOpen] = useState(false);
     const [novelRequest, setNovelRequest] = useState<NovelRequest | null>(null);
@@ -272,7 +283,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     useEffect(() => {
         const handoff = takeBranchHandoff(initial.id);
         if (!handoff) return;
-        setRollback(`Branched from ${handoff.from}.`);
+        setRollback(`Branched from ${handoff.from}. The original Chat is unchanged.`);
         if (handoff.draft !== null) setDraft(handoff.draft);
     }, [initial.id]);
 
@@ -815,6 +826,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 menuButtonRef={menuButtonRef}
                 novelToggleRef={novelToggleRef}
                 onOpenFind={() => setFind((current) => ({ ...current, open: true }))}
+                onShowTour={() => {
+                    setChatTourSeen(false);
+                    setTourAsked(true);
+                }}
             />
             {/* The novel view keeps the screen for the story; the Chat menu still opens the Chapters. */}
             {!stripHidden && !novel && (
@@ -877,13 +892,12 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             />
 
             {/*
-             * The low-credit line (audit M3) and the "Memory added" toasts lie over the top of the
-             * thread rather than pushing it down (M14). Their status region is there throughout, so
+             * The "Memory added" toasts lie over the top of the thread rather than pushing it down (M14);
+             * the credit band sits in the composer, so nothing lies over the story for long (brief 2026-12-08-chat, section 7). Their status region is there throughout, so
              * what comes into it is read (M13); each toast inside is a real button, which opens the Memory.
              */}
             <div className={`relative z-sticky h-0 ${COLUMN}`}>
                 <div ref={toastsRef} role="status" className="absolute inset-x-0 top-2 grid gap-2">
-                    <LowCreditLine />
                     {toasts.map((toast) =>
                         toast.kind === 'memory' ? (
                             <button key={`memory-${toast.memoryId}`} type="button" className={TOAST} onClick={() => openMemory(toast.memoryId)}>
@@ -1229,6 +1243,14 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
              * Dashboard at a glance. Last in the page, so Tab reaches it after the composer.
              */}
             {!drawer.open && <ChatGlance chat={chat} cast={cast} portraits={portraits} />}
+            {touring && (
+                <ChatTour
+                    onClose={() => {
+                        setTourAsked(false);
+                        setTourClosed(true);
+                    }}
+                />
+            )}
         </main>
         </PersonaPictures>
     );

@@ -43,8 +43,9 @@ test('the Scene strip shows the Place once the story has one; opened, the Weathe
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const strip = page.getByRole('button', { name: /^Scene:/ });
         const composer = page.getByRole('form', { name: 'Composer' });
-        // A new Chat knows none of them.
-        await expect(strip).toHaveAccessibleName(/^Scene: Arrival Goal: Reach the lamp room/);
+        // A new Chat knows none of them. On a phone the closed strip leaves the goal to the opened detail (brief 2026-12-08-chat, S1).
+        await expect(strip).toHaveAccessibleName(/^Scene: Arrival/);
+        await expect(strip).not.toHaveAccessibleName(/Goal:/);
         await expect(strip.getByText(/^Place:/)).toHaveCount(0);
 
         await scriptTurn(
@@ -56,8 +57,9 @@ test('the Scene strip shows the Place once the story has one; opened, the Weathe
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Mind the oil.');
 
-        // Closed: the Place, after the Scene and before its goal. The Weather and the Outfits wait for a tap.
-        await expect(strip).toHaveAccessibleName(/^Scene: Arrival Place: the lamp room Goal: Reach the lamp room/);
+        // Closed: the Place, after the Scene; on a phone the goal waits for a tap with the Weather and the Outfits (S1).
+        await expect(strip).toHaveAccessibleName(/^Scene: Arrival Place: the lamp room/);
+        await expect(strip).not.toHaveAccessibleName(/Goal:/);
         await expect(strip).not.toContainText('a rising storm');
         await expect(strip.locator('[data-outfit]')).toHaveCount(0);
         expect((await strip.boundingBox())!.width).toBeLessThanOrEqual(390);

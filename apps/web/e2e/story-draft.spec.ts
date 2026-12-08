@@ -43,8 +43,7 @@ test('drafts a playable Story from an idea after one failed try, then rewrites a
         JSON.stringify(draft),
     ]);
 
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New Story' }).click();
+    await page.goto('/make');
     const panel = page.getByRole('region', { name: 'New Story' });
     const idea = 'A lighthouse keeper arrives on a storm-cut island and meets the woman who put the lamp out.';
     await panel.getByLabel('Idea').fill(idea);
@@ -52,7 +51,7 @@ test('drafts a playable Story from an idea after one failed try, then rewrites a
 
     const failed = page.getByRole('alert').filter({ hasText: "Couldn't draft the Story" });
     await expect(failed).toContainText('DeepInfra is down');
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/make$/);
     await failed.getByRole('button', { name: 'Retry' }).click();
 
     await expect(page).toHaveURL(/\/stories\/\d+$/);
@@ -132,7 +131,7 @@ test('drafts a playable Story from an idea after one failed try, then rewrites a
     await page.goto(storyUrl);
     await page.getByRole('button', { name: 'Delete Story' }).click();
     await page.getByRole('group', { name: 'Delete this Story and everything under it?' }).getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });
 
 test('an invalid draft is not saved and can be retried from the same idea', async ({ page, request }) => {
@@ -145,8 +144,7 @@ test('an invalid draft is not saved and can be retried from the same idea', asyn
         ((await (await request.get('/api/stories')).json()) as { stories: { id: number }[] }).stories.map((s) => s.id);
     const before = await storyIds();
 
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New Story' }).click();
+    await page.goto('/make');
     const panel = page.getByRole('region', { name: 'New Story' });
     await panel.getByLabel('Idea').fill('An empty lighthouse.');
     await panel.getByRole('button', { name: 'Draft from idea' }).click();
@@ -162,5 +160,5 @@ test('an invalid draft is not saved and can be retried from the same idea', asyn
 
     await page.getByRole('button', { name: 'Delete Story' }).click();
     await page.getByRole('group', { name: 'Delete this Story and everything under it?' }).getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

@@ -84,6 +84,11 @@ export default function NewChatPage({ params }: { params: Promise<{ id: string }
                 </p>
             )}
             <form onSubmit={submit} aria-label="Opening questions" data-opening-questions>
+                {questions.length > 0 && (
+                    <p className="muted mt-0 mb-1 text-md">
+                        The Opening is the first passage of every Chat. Answer a few questions to fit it to you.
+                    </p>
+                )}
                 {questions.length > 0 && <p className="muted mt-0 mb-3 text-md">Answer as many as you like. A blank one uses its default.</p>}
                 {questions.map((question) => {
                     const inputId = `answer-${question.key}`;
@@ -130,6 +135,7 @@ export default function NewChatPage({ params }: { params: Promise<{ id: string }
                         </button>
                     )}
                 </div>
+                <p className="hint">Each reply in a Chat uses a little credit.</p>
             </form>
         </main>
     );

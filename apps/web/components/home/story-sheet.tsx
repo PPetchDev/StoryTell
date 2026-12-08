@@ -75,6 +75,9 @@ export function StorySheet({ story, onClose }: { story: StorySummary; onClose():
                         >
                             {busy === 'starting' ? 'Starting…' : 'New Chat'}
                         </button>
+                        <p className="m-0 text-md text-muted">
+                            Starts a new Chat from the Story&apos;s Opening. Each reply uses a little credit.
+                        </p>
                     </>
                 ) : (
                     <p className="my-1 text-md text-warning">{stillToFillIn(story.missing.length)}</p>

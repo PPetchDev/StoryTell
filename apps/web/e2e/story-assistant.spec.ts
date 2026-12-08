@@ -244,5 +244,5 @@ test('an instruction changes fields, lit up with Undo; a removal asks first; reo
     await page.getByRole('tab', { name: 'Story' }).click();
     await page.getByRole('button', { name: 'Delete Story' }).click();
     await page.getByRole('group', { name: 'Delete this Story and everything under it?' }).getByRole('button', { name: 'Delete' }).click();
-    await expect(page.getByText('No Stories yet.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

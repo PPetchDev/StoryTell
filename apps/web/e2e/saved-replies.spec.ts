@@ -155,7 +155,9 @@ test.describe('the Saved replies tray', () => {
             const all = tray.getByRole('group', { name: 'All Stories' });
             await expect(story.getByRole('button')).toHaveText(['I haggle over the price.', /^Where is the well\?/]);
             await expect(all.getByRole('button')).toHaveText(['I nod at {user} and smile.']);
-            expect(await tray.getByRole('heading').allTextContents()).toEqual(['This Story', 'All Stories']);
+            // Under the tray's own heading, which says where a tap on the bookmark landed (brief 2026-12-08-chat, 8.1).
+            expect(await tray.getByRole('heading').allTextContents()).toEqual(['Saved replies', 'This Story', 'All Stories']);
+            await expect(tray.getByRole('heading', { level: 2 })).toHaveText('Saved replies');
             // A long line shows at most two lines.
             const long = story.getByRole('button', { name: /^Where is the well\?/ });
             const lines = await long.evaluate((el) => {

@@ -123,7 +123,8 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
 
     // "Place" as the Backdrop: the same picture behind the thread.
     await request.patch(`/api/stories/${storyId}`, { data: { backdrop: 'place' } });
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    // On, the switch is named for where it goes: back to the full Chat (brief 2026-12-08-chat, H3).
+    await page.getByRole('button', { name: 'Novel, back to the full Chat' }).click();
     await page.reload();
     await expect(page.locator('[data-backdrop] img')).toHaveAttribute('src', `/api/images/${stage.placePicturePath}`);
 });

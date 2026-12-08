@@ -74,6 +74,8 @@ export function FacePicker({ face, onFace, faces, name, disabled = false, onPoin
                 onPointerDown={onPointerDown}
                 onClick={() => setOpen(true)}
                 data-face-picker=""
+                // A face waits to go with the next Send: the tool row keeps this in sight (chat-composer).
+                data-armed={face ? '' : undefined}
             >
                 {picked ? (
                     <PortraitImage portrait={{ src: referenceImageUrl(picked.imagePath), crop: picked.crop }} className="size-7" />

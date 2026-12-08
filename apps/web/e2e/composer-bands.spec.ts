@@ -24,7 +24,7 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
 }
 
-test('the composer stacks the panel, the Character row, the tool row and the box row', async ({ page, request }) => {
+test('the composer stacks the panel, the Character row and one reply box frame: the box and its send slot, the icon row under them', async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
@@ -49,42 +49,58 @@ test('the composer stacks the panel, the Character row, the tool row and the box
         const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
         const text = composer.getByRole('textbox', { name: 'Write as Ash' });
 
-        // ⚡ and ✱ are tools now, above the box; the box row is the box and the send slot.
+        // Brief 2026-12-08-chat, section 8: one frame; the box and the send slot across its top, every tool an icon in a row under them.
         await expect(tools.getByRole('button', { name: 'Suggest replies' })).toBeVisible();
-        await expect(tools.getByRole('button', { name: 'Write an action' })).toBeVisible();
+        await expect(tools.getByRole('button', { name: 'Action: write what you do' })).toBeVisible();
         await expect(tools.getByRole('textbox')).toHaveCount(0);
         await expect(tools.getByRole('button', { name: 'Continue' })).toHaveCount(0);
+        const card = await box(composer.locator('[data-band="box"]'));
         const toolRow = await box(tools);
         const boxRow = await box(text);
-        expect(toolRow.y + toolRow.height).toBeLessThanOrEqual(boxRow.y + 1);
+        expect(toolRow.y).toBeGreaterThanOrEqual(boxRow.y + boxRow.height - 1);
+        for (const inside of [toolRow, boxRow]) {
+            expect(inside.y).toBeGreaterThanOrEqual(card.y);
+            expect(inside.y + inside.height).toBeLessThanOrEqual(card.y + card.height + 0.5);
+        }
 
-        // One card (.scratch/novel-reading/spec.md): the box across its top at the whole width, so a long
-        // draft doesn't wrap every few words, and under it 🎲 (.scratch/roll/spec.md) and 🎤, the send slot at the end.
-        const dice = composer.getByRole('button', { name: 'Roll the dice for this message' });
-        const dictate = composer.getByRole('button', { name: 'Dictate' });
+        // The send slot is a pill with its word at the box's end (8.2); 🎲 and 🎤 are in the icon row, after the divider (8.1).
         const send = composer.getByRole('button', { name: 'Continue' });
-        const [diceBox, dictateBox, sendBox] = [await box(dice), await box(dictate), await box(send)];
-        for (const under of [diceBox, dictateBox, sendBox]) expect(under.y).toBeGreaterThanOrEqual(boxRow.y + boxRow.height - 1);
-        expect(diceBox.x + diceBox.width).toBeLessThanOrEqual(dictateBox.x);
-        expect(dictateBox.x + dictateBox.width).toBeLessThanOrEqual(sendBox.x);
-        const card = await box(composer.locator('[data-band="box"]'));
+        await expect(send).toHaveText('Continue');
+        await expect(send).toHaveAttribute('title', 'Let the story go on. Uses a little text credit.');
+        const sendBox = await box(send);
+        expect(sendBox.height).toBeGreaterThanOrEqual(44);
+        expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(toolRow.y + 0.5);
         expect(sendBox.x + sendBox.width).toBeGreaterThan(card.x + card.width - 12);
-        expect(boxRow.width).toBeGreaterThan(card.width - 16);
-        // The tools are icons only, in every view; each keeps its name.
-        const labelWidths = await tools.locator('button > span').evaluateAll((spans) => spans.map((span) => span.getBoundingClientRect().width));
-        expect(labelWidths).toHaveLength(5);
-        for (const width of labelWidths) expect(width).toBeLessThanOrEqual(1);
+        expect(boxRow.x + boxRow.width).toBeLessThanOrEqual(sendBox.x + 0.5);
+        const action = await box(tools.getByRole('button', { name: 'Action: write what you do' }));
+        const divider = await box(tools.locator('[data-divider]'));
+        const dice = await box(tools.getByRole('button', { name: 'Roll the dice for this message' }));
+        const dictate = await box(tools.getByRole('button', { name: 'Dictate' }));
+        expect(action.x + action.width).toBeLessThanOrEqual(divider.x);
+        expect(divider.x + divider.width).toBeLessThanOrEqual(dice.x);
+        expect(dice.x + dice.width).toBeLessThanOrEqual(dictate.x + 0.5);
+        // No words on the buttons; each says what it is in its aria-label and its title.
+        const named = await tools.getByRole('button').evaluateAll((buttons) =>
+            buttons.map((button) => ({ text: (button as HTMLElement).innerText.trim(), label: button.getAttribute('aria-label') ?? '', title: button.getAttribute('title') ?? '' })),
+        );
+        expect(named.length).toBeGreaterThanOrEqual(7);
+        for (const tool of named) {
+            expect(tool.text).toBe('');
+            expect(tool.label).not.toBe('');
+            expect(tool.title).not.toBe('');
+        }
 
         // A one-Character Story: the Character row is there but takes no height.
         const characters = composer.locator('[data-band="characters"]');
         await expect(characters).toBeHidden();
 
-        // The panel sits above the tool row.
+        // The panel sits above the frame, under its heading (8.1).
         await tools.getByRole('button', { name: 'Suggest replies' }).tap();
         const cards = composer.getByRole('list', { name: 'Suggested replies' });
         await expect(cards.getByRole('button')).toHaveCount(3);
+        await expect(composer.getByRole('heading', { name: 'Suggested replies' })).toBeVisible();
         const panel = await box(cards);
-        expect(panel.y + panel.height).toBeLessThanOrEqual((await box(tools)).y + 1);
+        expect(panel.y + panel.height).toBeLessThanOrEqual((await box(composer.locator('[data-band="box"]'))).y + 1);
 
         // Nothing is wider than the phone, at 390px and at 320px.
         await expectNoSidewaysScroll(page);
@@ -99,9 +115,10 @@ test('the composer stacks the panel, the Character row, the tool row and the box
 });
 
 // A real phone, 360px wide, wrapped the fifth tool (Cue) onto a row of its own, which took 48px
-// from the Chat (2026-11-15). The tools are one row at every phone width, all of them in sight.
+// from the Chat (2026-11-15). The icons are one row at every phone width, never wrapped: all in sight
+// from 390px; narrower, the row scrolls sideways with a fade, and at least the five tools and Roll show (brief 2026-12-08-chat, 8.1).
 for (const width of [320, 360, 390, 412]) {
-    test(`the five tools stay on one row, all in sight, on a ${width}px phone`, async ({ page, request }) => {
+    test(`the icon row stays one row, never wrapped, on a ${width}px phone`, async ({ page, request }) => {
         await page.setViewportSize({ width, height: 800 });
         const created = await request.post('/api/stories', { data: { title: 'The Herd', setting: 'A summer road.', opening: OPENING } });
         expect(created.ok()).toBe(true);
@@ -117,27 +134,31 @@ for (const width of [320, 360, 390, 412]) {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
             const composer = page.getByRole('form', { name: 'Composer' });
             const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
-            await expect(tools.getByRole('button')).toHaveCount(5);
+            await expect(tools.getByRole('button', { name: 'Dictate' })).toBeVisible();
 
-            // One row: every tool has the same top, and the row is one tool tall.
+            // One row: every icon has the same top, and the row is one icon tall.
             const places = await tools.getByRole('button').evaluateAll((items) =>
                 items.map((item) => {
                     const rect = item.getBoundingClientRect();
                     return { top: Math.round(rect.top), left: rect.left, right: rect.right, width: rect.width, height: rect.height };
                 }),
             );
+            expect(places.length).toBeGreaterThanOrEqual(7);
             expect(new Set(places.map((place) => place.top)).size).toBe(1);
             expect((await box(tools)).height).toBeLessThanOrEqual(46);
-            // All in sight, none scrolled off the row's end, and each still a thumb's size.
             const row = await box(tools);
-            expect(places.at(-1)!.right).toBeLessThanOrEqual(row.x + row.width + 0.5);
-            expect(places[0].left).toBeGreaterThanOrEqual(row.x - 0.5);
-            await expect(tools).toHaveAttribute('data-fade', 'none');
+            const inSight = places.filter((place) => place.left >= row.x - 0.5 && place.right <= row.x + row.width + 0.5).length;
+            expect(inSight).toBeGreaterThanOrEqual(6);
+            if (width >= 390) {
+                expect(inSight).toBe(places.length);
+                await expect(tools).toHaveAttribute('data-fade', 'none');
+            } else if (inSight < places.length) {
+                await expect(tools).toHaveAttribute('data-fade', 'end');
+            }
             for (const place of places) {
                 expect(place.height).toBeGreaterThanOrEqual(44);
                 expect(place.width).toBeGreaterThanOrEqual(44);
             }
-
             // The composer's band and the top bar run edge to edge (the user, 2026-11-20): inside the
             // page's sides the Backdrop showed beside them.
             for (const band of [page.locator('footer:has(form[aria-label="Composer"])'), page.locator('header:has([aria-label="Chat menu"])')]) {
@@ -146,8 +167,8 @@ for (const width of [320, 360, 390, 412]) {
                 expect(edges.width).toBe(width);
             }
 
-            // The Character row's portraits sit in the middle of their rings, and the tools stand under
-            // them in the same columns (the user, 2026-11-19: off-centre portraits, crooked rows).
+            // The Character row's portraits sit in the middle of their rings (the user, 2026-11-19: off-centre portraits),
+            // after the row's "Speak next:" label (brief 2026-12-08-chat, 8.4).
             const chips = await composer
                 .getByRole('group', { name: 'Nudge a Character' })
                 .getByRole('button', { name: /^(Mira|Dulcie|Tavri|Morra)$/ })
@@ -170,9 +191,9 @@ for (const width of [320, 360, 390, 412]) {
                 expect(chip.height).toBe(44);
                 expect(Math.abs(chip.off)).toBeLessThanOrEqual(0.5);
                 expect(Math.abs(chip.offDown)).toBeLessThanOrEqual(0.5);
-                const tool = places[column];
-                expect(Math.abs(tool.left + tool.width / 2 - chip.centre)).toBeLessThanOrEqual(0.5);
+                if (column > 0) expect(chip.centre).toBeGreaterThan(chips[column - 1].centre);
             }
+            await expect(composer.locator('[data-band="characters"]')).toContainText('Speak next:');
 
             // The empty box is one line with its whole placeholder on it, and has no scrollbar.
             const text = composer.getByRole('textbox', { name: 'Write as Petch' });

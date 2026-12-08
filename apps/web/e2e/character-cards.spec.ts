@@ -23,8 +23,7 @@ test.afterEach(async ({ request }) => {
 
 /** Opens Home's New Story panel and picks a card file through "From a Character card". */
 async function pickCard(page: Page, file: { name: string; mimeType: string; buffer: Buffer }) {
-    await page.goto('/');
-    await page.getByRole('button', { name: 'New Story' }).tap();
+    await page.goto('/make');
     const panel = page.getByRole('region', { name: 'New Story' });
     const chooser = page.waitForEvent('filechooser');
     await panel.getByRole('button', { name: 'From a Character card' }).tap();
@@ -100,7 +99,7 @@ test('a file that is not a card is refused in the panel, with "Choose another fi
     const refused = panel.getByRole('alert');
     await expect(refused).toContainText('This card could not be read.');
     await expect(panel.getByLabel('Your name in this Story')).toHaveCount(0);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/make$/);
 
     // Choose another file opens the picker again; a good card then imports.
     const chooser = page.waitForEvent('filechooser');
@@ -152,7 +151,7 @@ test('a plain PNG photo is refused in the panel, with "Choose another file"', as
     const refused = panel.getByRole('alert');
     await expect(refused).toContainText('This picture has no Character card in it.');
     await expect(refused.getByRole('button', { name: 'Choose another file' })).toBeVisible();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/make$/);
 });
 
 test('a PNG card of about 14 MB imports through the web; a 16 MB one shows the size error', async ({ page, request }) => {
