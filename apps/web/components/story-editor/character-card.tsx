@@ -202,7 +202,7 @@ export function CharacterCard(props: CharacterCardProps) {
 
             <fieldset id={linesId} className={[SUBSECTION, 'lg:col-span-2', linesFlashed && FIELD_FLASH].filter(Boolean).join(' ')}>
                 <legend className={SUBSECTION_LEGEND}>Example lines {linesChanged && <ChangedMark />}</legend>
-                <p className={`${FIELD_HINT} mb-2`}>Optional. A few lines in their voice, in order.</p>
+                <p className={`${FIELD_HINT} mb-2`}>Optional. A few lines in their voice, for you and for card export. The Narrator does not read them: write how they talk in Voice.</p>
                 <ol ref={lineList} className="m-0 mb-2 grid list-none gap-4 p-0">
                     {character.exampleLines.map((line, lineIndex) => (
                         // The line has the whole width and wraps, its buttons in a row under it: beside it they left
