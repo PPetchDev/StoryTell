@@ -45,7 +45,9 @@ export default function ArchivedChatsPage({ params }: { params: Promise<{ id: st
                         if (archived.status === 'error') archived.retry();
                     }}
                 />
-                <Link href={`/stories/${storyId}/chats`}>Back to the Chats</Link>
+                <Link href={`/stories/${storyId}/chats`} className="inline-flex min-h-11 items-center">
+                    Back to the Chats
+                </Link>
             </main>
         );
     }

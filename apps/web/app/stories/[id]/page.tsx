@@ -24,7 +24,9 @@ export default function StoryPage({ params }: { params: Promise<{ id: string }> 
         return (
             <main className="wide">
                 <ErrorState error={story.error} title="Couldn't load this Story." onRetry={story.retry} />
-                <Link href="/">Back to Stories</Link>
+                <Link href="/" className="inline-flex min-h-11 items-center">
+                    Back to Stories
+                </Link>
             </main>
         );
     }

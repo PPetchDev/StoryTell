@@ -140,12 +140,12 @@ test('choosing Light applies at once and after a reload, set before hydration so
     }
 });
 
-test("Match phone follows the phone's light or dark setting, both ways, as it changes", async ({ page }) => {
+test("Auto follows the phone's light or dark setting, both ways, as it changes", async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'light' });
     await recordEarlyTheme(page);
     await page.goto('/settings');
     await expectTheme(page, 'dark');
-    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Match phone' }).check();
+    await page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Auto' }).check();
     await expectTheme(page, 'light');
 
     await page.emulateMedia({ colorScheme: 'dark' });

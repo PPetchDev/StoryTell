@@ -321,8 +321,7 @@ export function ExpressionSet<T>({ owner, api, commit, flush, onDrawn, reload }:
             <legend className={SUBSECTION_LEGEND}>Expressions</legend>
             <p className={`${FIELD_HINT} mb-2`}>
                 A picture for each feeling. In a Chat, a line that shows one has this picture in place of {owner.plainName}; a
-                line with a newer feeling, or an intimate one, shows the nearest one of these pictures where there is one
-                (docs/ui-audit-2026-11-21.md, L8). Tap a feeling to draw, upload or change it.
+                line with a newer feeling, or an intimate one, shows the nearest one of these pictures where there is one. Tap a feeling to draw, upload or change it.
             </p>
             {owner.picturePath === null && <p className={`${FIELD_HINT} mb-2`}>Add a {owner.pictureName} to draw Expressions.</p>}
             {canDraw && (

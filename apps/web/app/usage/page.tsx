@@ -342,7 +342,7 @@ function PoolCard({ pool, usage, member }: { pool: CreditPool; usage: PoolUsage;
             {usage.byKind.length > 0 && (
                 <TableFold
                     foldKey={`usage:${pool}:kinds`}
-                    title={`Spent on · ${usage.byKind.length} ${usage.byKind.length === 1 ? 'kind' : 'kinds'}`}
+                    title={`Spent on · ${usage.byKind.length} ${usage.byKind.length === 1 ? 'type' : 'types'}`}
                     openWide
                 >
                     <KindTable pool={pool} usage={usage} />
@@ -445,7 +445,7 @@ export default function UsagePage() {
                     {usage.data.monthlyCap === null && (
                         <p className="mt-0 text-md">
                             <Link href="/settings" className="inline-flex min-h-11 items-center">
-                                Change the pools&apos; sizes and warnings in Settings
+                                Change the credit amounts and warnings in Settings
                             </Link>
                         </p>
                     )}

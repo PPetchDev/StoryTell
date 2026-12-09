@@ -163,7 +163,7 @@ function BeliefView({ list, belief, busy, onEdit, onDelete, onJump, focusAfter }
                 <button
                     ref={editButton}
                     type="button"
-                    className="button button-quiet button-small"
+                    className="button button-quiet"
                     disabled={busy}
                     onClick={() => setEditing(true)}
                     aria-label={`Edit ${whose}`}

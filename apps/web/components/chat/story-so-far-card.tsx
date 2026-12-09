@@ -120,7 +120,7 @@ export function StorySoFarCard({ storyId, chatId, version }: StorySoFarCardProps
                             </span>
                             <button
                                 type="button"
-                                className="button button-quiet button-small"
+                                className="button button-quiet"
                                 aria-label="Edit the Story so far"
                                 onClick={() => setDraft(data.text ?? '')}
                             >

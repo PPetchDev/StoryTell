@@ -381,8 +381,8 @@ const STOP_PILL = [
  */
 const PLACEHOLDER_NAME_MAX = 12;
 const BOX = [
-    'min-w-0 flex-1 resize-none overflow-y-auto',
-    // One line is 44px tall, a phone's smallest comfortable field; five lines at most.
+    'min-h-11 min-w-0 flex-1 resize-none overflow-y-auto',
+    // One line is 44px tall, a phone's smallest comfortable field (min-h-11: the text alone made 40px); five lines at most.
     'max-h-[calc(5*1.4em_+_1.25rem_+_2px)]',
     'rounded-xl border border-transparent bg-transparent px-2.5 py-2',
     'font-[inherit] text-base leading-[1.4] text-text',

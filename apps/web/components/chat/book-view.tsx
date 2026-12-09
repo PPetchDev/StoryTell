@@ -147,7 +147,9 @@ export function BookView({ storyId, chatId }: BookViewProps) {
                     title="Couldn't load the Book."
                     onRetry={() => void load()}
                 />
-                <Link href={`/stories/${storyId}/chats/${chatId}`}>Back to the Chat</Link>
+                <Link href={`/stories/${storyId}/chats/${chatId}`} className="inline-flex min-h-11 items-center">
+                    Back to the Chat
+                </Link>
             </main>
         );
     }

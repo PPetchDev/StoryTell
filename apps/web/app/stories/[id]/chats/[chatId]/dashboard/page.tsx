@@ -30,7 +30,9 @@ export default function DashboardPage({ params }: { params: Promise<{ id: string
         return (
             <main className="wide">
                 <ErrorState error={failed.error} title="Couldn't load the Dashboard." onRetry={failed.retry} />
-                <Link href={`/stories/${id}/chats/${chatId}`}>Back to the Chat</Link>
+                <Link href={`/stories/${id}/chats/${chatId}`} className="inline-flex min-h-11 items-center">
+                    Back to the Chat
+                </Link>
             </main>
         );
     }

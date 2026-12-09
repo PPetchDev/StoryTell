@@ -10,7 +10,7 @@ export type ThemeChoice = 'dark' | 'light' | 'system';
 export const THEME_CHOICES: readonly { value: ThemeChoice; label: string }[] = [
     { value: 'dark', label: 'Dark' },
     { value: 'light', label: 'Light' },
-    { value: 'system', label: 'Match phone' },
+    { value: 'system', label: 'Auto' },
 ];
 
 function isThemeChoice(value: unknown): value is ThemeChoice {

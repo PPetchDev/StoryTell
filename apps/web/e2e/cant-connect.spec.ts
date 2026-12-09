@@ -3,7 +3,7 @@ import { expect, Page, test } from '@playwright/test';
 import { startApi, stopApi } from './harness/api-server';
 
 async function expectCantConnectScreen(page: Page) {
-    await expect(page.getByRole('heading', { name: "Can't connect" })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "Storytell can't be reached right now." })).toBeVisible();
     await expect(page.getByText('this device is connected to the internet')).toBeVisible();
     await expect(page.getByText('that computer (a server, or your own PC) is on')).toBeVisible();
     await expect(page.getByText('if you reach it through a VPN, the VPN is connected on this device')).toBeVisible();
@@ -15,7 +15,7 @@ test.afterEach(async ({ context }) => {
     await startApi();
 });
 
-test('stopping the API shows the can\'t-connect screen, and Retry recovers once it is back', async ({
+test('stopping the API shows the can\'t-connect screen, and Try again recovers once it is back', async ({
     page,
 }) => {
     await page.goto('/');
@@ -25,16 +25,16 @@ test('stopping the API shows the can\'t-connect screen, and Retry recovers once 
     await page.reload();
     await expectCantConnectScreen(page);
 
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText("Still can't connect.")).toBeVisible();
 
     await startApi();
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Stories' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });
 
-test('an edit that finds the API gone is kept in the tab and saved when Retry connects', async ({ page, request }) => {
+test('an edit that finds the API gone is kept in the tab and saved when Try again connects', async ({ page, request }) => {
     const created = await request.post('/api/personas', { data: { name: 'Rin', description: 'A drifter.' } });
     expect(created.ok()).toBe(true);
     const personaId = (await created.json()).id as number;
@@ -50,7 +50,7 @@ test('an edit that finds the API gone is kept in the tab and saved when Retry co
         await expect(page.getByText("An edit couldn't be saved yet.")).toBeVisible();
 
         await startApi();
-        await page.getByRole('button', { name: 'Retry' }).click();
+        await page.getByRole('button', { name: 'Try again' }).click();
         await expect(
             page.getByRole('list', { name: 'Personas' }).getByRole('listitem', { name: 'Rin' }).getByLabel('Description'),
         ).toHaveValue('A drifter who kept her words.');
@@ -77,6 +77,6 @@ test('the service worker shows the same screen when the app itself can\'t be rea
     await expectCantConnectScreen(page);
 
     await context.setOffline(false);
-    await page.getByRole('button', { name: 'Retry' }).click();
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

@@ -33,7 +33,9 @@ function GalleryPage({ storyId }: { storyId: number }) {
                 <Breadcrumbs storyId={storyId} />
                 <h1>Gallery</h1>
                 <ErrorState title="Couldn't load this Story." error={story.error} onRetry={story.retry} />
-                <Link href="/">Back to Stories</Link>
+                <Link href="/" className="inline-flex min-h-11 items-center">
+                    Back to Stories
+                </Link>
             </main>
         );
     }

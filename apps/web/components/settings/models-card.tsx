@@ -15,7 +15,7 @@ const SLOTS: Array<{ slot: ImageSlot; name: string }> = [
     { slot: 'snapshot', name: 'Snapshot' },
     { slot: 'expression', name: 'Expression' },
     { slot: 'place', name: 'Place picture' },
-    { slot: 'outfit_sprite', name: 'Outfit sprite' },
+    { slot: 'outfit_sprite', name: 'Outfit cut-out' },
     { slot: 'wardrobe', name: 'Wardrobe' },
 ];
 

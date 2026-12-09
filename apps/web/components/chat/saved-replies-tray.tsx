@@ -98,7 +98,7 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
                 <span className="mr-auto">Save this draft</span>
                 <button
                     type="button"
-                    className="button button-quiet button-small"
+                    className="button button-quiet button-small min-h-11"
                     disabled={empty || saving || locked}
                     onClick={() => void save('story')}
                 >
@@ -106,7 +106,7 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
                 </button>
                 <button
                     type="button"
-                    className="button button-quiet button-small"
+                    className="button button-quiet button-small min-h-11"
                     disabled={empty || saving || locked}
                     onClick={() => void save('app')}
                 >

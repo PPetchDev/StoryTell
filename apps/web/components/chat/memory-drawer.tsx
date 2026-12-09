@@ -362,13 +362,13 @@ function MemoryView({ list, memory, highlighted, inPlay, busy, autosave, sendEdi
                     </p>
                     <div className="toolbar">
                         {memory.archived ? (
-                            <button type="button" className="button button-quiet button-small" disabled={busy} onClick={onRestore} aria-label={`Restore ${gist}`}>
+                            <button type="button" className="button button-quiet" disabled={busy} onClick={onRestore} aria-label={`Restore ${gist}`}>
                                 Restore
                             </button>
                         ) : (
                             <button
                                 type="button"
-                                className="button button-quiet button-small"
+                                className="button button-quiet"
                                 disabled={busy}
                                 onClick={() => setEditing(true)}
                                 aria-label={`Edit ${gist}`}
@@ -377,7 +377,7 @@ function MemoryView({ list, memory, highlighted, inPlay, busy, autosave, sendEdi
                             </button>
                         )}
                         {memory.locked && !memory.archived && (
-                            <button type="button" className="button button-quiet button-small" disabled={busy} onClick={onUnlock} aria-label={`Unlock ${gist}`}>
+                            <button type="button" className="button button-quiet" disabled={busy} onClick={onUnlock} aria-label={`Unlock ${gist}`}>
                                 Unlock
                             </button>
                         )}
@@ -733,7 +733,7 @@ export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose,
                                 onDone={closeNew}
                             />
                         ) : (
-                            <button ref={addButton} type="button" className="button button-small" disabled={busy} onClick={() => setAdding(true)}>
+                            <button ref={addButton} type="button" className="button button-small min-h-11" disabled={busy} onClick={() => setAdding(true)}>
                                 Add a Memory
                             </button>
                         )}

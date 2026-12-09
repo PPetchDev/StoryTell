@@ -65,7 +65,9 @@ export default function ChatsPage({ params }: { params: Promise<{ id: string }> 
                         if (chats.status === 'error') chats.retry();
                     }}
                 />
-                <Link href="/">Back to Stories</Link>
+                <Link href="/" className="inline-flex min-h-11 items-center">
+                    Back to Stories
+                </Link>
             </main>
         );
     }

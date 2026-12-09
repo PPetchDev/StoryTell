@@ -110,7 +110,7 @@ export function DiarySection({ chat, characterId, name }: { chat: DiaryChat; cha
                 (upToDate ? (
                     <p className="m-0 text-sm leading-normal text-muted">Up to date. Play on, then ask for the next entry.</p>
                 ) : (
-                    <button type="button" className="button button-small" disabled={writing} aria-busy={writing} onClick={() => void write()}>
+                    <button type="button" className="button button-small min-h-11" disabled={writing} aria-busy={writing} onClick={() => void write()}>
                         {writing ? 'Writing…' : entries.length > 0 ? 'Write the next entry' : 'Write an entry'}
                     </button>
                 ))}
