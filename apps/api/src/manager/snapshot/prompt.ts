@@ -8,8 +8,8 @@ import type { PictureRating } from '../../model/settings/entities/settings.entit
 /**
  * The Snapshot's two prompts (spec: "Snapshot flow"). Pure logic over plain inputs: the
  * manager gathers them. A V4 Flash call writes the scene and picks who is in frame; the
- * image prompt is then put together here, so the rules that must always hold (the camera at the player's eyes,
- * at most 3 Characters, fictional adults, every in-frame Character's Appearance restated)
+ * image prompt is then put together here, so the rules that must always hold (the player's character drawn
+ * from their own look, at most 3 Characters, fictional adults, every in-frame Character's Appearance restated)
  * never depend on the small model remembering them.
  */
 
@@ -37,7 +37,7 @@ export interface SnapshotWardrobe {
 }
 
 export interface SnapshotPromptInput {
-    /** The worn identity: whose eyes the camera is. Its description is the only user detail there is. */
+    /** The worn identity: the character the user plays. Its description is the only user detail there is. */
     identity: { name: string; description: string };
     /** The Story's person, which the scene is written in; second person when left out, as a new Story is. */
     pov?: Pov;
@@ -104,18 +104,21 @@ export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessag
         in_frame: ['Name'],
         // Only asked for when someone has Wardrobes, so a Story without any is written as before.
         ...(dressed.length > 0 ? { wardrobes: Object.fromEntries(dressed.map((member) => [member.name, 'a Wardrobe name or null'])) } : {}),
-        scene: 'one paragraph of at most 120 words',
+        // The owner wants their own character in the shot, not the view from their eyes (2026-12-09).
+        player_in_frame: true,
+        scene: `one paragraph of at most 120 words of what the camera sees, opening with where the camera is and which way it looks`,
     });
-    const system = `You write the scene for one image of the latest moment of an interactive story. The image is seen through the eyes of ${name}, the character the user plays.
+    const system = `You write the scene for one image of the latest moment of an interactive story. ${name} is the character the user plays.
 
 Rules:
-- Point of view: the camera is ${name}'s eyes. Never show ${name}, not even hands or sleeves at the edge of the frame, unless the story at this moment puts part of ${name} in view (curled in someone's lap, a hand held out): then say exactly which part and where.
-- ${name} keeps the body their description gives: never turn ${name} into an animal or any other form unless the latest Message says so in words. When part of ${name} is in view, describe it from ${name}'s description, with its colours (hair, ears, tail).
+- The camera: pick the view that best shows the latest moment. When the moment is about ${name} (what ${name} does, feels or says, or where ${name} is), ${name} is the main subject: in frame, seen from outside like any Character, whole or in part as the moment needs. When it is not, ${name} may be out of frame. When the moment is about ${name} and others together (they come to ${name}, talk about ${name}, ${name} hides from them), one view holds ${name} and them, ${name} nearest the camera. "player_in_frame" is true when any of ${name} is in the picture, false when none is.
+- ${name} keeps the body their description gives: never turn ${name} into an animal or any other form unless the latest Message says so in words. Describe ${name} from ${name}'s description, with its colours (hair, ears, tails, clothing).
+- Keep ${name} where and as the latest Message leaves them (lying in bed, under a blanket, eyes shut, ears folded): never move ${name} to a window, a door or anywhere else to show others. When a blanket or anything else covers ${name}, say what of ${name} still shows (the top of the head, folded ears, a tail spilling out) and that the rest is under it. A Character somewhere else is in frame only where one view holds both as they really are (seen through a window or a doorway past ${name}); never bring them to ${name}.
 - ${SCENE_PERSON[input.pov ?? Pov.Second](name)}${input.pictureRating === '16+' ? `\n${WRITER_RATING_16}` : ''}
-- Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names. An empty list is fine for a place with nobody in it.
+- Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names; ${name} is never in "in_frame". An empty list is fine for a place with nobody in it.
 - Everyone shown is a fictional adult with an adult face and body; describe nobody in words that make them read as a child.
 - Describe the moment concretely: the place, the light, each Character's pose, expression and action, and what each one is wearing right now. Always name the clothing. Take it from the story so far; where the story has not said, dress each Character for this place, time and what they are doing, in the spirit of their Appearance: its formal or ceremonial dress, crowns and regalia only for an occasion that calls for them.
-- Say where ${name} stands, which way the camera looks, and what fills the background behind the Characters. Keep the place's layout as the story and the hint give it: indoors or out, walls, doors, windows and openings, and nothing they rule out. Whatever ${name} stands in or looks through (a doorway, a window, a gap) frames the view or is behind the camera; never draw a second one.
+- Say where the camera is, which way it looks, and what fills the background behind the Characters. Keep the place's layout as the story and the hint give it: indoors or out, walls, doors, windows and openings, and nothing they rule out. Whatever the camera looks through (a doorway, a window, a gap) frames the view or is behind the camera; never draw a second one.
 - Say the time of day and where the light comes from, as the story has it at this moment.
 - Give each Character a natural, candid pose caught mid-movement: weight shifted, a turn of the body, a tilt of the head, hands busy with something. Never a stiff, arms-down stand, and never "frozen" or "still".
 - Where the hint says what should be seen, keep it in view: a Character whose front the hint wants seen faces the camera.
@@ -135,7 +138,7 @@ ${template}`;
         `Characters:\n${input.cast
             .map((member) => `- ${member.name}: ${member.appearance.trim() || '(no Appearance written)'}${member.outfit?.trim() ? ` Wearing right now: ${member.outfit.trim()}.` : ''}${wardrobeLine(member)}`)
             .join('\n')}`,
-        `${name} (the viewer): ${input.identity.description.trim() || '(no description)'}`,
+        `${name} (the character the user plays): ${input.identity.description.trim() || '(no description)'}`,
         `Memory:\n${input.memories.length > 0 ? input.memories.map((text) => `- ${text}`).join('\n') : '(none)'}`,
         `The latest Messages, oldest first; the image shows the end of the last one:\n${input.messages.map((message) => `[${message.speaker}]\n${message.text}`).join('\n\n')}`,
     ];
@@ -155,7 +158,9 @@ ${template}`;
     // Last, where the small writer reads it best: it kept "frozen" poses and back views the hint
     // ruled out while these sat only in the rules (seen 2026-11-05).
     const checks = [
-        `It says where ${name} stands, which way the camera looks, what fills the background, the time of day and where the light comes from.`,
+        `It says where the camera is, which way the camera looks, where ${name} is, what fills the background, the time of day and where the light comes from.`,
+        // Snapshot rerun, 2026-12-09: Cecile was in "in_frame" but not in the scene, and Wan put her in Rin's bedroom.
+        `Everyone in "in_frame" is in the scene, by name, with where they are; anyone the scene leaves out is not in "in_frame".`,
         'Every pose is caught mid-movement, and the words "frozen", "still" and "motionless" are not in it.',
         'Every art style piece has a label in "pieces", and only pieces about how the image is drawn are "drawing".',
     ];
@@ -205,6 +210,8 @@ export interface SnapshotScene {
     pieceLabels: Record<string, string> | null;
     /** The Wardrobe the writer picked per Character, keyed by the name it wrote; null for none. Empty when it gave none. */
     wardrobePicks: Record<string, string | null>;
+    /** Whether the writer put the user's character in the picture; true when it did not say, as the owner wants to see them. */
+    playerInFrame: boolean;
 }
 
 /**
@@ -244,7 +251,8 @@ export function parseSnapshotScene(text: string): SnapshotScene {
         typeof wardrobes === 'object' && wardrobes !== null && !Array.isArray(wardrobes)
             ? Object.fromEntries(Object.entries(wardrobes).filter((entry): entry is [string, string | null] => typeof entry[1] === 'string' || entry[1] === null))
             : {};
-    return { inFrame, scene, pieceLabels, wardrobePicks };
+    const playerInFrame = record.player_in_frame !== false && record.player_in_frame !== 'false';
+    return { inFrame, scene, pieceLabels, wardrobePicks, playerInFrame };
 }
 
 /** The cast's names the hint mentions as whole words, in the order the hint mentions them. */
@@ -304,34 +312,98 @@ function inFrameSource(character: InFrameCharacter): { source: string; after: st
     return { source, after: wardrobe ? ` Wearing their "${wardrobe.name}" Wardrobe: ${wardrobe.words.trim()}${replaces}` : '' };
 }
 
-/**
- * How much of the viewer's description the image prompt carries. A Role's Description and first
- * sections (its look, as authors write them) fit; the rest (personality, history) would only crowd
- * the hosts' prompt limits (Alibaba cuts at 5,000 characters).
- */
-export const IDENTITY_LOOK_MAX = 1_200;
-
-/** The viewer's description on one line, cut at a word to IDENTITY_LOOK_MAX. */
-function identityLookLine(description: string): string {
-    const flat = description.replace(/\s+/g, ' ').trim();
-    if (flat.length <= IDENTITY_LOOK_MAX) return flat;
-    const cut = flat.slice(0, IDENTITY_LOOK_MAX + 1);
+/** The text cut at a word to at most `max` characters. */
+function cutAtWord(text: string, max: number): string {
+    if (text.length <= max) return text;
+    const cut = text.slice(0, max + 1);
     const space = cut.lastIndexOf(' ');
-    return (space > 0 ? cut.slice(0, space) : cut.slice(0, IDENTITY_LOOK_MAX)).trim();
+    return (space > 0 ? cut.slice(0, space) : cut.slice(0, max)).trim();
+}
+
+/**
+ * The longest image prompt a Snapshot sends: Alibaba's limit (ALIBABA_PROMPT_LIMIT); every host
+ * cuts a longer prompt from its end. Cut there, live Snapshot 130 (2026-12-09, 6,662 characters)
+ * lost its third in-frame Character, who was not drawn, and its art style.
+ */
+export const SNAPSHOT_IMAGE_PROMPT_MAX = 5_000;
+/** The least of an Appearance kept when the prompt is fitted to SNAPSHOT_IMAGE_PROMPT_MAX. */
+const APPEARANCE_MIN = 300;
+
+/**
+ * The in-frame Appearances shortened, each at a word, to share `room` characters: the shortest keep
+ * all they have and the rest split what is left evenly, never below `least`.
+ */
+function fitAppearances(appearances: string[], room: number, least: number): string[] {
+    const fitted = [...appearances];
+    const shortestFirst = appearances.map((_, index) => index).sort((a, b) => appearances[a].length - appearances[b].length);
+    let left = room;
+    shortestFirst.forEach((index, done) => {
+        const share = Math.max(least, Math.floor(left / (shortestFirst.length - done)));
+        fitted[index] = cutAtWord(fitted[index], share);
+        left -= fitted[index].length;
+    });
+    return fitted;
+}
+
+/** Words for how someone looks: a sentence of the player's description with one of them is part of their look. */
+const LOOK_WORDS =
+    'looks?|hair|haired|hairpins?|eyes?|eyed|ears?|eared|tails?|tailed|fur|skin|skinned|face|freckles|scars?|tattoos?|horns?|wings?|' +
+    'tall|short|curvy|slim|slender|muscular|petite|bust|build|wears?|wearing|dressed|clothes|gown|dress|robes?|over-robe|sash|cloak|coat|' +
+    'jacket|shirt|blouse|skirt|trousers|boots|shoes|sleeves|kimono|uniform|armou?r|jewell?e?ry|bracelets?|anklets?|necklace|earrings?|glasses';
+/** Section headings whose whole text is the player's look ("Appearance", "Outfit", "Nine tails"). */
+const LOOK_HEADINGS = 'appearance|looks?|outfit|clothes|clothing|attire|dress|wardrobe|hair|eyes|ears|tails?|body|figure|build|face';
+
+/** The most of the player's look the image prompt carries. */
+export const PLAYER_LOOK_MAX = 900;
+
+/** A pattern that finds one of `words` as a whole word. */
+function wholeWord(words: string): RegExp {
+    return new RegExp(`(?<![\\p{L}\\p{N}])(?:${words})(?![\\p{L}\\p{N}])`, 'iu');
+}
+
+/**
+ * The player's look, from the worn identity's description (Persona, or Role with its "Heading: text"
+ * sections): a section under a look heading whole, elsewhere each sentence that names a look word,
+ * in order, cut at a word to PLAYER_LOOK_MAX. A description with none of them is sent as it is, cut
+ * the same. The whole Role (intro, history, temper, 2,000 characters) would crowd out the
+ * Characters' Appearances and the art style under the hosts' limit.
+ */
+export function playerLook(description: string): string {
+    const lookWord = wholeWord(LOOK_WORDS);
+    const lookHeading = wholeWord(LOOK_HEADINGS);
+    const kept: string[] = [];
+    for (const paragraph of description.split(/\n\s*\n/)) {
+        const text = paragraph.replace(/\s+/g, ' ').trim();
+        if (text === '') continue;
+        const heading = text.match(/^([^:.]{1,40}):\s+/);
+        if (heading && lookHeading.test(heading[1])) {
+            kept.push(text);
+            continue;
+        }
+        const body = heading ? text.slice(heading[0].length) : text;
+        kept.push(...body.split(/(?<=[.!?])\s+/).filter((sentence) => lookWord.test(sentence)));
+    }
+    const look = kept.length > 0 ? kept.join(' ') : description.replace(/\s+/g, ' ').trim();
+    return cutAtWord(look, PLAYER_LOOK_MAX);
 }
 
 /**
  * The image model's prompt. Ticket 18 found that traits left out of the prompt drift (eye
- * colour, in the anime style), so every in-frame Character's Appearance is restated here.
+ * colour, in the anime style), so every in-frame Character's Appearance is restated here, and the
+ * player's look when they are in the picture.
  */
 export function snapshotImagePrompt(input: {
     identityName: string;
     /**
-     * The worn identity's description (Persona, or Role with its sections), for any part of the viewer
-     * the scene puts in view. Without it a fox demi-human's tail was drawn as a whole orange fox
-     * (live Snapshot 128, 2026-12-09). Left out or blank adds no line.
+     * The worn identity's description (Persona, or Role with its sections). Its look (`playerLook`) goes
+     * with them when they are in the picture: without it a fox demi-human was drawn as a whole orange
+     * fox (live Snapshot 128, 2026-12-09).
      */
     identityLook?: string;
+    /** Whether the player's character is in the picture (the writer's "player_in_frame"); left out, they are not. */
+    identityInFrame?: boolean;
+    /** 1-based position of the player's picture among the reference images sent; null or left out for none. */
+    identityReferenceImage?: number | null;
     scene: string;
     /** The user's hint, given to the image model too: the writer let it slip (a back view the hint ruled out). */
     hint?: string;
@@ -343,39 +415,58 @@ export function snapshotImagePrompt(input: {
     pictureRating?: PictureRating;
 }): string {
     const style = drawingStyle(input.imageStyle, input.pieceLabels ?? null);
-    const lines = [
-        // "At most a glimpse of hands" drew stray hands, knees and cloaks at the frame's edge on Wan
-        // (live, 2026-12-05); with the viewer kept out entirely the edges came out clean.
-        // The story may still put part of the viewer in view (Rin as a fox curled in a lap, live 2026-12-05).
-        `Seen through the eyes of ${input.identityName}, the viewer: ` +
-            `no hands, arms, legs, feet, clothes or any other part of ${input.identityName} anywhere in the frame, not even at the edges, ` +
-            `except a part of ${input.identityName} the scene below names, drawn only as and where it says. ` +
-            `A candid moment: everyone does what the scene says, none of them posing for the viewer.`,
-        input.scene,
-    ];
-    const look = identityLookLine(input.identityLook ?? '');
-    if (look !== '') lines.push(`Where the scene shows any part of ${input.identityName}: ${look}`);
+    const name = input.identityName;
+    // The camera used to be the player's eyes, with them kept out of the frame; the owner wants
+    // their own character in the shot ("what matters in the shot is me", 2026-12-09).
+    const lines = ['A candid moment: everyone does what the scene says, none of them posing for the camera.', input.scene];
     if (input.pictureRating === '16+') lines.push(IMAGE_RATING_16);
     if (input.hint && input.hint.trim() !== '') {
         lines.push(`The user asked for this image: ${input.hint.trim()}. Where the scene above differs, follow this.`);
     }
-    if (input.inFrame.length === 0) {
-        lines.push('Nobody else is in frame.');
-    } else {
-        lines.push(
-            `In frame, and nobody else (fictional adults, each drawn exactly as described; where the scene above names a lasting change or clothing, the scene wins):`,
-            ...input.inFrame.map((character) => {
-                const { source, after } = inFrameSource(character);
-                // An Appearance like "slight, short, the youngest" drew a childlike figure (seen 2026-11-05).
-                return `- ${character.name}${source}, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${character.appearance.trim()}${after}`;
-            }),
+    const playerShown = input.identityInFrame === true;
+    const reference = input.identityReferenceImage ?? null;
+    const playerLine = (look: string): string =>
+        `- ${name}, the character the user plays` +
+        (reference === null
+            ? ''
+            : `, the same person as in reference image ${reference}, with the same face, hair, colours, build and art style, ` +
+              `in the pose the scene gives (never the reference image's pose, framing or plain background)`) +
+        `, drawn as a grown adult with an adult face and adult body proportions, where and as the scene puts them: in its pose, and hidden where it covers them ` +
+        `(under a blanket only what the scene says shows; the clothing below shows only where the scene leaves it in view). ` +
+        `Look, whose colours win over the scene's; never an animal or another form unless the scene says so: ${look}`;
+    // The player's look first, then each in-frame Character's Appearance: all of them give way to fit.
+    const render = (texts: string[]): string => {
+        const all = [...lines];
+        const looks = playerShown ? texts.slice(1) : texts;
+        if (!playerShown && input.inFrame.length === 0) {
+            all.push('Nobody else is in frame.');
+        } else {
+            all.push(
+                `In frame, and nobody else (fictional adults, each drawn exactly as described; where the scene above names a lasting change or clothing, the scene wins):`,
+                ...(playerShown ? [playerLine(texts[0])] : []),
+                ...input.inFrame.map((character, index) => {
+                    const { source, after } = inFrameSource(character);
+                    // An Appearance like "slight, short, the youngest" drew a childlike figure (seen 2026-11-05).
+                    return `- ${character.name}${source}, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${looks[index]}${after}`;
+                }),
+            );
+        }
+        all.push(
+            // Backs up `drawingStyle` for a style kept whole, or a place or light the writer missed.
+            'The art style below sets only how the image is drawn; the place, the time of day and the light come from the scene above.',
+            `Art style: ${style}.`,
+            'Only fictional adults. No text, no captions, no watermark.',
         );
-    }
-    lines.push(
-        // Backs up `drawingStyle` for a style kept whole, or a place or light the writer missed.
-        'The art style below sets only how the image is drawn; the place, the time of day and the light come from the scene above.',
-        `Art style: ${style}.`,
-        'Only fictional adults. No text, no captions, no watermark.',
-    );
-    return lines.join('\n');
+        return all.join('\n');
+    };
+    const texts = [...(playerShown ? [playerLook(input.identityLook ?? '')] : []), ...input.inFrame.map((character) => character.appearance.trim())];
+    const whole = render(texts);
+    if (whole.length <= SNAPSHOT_IMAGE_PROMPT_MAX) return whole;
+    // Too long for the hosts: the looks give way (whoever has a reference image is drawn from that
+    // too), so everyone in frame and the art style stay in.
+    const used = texts.reduce((sum, text) => sum + text.length, 0);
+    const room = SNAPSHOT_IMAGE_PROMPT_MAX - (whole.length - used);
+    const fitted = render(fitAppearances(texts, room, APPEARANCE_MIN));
+    // A long scene and many guests can leave less than APPEARANCE_MIN each: then no floor.
+    return fitted.length <= SNAPSHOT_IMAGE_PROMPT_MAX ? fitted : render(fitAppearances(texts, room, 0));
 }

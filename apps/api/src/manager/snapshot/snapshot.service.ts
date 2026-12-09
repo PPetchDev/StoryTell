@@ -27,7 +27,7 @@ import { CharacterEntity } from '../../model/story/entities/character.entity.js'
 import { CharacterWardrobeEntity } from '../../model/story/entities/character-wardrobe.entity.js';
 import { StoryEntity } from '../../model/story/entities/story.entity.js';
 import { StoryModelService } from '../../model/story/story.service.js';
-import { ImageData, ModelGateway } from '../../service/model-gateway/model-gateway.js';
+import { ImageData, MAX_REFERENCE_IMAGES, ModelGateway } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService, StoredImage } from '../../store/image/image-store.service.js';
 import { currentDetails } from '../chat/details/details.js';
 import { wornIdentity } from '../chat/identity.js';
@@ -97,6 +97,8 @@ interface DrawPlan {
     moment: string;
     /** The Wardrobe the writer picked, by Character id; a Character with none picked is left out. */
     wardrobeIds: Record<number, number>;
+    /** Whether the user's character is in the picture (the writer's "player_in_frame"). */
+    playerInFrame: boolean;
 }
 
 /** How one in-frame Character is drawn: whether a reference image goes with them, and the Wardrobe they wear. */
@@ -183,12 +185,22 @@ export class SnapshotManagerService {
         const settings = await this.settingsModel.get();
         const scene = await this.writeScene(story, chat, message.id, trimmed, settings.pictureRating);
         const inFrame: SnapshotPromptCharacter[] = scene.inFrame.map((character) => ({ characterId: character.id, name: character.name }));
-        // As the draw will send them, while every file is there (`make` reads the files).
-        const drawnAs = (character: CharacterEntity): DrawnAs => {
+        // As the draw will send them, while every file is there (`make` reads the files): the player's
+        // picture first, then the in-frame Characters' in frame order, at most MAX_REFERENCE_IMAGES.
+        const playerReference = scene.playerInFrame && identityImagePath(story, chat) !== null;
+        let slots = MAX_REFERENCE_IMAGES - (playerReference ? 1 : 0);
+        const drawnBy = new Map<number, DrawnAs>();
+        for (const character of scene.inFrame) {
             const wardrobe = pickedOf(character, scene.wardrobeIds);
-            if (wardrobe?.imagePath) return { reference: true, wardrobe: { name: wardrobe.name, words: wardrobe.words, fromPicture: true } };
-            return { reference: character.referenceImagePath !== null, wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: false } : null };
-        };
+            const reference = slots > 0 && (Boolean(wardrobe?.imagePath) || character.referenceImagePath !== null);
+            if (reference) slots--;
+            drawnBy.set(character.id, {
+                reference,
+                wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: reference && Boolean(wardrobe.imagePath) } : null,
+            });
+        }
+        const drawnAs = (character: CharacterEntity): DrawnAs => drawnBy.get(character.id) ?? { reference: false, wardrobe: null };
+        const player = { inFrame: scene.playerInFrame, reference: playerReference };
         const held: HeldPrompt = {
             id: randomBytes(8).toString('hex'),
             chatId: chat.id,
@@ -196,14 +208,21 @@ export class SnapshotManagerService {
             hint: trimmed,
             text: scene.text,
             inFrame,
-            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, drawnAs, settings.pictureRating),
+            imagePrompt: this.imagePrompt(story, chat, scene.text, scene.inFrame, scene.pieceLabels, trimmed, drawnAs, settings.pictureRating, player),
             // A Snapshot routed off Venice is $0 (plan, subscription or free quota); its Venice fallback is priced when it happens.
-            priceUsd: (await this.gateway.quoteImage('snapshot_image', scene.inFrame.filter((character) => drawnAs(character).reference).length, settings)).priceUsd,
+            priceUsd: (
+                await this.gateway.quoteImage(
+                    'snapshot_image',
+                    (playerReference ? 1 : 0) + scene.inFrame.filter((character) => drawnAs(character).reference).length,
+                    settings,
+                )
+            ).priceUsd,
             plan: {
                 inFrameIds: inFrame.map((character) => character.characterId),
                 pieceLabels: scene.pieceLabels,
                 moment: momentText(message),
                 wardrobeIds: scene.wardrobeIds,
+                playerInFrame: scene.playerInFrame,
             },
             writtenAt: Date.now(),
         };
@@ -347,10 +366,17 @@ export class SnapshotManagerService {
         // One picture per Character: the picked Wardrobe's in place of the Reference image
         // (.scratch/outfit-references/spec.md, "Image call"); its file gone, the Reference image and its words.
         // A Wardrobe deleted since the prompt was written counts as none.
+        // The player's picture goes first; Characters past MAX_REFERENCE_IMAGES are drawn from their words.
         const references: ImageData[] = [];
+        const playerPicture = job.plan.playerInFrame ? await this.identityImage(story, chat) : null;
+        if (playerPicture) references.push(playerPicture);
         const drawn = new Map<number, DrawnAs>();
         for (const character of inFrame) {
             const wardrobe = pickedOf(character, job.plan.wardrobeIds);
+            if (references.length >= MAX_REFERENCE_IMAGES) {
+                drawn.set(character.id, { reference: false, wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: false } : null });
+                continue;
+            }
             const picture = wardrobe?.imagePath ? await this.readImage(wardrobe.imagePath, `Wardrobe picture of ${character.name}`, 'its Reference image sent') : null;
             const reference = picture ?? (await this.referenceImage(character));
             if (reference) references.push(reference);
@@ -359,7 +385,7 @@ export class SnapshotManagerService {
                 wardrobe: wardrobe ? { name: wardrobe.name, words: wardrobe.words, fromPicture: picture !== null } : null,
             });
         }
-        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => drawn.get(character.id) ?? { reference: false, wardrobe: null }, (await this.settingsModel.get()).pictureRating);
+        const prompt = this.imagePrompt(story, chat, job.plan.text, inFrame, job.plan.pieceLabels, job.hint, (character) => drawn.get(character.id) ?? { reference: false, wardrobe: null }, (await this.settingsModel.get()).pictureRating, { inFrame: job.plan.playerInFrame, reference: playerPicture !== null });
         const result = await this.gateway.generateImage({
             kind: 'snapshot_image',
             prompt,
@@ -406,8 +432,10 @@ export class SnapshotManagerService {
         hint: string,
         drawnAs: (character: CharacterEntity) => DrawnAs,
         pictureRating: PictureRating,
+        player: { inFrame: boolean; reference: boolean },
     ): string {
-        let references = 0;
+        // The player's picture, when it goes, is reference image 1.
+        let references = player.reference ? 1 : 0;
         const drawn: InFrameCharacter[] = inFrame.map((character) => {
             const { reference, wardrobe } = drawnAs(character);
             return {
@@ -422,6 +450,8 @@ export class SnapshotManagerService {
         return snapshotImagePrompt({
             identityName: identity.name,
             identityLook: identity.description,
+            identityInFrame: player.inFrame,
+            identityReferenceImage: player.reference ? 1 : null,
             scene: text,
             imageStyle: story.imageStyle,
             pieceLabels,
@@ -438,7 +468,7 @@ export class SnapshotManagerService {
         messageId: number,
         hint: string,
         pictureRating: PictureRating,
-    ): Promise<{ text: string; inFrame: CharacterEntity[]; pieceLabels: Record<string, string> | null; wardrobeIds: Record<number, number> }> {
+    ): Promise<{ text: string; inFrame: CharacterEntity[]; pieceLabels: Record<string, string> | null; wardrobeIds: Record<number, number>; playerInFrame: boolean }> {
         const index = chat.messages.findIndex((message) => message.id === messageId);
         if (index < 0) throw new MessageNotFoundError();
         const identity = wornIdentity(story, chat);
@@ -516,13 +546,20 @@ export class SnapshotManagerService {
             const picked = pickedWardrobe({ name: character.name, wardrobes: character.wardrobes ?? [] }, scene.wardrobePicks);
             if (picked) wardrobeIds[character.id] = picked.id;
         }
-        return { text: scene.scene, inFrame, pieceLabels: scene.pieceLabels, wardrobeIds };
+        return { text: scene.scene, inFrame, pieceLabels: scene.pieceLabels, wardrobeIds, playerInFrame: scene.playerInFrame };
     }
 
     /** A Character's Reference image; a file gone missing draws the Character from text alone. */
     private async referenceImage(character: CharacterEntity): Promise<ImageData | null> {
         if (!character.referenceImagePath) return null;
         return this.readImage(character.referenceImagePath, `Reference image of ${character.name}`, 'drawn from text alone');
+    }
+
+    /** The player's picture (the worn Persona's, else the Role's); a file gone missing draws them from their look alone. */
+    private async identityImage(story: StoryEntity, chat: ChatEntity): Promise<ImageData | null> {
+        const imagePath = identityImagePath(story, chat);
+        if (!imagePath) return null;
+        return this.readImage(imagePath, `Picture of ${wornIdentity(story, chat).name}`, 'drawn from their look alone');
     }
 
     /** A stored picture; null, and logged, when its file can't be read. */
@@ -599,6 +636,11 @@ export class SnapshotManagerService {
 function pickedOf(character: CharacterEntity, wardrobeIds: Record<number, number>): CharacterWardrobeEntity | null {
     const id = wardrobeIds[character.id];
     return id === undefined ? null : ((character.wardrobes ?? []).find((wardrobe) => wardrobe.id === id) ?? null);
+}
+
+/** The worn identity's picture path, as `wornIdentity` picks it: the Persona's while one is worn, else the Role's. */
+function identityImagePath(story: StoryEntity, chat: ChatEntity): string | null {
+    return chat.persona ? (chat.persona.imagePath ?? null) : (story.role?.imagePath ?? null);
 }
 
 function latestAiMessage(chat: ChatEntity): MessageEntity | undefined {

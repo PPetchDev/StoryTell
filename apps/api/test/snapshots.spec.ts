@@ -299,9 +299,10 @@ describe('Snapshots and the Gallery', () => {
             const [writer] = t.gateway.textCalls('snapshot_prompt');
             expect(writer).toMatchObject({ json: true, servedFor: { storyId: story.id, chatId: chat.id } });
             const asked = writer.messages.map((message) => message.content).join('\n');
-            expect(asked).toContain('seen through the eyes of Ash');
-            // Wan drew stray hands, knees and cloaks at the frame's edge for "a glimpse" (live, 2026-12-05).
-            expect(asked).toContain("Never show Ash, not even hands or sleeves at the edge of the frame, unless the story at this moment puts part of Ash in view (curled in someone's lap, a hand held out): then say exactly which part and where.");
+            // The owner wants their own character in the shot, not the view from their eyes (2026-12-09).
+            expect(asked).toContain('Ash is the character the user plays.');
+            expect(asked).toContain('When the moment is about Ash (what Ash does, feels or says, or where Ash is), Ash is the main subject');
+            expect(asked).not.toContain('seen through the eyes of');
             // Court dress from the Appearance put an Empress in crown and ermine at a kitchen breakfast (live, 2026-12-05).
             expect(asked).toContain(
                 "Always name the clothing. Take it from the story so far; where the story has not said, dress each Character for this place, time and what they are doing, in the spirit of their Appearance: its formal or ceremonial dress, crowns and regalia only for an occasion that calls for them.",
@@ -329,9 +330,12 @@ describe('Snapshots and the Gallery', () => {
             expect(call.prompt).toBe(snapshot.prompt);
             expect(call.servedFor).toEqual({ storyId: story.id, chatId: chat.id });
             expect(call.referenceImages?.map((ref) => ref.bytes.toString())).toEqual([MIRA_REFERENCE.toString()]);
-            // The user's own character may be seen when the story puts them there (live, 2026-12-05: Rin as a fox in a lap).
-            expect(snapshot.prompt).toContain('Seen through the eyes of Ash, the viewer: no hands, arms, legs, feet, clothes or any other part of Ash anywhere in the frame, not even at the edges, except a part of Ash the scene below names, drawn only as and where it says.');
-            expect(snapshot.prompt).toContain('A candid moment: everyone does what the scene says, none of them posing for the viewer.');
+            // The user's own character is drawn like the Characters, from their look; Ash has no picture.
+            expect(snapshot.prompt).not.toContain('Seen through the eyes of');
+            expect(snapshot.prompt).toContain('A candid moment: everyone does what the scene says, none of them posing for the camera.');
+            expect(snapshot.prompt).toContain(
+                "- Ash, the character the user plays, drawn as a grown adult with an adult face and adult body proportions, where and as the scene puts them: in its pose, and hidden where it covers them (under a blanket only what the scene says shows; the clothing below shows only where the scene leaves it in view). Look, whose colours win over the scene's; never an animal or another form unless the scene says so: The new keeper, a former sailor.",
+            );
             expect(snapshot.prompt).toContain('Mira stands at the rain-streaked window in a wet oilskin coat');
             expect(snapshot.prompt).toContain(`- Mira, the same person as in reference image 1, with the same face, hair, build and art style, in the pose and clothing the scene gives (never the reference image's pose, clothing, framing or plain background), drawn as a grown adult with an adult face and adult body proportions. Appearance: ${CAST[0].appearance}`);
             expect(snapshot.prompt).toContain(`- Kai O'Rourke, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${CAST[1].appearance}`);
@@ -380,6 +384,53 @@ describe('Snapshots and the Gallery', () => {
             expect(state.snapshots[0].characters.map((c) => c.name)).toEqual(['Tamsin']);
             expect(t.gateway.imageCalls('snapshot_image')[0].referenceImages).toEqual([]);
             expect(state.snapshots[0].prompt).toContain('Art style: realistic, natural lighting.');
+        });
+
+        // The owner: "the camera can't always be at my eyes; what matters in the shot is me" (2026-12-09).
+        it("sends the player's Role picture first, then the in-frame Characters', at most 3 in all", async () => {
+            const story = await createStory();
+            const [mira, kai, tamsin] = story.characters;
+            const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('ash')]);
+            const roleImage = (await t.http.put(`/api/stories/${story.id}/role/image`).attach('image', png, 'ash.png').expect(200)).body.role.imagePath as string;
+            // Kai and Tamsin share Mira's file, so all three send a picture.
+            const [{ path: miraPath }] = await sql(`SELECT "reference_image_path" AS path FROM "character" WHERE "id" = $1`, [mira.id]);
+            await sql(`UPDATE "character" SET "reference_image_path" = $1 WHERE "id" IN ($2, $3)`, [miraPath, kai.id, tamsin.id]);
+            const chat = await createChat(story.id);
+
+            t.gateway.scriptText('snapshot_prompt', JSON.stringify({ in_frame: ['Mira', 'Tamsin', "Kai O'Rourke"], player_in_frame: true, scene: 'You doze by the stove while they talk.' }));
+            const prompt = (await t.http.post(promptsPath(story.id, chat.id)).send({}).expect(201)).body as SnapshotPrompt;
+            t.gateway.scriptImage('snapshot_image', image('with-ash'));
+            await draw(story.id, chat.id, prompt);
+            const state = await settled(story.id, chat.id);
+
+            const [call] = t.gateway.imageCalls('snapshot_image');
+            const ashBytes = await readFile(path.join(t.imageDir, ...roleImage.split('/')));
+            expect(call.referenceImages?.map((ref) => ref.bytes.toString())).toEqual([ashBytes.toString(), MIRA_REFERENCE.toString(), MIRA_REFERENCE.toString()]);
+            expect(call.prompt).toBe(prompt.imagePrompt);
+            expect(call.prompt).toContain('- Ash, the character the user plays, the same person as in reference image 1');
+            expect(call.prompt).toContain('- Mira, the same person as in reference image 2');
+            expect(call.prompt).toContain('- Tamsin, the same person as in reference image 3');
+            // The fourth picture would pass the hosts' limit: Kai is drawn from his words.
+            expect(call.prompt).toContain(`- Kai O'Rourke, drawn as a grown adult with an adult face and adult body proportions. Appearance: ${CAST[1].appearance}`);
+            expect(state.snapshots[0].characters.map((c) => c.name)).toEqual(['Mira', 'Tamsin', "Kai O'Rourke"]);
+        });
+
+        it('sends no Role picture and draws no Role when the writer leaves the player out of the picture', async () => {
+            const story = await createStory();
+            const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('ash')]);
+            await t.http.put(`/api/stories/${story.id}/role/image`).attach('image', png, 'ash.png').expect(200);
+            const chat = await createChat(story.id);
+
+            t.gateway.scriptText('snapshot_prompt', JSON.stringify({ in_frame: ['Mira'], player_in_frame: false, scene: 'Mira trims the lamp wick.' }));
+            const prompt = (await t.http.post(promptsPath(story.id, chat.id)).send({}).expect(201)).body as SnapshotPrompt;
+            t.gateway.scriptImage('snapshot_image', image('no-ash'));
+            await draw(story.id, chat.id, prompt);
+            await settled(story.id, chat.id);
+
+            const [call] = t.gateway.imageCalls('snapshot_image');
+            expect(call.referenceImages?.map((ref) => ref.bytes.toString())).toEqual([MIRA_REFERENCE.toString()]);
+            expect(call.prompt).not.toContain('Ash');
+            expect(call.prompt).toContain('- Mira, the same person as in reference image 1');
         });
 
         it("draws in only the art style pieces the writer labelled drawing, so a place or light in the Story's style never overrides the scene", async () => {
@@ -578,7 +629,7 @@ describe('Snapshots and the Gallery', () => {
             });
             expect(prompt.id).toMatch(/^[0-9a-f]{16}$/);
             // The image prompt it would be drawn with: the text, with the fixed rules around it.
-            expect(prompt.imagePrompt).toContain('Seen through the eyes of Ash, the viewer');
+            expect(prompt.imagePrompt).toContain('A candid moment: everyone does what the scene says');
             expect(prompt.imagePrompt).toContain('Bo warms his hands; Mira leans on the stove.');
             expect(prompt.imagePrompt).toContain(`Appearance: ${CAST[3].appearance}`);
             expect(prompt.imagePrompt).toContain('- Mira, the same person as in reference image 1');
@@ -864,7 +915,7 @@ describe('Snapshots and the Gallery', () => {
             const background = JSON.stringify(t.gateway.textCalls().slice(-2).map((call) => call.messages));
             for (const sent of [turn, background]) {
                 expect(sent).not.toContain('zebra');
-                expect(sent).not.toContain('Seen through the eyes of');
+                expect(sent).not.toContain('A candid moment: everyone does what the scene says');
                 expect(sent).not.toMatch(/snapshot/i);
             }
         });
