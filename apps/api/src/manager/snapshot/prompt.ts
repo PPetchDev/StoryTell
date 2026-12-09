@@ -110,6 +110,7 @@ export function snapshotPromptMessages(input: SnapshotPromptInput): PromptMessag
 
 Rules:
 - Point of view: the camera is ${name}'s eyes. Never show ${name}, not even hands or sleeves at the edge of the frame, unless the story at this moment puts part of ${name} in view (curled in someone's lap, a hand held out): then say exactly which part and where.
+- ${name} keeps the body their description gives: never turn ${name} into an animal or any other form unless the latest Message says so in words. When part of ${name} is in view, describe it from ${name}'s description, with its colours (hair, ears, tail).
 - ${SCENE_PERSON[input.pov ?? Pov.Second](name)}${input.pictureRating === '16+' ? `\n${WRITER_RATING_16}` : ''}
 - Pick who is in frame: at most ${MAX_IN_FRAME} of the listed Characters, only ones present at this moment, by their exact names. An empty list is fine for a place with nobody in it.
 - Everyone shown is a fictional adult with an adult face and body; describe nobody in words that make them read as a child.
@@ -304,11 +305,33 @@ function inFrameSource(character: InFrameCharacter): { source: string; after: st
 }
 
 /**
+ * How much of the viewer's description the image prompt carries. A Role's Description and first
+ * sections (its look, as authors write them) fit; the rest (personality, history) would only crowd
+ * the hosts' prompt limits (Alibaba cuts at 5,000 characters).
+ */
+export const IDENTITY_LOOK_MAX = 1_200;
+
+/** The viewer's description on one line, cut at a word to IDENTITY_LOOK_MAX. */
+function identityLookLine(description: string): string {
+    const flat = description.replace(/\s+/g, ' ').trim();
+    if (flat.length <= IDENTITY_LOOK_MAX) return flat;
+    const cut = flat.slice(0, IDENTITY_LOOK_MAX + 1);
+    const space = cut.lastIndexOf(' ');
+    return (space > 0 ? cut.slice(0, space) : cut.slice(0, IDENTITY_LOOK_MAX)).trim();
+}
+
+/**
  * The image model's prompt. Ticket 18 found that traits left out of the prompt drift (eye
  * colour, in the anime style), so every in-frame Character's Appearance is restated here.
  */
 export function snapshotImagePrompt(input: {
     identityName: string;
+    /**
+     * The worn identity's description (Persona, or Role with its sections), for any part of the viewer
+     * the scene puts in view. Without it a fox demi-human's tail was drawn as a whole orange fox
+     * (live Snapshot 128, 2026-12-09). Left out or blank adds no line.
+     */
+    identityLook?: string;
     scene: string;
     /** The user's hint, given to the image model too: the writer let it slip (a back view the hint ruled out). */
     hint?: string;
@@ -330,6 +353,8 @@ export function snapshotImagePrompt(input: {
             `A candid moment: everyone does what the scene says, none of them posing for the viewer.`,
         input.scene,
     ];
+    const look = identityLookLine(input.identityLook ?? '');
+    if (look !== '') lines.push(`Where the scene shows any part of ${input.identityName}: ${look}`);
     if (input.pictureRating === '16+') lines.push(IMAGE_RATING_16);
     if (input.hint && input.hint.trim() !== '') {
         lines.push(`The user asked for this image: ${input.hint.trim()}. Where the scene above differs, follow this.`);

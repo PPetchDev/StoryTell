@@ -418,8 +418,10 @@ export class SnapshotManagerService {
                 ...(wardrobe ? { wardrobe } : {}),
             };
         });
+        const identity = wornIdentity(story, chat);
         return snapshotImagePrompt({
-            identityName: wornIdentity(story, chat).name,
+            identityName: identity.name,
+            identityLook: identity.description,
             scene: text,
             imageStyle: story.imageStyle,
             pieceLabels,
