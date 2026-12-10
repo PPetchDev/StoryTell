@@ -1,9 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 
 import type { MetPlaceView, PlacePictures, PlacesView, PlaceView } from '../../../manager/place/place.service.js';
-import { PLACE_LOOKS_MAX, PLACE_NAME_MAX } from '../../../manager/place/place.service.js';
-import type { StageLight } from '../../../model/stage/stage.entities.js';
+import { MAX_PLACES, PLACE_LOOKS_MAX, PLACE_NAME_MAX } from '../../../manager/place/place.service.js';
+import { MAP_MAX, PLACE_FLOORS } from '../../../model/stage/stage.entities.js';
+import type { PlaceFloor, StageLight } from '../../../model/stage/stage.entities.js';
 
 export class AddPlaceRequestBodyDTO {
     @ApiProperty({ description: 'What the story calls it; the Judge answers with this name when the story is there.' })
@@ -44,6 +46,41 @@ export class UploadPlaceRequestBodyDTO {
     image: unknown;
 }
 
+/** One Place's spot and floor on the Map. A field left out stays as it is; null clears it. */
+export class PlaceLayoutRowDTO {
+    @ApiProperty({ description: "The Place's id; it must be one of this Story's Places." })
+    @IsInt()
+    id: number;
+
+    @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: MAP_MAX, description: 'Across the 4:5 Map, 0 to 100. Sent with y, or left out with y.' })
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    @Max(MAP_MAX)
+    x?: number | null;
+
+    @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0, maximum: MAP_MAX, description: 'Down the 4:5 Map, 0 to 100. Null with x null: the Map lays it out itself.' })
+    @IsOptional()
+    @IsInt()
+    @Min(0)
+    @Max(MAP_MAX)
+    y?: number | null;
+
+    @ApiPropertyOptional({ enum: PLACE_FLOORS, nullable: true })
+    @IsOptional()
+    @IsIn(PLACE_FLOORS)
+    floor?: PlaceFloor | null;
+}
+
+export class PlaceLayoutRequestBodyDTO {
+    @ApiProperty({ type: [PlaceLayoutRowDTO], description: `Places to lay out, at most ${MAX_PLACES}; Places not listed keep theirs.` })
+    @IsArray()
+    @ArrayMaxSize(MAX_PLACES)
+    @ValidateNested({ each: true })
+    @Type(() => PlaceLayoutRowDTO)
+    places: PlaceLayoutRowDTO[];
+}
+
 export class RemoveMetPlaceRequestBodyDTO {
     @ApiProperty({ description: 'The place as play wrote it (its key).' })
     @IsString()
@@ -79,6 +116,15 @@ export class PlaceDTO implements PlaceView {
 
     @ApiProperty()
     looks: string;
+
+    @ApiProperty({ type: Number, nullable: true, description: 'Across the Map, 0 to 100; null (with y) until the author places it.' })
+    x: number | null;
+
+    @ApiProperty({ type: Number, nullable: true, description: 'Down the Map, 0 to 100; null (with x) until the author places it.' })
+    y: number | null;
+
+    @ApiProperty({ enum: PLACE_FLOORS, nullable: true })
+    floor: PlaceFloor | null;
 
     @ApiProperty({ type: PlacePicturesDTO })
     pictures: PlacePicturesDTO;

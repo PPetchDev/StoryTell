@@ -1,9 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
+import { MapIcon } from '@/components/icons';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { isPlaced, onMapLine } from '@/lib/arrange';
 import { preparedForUpload } from '@/lib/cover';
 import { MetPlace, Place, PLACE_LIGHT_LABEL, PLACE_LIGHTS, PLACE_LOOKS_MAX, PLACE_NAME_MAX, PlaceLight, PlacePictures, Places, placesApi } from '@/lib/places';
 import { referenceImageUrl } from '@/lib/story';
@@ -81,6 +84,15 @@ export function PlacesCard({ storyId, loreNames }: PlacesCardProps) {
             {loadError && <p className="field-error m-0 mb-2">{loadError}</p>}
             {data && (
                 <>
+                    {data.places.length > 0 && (
+                        <div className="mb-3">
+                            <Link href={`/stories/${storyId}/map/arrange`} className="button button-quiet inline-flex min-h-11 items-center gap-2">
+                                <MapIcon size={20} />
+                                Arrange on the Map
+                            </Link>
+                            <p className="hint">{onMapLine(data.places.filter(isPlaced).length, data.places.length)}</p>
+                        </div>
+                    )}
                     {data.places.length > 0 && (
                         <ul className="m-0 mb-3 grid list-none gap-3 p-0" aria-label="Places">
                             {data.places.map((place) => (

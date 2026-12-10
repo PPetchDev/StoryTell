@@ -16,11 +16,26 @@ export interface PlacePicture {
 
 export type PlacePictures = Record<PlaceLight, PlacePicture | null>;
 
+/** The ground of a Place's room (CONTEXT.md, "Floor"). */
+export type PlaceFloor = 'wood' | 'stone' | 'grass' | 'rug';
+
 export interface Place {
     id: number;
     name: string;
     looks: string;
+    /** Where the Place sits on the Map, whole numbers 0 to 100 across and down; both or neither. Null: not placed. */
+    x: number | null;
+    y: number | null;
+    floor: PlaceFloor | null;
     pictures: PlacePictures;
+}
+
+/** One Place's spot and floor, as the layout route takes it: a field left out stays, null clears. */
+export interface PlaceLayoutChange {
+    id: number;
+    x?: number | null;
+    y?: number | null;
+    floor?: PlaceFloor | null;
 }
 
 /** A place a Chat drew in play that is not one of the Story's Places, by the words play used. */
@@ -48,5 +63,7 @@ export const placesApi = {
         form.append('image', picture, filename);
         return apiFetch<Places>(`/stories/${storyId}/places/${placeId}/pictures/${light}`, { method: 'PUT', body: form });
     },
+    /** Saves the spots and floors of up to 30 Places at once, all or nothing. */
+    layout: (storyId: number, places: PlaceLayoutChange[]) => apiSend<Places>('PATCH', `/stories/${storyId}/places/layout`, { places }),
     removeMet: (storyId: number, key: string) => apiSend<Places>('POST', `/stories/${storyId}/places/met/remove`, { key }),
 };

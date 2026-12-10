@@ -2,7 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
-import { OutfitSpriteEntity, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
+import { OutfitSpriteEntity, PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
+
+/** One Place's new spot and floor on the Map; undefined leaves that field as it is, null clears it. */
+export interface PlaceArrangement {
+    id: number;
+    x?: number | null;
+    y?: number | null;
+    floor?: PlaceFloor | null;
+}
 
 /** A failed drawing is tried again after this long (.scratch/dressed-stage/spec.md). */
 export const STAGE_RETRY_AFTER_MS = 30 * 60_000;
@@ -151,6 +159,16 @@ export class StageModelService {
                 );
             }
             await manager.update(StoryPlaceEntity, { id: place.id }, change);
+        });
+    }
+
+    /** Lays several Places out on the Map at once, all or none; a field left undefined stays as it is. */
+    async arrangePlaces(changes: PlaceArrangement[]): Promise<void> {
+        await this.dataSource.transaction(async (manager) => {
+            for (const { id, ...fields } of changes) {
+                const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+                if (Object.keys(set).length > 0) await manager.update(StoryPlaceEntity, { id }, set);
+            }
         });
     }
 

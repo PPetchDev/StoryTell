@@ -4,8 +4,9 @@ import { randomBytes } from 'node:crypto';
 import { InvalidPlaceError, NoDayPlacePictureError, PlaceBeingDrawnError, PlaceNotFoundError } from '../../errors/story.errors.js';
 import { UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
-import type { PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
+import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
 import { StageModelService } from '../../model/stage/stage.service.js';
+import type { PlaceArrangement } from '../../model/stage/stage.service.js';
 import { ModelGateway } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
 import { placePrompt, relightPrompt, stageKey } from '../chat/stage/stage.service.js';
@@ -30,6 +31,10 @@ export interface PlaceView {
     id: number;
     name: string;
     looks: string;
+    /** On the Map, 0 to 100 across and down; both null until the author places it. */
+    x: number | null;
+    y: number | null;
+    floor: PlaceFloor | null;
     pictures: PlacePictures;
 }
 
@@ -84,6 +89,28 @@ export class PlaceManagerService {
         const place = await this.found(storyId, placeId);
         const checked = this.checked(await this.stage.placesOf(storyId), fields.name ?? place.name, fields.looks ?? place.looks, place.id);
         await this.stage.changePlace(place, checked);
+        return this.view(storyId);
+    }
+
+    /**
+     * Lays several Places out on the Map at once (Map, step 2a): each row changes only the fields
+     * it names, null clears, and x and y go together. All or none: a row for a Place this Story does
+     * not have, a Place named twice, or half a position saves nothing. Places met in play have no id,
+     * so they are never laid out.
+     */
+    async arrange(storyId: number, rows: PlaceArrangement[]): Promise<PlacesView> {
+        await this.storyManager.getStory(storyId);
+        const ids = new Set((await this.stage.placesOf(storyId)).map((place) => place.id));
+        const seen = new Set<number>();
+        for (const row of rows) {
+            if (!ids.has(row.id)) throw new PlaceNotFoundError();
+            if (seen.has(row.id)) throw new InvalidPlaceError('A Place is laid out once per request.');
+            seen.add(row.id);
+            if ((row.x === undefined) !== (row.y === undefined) || (row.x === null) !== (row.y === null)) {
+                throw new InvalidPlaceError("A Place's x and y are set together, or cleared together.");
+            }
+        }
+        await this.stage.arrangePlaces(rows.map(({ id, x, y, floor }) => ({ id, x, y, floor })));
         return this.view(storyId);
     }
 
@@ -193,7 +220,15 @@ export class PlaceManagerService {
         for (const picture of pictures) byKey.set(picture.placeKey, [...(byKey.get(picture.placeKey) ?? []), picture]);
         const named = new Set(places.map((place) => place.placeKey));
         return {
-            places: places.map((place) => ({ id: place.id, name: place.name, looks: place.looks, pictures: inLights(byKey.get(place.placeKey) ?? []) })),
+            places: places.map((place) => ({
+                id: place.id,
+                name: place.name,
+                looks: place.looks,
+                x: place.x,
+                y: place.y,
+                floor: place.floor,
+                pictures: inLights(byKey.get(place.placeKey) ?? []),
+            })),
             met: [...byKey.entries()]
                 .filter(([key, rows]) => !named.has(key) && rows.some((row) => row.status === 'ready'))
                 .map(([key, rows]) => ({ key, pictures: inLights(rows) })),

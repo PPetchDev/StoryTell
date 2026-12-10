@@ -83,7 +83,7 @@ describe('Places drawn ahead (HTTP)', () => {
     it('adds, changes and lists Places, and refuses one with no name or a name it has', async () => {
         const storyId = await createStory();
         const added = (await t.http.post(places(storyId)).send({ name: "  Rin's   tree-house ", looks: 'A house grown inside a silver tree.' }).expect(201)).body as Places;
-        expect(added.places).toEqual([{ id: expect.any(Number), name: "Rin's tree-house", looks: 'A house grown inside a silver tree.', pictures: { day: null, evening: null, night: null } }]);
+        expect(added.places).toEqual([{ id: expect.any(Number), name: "Rin's tree-house", looks: 'A house grown inside a silver tree.', x: null, y: null, floor: null, pictures: { day: null, evening: null, night: null } }]);
         expect(added.met).toEqual([]);
 
         const empty = await t.http.post(places(storyId)).send({ name: '   ' }).expect(422);

@@ -5,6 +5,13 @@ export type StageLight = 'day' | 'evening' | 'night';
 
 export type StageDrawingStatus = 'drawing' | 'ready' | 'failed';
 
+/** What a Place's room is floored with on the Map (Map, step 2a): one of four sets every Story shares. */
+export const PLACE_FLOORS = ['wood', 'stone', 'grass', 'rug'] as const;
+export type PlaceFloor = (typeof PLACE_FLOORS)[number];
+
+/** A Place's x and y on the Map run from 0 to 100, across and down its 4:5 canvas. */
+export const MAP_MAX = 100;
+
 /** A place drawn with no one in it, for one Story, place and light; its Chats share it. */
 @Entity('place_picture')
 @Unique('uq_place_picture', ['storyId', 'placeKey', 'light'])
@@ -99,6 +106,17 @@ export class StoryPlaceEntity {
 
     @Column({ type: 'integer' })
     position: number;
+
+    /** Where it sits on the Map, 0 to `MAP_MAX` across; set with `y` or not at all. Null: the Map lays it out itself. */
+    @Column({ type: 'integer', nullable: true })
+    x: number | null;
+
+    /** Where it sits on the Map, 0 to `MAP_MAX` down; set with `x` or not at all. */
+    @Column({ type: 'integer', nullable: true })
+    y: number | null;
+
+    @Column({ type: 'text', nullable: true })
+    floor: PlaceFloor | null;
 
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;

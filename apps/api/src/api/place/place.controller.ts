@@ -11,6 +11,7 @@ import {
     AddPlaceRequestBodyDTO,
     ChangePlaceRequestBodyDTO,
     DrawPlaceRequestBodyDTO,
+    PlaceLayoutRequestBodyDTO,
     PlacesResponseBodyDTO,
     RemoveMetPlaceRequestBodyDTO,
     UploadPlaceRequestBodyDTO,
@@ -49,6 +50,18 @@ export class PlaceApiController {
     @ApiCreatedResponse({ type: PlacesResponseBodyDTO, description: "Removes a place met in play: its pictures, by its key. A Place's own key is left alone." })
     removeMet(@Id('storyId') storyId: number, @Body() body: RemoveMetPlaceRequestBodyDTO): Promise<PlacesResponseBodyDTO> {
         return this.places.removeMet(storyId, body.key);
+    }
+
+    /** Before `:placeId`, so "layout" is never read as an id. */
+    @Patch('layout')
+    @ApiOkResponse({
+        type: PlacesResponseBodyDTO,
+        description:
+            'Lays several Places out on the Map at once; all or none. Refused with a Place this Story does not have (404.003.160), ' +
+            'a Place listed twice or an x without its y (422.003.161), or x, y or floor out of range (400).',
+    })
+    arrange(@Id('storyId') storyId: number, @Body() body: PlaceLayoutRequestBodyDTO): Promise<PlacesResponseBodyDTO> {
+        return this.places.arrange(storyId, body.places);
     }
 
     @Patch(':placeId')

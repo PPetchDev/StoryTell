@@ -6,8 +6,11 @@ import { ReactNode, useState } from 'react';
 import { useApiQuery } from '@/components/connection';
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons';
 import { CharacterBadge, MoreBadge } from '@/components/map/character-badge';
+import { Locator, MapView as PanView, useMapWindow } from '@/components/map/map-window';
 import { PlaceCell, PlaceDisc } from '@/components/map/place-cell';
+import { PlaceDot } from '@/components/map/place-dot';
 import { CharacterSheet, CharactersSheet, PlaceSheet } from '@/components/map/place-sheet';
+import { edgeStyle, isPlaced } from '@/lib/arrange';
 import { Chat, shownCast } from '@/lib/chat';
 import { currentPlace, MAP_BADGES_SHOWN, MapView, metPictures, placePicturePath, placePictureUrl, setMapView, useMapView } from '@/lib/map';
 import { Place, Places } from '@/lib/places';
@@ -86,6 +89,9 @@ function Frame({
         </main>
     );
 }
+
+/** A Place's name under its dot: the first 12 characters, then "…". */
+const shortName = (name: string) => (name.length > 12 ? `${name.slice(0, 12).trimEnd()}…` : name);
 
 function MapLoading() {
     return (
@@ -184,6 +190,12 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
     const metName = current.kind === 'met' ? current.name : null;
     const metUrl = metName ? placePictureUrl(placePicturePath(metPictures(places.met, metName)), 160) : null;
     const empty = places.places.length === 0;
+    const positioned = places.places.filter(isPlaced);
+    const unplaced = places.places.filter((place) => !isPlaced(place));
+    const badgesOnCanvas = current.kind === 'listed' && positioned.some((place) => place.id === current.placeId);
+    // The window opens on "You are here", else on the first Place that has a spot.
+    const hereSpot = current.kind === 'listed' ? positioned.find((place) => place.id === current.placeId) : undefined;
+    const win = useMapWindow(hereSpot ?? positioned[0] ?? null);
 
     const badges = (
         <>
@@ -284,6 +296,63 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                         </li>
                     )}
                 </ul>
+            ) : positioned.length > 0 ? (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+                    <div className="min-w-0">
+                    <PanView win={win} label="Places on the Map" panFromDots>
+                        {positioned.map((place) => {
+                            const isCurrent = current.kind === 'listed' && current.placeId === place.id;
+                            const align = place.x <= 25 ? 'left-0 items-start text-left' : place.x >= 75 ? 'right-0 items-end text-right' : 'left-1/2 -translate-x-1/2 items-center text-center';
+                            return (
+                                <button
+                                    key={place.id}
+                                    type="button"
+                                    data-place={place.id}
+                                    className="bare-button press focus-ring absolute size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full text-text"
+                                    style={edgeStyle(place.x, place.y)}
+                                    aria-label={isCurrent ? `${place.name}, you are here` : place.name}
+                                    onClick={() => setOpen({ kind: 'place', placeId: place.id })}
+                                >
+                                    <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isCurrent} />
+                                    <span className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'}`}>
+                                        <span className={isCurrent ? '[overflow-wrap:anywhere]' : 'truncate'}>{isCurrent ? place.name : shortName(place.name)}</span>
+                                        {isCurrent && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </PanView>
+                    <div className="mt-2 flex items-start gap-3">
+                        <p className="m-0 min-w-0 flex-1 text-sm text-muted">{win.view.pannable ? 'Drag the Map to look around.' : ''}</p>
+                        <Locator win={win} marks={positioned.map((place) => ({ x: place.x, y: place.y, accent: place.id === hereSpot?.id }))} />
+                    </div>
+                    </div>
+                    {badgesOnCanvas && <div className="flex justify-center">{badges}</div>}
+                    {(unplaced.length > 0 || metCell) && (
+                        <section aria-label={unplaced.length > 0 ? 'Not placed yet' : undefined}>
+                            {unplaced.length > 0 && <h2 className="m-0 mb-2 text-md font-bold text-muted">Not placed yet</h2>}
+                            <div className="rounded-lg px-1 py-4" style={DOT_GRID}>
+                                <ul role="list" aria-label="Places not placed yet" className={`${GRID} max-sm:px-0`}>
+                                    {unplaced.map((place) => {
+                                        const isCurrent = current.kind === 'listed' && current.placeId === place.id;
+                                        return (
+                                            <PlaceCell
+                                                key={place.id}
+                                                name={place.name}
+                                                url={placePictureUrl(placePicturePath(place.pictures), 160)}
+                                                current={isCurrent}
+                                                onOpen={() => setOpen({ kind: 'place', placeId: place.id })}
+                                            >
+                                                {isCurrent ? badges : null}
+                                            </PlaceCell>
+                                        );
+                                    })}
+                                    {metCell}
+                                </ul>
+                            </div>
+                        </section>
+                    )}
+                </div>
             ) : (
                 <div className="rounded-lg px-1 py-4" style={DOT_GRID}>
                     <ul role="list" aria-label="Places" className={`${GRID} max-sm:px-0`}>
