@@ -6,6 +6,7 @@ import { CharacterCardApiModule } from './character-card/character-card.module.j
 import { DocumentApiModule } from './document/document.module.js';
 import { ExpressionApiModule } from './expression/expression.module.js';
 import { PlaceApiModule } from './place/place.module.js';
+import { RoomApiModule } from './room/room.module.js';
 import { ChatApiModule } from './chat/chat.module.js';
 import { HealthApiController } from './health/health.controller.js';
 import { ImageApiModule } from './image/image.module.js';
@@ -55,6 +56,7 @@ import { VoiceApiModule } from './voice/voice.module.js';
         ReferenceImageApiModule,
         ExpressionApiModule,
         PlaceApiModule,
+        RoomApiModule,
         PersonaApiModule,
         PeopleApiModule,
         SavedReplyApiModule,

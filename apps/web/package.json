@@ -8,6 +8,7 @@
         "build": "next build",
         "start": "next start",
         "typecheck": "tsc --noEmit",
+        "test:unit": "vitest run --root . unit",
         "test:e2e": "playwright test",
         "test:e2e:shards": "node scripts/e2e-shards.mjs"
     },

@@ -48,6 +48,8 @@ async function readAnswer(route: Route) {
 
 /** The Chat says it is at `place` and has these Characters sitting out. The Judge writes the Place in play; here it is set by hand. */
 async function chatAt(page: Page, place: string | null, sittingOut: number[] = []) {
+    // Step 1 here: the rooms of this Chat cannot be read, so every Place keeps its sheet. The open and closed Places are in story-map-room.spec.ts.
+    await page.route(/\/api\/stories\/\d+\/chats\/\d+\/rooms$/, (route) => route.fulfill({ status: 404, json: { error: { code: '404.000.000', message: 'No rooms in this test.' } } }));
     await page.route(/\/api\/stories\/\d+\/chats\/\d+$/, async (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         const answer = await readAnswer(route);

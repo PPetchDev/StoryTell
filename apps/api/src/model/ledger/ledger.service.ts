@@ -24,6 +24,8 @@ import { MeanwhileEntity } from './entities/meanwhile.entity.js';
 import { EndingReachedEntity } from './entities/ending-reached.entity.js';
 import { SecretRevealEntity } from './entities/secret-reveal.entity.js';
 import { TimeChangeEntity } from './entities/time-change.entity.js';
+import { ChatVisitedPlaceEntity } from '../room/room.entities.js';
+import { placeKey } from '../stage/room-layout.js';
 
 /** A StartingBond as it is seeded into a Chat: no event, no causing Message. */
 export interface BondSeed {
@@ -574,6 +576,18 @@ export class LedgerModelService {
             }
             if (changes.details && changes.details.length > 0) {
                 await manager.save(changes.details.map((detail) => manager.create(DetailChangeEntity, { chatId, messageId, ...detail })));
+                // Map step 2b: a Place of the Story the Chat is now at counts as visited, so its room opens.
+                // The visit stays when the Message is taken back; a name that matches no Place opens nothing.
+                const placeKeys = changes.details.filter((detail) => detail.kind === DetailKind.Place).map((detail) => placeKey(detail.value));
+                if (placeKeys.length > 0) {
+                    await manager.query(
+                        `INSERT INTO "chat_visited_place" ("chat_id", "place_id")
+                         SELECT c."id", p."id" FROM "chat" c JOIN "story_place" p ON p."story_id" = c."story_id"
+                         WHERE c."id" = $1 AND p."place_key" = ANY($2)
+                         ON CONFLICT DO NOTHING`,
+                        [chatId, placeKeys],
+                    );
+                }
             }
             if (changes.emotions) {
                 // One statement: each tagged part gets its emotion, every other part of the Message none.
@@ -760,6 +774,8 @@ export class LedgerModelService {
             await manager.delete(SuddenEventStepEntity, { chatId });
             await manager.delete(SuddenEventEntity, { chatId });
             await manager.delete(DetailChangeEntity, { chatId });
+            // A fresh start has been nowhere yet: rooms close until the story goes there again (Map step 2b).
+            await manager.delete(ChatVisitedPlaceEntity, { chatId });
             await manager.delete(DiaryEntryEntity, { chatId });
             await manager.delete(MeanwhileEntity, { chatId });
             await manager.delete(EndingReachedEntity, { chatId });

@@ -1,5 +1,7 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
+import type { PlaceRoom } from './room-layout.js';
+
 /** How a place is lit (.scratch/dressed-stage/spec.md): the Chat's time of day, in three. */
 export type StageLight = 'day' | 'evening' | 'night';
 
@@ -117,6 +119,10 @@ export class StoryPlaceEntity {
 
     @Column({ type: 'text', nullable: true })
     floor: PlaceFloor | null;
+
+    /** Its room on the Map (Map, step 2b): furniture and doors. Null: a bare floor with no doors. */
+    @Column({ type: 'jsonb', nullable: true })
+    room: PlaceRoom | null;
 
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;

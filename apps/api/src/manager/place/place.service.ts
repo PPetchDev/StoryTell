@@ -1,9 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
-import { InvalidPlaceError, NoDayPlacePictureError, PlaceBeingDrawnError, PlaceNotFoundError } from '../../errors/story.errors.js';
+import { InvalidPlaceError, InvalidRoomError, NoDayPlacePictureError, PlaceBeingDrawnError, PlaceNotFoundError } from '../../errors/story.errors.js';
 import { UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
+import { roomProblems } from '../../model/stage/room-layout.js';
+import type { PlaceRoom } from '../../model/stage/room-layout.js';
 import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
 import { StageModelService } from '../../model/stage/stage.service.js';
 import type { PlaceArrangement } from '../../model/stage/stage.service.js';
@@ -42,6 +44,12 @@ export interface PlaceView {
 export interface MetPlaceView {
     key: string;
     pictures: PlacePictures;
+}
+
+/** A Place's room layout (Map step 2b); null while the author has not laid one out. */
+export interface PlaceRoomView {
+    placeId: number;
+    room: PlaceRoom | null;
 }
 
 export interface PlacesView {
@@ -114,11 +122,55 @@ export class PlaceManagerService {
         return this.view(storyId);
     }
 
-    /** Removes the Place and its pictures, files included. */
+    /** A Place's room layout, as the author laid it out (Map step 2b). */
+    async room(storyId: number, placeId: number): Promise<PlaceRoomView> {
+        await this.storyManager.getStory(storyId);
+        const place = await this.found(storyId, placeId);
+        return { placeId: place.id, room: place.room };
+    }
+
+    /**
+     * Lays out a Place's room (Map step 2b), or clears it with null. All or none: a door to a Place
+     * outside the Story is PlaceNotFoundError; a door to its own Place, two doors to one Place, or a
+     * broken layout rule (roomProblems) is InvalidRoomError, first problem first.
+     */
+    async setRoom(storyId: number, placeId: number, room: PlaceRoom | null): Promise<PlaceRoomView> {
+        await this.storyManager.getStory(storyId);
+        const place = await this.found(storyId, placeId);
+        if (room !== null) {
+            const ids = new Set((await this.stage.placesOf(storyId)).map((one) => one.id));
+            const targets = new Set<number>();
+            for (const door of room.doors) {
+                if (!ids.has(door.toPlaceId)) throw new PlaceNotFoundError();
+                if (door.toPlaceId === place.id) throw new InvalidRoomError('a door leads to its own Place.');
+                if (targets.has(door.toPlaceId)) throw new InvalidRoomError('two doors lead to the same Place; a room has one door per linked Place.');
+                targets.add(door.toPlaceId);
+            }
+            const problems = roomProblems(room);
+            if (problems.length > 0) throw new InvalidRoomError(problems[0].message);
+        }
+        const stored: PlaceRoom | null =
+            room === null
+                ? null
+                : {
+                      pieces: room.pieces.map(({ piece, col, row, w, h }) => ({ piece, col, row, w, h })),
+                      doors: room.doors.map(({ col, row, w, h, toPlaceId }) => ({ col, row, w, h, toPlaceId })),
+                  };
+        await this.stage.setPlaceRoom(place.id, stored);
+        return { placeId: place.id, room: stored };
+    }
+
+    /** Removes the Place and its pictures, files included; doors to it in other rooms go too. */
     async remove(storyId: number, placeId: number): Promise<PlacesView> {
         await this.storyManager.getStory(storyId);
         const place = await this.found(storyId, placeId);
         await this.stage.removePlace(place.id);
+        // A door to a Place that is gone leads nowhere. Taking a door out never breaks a rule: its tiles become free, next to its free doorstep.
+        for (const other of await this.stage.placesOf(storyId)) {
+            if (other.room && other.room.doors.some((door) => door.toPlaceId === place.id)) {
+                await this.stage.setPlaceRoom(other.id, { pieces: other.room.pieces, doors: other.room.doors.filter((door) => door.toPlaceId !== place.id) });
+            }
+        }
         await this.removeFiles(await this.stage.removePlacePictures(storyId, place.placeKey));
         return this.view(storyId);
     }

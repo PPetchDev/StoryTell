@@ -254,6 +254,13 @@ export class TooManyItemsError extends AppError {
     }
 }
 
+/** A Place's room asked for in a Chat that has not been there (Map step 2b). Nothing changes. */
+export class PlaceNotOpenError extends AppError {
+    constructor() {
+        super('403.004.143', "The story hasn't been to this Place yet, so its room is still closed.");
+    }
+}
+
 // Move on, and Chapters (.scratch/scene-chapters/spec.md). Numbered from 090, clear of the codes other features add after 030.
 
 /** A Move on to the Scene the Chat is already on, to free play from free play, to a Scene not in the Story, or in a Story with no Scenes. Nothing changes. */

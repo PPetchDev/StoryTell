@@ -1,10 +1,11 @@
-import { PinIcon } from '@/components/icons';
+import { LockIcon, PinIcon } from '@/components/icons';
 
 /**
  * The 44px dot of a Place on a Map canvas: its picture, or a pin on a flat disc. `number` is the small
  * chip with the Place's order (Arrange only). The ring is the current Place (Map) or the selected one (Arrange).
  */
-export function PlaceDot({ url, ringed, lifted, number }: { url: string | null; ringed?: boolean; lifted?: boolean; number?: number }) {
+export function PlaceDot({ url, ringed, lifted, number, closed, name }: { url: string | null; ringed?: boolean; lifted?: boolean; number?: number; closed?: boolean; name?: string }) {
+    if (closed) return <ClosedDot name={name ?? ''} size={44} />;
     const ring = ringed ? 'border-accent shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_30%,transparent)]' : 'border-field-line';
     return (
         <span
@@ -19,6 +20,23 @@ export function PlaceDot({ url, ringed, lifted, number }: { url: string | null; 
                     {number}
                 </span>
             )}
+        </span>
+    );
+}
+
+/**
+ * A Place the Chat has not reached: a dashed ring on a flat quiet disc, the Place's first letter in `faint`
+ * (3.5:1 on the dark fill, 4.3:1 on the light one) and a 16px padlock. No picture, so nothing is given away.
+ */
+export function ClosedDot({ name, size }: { name: string; size: 44 | 56 | 40 }) {
+    const box = size === 44 ? 'size-11' : size === 56 ? 'size-14' : 'size-10';
+    const initial = Array.from(name.trim())[0]?.toUpperCase() ?? '';
+    return (
+        <span className={`relative grid ${box} flex-none place-items-center`} aria-hidden="true" data-closed-dot="">
+            <span className="grid size-full place-items-center rounded-full border-2 border-dashed border-field-line bg-quiet-fill text-md font-bold text-faint">{initial}</span>
+            <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full bg-surface text-faint">
+                <LockIcon size={16} />
+            </span>
         </span>
     );
 }

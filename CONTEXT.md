@@ -285,6 +285,10 @@ _Avoid_: Place (a Place is one spot, the Map is all of them), world map, floor p
 What the ground of a Place looks like when the Map shows that Place as a room — wood, stone, grass or rug — chosen by the author for each Place, or none until they choose. It is how a room looks, not what the Place is: the story still names the Place, and the Floor never reaches the Narrator.
 _Avoid_: Tileset, terrain, ground
 
+**Room**:
+A Place drawn as one room on the Map, with its Floor, pieces of furniture and doors to the next Places, where the user and the Characters who are there walk around. A Room opens only for a Place the Chat is at or has been at. Walking in a Room, and going through a door, changes only what the user sees: the Place the story is at is still moved only by the story.
+_Avoid_: Scene (a Scene is a beat of the story), level, map tile
+
 **Weather**:
 What the weather is doing in a Chat's story right now, in a few words, or none until the story shows it; kept and taken back as the Place is.
 _Avoid_: Climate, weather conditions

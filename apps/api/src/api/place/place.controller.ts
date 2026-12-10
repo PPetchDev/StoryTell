@@ -7,6 +7,7 @@ import { NoImageFileError } from '../../errors/image.errors.js';
 import { PlaceManagerService } from '../../manager/place/place.service.js';
 import type { StageLight } from '../../model/stage/stage.entities.js';
 import { MAX_UPLOAD_MB, UploadTooLargeFilter } from '../expression/expression.controller.js';
+import { PlaceRoomResponseBodyDTO, SetPlaceRoomRequestBodyDTO } from '../room/dto/room.dto.js';
 import {
     AddPlaceRequestBodyDTO,
     ChangePlaceRequestBodyDTO,
@@ -74,6 +75,23 @@ export class PlaceApiController {
     @ApiOkResponse({ type: PlacesResponseBodyDTO, description: 'Removes the Place and its pictures.' })
     remove(@Id('storyId') storyId: number, @Id('placeId') placeId: number): Promise<PlacesResponseBodyDTO> {
         return this.places.remove(storyId, placeId);
+    }
+
+    @Get(':placeId/room')
+    @ApiOkResponse({ type: PlaceRoomResponseBodyDTO, description: "The Place's room as the author laid it out (Map step 2b); room is null until then." })
+    room(@Id('storyId') storyId: number, @Id('placeId') placeId: number): Promise<PlaceRoomResponseBodyDTO> {
+        return this.places.room(storyId, placeId);
+    }
+
+    @Put(':placeId/room')
+    @ApiOkResponse({
+        type: PlaceRoomResponseBodyDTO,
+        description:
+            'Lays out the room, or clears it with room null; all or none. Refused with a door to a Place outside the Story (404.003.160), ' +
+            'a broken layout rule, a door to its own Place or two doors to one Place (422.003.175), or a wrong type, unknown piece, over 30 pieces or 8 doors (400).',
+    })
+    setRoom(@Id('storyId') storyId: number, @Id('placeId') placeId: number, @Body() body: SetPlaceRoomRequestBodyDTO): Promise<PlaceRoomResponseBodyDTO> {
+        return this.places.setRoom(storyId, placeId, body.room);
     }
 
     @Post(':placeId/draw')

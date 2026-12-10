@@ -517,6 +517,8 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     const storyId = await makeStory(request, NAMES);
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     const chatId = (await chat.json()).id as number;
+    // Step 2a here: the rooms of this Chat cannot be read, so every Place keeps its sheet (open and closed Places: story-map-room.spec.ts).
+    await page.route(/\/api\/stories\/\d+\/chats\/\d+\/rooms$/, (route) => route.fulfill({ status: 404, json: { error: { code: '404.000.000', message: 'No rooms in this test.' } } }));
     await page.route(/\/api\/stories\/\d+\/chats\/\d+$/, async (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         const response = await route.fetch().catch(() => null);

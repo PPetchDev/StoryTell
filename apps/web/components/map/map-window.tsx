@@ -17,9 +17,18 @@ const LOCATOR_W = 40;
 const LOCATOR_H = 50;
 
 /** The window: the page column wide (at most 482px with its border), and shorter than the screen on a phone so the page can still be dragged. */
+const WINDOW_BASE = 'relative mx-auto w-full max-w-[482px] overflow-hidden rounded-lg border border-line bg-surface-raised overscroll-contain ';
 export const WINDOW_CLASS =
-    'relative mx-auto h-[602px] w-full max-w-[482px] overflow-hidden rounded-lg border border-line bg-surface-raised overscroll-contain ' +
-    'max-[511px]:h-[clamp(320px,calc(100svh-200px),602px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
+    `${WINDOW_BASE}h-[602px] ` + 'max-[511px]:h-[clamp(320px,calc(100svh-200px),602px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
+/** The Room's window (brief 2026-12-11-story-map-step-2b, section 3): 578px high, shorter on a phone so the D-pad row fits under it. */
+export const ROOM_WINDOW_CLASS =
+    `${WINDOW_BASE}h-[578px] ` + 'max-[511px]:h-[clamp(280px,calc(100svh-330px),578px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
+
+export interface CanvasSize {
+    w: number;
+    h: number;
+}
+const MAP_CANVAS: CanvasSize = { w: CANVAS_W, h: CANVAS_H };
 
 interface View {
     left: number;
@@ -33,15 +42,15 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
 /** The pixel centre of a dot on the canvas: its spot, kept 22px inside so the whole dot shows. */
-const pixelOf = (spot: Spot) => ({
-    x: clamp((spot.x / 100) * CANVAS_W, DOT / 2, CANVAS_W - DOT / 2),
-    y: clamp((spot.y / 100) * CANVAS_H, DOT / 2, CANVAS_H - DOT / 2),
+const pixelOf = (spot: Spot, canvas: CanvasSize) => ({
+    x: clamp((spot.x / 100) * canvas.w, DOT / 2, canvas.w - DOT / 2),
+    y: clamp((spot.y / 100) * canvas.h, DOT / 2, canvas.h - DOT / 2),
 });
 
 export type MapWindowState = ReturnType<typeof useMapWindow>;
 
 /** The window onto the canvas: where it starts, where it looks, and how to move it. `start` is a spot to centre on at open (not remembered). */
-export function useMapWindow(start: Spot | null) {
+export function useMapWindow(start: Spot | null, canvas: CanvasSize = MAP_CANVAS) {
     const winRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
     const [view, setView] = useState<View>({ left: 0, top: 0, width: CANVAS_W, height: CANVAS_H, pannable: false });
@@ -62,7 +71,7 @@ export function useMapWindow(start: Spot | null) {
     useLayoutEffect(() => {
         const el = winRef.current;
         if (!el) return;
-        const middle = start ? pixelOf(start) : { x: CANVAS_W / 2, y: CANVAS_H / 2 };
+        const middle = start ? pixelOf(start, canvas) : { x: canvas.w / 2, y: canvas.h / 2 };
         el.scrollLeft = middle.x - el.clientWidth / 2;
         el.scrollTop = middle.y - el.clientHeight / 2;
         sync();
@@ -93,7 +102,7 @@ export function useMapWindow(start: Spot | null) {
     const reveal = useCallback((spot: Spot) => {
         const el = winRef.current;
         if (!el) return;
-        const { x, y } = pixelOf(spot);
+        const { x, y } = pixelOf(spot, canvas);
         const inside = x - DOT / 2 >= el.scrollLeft && x + DOT / 2 <= el.scrollLeft + el.clientWidth && y - DOT / 2 >= el.scrollTop && y + DOT / 2 <= el.scrollTop + el.clientHeight;
         if (inside) return;
         el.scrollTo({
@@ -101,9 +110,21 @@ export function useMapWindow(start: Spot | null) {
             top: clamp(y - el.clientHeight / 2, 0, el.scrollHeight - el.clientHeight),
             behavior: reduced() ? 'auto' : 'smooth',
         });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    return { winRef, canvasRef, view, panBy, reveal };
+    /** Scrolls to a pixel position (clamped); with `ease` it glides, unless motion is reduced. */
+    const scrollTo = useCallback((left: number, top: number, ease: boolean) => {
+        const el = winRef.current;
+        if (!el) return;
+        el.scrollTo({
+            left: clamp(left, 0, el.scrollWidth - el.clientWidth),
+            top: clamp(top, 0, el.scrollHeight - el.clientHeight),
+            behavior: ease && !reduced() ? 'smooth' : 'auto',
+        });
+    }, []);
+
+    return { winRef, canvasRef, view, panBy, reveal, scrollTo, canvas };
 }
 
 interface MapViewProps {
@@ -114,11 +135,19 @@ interface MapViewProps {
     /** True while a Place is held (lifted): the window then never pans by the finger. */
     isHolding?: () => boolean;
     canvasStyle?: CSSProperties;
+    /** The window's classes; the Map's by default. */
+    windowClass?: string;
+    /** Called when a drag starts to pan (the Room stops following the owner then). */
+    onPan?: () => void;
+    /** The canvas' `role=application` and focus, for the Room. */
+    role?: 'group' | 'application';
+    tabIndex?: number;
+    onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
     children: ReactNode;
 }
 
 /** The window and the 480 x 600 canvas inside it (role group, `label`): its children are positioned in the canvas. */
-export function MapView({ win, label, panFromDots, isHolding, canvasStyle, children }: MapViewProps) {
+export function MapView({ win, label, panFromDots, isHolding, canvasStyle, windowClass = WINDOW_CLASS, onPan, role = 'group', tabIndex, onKeyDown, children }: MapViewProps) {
     const { winRef, canvasRef, panBy } = win;
     const pannableRef = useRef(win.view.pannable);
     pannableRef.current = win.view.pannable;
@@ -174,6 +203,7 @@ export function MapView({ win, label, panFromDots, isHolding, canvasStyle, child
             if (!panning && Math.hypot(dx, dy) > slop) {
                 panning = true;
                 moved.current = true;
+                onPan?.();
                 el.style.cursor = 'grabbing';
             }
             if (panning) {
@@ -200,7 +230,11 @@ export function MapView({ win, label, panFromDots, isHolding, canvasStyle, child
     return (
         <div
             ref={winRef}
-            className={`${WINDOW_CLASS} touch-none ${win.view.pannable ? 'cursor-grab' : ''}`}
+            className={`${windowClass} touch-none ${win.view.pannable ? 'cursor-grab' : ''} ${role === 'application' ? 'focus-ring' : ''}`}
+            role={role === 'application' ? 'application' : undefined}
+            aria-label={role === 'application' ? label : undefined}
+            tabIndex={tabIndex}
+            onKeyDown={onKeyDown}
             onPointerDown={onPointerDown}
             // A drag that panned is not a tap on the dot it ended on.
             onClickCapture={(event) => {
@@ -210,7 +244,13 @@ export function MapView({ win, label, panFromDots, isHolding, canvasStyle, child
                 event.preventDefault();
             }}
         >
-            <div ref={canvasRef} role="group" aria-label={label} className="relative" style={{ width: CANVAS_W, height: CANVAS_H, ...canvasStyle }}>
+            <div
+                ref={canvasRef}
+                role={role === 'group' ? 'group' : undefined}
+                aria-label={role === 'group' ? label : undefined}
+                className="relative"
+                style={{ width: win.canvas.w, height: win.canvas.h, ...canvasStyle }}
+            >
                 {children}
             </div>
         </div>
@@ -221,6 +261,8 @@ export interface LocatorMark {
     x: number;
     y: number;
     accent: boolean;
+    /** A tick on an edge instead of a dot (the Room's doors): its size in px, and a fainter tone for a closed one. */
+    tick?: { w: number; h: number; faint?: boolean };
 }
 
 /** "Where am I": a 40 x 50 sketch of the whole Map with the window drawn on it. Only when the window is smaller than the canvas. */
@@ -237,17 +279,17 @@ export function Locator({ win, marks }: { win: MapWindowState; marks: readonly L
             {marks.map((mark, index) => (
                 <span
                     key={index}
-                    className={`absolute size-[3px] -translate-x-1/2 -translate-y-1/2 rounded-full ${mark.accent ? 'z-[1] bg-accent' : 'bg-muted'}`}
-                    style={{ left: `${mark.x}%`, top: `${mark.y}%` }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 ${mark.tick ? '' : 'size-[3px] rounded-full'} ${mark.accent ? 'z-[1] bg-accent' : mark.tick?.faint ? 'bg-faint' : 'bg-muted'}`}
+                    style={{ left: `${mark.x}%`, top: `${mark.y}%`, ...(mark.tick ? { width: mark.tick.w, height: mark.tick.h } : {}) }}
                 />
             ))}
             <span
                 className="absolute border-[1.5px] border-accent"
                 style={{
-                    left: (view.left / CANVAS_W) * LOCATOR_W,
-                    top: (view.top / CANVAS_H) * LOCATOR_H,
-                    width: (Math.min(view.width, CANVAS_W) / CANVAS_W) * LOCATOR_W,
-                    height: (Math.min(view.height, CANVAS_H) / CANVAS_H) * LOCATOR_H,
+                    left: (view.left / win.canvas.w) * LOCATOR_W,
+                    top: (view.top / win.canvas.h) * LOCATOR_H,
+                    width: (Math.min(view.width, win.canvas.w) / win.canvas.w) * LOCATOR_W,
+                    height: (Math.min(view.height, win.canvas.h) / win.canvas.h) * LOCATOR_H,
                 }}
             />
         </div>

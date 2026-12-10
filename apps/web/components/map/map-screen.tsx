@@ -1,19 +1,21 @@
 'use client';
 
 import Link from 'next/link';
-import { ReactNode, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 
 import { useApiQuery } from '@/components/connection';
-import { ChevronLeftIcon, CloseIcon } from '@/components/icons';
+import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
 import { CharacterBadge, MoreBadge } from '@/components/map/character-badge';
 import { Locator, MapView as PanView, useMapWindow } from '@/components/map/map-window';
 import { PlaceCell, PlaceDisc } from '@/components/map/place-cell';
-import { PlaceDot } from '@/components/map/place-dot';
+import { ClosedDot, PlaceDot } from '@/components/map/place-dot';
 import { CharacterSheet, CharactersSheet, PlaceSheet } from '@/components/map/place-sheet';
 import { edgeStyle, isPlaced } from '@/lib/arrange';
 import { Chat, shownCast } from '@/lib/chat';
 import { currentPlace, MAP_BADGES_SHOWN, MapView, metPictures, placePicturePath, placePictureUrl, setMapView, useMapView } from '@/lib/map';
 import { Place, Places } from '@/lib/places';
+import { roomHref, RoomsList, roomsPath } from '@/lib/room';
 import { Story, storyTitle } from '@/lib/story';
 
 // The Map (CONTEXT.md, "Map"; brief 2026-12-10-story-map-step-1): every Place of a Story on one page,
@@ -51,6 +53,7 @@ function Frame({
     chatId,
     storyName,
     strip,
+    note,
     toggle,
     children,
 }: {
@@ -58,6 +61,7 @@ function Frame({
     chatId: number | string | null;
     storyName?: string | null;
     strip?: string | null;
+    note?: string | null;
     toggle?: ReactNode;
     children: ReactNode;
 }) {
@@ -75,7 +79,7 @@ function Frame({
                     <CloseIcon size={20} strokeWidth={2} />
                 </Link>
             </header>
-            {(storyName || strip) && (
+            {(storyName || strip || note) && (
                 <div className="mt-1 mb-3 flex min-w-0 flex-col text-sm text-muted max-lg:px-2 lg:px-2">
                     {storyName && (
                         <span className="truncate" title={storyName}>
@@ -83,6 +87,7 @@ function Frame({
                         </span>
                     )}
                     {strip && <span className="[overflow-wrap:anywhere]">{strip}</span>}
+                    {note && <span className="[overflow-wrap:anywhere]" data-nothing-open="">{note}</span>}
                 </div>
             )}
             {children}
@@ -142,7 +147,7 @@ export function StoryMap({ storyId, chatId }: { storyId: string; chatId: string 
         );
     }
     return chatId === null ? (
-        <MapBody story={story.data} places={places.data} chat={null} />
+        <MapBody story={story.data} places={places.data} chat={null} rooms={null} />
     ) : (
         <WithChat story={story.data} places={places.data} chatId={chatId} />
     );
@@ -150,6 +155,8 @@ export function StoryMap({ storyId, chatId }: { storyId: string; chatId: string 
 
 function WithChat({ story, places, chatId }: { story: Story; places: Places; chatId: string }) {
     const chat = useApiQuery<Chat>(`/stories/${story.id}/chats/${chatId}`);
+    // Which Places this Chat has reached. If it cannot be read, the Map is step 1 (a sheet for every Place).
+    const rooms = useApiQuery<RoomsList>(roomsPath(story.id, chatId));
     if (chat.status === 'error') {
         return (
             <Frame storyId={story.id} chatId={chatId}>
@@ -157,14 +164,14 @@ function WithChat({ story, places, chatId }: { story: Story; places: Places; cha
             </Frame>
         );
     }
-    if (chat.status === 'loading') {
+    if (chat.status === 'loading' || rooms.status === 'loading') {
         return (
             <Frame storyId={story.id} chatId={chatId} storyName={storyTitle(story)}>
                 <MapLoading />
             </Frame>
         );
     }
-    return <MapBody story={story} places={places} chat={chat.data} />;
+    return <MapBody story={story} places={places} chat={chat.data} rooms={rooms.status === 'ready' ? rooms.data : null} />;
 }
 
 type Open =
@@ -173,9 +180,35 @@ type Open =
     | { kind: 'more' }
     | null;
 
-function MapBody({ story, places, chat }: { story: Story; places: Places; chat: Chat | null }) {
+function MapBody({ story, places, chat, rooms }: { story: Story; places: Places; chat: Chat | null; rooms: RoomsList | null }) {
     const view = useMapView();
+    const router = useRouter();
     const [open, setOpen] = useState<Open>(null);
+    // A Place is open when this Chat's story has reached it; closed ones only say so. No list: step 1, a sheet for all.
+    const openById = new Map((rooms?.places ?? []).map((one) => [one.id, one.open]));
+    const stateOf = (place: Place): 'open' | 'closed' | 'sheet' => {
+        const flag = openById.get(place.id);
+        return flag === undefined ? 'sheet' : flag ? 'open' : 'closed';
+    };
+    const [closedChip, setClosedChip] = useState<string | null>(null);
+    const chipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(() => () => { if (chipTimer.current) clearTimeout(chipTimer.current); }, []);
+    /** Tap on a Place: the room when open, the chip when closed, else the step 1 sheet. */
+    const tapPlace = (place: Place) => {
+        const state = stateOf(place);
+        if (state === 'open' && chat) {
+            router.push(roomHref(story.id, chat.id, place.id));
+            return;
+        }
+        if (state === 'closed') {
+            setClosedChip(`You haven't been to ${place.name} yet.`);
+            if (chipTimer.current) clearTimeout(chipTimer.current);
+            chipTimer.current = setTimeout(() => setClosedChip(null), 2000);
+            return;
+        }
+        setOpen({ kind: 'place', placeId: place.id });
+    };
+    const nothingOpen = rooms !== null && rooms.places.length > 0 && !rooms.places.some((one) => one.open);
     const current = currentPlace(chat, places.places);
     const here = chat ? shownCast(chat, story.characters).shown.filter((character) => !chat.sittingOut.includes(character.id)) : [];
     const hasCurrent = current.kind === 'listed' || current.kind === 'met';
@@ -251,6 +284,7 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
             chatId={chat?.id ?? null}
             storyName={storyTitle(story)}
             strip={strip}
+            note={nothingOpen ? 'No room is open yet. Places open as the story reaches them.' : null}
             toggle={empty ? null : <Toggle view={view} onChange={setMapView} />}
         >
             {empty ? (
@@ -272,7 +306,8 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                             place={place}
                             current={current.kind === 'listed' && current.placeId === place.id}
                             names={firstNames(hereNow)}
-                            onOpen={() => setOpen({ kind: 'place', placeId: place.id })}
+                            state={stateOf(place)}
+                            onOpen={() => tapPlace(place)}
                         />
                     ))}
                     {metName && (
@@ -310,11 +345,12 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                                     data-place={place.id}
                                     className="bare-button press focus-ring absolute size-11 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full text-text"
                                     style={edgeStyle(place.x, place.y)}
-                                    aria-label={isCurrent ? `${place.name}, you are here` : place.name}
-                                    onClick={() => setOpen({ kind: 'place', placeId: place.id })}
+                                    aria-label={dotLabel(place.name, isCurrent, stateOf(place))}
+                                    aria-disabled={stateOf(place) === 'closed' ? true : undefined}
+                                    onClick={() => tapPlace(place)}
                                 >
-                                    <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isCurrent} />
-                                    <span className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'}`}>
+                                    <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isCurrent} closed={stateOf(place) === 'closed'} name={place.name} />
+                                    <span className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'} ${stateOf(place) === 'closed' ? 'text-faint' : ''}`}>
                                         <span className={isCurrent ? '[overflow-wrap:anywhere]' : 'truncate'}>{isCurrent ? place.name : shortName(place.name)}</span>
                                         {isCurrent && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
                                     </span>
@@ -341,7 +377,8 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                                                 name={place.name}
                                                 url={placePictureUrl(placePicturePath(place.pictures), 160)}
                                                 current={isCurrent}
-                                                onOpen={() => setOpen({ kind: 'place', placeId: place.id })}
+                                                closed={stateOf(place) === 'closed'}
+                                                onOpen={() => tapPlace(place)}
                                             >
                                                 {isCurrent ? badges : null}
                                             </PlaceCell>
@@ -364,7 +401,8 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                                     name={place.name}
                                     url={placePictureUrl(placePicturePath(place.pictures), 160)}
                                     current={isCurrent}
-                                    onOpen={() => setOpen({ kind: 'place', placeId: place.id })}
+                                    closed={stateOf(place) === 'closed'}
+                                    onOpen={() => tapPlace(place)}
                                 >
                                     {isCurrent ? badges : null}
                                 </PlaceCell>
@@ -375,28 +413,50 @@ function MapBody({ story, places, chat }: { story: Story; places: Places; chat: 
                 </div>
             )}
             {sheet}
+            {closedChip && (
+                <p role="status" data-closed-chip="" className="pointer-events-none fixed inset-x-4 bottom-20 z-50 mx-auto w-fit max-w-full rounded-md border border-line bg-surface px-3 py-2 text-center text-sm font-semibold shadow-md [overflow-wrap:anywhere]">
+                    {closedChip}
+                </p>
+            )}
         </Frame>
     );
 }
 
-function ListRow({ place, current, names, onOpen }: { place: Place; current: boolean; names: string[]; onOpen(): void }) {
+const dotLabel = (name: string, current: boolean, state: 'open' | 'closed' | 'sheet') =>
+    state === 'closed' ? `${name}. Not visited yet.` : state === 'open' ? `${name}. ${current ? 'You are here. ' : ''}Open the room.` : current ? `${name}, you are here` : name;
+
+function ListRow({ place, current, names, state, onOpen }: { place: Place; current: boolean; names: string[]; state: 'open' | 'closed' | 'sheet'; onOpen(): void }) {
+    const closed = state === 'closed';
     return (
         <li>
             <button
                 type="button"
                 className="bare-button press focus-ring flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left text-text"
-                aria-label={current ? `${place.name}, you are here` : place.name}
+                aria-label={dotLabel(place.name, current, state)}
+                aria-disabled={closed ? true : undefined}
                 onClick={onOpen}
             >
-                <PlaceDisc url={placePictureUrl(placePicturePath(place.pictures), 160)} current={current} size={40} />
+                {closed ? <ClosedDot name={place.name} size={40} /> : <PlaceDisc url={placePictureUrl(placePicturePath(place.pictures), 160)} current={current} size={40} />}
                 <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold" title={place.name}>
                         {place.name}
                     </span>
+                    {closed && <span className="text-xs font-bold text-faint">Not visited yet</span>}
                     {current && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
                     {current && names.length > 0 && <span className="truncate text-sm text-muted">{names.join(', ')}</span>}
                 </span>
+                {closed && <LockIcon size={16} className="flex-none text-faint" />}
+                {state === 'open' && <ChevronRight />}
             </button>
         </li>
+    );
+}
+
+/** A quiet arrow at the end of an open row: it opens a room. */
+function ChevronRight() {
+    return (
+        <span aria-hidden="true" className="flex-none text-muted">
+            <ChevronLeftIcon size={18} strokeWidth={2} className="rotate-180" />
+        </span>
     );
 }

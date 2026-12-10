@@ -84,6 +84,7 @@ import { QwenImageOnAlibaba1764680000000 } from './1764680000000-QwenImageOnAlib
 import { ImageRoutes1764690000000 } from './1764690000000-ImageRoutes.js';
 import { PlayProvider1764700000000 } from './1764700000000-PlayProvider.js';
 import { PlaceLayout1764710000000 } from './1764710000000-PlaceLayout.js';
+import { ChatRooms1764720000000 } from './1764720000000-ChatRooms.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -199,4 +200,5 @@ export const migrations = [
     ImageRoutes1764690000000,
     PlayProvider1764700000000,
     PlaceLayout1764710000000,
+    ChatRooms1764720000000,
 ];

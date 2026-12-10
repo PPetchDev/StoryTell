@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
+import type { PlaceRoom } from './room-layout.js';
 import { OutfitSpriteEntity, PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
 
 /** One Place's new spot and floor on the Map; undefined leaves that field as it is, null clears it. */
@@ -170,6 +171,11 @@ export class StageModelService {
                 if (Object.keys(set).length > 0) await manager.update(StoryPlaceEntity, { id }, set);
             }
         });
+    }
+
+    /** Sets a Place's room layout (Map step 2b); null clears it. Checked by the caller. */
+    async setPlaceRoom(id: number, room: PlaceRoom | null): Promise<void> {
+        await this.storyPlaces.update({ id }, { room });
     }
 
     async removePlace(id: number): Promise<void> {

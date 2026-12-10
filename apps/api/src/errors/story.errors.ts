@@ -285,3 +285,10 @@ export class NoDayPlacePictureError extends AppError {
         super('409.003.163', 'Draw the day picture first: evening and night are drawn from it.');
     }
 }
+
+/** A Place's room that breaks a layout rule (Map step 2b): the message says which. Nothing changes. */
+export class InvalidRoomError extends AppError {
+    constructor(reason: string) {
+        super('422.003.175', `That room can't be saved: ${reason}`);
+    }
+}

@@ -1131,6 +1131,27 @@ export class ChatManagerService {
     }
 
     /**
+     * Where the Chat's story is, for the rooms of its Places (Map step 2b). Reads only: `place` is
+     * the Chat's Place now; `placesNamed` every Place its records name, as they stand; `here` the
+     * Characters the Map shows as here, in cast order: all of the cast, or only those met when the
+     * Chat hides the unmet ones, less those sitting out; `cast` the whole cast. Throws as `requireChat` does.
+     */
+    async whereabouts(storyId: number, chatId: number): Promise<{ place: string | null; placesNamed: string[]; here: CastName[]; cast: CastName[] }> {
+        const { story, chat } = await this.load(storyId, chatId);
+        const records = await this.ledger.detailChangesOf(chat.id);
+        const met = new Set(metCharacterIds(story, chat));
+        const out = new Set(chat.sittingOutIds());
+        return {
+            place: currentDetails(records).place,
+            placesNamed: records.filter((record) => record.kind === DetailKind.Place).map((record) => record.value),
+            here: story.characters
+                .filter((character) => (!chat.hideUnmet || met.has(character.id)) && !out.has(character.id))
+                .map((character) => ({ id: character.id, name: character.name })),
+            cast: story.characters.map((character) => ({ id: character.id, name: character.name })),
+        };
+    }
+
+    /**
      * .scratch/watch-mode/spec.md, "Starting": what a Continue checks before anything is written,
      * plus a Sudden event under way, which the user must play. Waits for nothing.
      */
