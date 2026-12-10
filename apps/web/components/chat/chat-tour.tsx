@@ -3,7 +3,7 @@
 import { ReactNode, useState } from 'react';
 
 import { ActionGlyph, CueGlyph, MicGlyph, NovelGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
-import { DiceIcon, FaceIcon, MoreIcon, PencilIcon, PlayIcon, StopIcon } from '@/components/icons';
+import { DiceIcon, FaceIcon, MapIcon, MoreIcon, PencilIcon, PlayIcon, StopIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
 import { setChatTourSeen } from '@/lib/chat-tour';
 
@@ -58,6 +58,7 @@ const STEPS: Step[] = [
     {
         title: 'Around the story',
         rows: [
+            { name: 'Map', icon: <MapIcon size={20} />, text: "Your Story's Places on one page, and who is here. Look only for now.", tag: 'Free' },
             { name: 'Novel', icon: <NovelGlyph />, text: "One part of the story at a time, with the speaker's picture. Tap Novel again to go back.", tag: 'Free' },
             {
                 name: 'Speak next',

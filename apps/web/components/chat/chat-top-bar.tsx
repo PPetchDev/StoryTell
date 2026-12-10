@@ -7,7 +7,7 @@ import { COLUMN, TEXT_BOX } from '@/components/chat/chat-classes';
 import { EPILOGUE_COST } from '@/components/chat/ending-banner';
 import { useApiQuery } from '@/components/connection';
 import { NovelGlyph } from '@/components/chat/chat-glyphs';
-import { ChevronLeftIcon, ChevronRightIcon, MoreIcon, SearchIcon } from '@/components/icons';
+import { ChevronLeftIcon, ChevronRightIcon, MapIcon, MoreIcon, SearchIcon } from '@/components/icons';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { ConfirmDialog } from '@/components/sheet/confirm-dialog';
 import { Sheet } from '@/components/sheet/sheet';
@@ -584,6 +584,15 @@ export function ChatTopBar({
                         <SearchIcon size={21} strokeWidth={2} />
                     </button>
                 )}
+                {/* Under 340px the Title would drop under 72px: the door lives in the Chat menu only there (brief fallback). 2px tighter at each side keeps 72px at 360. The Map of the Story's Places: icon only, named by its label (brief 2026-12-10-story-map-step-1, section 1). */}
+                <Link
+                    href={`/stories/${chat.storyId}/map?chat=${chat.id}`}
+                    className={`${BAR_ICON} -mx-0.5 max-[339px]:hidden`}
+                    aria-label="Map"
+                    title="Map: the Story's Places and who is here"
+                >
+                    <MapIcon size={22} strokeWidth={2} />
+                </Link>
                 {onToggleNovel && (
                     // The word stays when it is on too: that is when a person needs it to get back (brief 2026-12-08-chat, H2, H3).
                     <button
@@ -691,6 +700,13 @@ export function ChatTopBar({
                                         Gallery
                                     </Link>
                                 </div>
+                                {/* The same door with its word, for those who never saw the icon's tour row. */}
+                                <Link href={`/stories/${chat.storyId}/map?chat=${chat.id}`} className={`${ITEM} flex-row items-center gap-2 text-text`}>
+                                    <span className="flex min-w-0 flex-1 flex-col items-start">
+                                        <MenuText label="Map" sub="The Story's Places and who is here" />
+                                    </span>
+                                    <ChevronRightIcon size={18} className="shrink-0 text-muted" />
+                                </Link>
                                 {chat.branchedFrom && (
                                     // A Branch leads back to where the two Chats part (.scratch/branch/spec.md).
                                     <Link

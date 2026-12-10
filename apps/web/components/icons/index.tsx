@@ -137,6 +137,14 @@ export const PinIcon = icon(
         <circle cx="12" cy="10" r="2.3" />
     </>,
 );
+/** A folded map: the Map of a Story's Places. */
+export const MapIcon = icon(
+    'MapIcon',
+    <>
+        <path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z" />
+        <path d="M9 4v13.5M15 6.5V20" />
+    </>,
+);
 /** 🎯 A goal. */
 export const TargetIcon = icon(
     'TargetIcon',

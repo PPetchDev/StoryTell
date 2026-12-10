@@ -90,6 +90,10 @@ export function StorySheet({ story, onClose }: { story: StorySummary; onClose():
                         All Chats
                     </Link>
                 )}
+                <Link href={`/stories/${story.id}/map`} className="flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1 text-center font-semibold text-text no-underline press focus-ring active:bg-quiet-fill">
+                    Map
+                    <span className="text-sm font-normal text-muted">Look at the Places before you start a Chat.</span>
+                </Link>
                 <Link href={story.playable ? `/stories/${story.id}` : editHref(story)} className={story.playable ? QUIET : PRIMARY}>
                     Edit Story
                 </Link>

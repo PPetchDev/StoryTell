@@ -275,7 +275,11 @@ _Avoid_: Clock, hour, daytime
 
 **Place**:
 Where a Chat's story is right now, in a few words ("the lamp room"), or none until the story makes it clear; like the Time of day it changes only when an AI Message moves the story somewhere else, and taking that Message back takes the change back. A Place is a spot in the story at this moment, where the Setting is the world the whole Story happens in.
-_Avoid_: Location, setting, scene, map
+_Avoid_: Location, setting, scene
+
+**Map**:
+A picture of a Story's Places laid out on one page, opened from a Chat or from the Story, showing which Place the Chat is at now and which Characters are in the story there. It is a view of Places, never a new kind of Place: the Place is still the one the story names, and only the story moves it (a later step lets the user walk the Map, and what they do there is told to the Narrator like a Now note). Characters on the Map are small pixel pictures, clothed and friendly, drawn from the Character's Outfit.
+_Avoid_: Place (a Place is one spot, the Map is all of them), world map, floor plan, minimap
 
 **Weather**:
 What the weather is doing in a Chat's story right now, in a few words, or none until the story shows it; kept and taken back as the Place is.
