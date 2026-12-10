@@ -3,7 +3,7 @@
 import { useId, useState } from 'react';
 
 import { CoverPicture } from '@/components/home/cover-picture';
-import { playedAgo } from '@/lib/home';
+import { firstMissingLine, playedAgo } from '@/lib/home';
 import { StorySummary, storyTitle } from '@/lib/story';
 import { useSettled } from '@/lib/use-settled';
 
@@ -130,6 +130,10 @@ function StoryCard({ story, onOpen }: { story: StorySummary; onOpen(story: Story
                 <span className="line-clamp-2 text-sm leading-snug text-muted">
                     {story.hook}
                 </span>
+            )}
+            {/* A Draft says what to do next, not only that it is a Draft (page 8). */}
+            {!story.playable && firstMissingLine(story) && (
+                <span className="text-sm leading-snug font-semibold text-warning [overflow-wrap:anywhere]">{firstMissingLine(story)}</span>
             )}
             <span className="text-xs text-muted">
                 {story.lastPlayedAt ? `Played ${playedAgo(story.lastPlayedAt)}` : 'Not played yet'}

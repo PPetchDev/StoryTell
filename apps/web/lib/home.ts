@@ -97,6 +97,22 @@ export function newestPlayed(stories: StorySummary[]): ContinuableStory | null {
     return newest;
 }
 
+/** The query that opens the editor at a field (page 8): the first missing item's `field`. */
+export const FILL_IN_PARAM = 'fillIn';
+
+/** A Draft's first missing item, in words for its card: "Fill in: Setting", with how many more wait. */
+export function firstMissingLine(story: { missing: Array<{ label: string }> }): string | null {
+    const [first, ...rest] = story.missing;
+    if (!first) return null;
+    return `Fill in: ${first.label}${rest.length > 0 ? ` · ${rest.length} more` : ''}`;
+}
+
+/** Where a Draft's Edit Story goes: the editor, at its first missing field. */
+export function editHref(story: { id: number; missing: Array<{ field: string }> }): string {
+    const [first] = story.missing;
+    return first ? `/stories/${story.id}?${FILL_IN_PARAM}=${encodeURIComponent(first.field)}` : `/stories/${story.id}`;
+}
+
 /** What a Draft's sheet says instead of the play buttons: "3 things to fill in before you can play." */
 export function stillToFillIn(count: number): string {
     return `${count} ${count === 1 ? 'thing' : 'things'} to fill in before you can play.`;

@@ -10,7 +10,7 @@ import { PlayIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi } from '@/lib/chat';
-import { stillToFillIn } from '@/lib/home';
+import { editHref, firstMissingLine, stillToFillIn } from '@/lib/home';
 import { storyTitle, storyApi, StorySummary } from '@/lib/story';
 
 /** The sheet's buttons: one full-width column, each 44px or taller. */
@@ -80,14 +80,17 @@ export function StorySheet({ story, onClose }: { story: StorySummary; onClose():
                         </p>
                     </>
                 ) : (
-                    <p className="my-1 text-md text-warning">{stillToFillIn(story.missing.length)}</p>
+                    <p className="my-1 text-md text-warning">
+                        {stillToFillIn(story.missing.length)}
+                        {firstMissingLine(story) && <> {firstMissingLine(story)}.</>}
+                    </p>
                 )}
                 {story.latestChat && (
                     <Link href={`/stories/${story.id}/chats`} className={QUIET}>
                         All Chats
                     </Link>
                 )}
-                <Link href={`/stories/${story.id}`} className={story.playable ? QUIET : PRIMARY}>
+                <Link href={story.playable ? `/stories/${story.id}` : editHref(story)} className={story.playable ? QUIET : PRIMARY}>
                     Edit Story
                 </Link>
                 <button

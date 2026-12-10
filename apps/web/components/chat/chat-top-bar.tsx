@@ -242,7 +242,7 @@ function WhosInForm({
     return (
         <div className={SHEET_FORM}>
             <h2 className={SHEET_TITLE}>Who&apos;s in this Chat</h2>
-            <p className={SHEET_HINT}>Someone sitting out takes no part in the story until you bring them back.</p>
+            <p className={SHEET_HINT}>Tap a name to bring someone in or send them away. Someone sitting out takes no part in the story until you bring them back.</p>
             <ul className="m-0 grid list-none gap-1 p-0" aria-busy={busy}>
                 {characters.map((character) => {
                     const inStory = !chat.sittingOut.includes(character.id);
@@ -266,10 +266,11 @@ function WhosInForm({
                                 aria-checked={inStory}
                                 // The name, then the words on the switch (audit L10: what is seen is in what is said).
                                 aria-labelledby={`${nameId} ${switchId}`}
-                                className={`bare-button min-h-11 min-w-30 shrink-0 cursor-pointer rounded-full border px-3 py-2 text-md font-semibold press focus-ring disabled:cursor-not-allowed disabled:opacity-55 ${inStory ? PILL_ON : PILL_OFF}`}
+                                className={`bare-button min-h-11 min-w-30 shrink-0 cursor-pointer rounded-full border px-3 py-2 text-md font-semibold press focus-ring disabled:cursor-not-allowed disabled:opacity-55 ${inStory ? `${PILL_ON} before:content-['✓_']` : PILL_OFF}`}
                                 disabled={busy}
                                 onClick={() => toggle(character.id)}
                             >
+                                {/* A mark besides the colour, so on and off differ without it (page 8). */}
                                 {inStory ? 'In the story' : 'Sitting out'}
                             </button>
                         </li>

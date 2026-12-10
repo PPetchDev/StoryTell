@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { ICON_BUTTON } from '@/components/chat/chat-classes';
@@ -18,6 +19,10 @@ interface FacePickerProps {
     faces: Expression[];
     /** Whose face: the worn identity's name. */
     name: string;
+    /** Where the pictures are added: the Story's Role tab, or Personas when a Persona is worn. */
+    addHref: string;
+    /** Where that is, in words: "the Role tab of the Story" or "Personas". */
+    addWhere: string;
     disabled?: boolean;
     onPointerDown?(event: React.PointerEvent): void;
 }
@@ -27,9 +32,11 @@ interface FacePickerProps {
  * as they send the next Message. The Narrator is told it, so the Characters can see it; it shows
  * beside the line. It goes with one send, like the Roll.
  */
-export function FacePicker({ face, onFace, faces, name, disabled = false, onPointerDown }: FacePickerProps) {
+export function FacePicker({ face, onFace, faces, name, addHref, addWhere, disabled = false, onPointerDown }: FacePickerProps) {
     const [open, setOpen] = useState(false);
     const byEmotion = new Map(faces.map((one) => [one.emotion, one]));
+    // With no picture at all, the tiles are plain words: 13 identical dashed circles told nothing (page 8).
+    const noPictures = faces.length === 0;
     const picked = face ? byEmotion.get(face) : undefined;
     const choose = (next: FaceEmotion | null) => {
         onFace(next);
@@ -49,7 +56,7 @@ export function FacePicker({ face, onFace, faces, name, disabled = false, onPoin
                     aria-pressed={face === emotion}
                     onClick={() => choose(emotion)}
                 >
-                    {expression ? (
+                    {noPictures ? null : expression ? (
                         <PortraitImage portrait={{ src: referenceImageUrl(expression.imagePath), crop: expression.crop }} className="size-12 flex-none" />
                     ) : (
                         <span className="grid size-12 flex-none place-items-center rounded-full border border-dashed border-faint text-muted" aria-hidden="true">
@@ -88,6 +95,14 @@ export function FacePicker({ face, onFace, faces, name, disabled = false, onPoin
                 <Sheet label="Your face" title="Your face" onClose={() => setOpen(false)}>
                     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 pb-1">
                         <p className="m-0 text-sm text-muted">The face {name} makes as you send this message. Everyone there sees it.</p>
+                        {noPictures && (
+                            <div className="notice m-0 flex flex-wrap items-center gap-x-3 gap-y-1" data-no-pictures>
+                                <p className="m-0 flex-1 basis-48">No pictures yet. Add some in {addWhere}.</p>
+                                <Link href={addHref} className="button button-quiet">
+                                    Add pictures
+                                </Link>
+                            </div>
+                        )}
                         <button type="button" className="button button-quiet justify-self-start" aria-pressed={face === null} onClick={() => choose(null)}>
                             No face
                         </button>
@@ -96,6 +111,7 @@ export function FacePicker({ face, onFace, faces, name, disabled = false, onPoin
                         </ul>
                         {/* The same heading as the editor's (.scratch/stage-pictures/spec.md; docs/ui-audit-2026-11-21.md, L6). */}
                         <h3 className="m-0 text-base font-semibold">Intimate scenes (18+)</h3>
+                        <p className="-mt-2 mb-0 text-sm text-muted">Pictures for intimate moments between adults. Without one, the nearest everyday picture shows.</p>
                         <ul className={`m-0 grid list-none gap-2 p-0 ${EMOTION_GRID}`} aria-label="Intimate feelings">
                             {INTIMATE_EMOTIONS.map(tile)}
                         </ul>

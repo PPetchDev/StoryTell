@@ -13,6 +13,7 @@ import { fieldOf, useStoryAssistant } from '@/components/story-assistant/use-sto
 import { ApiUnreachableError } from '@/lib/api';
 import type { BondAxis } from '@/lib/bonds';
 import { FROM_CARD_PARAM, tidyMessage } from '@/lib/character-card';
+import { FILL_IN_PARAM } from '@/lib/home';
 import { characterColour, portraitsOf } from '@/lib/character-colour';
 import { SCROLL_FADES, useScrollFade } from '@/lib/scroll-fade';
 
@@ -225,6 +226,8 @@ export function StoryEditor({ initial }: { initial: Story }) {
     /** Just made from a Character card: the one-time notice shows until dismissed or the page is left. */
     const [fromCard, setFromCard] = useState(() => searchParams.get(FROM_CARD_PARAM) !== null);
     const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+    /** The latest jump to a field by its key, for the one-time landing from Home. */
+    const goToRef = useRef<(field: string) => void>(() => {});
     const tabList = useRef<HTMLDivElement>(null);
     const header = useRef<HTMLDivElement>(null);
     const headerRow = useRef<HTMLDivElement>(null);
@@ -239,6 +242,19 @@ export function StoryEditor({ initial }: { initial: Story }) {
         if (!url.searchParams.has(FROM_CARD_PARAM)) return;
         url.searchParams.delete(FROM_CARD_PARAM);
         window.history.replaceState(null, '', url);
+    }, []);
+
+    // From a Draft's card on Home: open at its first missing field (page 8), once; the flag leaves the URL.
+    useEffect(() => {
+        const url = new URL(window.location.href);
+        const field = url.searchParams.get(FILL_IN_PARAM);
+        if (field === null) return;
+        url.searchParams.delete(FILL_IN_PARAM);
+        window.history.replaceState(null, '', url);
+        if (!initial.missing.some((item) => item.field === field)) return;
+        // After the first paint: the jump renders a tab and scrolls, which a mount effect must not do itself.
+        requestAnimationFrame(() => goToRef.current(field));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // The tab bar scrolls sideways on a phone: keep the selected tab in sight, e.g. after a jump,
@@ -332,6 +348,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
     };
     /** A missing item's link: its field, focused. */
     const goTo = (item: MissingField) => jumpTo(placeOf(item.field, story), { focus: true });
+    goToRef.current = (field: string) => goTo({ field, label: field });
     /** A field the Assistant changed: on landing, and from its link in the transcript. */
     const showField = (field: RewriteRequest, how: { focus: boolean }) => jumpTo(placeOfField(field), how);
 

@@ -85,7 +85,7 @@ export function SnapshotSheet({ imageCreditOut, initialHint = '', messageId, wri
                 <p className="-mt-1 mb-0 text-md text-muted">
                     {reading
                         ? 'Read what will be drawn, and change it if you like. Nothing is drawn until you press Draw Snapshot.'
-                        : 'A Snapshot of this moment, seen through your eyes. You read its prompt before it is drawn.'}
+                        : 'A Snapshot of this moment. You read its prompt before it is drawn.'}
                 </p>
                 <label className={FIELD}>
                     <span>Hint (optional)</span>
@@ -178,6 +178,14 @@ export function SnapshotSheet({ imageCreditOut, initialHint = '', messageId, wri
                     <button type="submit" className="button w-full" disabled={imageCreditOut || step.kind === 'writing'}>
                         Write the prompt
                     </button>
+                )}
+                {/* The cost, in the New Chat's hint style: its price shows on Draw once the prompt is read (page 8). */}
+                {!imageCreditOut && (
+                    <p className="hint m-0">
+                        {reading?.prompt.priceUsd !== undefined
+                            ? `Drawing this Snapshot uses ${snapshotPrice(reading.prompt.priceUsd)} of image credit.`
+                            : 'Each drawn Snapshot uses a little image credit.'}
+                    </p>
                 )}
             </form>
         </Sheet>

@@ -969,6 +969,9 @@ export function ChatComposer({
                                 onFace={onFace}
                                 faces={faces}
                                 name={chat.identityName}
+                                // Where a worn identity's pictures are added (page 8).
+                                addHref={chat.personaId === null ? `/stories/${chat.storyId}?tab=role` : '/personas'}
+                                addWhere={chat.personaId === null ? "the Story's Role tab" : 'Personas'}
                                 disabled={writing || busy || blocked || writingForMe || dictating || watching}
                                 /* Keeps focus on the text box: picking a face mid-draft returns it there, not the button (docs/ui-audit-2026-11-21.md, L3). */
                                 onPointerDown={keepFocus}
