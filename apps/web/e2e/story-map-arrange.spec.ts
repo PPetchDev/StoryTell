@@ -96,11 +96,11 @@ async function centre(locator: Locator) {
 
 /** A canvas spot (0 to 100) as a page point. */
 async function spotOnCanvas(page: Page, x: number, y: number) {
-    // The canvas is 480x600 inside a window: pan the window so the spot shows, then measure.
+    // The canvas is 640x800 inside a window: pan the window so the spot shows, then measure.
     await canvas(page).evaluate((canvasEl, [sx, sy]) => {
         const win = canvasEl.parentElement!;
-        const px = (sx / 100) * 480;
-        const py = (sy / 100) * 600;
+        const px = (sx / 100) * 640;
+        const py = (sy / 100) * 800;
         if (px < win.scrollLeft + 40 || px > win.scrollLeft + win.clientWidth - 40) win.scrollLeft = px - win.clientWidth / 2;
         if (py < win.scrollTop + 40 || py > win.scrollTop + win.clientHeight - 40) win.scrollTop = py - win.clientHeight / 2;
     }, [x, y]);
@@ -163,10 +163,10 @@ test('nothing placed: all in the tray, the canvas says drag here, Reset is off; 
     await fits(page);
     await page.setViewportSize({ width: 320, height: 740 });
     expect((await page.getByRole('heading', { name: 'Arrange Map' }).boundingBox())!.width, 'the title at 320').toBeGreaterThanOrEqual(72);
-    // The canvas is 480x600 at every width; the window is the page column and clamp(320, 100svh - 200, 602) high.
+    // The canvas is 640x800 at every width; the window is the page column and clamp(320, 100svh - 200, 802) high.
     const canvasBox = (await canvas(page).boundingBox())!;
-    expect(Math.round(canvasBox.width)).toBe(480);
-    expect(Math.round(canvasBox.height)).toBe(600);
+    expect(Math.round(canvasBox.width)).toBe(640);
+    expect(Math.round(canvasBox.height)).toBe(800);
     const small = (await win(page).boundingBox())!;
     expect(Math.round(small.width)).toBe(288);
     expect(Math.round(small.height)).toBe(540);
@@ -176,7 +176,7 @@ test('nothing placed: all in the tray, the canvas says drag here, Reset is off; 
     expect(Math.round(phone.height)).toBe(580);
     // Nothing placed: the window starts in the middle of the canvas.
     const at = await scrollOf(page);
-    expect(Math.abs(at.left - (480 - 326) / 2)).toBeLessThanOrEqual(2);
+    expect(Math.abs(at.left - (640 - 326) / 2)).toBeLessThanOrEqual(2);
     // A wide screen shows the whole canvas: no locator, no look-around hint.
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(page.locator('[data-locator]')).toHaveCount(0);
@@ -194,7 +194,7 @@ test('the window pans: a finger or a mouse dragging empty space moves the canvas
     const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: { x: number; y: number }) =>
         cdp.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at.x, y: at.y }] : [] });
 
-    // Opens centred on Place 1, clamped at the canvas edge: its dot (96, 120) is in the window.
+    // Opens centred on Place 1, clamped at the canvas edge: its dot (128, 160) is in the window.
     expect(await scrollOf(page)).toEqual({ left: 0, top: 0 });
     const box = (await win(page).boundingBox())!;
     // A finger drags empty space left and up: the window looks right and down.
@@ -205,8 +205,8 @@ test('the window pans: a finger or a mouse dragging empty space moves the canvas
     await touch('touchEnd');
     await expect.poll(async () => (await scrollOf(page)).left).toBe(120);
     const moved = await scrollOf(page);
-    expect(moved.top, 'the window scrolled down by the drag, up to its limit').toBeGreaterThanOrEqual(15);
-    expect(moved.top).toBeLessThanOrEqual(25);
+    expect(moved.top, 'the window scrolled down by the drag, up to its limit').toBeGreaterThanOrEqual(95);
+    expect(moved.top).toBeLessThanOrEqual(105);
     expect(await page.evaluate(() => window.scrollY), 'the page did not scroll').toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
@@ -216,7 +216,7 @@ test('the window pans: a finger or a mouse dragging empty space moves the canvas
     await touch('touchMove', { x: from.x - 300, y: from.y - 300 });
     await touch('touchEnd');
     const edge = await scrollOf(page);
-    expect(edge.left).toBe(480 - 326);
+    expect(edge.left).toBe(640 - 326);
 
     // A mouse drags empty space back.
     const m = (await win(page).boundingBox())!;
@@ -442,8 +442,9 @@ test('the floor: nothing chosen at first, a pick saves at once, a failed save pu
     // A failed move: the dot is back where it was, the strip says so, Try again repeats it.
     control.failNext = true;
     await page.evaluate(() => window.scrollTo(0, 0));
+    // The window may pan to show the target, so the dot is measured after that.
+    const to = await spotOnCanvas(page, 50, 50);
     const dotBox = await centre(canvas(page).getByRole('button', { name: /^The lamp room,/ }));
-    const to = await spotOnCanvas(page, 60, 60);
     await page.mouse.move(dotBox.x, dotBox.y);
     await page.mouse.down();
     await page.mouse.move(dotBox.x + 10, dotBox.y + 10, { steps: 3 });
@@ -454,7 +455,7 @@ test('the floor: nothing chosen at first, a pick saves at once, a failed save pu
     await expect(canvas(page).getByRole('button', { name: 'The lamp room, 1 of 4, across 40, down 40' })).toBeVisible();
     expect((await strip.getByRole('button', { name: 'Try again' }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await strip.getByRole('button', { name: 'Try again' }).tap();
-    await expect(canvas(page).getByRole('button', { name: 'The lamp room, 1 of 4, across 60, down 60' })).toBeVisible();
+    await expect(canvas(page).getByRole('button', { name: 'The lamp room, 1 of 4, across 50, down 50' })).toBeVisible();
     await expect(strip).toHaveCount(0);
     await fits(page);
 });
@@ -535,8 +536,8 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     const mapWin = map.locator('xpath=..');
     expect(Math.round((await mapWin.boundingBox())!.width)).toBe(328);
     const open = await mapWin.evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }));
-    expect(Math.abs(open.left - (0.55 * 480 - 164))).toBeLessThanOrEqual(3);
-    expect(Math.abs(open.top - (0.5 * 600 - 290))).toBeLessThanOrEqual(12);
+    expect(Math.abs(open.left - (0.55 * 640 - 164))).toBeLessThanOrEqual(3);
+    expect(Math.abs(open.top - (0.5 * 800 - 290))).toBeLessThanOrEqual(12);
     await expect(map.getByRole('button')).toHaveCount(2);
     await expect(map.getByRole('button', { name: 'The cellar, you are here' })).toContainText('You are here');
     await expect(map.getByRole('button', { name: 'The lamp room', exact: true })).toContainText('The lamp roo…');

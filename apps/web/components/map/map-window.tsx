@@ -4,25 +4,26 @@ import { CSSProperties, ReactNode, useCallback, useEffect, useLayoutEffect, useR
 
 import { DOT, Spot } from '@/lib/arrange';
 
-// The Map is always 480 x 600 px (amendment 2026-12-10-story-map-step-2a-amendment-fixed-size). Where the page column is narrower
+// The Map is always 640 x 800 px (480 x 600 before Phase 3A) (amendment 2026-12-10-story-map-step-2a-amendment-fixed-size). Where the page column is narrower
 // (a phone) the canvas sits behind a window that pans by a finger or the mouse. Dots stay 44px; nothing is scaled.
 
-export const CANVAS_W = 480;
-export const CANVAS_H = 600;
-/** Panning smaller than this is not worth a hint or a locator (the 2px of the window border on a 480px column). */
+export const CANVAS_W = 640;
+export const CANVAS_H = 800;
+/** Panning smaller than this is not worth a hint or a locator (the 2px of the window border on a 640px column). */
 const PAN_ROOM = 4;
 const TOUCH_SLOP = 3;
 const MOUSE_SLOP = 4;
 const LOCATOR_W = 40;
 const LOCATOR_H = 50;
 
-/** The window: the page column wide (at most 482px with its border), and shorter than the screen on a phone so the page can still be dragged. */
-const WINDOW_BASE = 'relative mx-auto w-full max-w-[482px] overflow-hidden rounded-lg border border-line bg-surface-raised overscroll-contain ';
+/** The window: the page column wide (the Map at most 642px with its border, the Room 482px), and shorter than the screen on a phone so the page can still be dragged. */
+const WINDOW_BASE = 'relative mx-auto w-full overflow-hidden rounded-lg border border-line bg-surface-raised overscroll-contain ';
 export const WINDOW_CLASS =
-    `${WINDOW_BASE}h-[602px] ` + 'max-[511px]:h-[clamp(320px,calc(100svh-200px),602px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
+    `${WINDOW_BASE}max-w-[642px] h-[802px] ` +
+    'max-[511px]:h-[clamp(320px,calc(100svh-200px),802px)] min-[512px]:h-[clamp(480px,calc(100svh-96px),802px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
 /** The Room's window (brief 2026-12-11-story-map-step-2b, section 3): 578px high, shorter on a phone so the D-pad row fits under it. */
 export const ROOM_WINDOW_CLASS =
-    `${WINDOW_BASE}h-[578px] ` + 'max-[511px]:h-[clamp(280px,calc(100svh-330px),578px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
+    `${WINDOW_BASE}max-w-[482px] h-[578px] ` + 'max-[511px]:h-[clamp(280px,calc(100svh-330px),578px)] min-[512px]:[@media(max-height:399px)]:h-[320px]';
 
 export interface CanvasSize {
     w: number;
@@ -53,7 +54,7 @@ export type MapWindowState = ReturnType<typeof useMapWindow>;
 export function useMapWindow(start: Spot | null, canvas: CanvasSize = MAP_CANVAS) {
     const winRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
-    const [view, setView] = useState<View>({ left: 0, top: 0, width: CANVAS_W, height: CANVAS_H, pannable: false });
+    const [view, setView] = useState<View>({ left: 0, top: 0, width: canvas.w, height: canvas.h, pannable: false });
 
     const sync = useCallback(() => {
         const el = winRef.current;

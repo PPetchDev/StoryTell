@@ -52,7 +52,7 @@ type Status = 'idle' | 'saving' | 'saved';
 function Frame({ storyId, status, children }: { storyId: string; status?: Status; children: ReactNode }) {
     const back = `/stories/${storyId}`;
     return (
-        <main className="mx-auto w-full max-w-[45rem] lg:max-w-[60rem]">
+        <main className="mx-auto w-full max-w-[45rem] lg:max-w-[60rem] min-[1200px]:max-w-[64rem]">
             <header className="mb-3 flex items-center gap-2 max-lg:-mx-2">
                 <Link href={back} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text lg:hidden" aria-label="Back">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
@@ -86,7 +86,7 @@ export function ArrangeMap({ storyId }: { storyId: string }) {
                             [60, 45],
                             [38, 72],
                         ].map(([x, y]) => (
-                            <span key={x} className="absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line" style={{ left: `${(x / 100) * 480}px`, top: `${(y / 100) * 600}px` }} />
+                            <span key={x} className="absolute size-11 -translate-x-1/2 -translate-y-1/2 rounded-full bg-line" style={{ left: `${(x / 100) * 640}px`, top: `${(y / 100) * 800}px` }} />
                         ))}
                     </div>
                 </div>
@@ -488,7 +488,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
             <p id={hintId} className="sr-only">
                 Press Enter to pick it up, arrow keys to move, Enter to drop, Escape to cancel.
             </p>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[482px_320px] lg:justify-center lg:gap-8">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 min-[1200px]:grid-cols-[642px_320px] min-[1200px]:justify-center min-[1200px]:gap-8">
                 <div className="min-w-0">
                     <MapView win={win} label="Places on the Map" panFromDots={false} isHolding={holdingNow} canvasStyle={DOT_GRID}>
                         {placedCount === 0 && lift === null && (
