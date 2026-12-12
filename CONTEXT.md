@@ -281,9 +281,13 @@ _Avoid_: Location, setting, scene
 A picture of a Story's Places laid out on one page, opened from a Chat or from the Story, showing which Place the Chat is at now and which Characters are in the story there. It is a view of Places, never a new kind of Place: the Place is still the one the story names, and only the story moves it (a later step lets the user walk the Map, and what they do there is told to the Narrator like a Now note). Characters on the Map are small pixel pictures, clothed and friendly, drawn from the Character's Outfit.
 _Avoid_: Place (a Place is one spot, the Map is all of them), world map, floor plan, minimap
 
+**Terrain**:
+The ground of the Map itself, between the Places — grass, water and road — drawn by the author cell by cell, or plain grass until they draw it. A Room keeps its own Floor.
+_Avoid_: Tileset, ground, Floor (a Floor is a Room's)
+
 **Floor**:
 What the ground of a Place looks like when the Map shows that Place as a room — wood, stone, grass or rug — chosen by the author for each Place, or none until they choose. It is how a room looks, not what the Place is: the story still names the Place, and the Floor never reaches the Narrator.
-_Avoid_: Tileset, terrain, ground
+_Avoid_: Tileset, terrain (the Map's ground is Terrain; a Floor is a Room's), ground
 
 **Room**:
 A Place drawn as one room on the Map, with its Floor, pieces of furniture and doors to the next Places, where the user and the Characters who are there walk around. A Room opens only for a Place the Chat is at or has been at. Walking in a Room, and going through a door, changes only what the user sees: the Place the story is at is still moved only by the story.
