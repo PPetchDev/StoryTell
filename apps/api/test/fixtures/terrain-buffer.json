@@ -1,0 +1,3520 @@
+{
+  "schemaVersion": 1,
+  "description": "Shared Terrain validation vectors (Phase 2.8 S2). cells[y][x]; x 0..19, y 0..24. Expected outcomes use internal names, never HTTP codes. BUFFER windows are 2x2 windows by top-left cell, scanned y then x, at most 10, terrains sorted. Written from the rule text; see each case derivation.",
+  "grid": {
+    "cols": 20,
+    "rows": 25
+  },
+  "alphabet": [
+    "g",
+    "w",
+    "r",
+    "f"
+  ],
+  "enabled": [
+    "w",
+    "r"
+  ],
+  "outcomes": [
+    "OK",
+    "BAD_SHAPE",
+    "NOT_ENABLED",
+    "BUFFER"
+  ],
+  "errorCap": 10,
+  "refs": {
+    "rule.shape": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:79 (exactly 20 cols x 25 rows, cells[y][x])",
+    "rule.alphabet": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:80 (alphabet gwrf; f rejected as not enabled while Forest is disabled)",
+    "rule.window": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:81 (every 2x2 window: at most one distinct non-grass terrain)",
+    "rule.distance": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:81 (equivalent: different non-grass terrains at least 2 cells apart, diagonals included)",
+    "rule.order": "Phase 2.5 SECTION_A_B_GRID_AND_BUFFER.md:122 (scan y then x, cap 10, window top-left x,y and terrains) and :134 (sorted terrains)",
+    "cond.strict": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:101-102 (Gate 3 conditions 1-2: strict 20x25 parser)",
+    "cond.order": "Phase 2.6 PHASE_2_6_OWNER_DECISION_SHEET_UPDATED.md:105 (Gate 3 condition 5: shape/character, then not enabled, then buffer)",
+    "gr.forestEnabled": "Phase 2.6 SECTION_GATE_3_4.md:126,142 (all-forest passes when enabled; the buffer rule counts f as non-grass)"
+  },
+  "cases": [
+    {
+      "id": "valid-all-grass",
+      "group": "valid",
+      "description": "All 500 cells grass.",
+      "gate3": [
+        "rule.shape",
+        "rule.window"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "No window holds any non-grass terrain, so no window holds two."
+    },
+    {
+      "id": "valid-single-water",
+      "group": "valid",
+      "description": "One water cell at (10,12).",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Each window holds at most the one water cell: one distinct non-grass terrain."
+    },
+    {
+      "id": "valid-all-water",
+      "group": "valid",
+      "description": "Every cell water.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww",
+        "wwwwwwwwwwwwwwwwwwww"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Every window is {w}: one distinct non-grass terrain; same-terrain adjacency is allowed."
+    },
+    {
+      "id": "valid-all-road",
+      "group": "valid",
+      "description": "Every cell road.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "rrrrrrrrrrrrrrrrrrrr"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Every window is {r}: one distinct non-grass terrain."
+    },
+    {
+      "id": "pattern-checkerboard-water-grass",
+      "group": "whole-grid",
+      "description": "Checkerboard: water where (x+y) is even, else grass.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg",
+        "gwgwgwgwgwgwgwgwgwgw",
+        "wgwgwgwgwgwgwgwgwgwg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Every window holds two w and two g: non-grass set {w}."
+    },
+    {
+      "id": "pattern-columns-w-g-r-g",
+      "group": "whole-grid",
+      "description": "Columns repeat water, grass, road, grass (x mod 4).",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg",
+        "wgrgwgrgwgrgwgrgwgrg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "A window spans columns x and x+1; every adjacent column pair has one grass column, so each window has one non-grass terrain."
+    },
+    {
+      "id": "pattern-road-row",
+      "group": "whole-grid",
+      "description": "Full-width road row at y=12.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "rrrrrrrrrrrrrrrrrrrr",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Windows on rows 11-12 and 12-13 hold only r and g."
+    },
+    {
+      "id": "pattern-water-column",
+      "group": "whole-grid",
+      "description": "Full-height water column at x=10.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggwggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Windows on columns 9-10 and 10-11 hold only w and g."
+    },
+    {
+      "id": "pattern-water-border-ring",
+      "group": "whole-grid",
+      "description": "Water on every border cell, grass inside.",
+      "gate3": [
+        "rule.window"
+      ],
+      "input": [
+        "wwwwwwwwwwwwwwwwwwww",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wggggggggggggggggggw",
+        "wwwwwwwwwwwwwwwwwwww"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Only water is non-grass, so no window can hold two distinct non-grass terrains."
+    },
+    {
+      "id": "pattern-ring-road-cross-gap",
+      "group": "whole-grid",
+      "description": "Water border ring plus a road cross (row y=12 x=2..17, column x=10 y=2..22) with one grass cell between road and ring.",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "wwwwwwwwwwwwwwwwwwww",
+        "wggggggggggggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgrrrrrrrrrrrrrrrrgw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wggggggggggggggggggw",
+        "wwwwwwwwwwwwwwwwwwww"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Nearest road/ring pairs are (2,12)-(0,12), (17,12)-(19,12), (10,2)-(10,0), (10,22)-(10,24): Chebyshev 2, no shared window."
+    },
+    {
+      "id": "pattern-ring-road-cross-touch",
+      "group": "whole-grid",
+      "description": "Water border ring plus a road cross (row y=12 x=1..18, column x=10 y=1..23) touching the ring at four ends.",
+      "gate3": [
+        "rule.window",
+        "rule.order"
+      ],
+      "input": [
+        "wwwwwwwwwwwwwwwwwwww",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wrrrrrrrrrrrrrrrrrrw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wgggggggggrggggggggw",
+        "wwwwwwwwwwwwwwwwwwww"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 0,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 18,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 0,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 18,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 9,
+            "y": 23,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 23,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Each road end touches the ring orthogonally; a horizontal or vertical touch away from a corner lies in 2 windows: top end (10,1) -> (9,0),(10,0); left (1,12) -> (0,11),(0,12); right (18,12) -> (18,11),(18,12); bottom (10,23) -> (9,23),(10,23). 8 windows, listed y then x."
+    },
+    {
+      "id": "buffer-d1-east",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (11,12): Road east of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwrgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [10,10], y in [11,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-west",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (9,12): Road west of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggrwggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 9,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [9,9], y in [11,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-north",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (10,11): Road north of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggrggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [9,10], y in [11,11]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-south",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (10,13): Road south of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggrggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [9,10], y in [12,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-northeast",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (11,11): Road diagonal north-east of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggrgggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [10,10], y in [11,11]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-northwest",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (9,11): Road diagonal north-west of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggrgggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [9,9], y in [11,11]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-southeast",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (11,13): Road diagonal south-east of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggrgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [10,10], y in [12,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-southwest",
+      "group": "buffer-distance-1",
+      "description": "Water (10,12), road (9,13): Road diagonal south-west of water, interior.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggrgggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 9,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [9,9], y in [12,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-corner-top-left",
+      "group": "buffer-distance-1",
+      "description": "Top-left corner: water (0,0), road (1,0).",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "wrgggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 0,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [0,0], y in [-1,0] clipped to [0,0]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-corner-top-right",
+      "group": "buffer-distance-1",
+      "description": "Top-right corner: water (19,0), road (18,1) diagonal.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggw",
+        "ggggggggggggggggggrg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 18,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [18,18], y in [0,0]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-corner-bottom-left",
+      "group": "buffer-distance-1",
+      "description": "Bottom-left corner: water (0,24), road (1,23) diagonal.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "grgggggggggggggggggg",
+        "wggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 0,
+            "y": 23,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [0,0], y in [23,23]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-corner-bottom-right",
+      "group": "buffer-distance-1",
+      "description": "Bottom-right corner: water (19,24), road (19,23) above it.",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggr",
+        "gggggggggggggggggggw"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 18,
+            "y": 23,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [18,19] clipped to [18,18], y in [23,23]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-edge-top",
+      "group": "buffer-distance-1",
+      "description": "Top edge: water (10,0), road (11,0).",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "ggggggggggwrgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [10,10], y in [-1,0] clipped to [0,0]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-edge-bottom",
+      "group": "buffer-distance-1",
+      "description": "Bottom edge: water (5,24), road (6,24).",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggwrggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 5,
+            "y": 23,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [5,5], y in [23,24] clipped to [23,23]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-edge-left",
+      "group": "buffer-distance-1",
+      "description": "Left edge: water (0,12), road (0,13).",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "wggggggggggggggggggg",
+        "rggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 0,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [-1,0] clipped to [0,0], y in [12,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d1-edge-right",
+      "group": "buffer-distance-1",
+      "description": "Right edge: water (19,12), road (19,13).",
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggw",
+        "gggggggggggggggggggr",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 18,
+            "y": 12,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1; windows holding both: x in [18,19] clipped to [18,18], y in [12,12]; terrains {r,w}."
+    },
+    {
+      "id": "buffer-d2-east",
+      "group": "buffer-distance-2",
+      "description": "Water (10,12), road (12,12): one grass cell between.",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwgrggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-south",
+      "group": "buffer-distance-2",
+      "description": "Water (10,12), road (10,14).",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggrggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-southeast",
+      "group": "buffer-distance-2",
+      "description": "Water (10,12), road (12,14): diagonal gap.",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggggrggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-offset-2-1",
+      "group": "buffer-distance-2",
+      "description": "Water (10,12), road (12,13): dx 2, dy 1.",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwggggggggg",
+        "ggggggggggggrggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-corner-top-left",
+      "group": "buffer-distance-2",
+      "description": "Water (0,0), road (2,2).",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "wggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggrggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-corner-bottom-right",
+      "group": "buffer-distance-2",
+      "description": "Water (19,24), road (17,24).",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggrgw"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-edge-top",
+      "group": "buffer-distance-2",
+      "description": "Water (10,0), road (12,0).",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "ggggggggggwgrggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "buffer-d2-edge-right",
+      "group": "buffer-distance-2",
+      "description": "Water (19,12), road (19,14).",
+      "gate3": [
+        "rule.window",
+        "rule.distance"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggw",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggr",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: a 2x2 window spans at most 1 step in x and y, so no window holds both cells."
+    },
+    {
+      "id": "forest-disabled-all-forest",
+      "group": "forest-disabled",
+      "description": "Every cell forest while Forest is not enabled.",
+      "gate3": [
+        "rule.alphabet",
+        "cond.order"
+      ],
+      "input": [
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff"
+      ],
+      "expected": {
+        "outcome": "NOT_ENABLED"
+      },
+      "derivation": "`f` is in the alphabet but not in enabled; not-enabled is checked before the buffer rule."
+    },
+    {
+      "id": "forest-disabled-next-to-water",
+      "group": "forest-disabled",
+      "description": "Forest (11,12) touching water (10,12) while Forest is not enabled.",
+      "gate3": [
+        "rule.alphabet",
+        "cond.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwfgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "NOT_ENABLED"
+      },
+      "derivation": "Not-enabled is checked before the buffer rule and ends the check, so the touching pair yields no buffer windows."
+    },
+    {
+      "id": "forest-enabled-all-forest",
+      "group": "forest-enabled-rule",
+      "description": "Every cell forest with Forest enabled.",
+      "enabled": [
+        "w",
+        "r",
+        "f"
+      ],
+      "gate3": [
+        "rule.window",
+        "gr.forestEnabled"
+      ],
+      "input": [
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff",
+        "ffffffffffffffffffff"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Every window is {f}: one distinct non-grass terrain."
+    },
+    {
+      "id": "forest-enabled-water-east",
+      "group": "forest-enabled-rule",
+      "description": "Forest enabled: water (10,12), forest (11,12).",
+      "enabled": [
+        "w",
+        "r",
+        "f"
+      ],
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "gr.forestEnabled"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwfgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 11,
+            "terrains": [
+              "f",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "f",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1 horizontal: windows x in [10,10], y in [11,12]; terrains {f,w}."
+    },
+    {
+      "id": "forest-enabled-road-diagonal",
+      "group": "forest-enabled-rule",
+      "description": "Forest enabled: road (10,12), forest (11,13).",
+      "enabled": [
+        "w",
+        "r",
+        "f"
+      ],
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "gr.forestEnabled"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggrggggggggg",
+        "gggggggggggfgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "f",
+              "r"
+            ]
+          }
+        ]
+      },
+      "derivation": "Chebyshev 1 diagonal: one window (10,12); terrains {f,r}."
+    },
+    {
+      "id": "forest-enabled-water-d2",
+      "group": "forest-enabled-rule",
+      "description": "Forest enabled: water (10,12), forest (12,12).",
+      "enabled": [
+        "w",
+        "r",
+        "f"
+      ],
+      "gate3": [
+        "rule.window",
+        "rule.distance",
+        "gr.forestEnabled"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwgfggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "OK"
+      },
+      "derivation": "Chebyshev 2: no window holds both."
+    },
+    {
+      "id": "forest-enabled-three-terrains",
+      "group": "forest-enabled-rule",
+      "description": "Forest enabled: water (10,12), road (11,12), forest (10,13).",
+      "enabled": [
+        "w",
+        "r",
+        "f"
+      ],
+      "gate3": [
+        "rule.window",
+        "gr.forestEnabled"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwrgggggggg",
+        "ggggggggggfggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 10,
+            "y": 11,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 9,
+            "y": 12,
+            "terrains": [
+              "f",
+              "w"
+            ]
+          },
+          {
+            "x": 10,
+            "y": 12,
+            "terrains": [
+              "f",
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Windows touching the three cells: (10,11) {r,w}; (9,12) {f,w}; (10,12) {f,r,w}; others hold one terrain. Listed y then x; terrains sorted."
+    },
+    {
+      "id": "malformed-row-19-chars",
+      "group": "malformed",
+      "description": "Row 0 has 19 characters.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "ggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "A row must be exactly 20 characters. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-row-21-chars",
+      "group": "malformed",
+      "description": "Row 0 has 21 characters.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "ggggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "A row must be exactly 20 characters. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-24-rows",
+      "group": "malformed",
+      "description": "24 rows of 20 grass.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The grid must be exactly 25 rows. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-26-rows",
+      "group": "malformed",
+      "description": "26 rows of 20 grass.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The grid must be exactly 25 rows. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-uppercase",
+      "group": "malformed",
+      "description": "Uppercase W at (9,12).",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggWgggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "`W` is not in [gwrf]. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-space",
+      "group": "malformed",
+      "description": "Space at (9,12).",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggg gggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "A space is not in [gwrf]. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-fullwidth-g",
+      "group": "malformed",
+      "description": "Fullwidth g (U+FF47) at (9,12); still 20 characters.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggｇgggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "U+FF47 is not ASCII `g`, so not in [gwrf]. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-emoji",
+      "group": "malformed",
+      "description": "Row of 18 grass plus one emoji: 20 UTF-16 units, 19 characters.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggg🌲",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The emoji is not in [gwrf] and the row is 19 characters. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-trailing-newline",
+      "group": "malformed",
+      "description": "Row 0 is 20 grass plus a trailing newline.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg\n",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "A newline is not in [gwrf]; the row is 21 characters. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-number-row",
+      "group": "malformed",
+      "description": "Row 5 is a number.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        12345,
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "Every row must be a string. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-null-row",
+      "group": "malformed",
+      "description": "Row 5 is null.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        null,
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "Every row must be a string. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-object",
+      "group": "malformed",
+      "description": "An object instead of an array.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": {
+        "0": "gggggggggggggggggggg"
+      },
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The grid must be an array of 25 strings. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-long-string",
+      "group": "malformed",
+      "description": "One 500-character grass string instead of an array.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The grid must be an array of 25 strings. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-empty-array",
+      "group": "malformed",
+      "description": "An empty array.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "The grid must be exactly 25 rows. Shape and alphabet are checked first."
+    },
+    {
+      "id": "malformed-nested-array",
+      "group": "malformed",
+      "description": "25 rows, each an array of 20 one-letter strings.",
+      "gate3": [
+        "cond.strict",
+        "rule.shape",
+        "rule.alphabet"
+      ],
+      "input": [
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ],
+        [
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g",
+          "g"
+        ]
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "Every row must be a string. Shape and alphabet are checked first."
+    },
+    {
+      "id": "order-shape-before-forest-and-buffer",
+      "group": "validation-order",
+      "description": "Row 0 has 21 characters; forest at (3,3); water (10,12) touching road (11,12).",
+      "gate3": [
+        "cond.order",
+        "rule.shape"
+      ],
+      "input": [
+        "ggggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggfgggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwrgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BAD_SHAPE"
+      },
+      "derivation": "Shape is checked first; the not-enabled and buffer problems are not reported."
+    },
+    {
+      "id": "order-forest-before-buffer",
+      "group": "validation-order",
+      "description": "Forest at (3,3) far from anything; water (10,12) touching road (11,12).",
+      "gate3": [
+        "cond.order",
+        "rule.alphabet"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggfgggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "ggggggggggwrgggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "NOT_ENABLED"
+      },
+      "derivation": "Not-enabled is checked before the buffer rule, so the w/r touch is not reported."
+    },
+    {
+      "id": "cap-checkerboard-water-road",
+      "group": "error-cap-order",
+      "description": "Checkerboard: water where (x+y) is even, else road. All 456 windows break the rule.",
+      "gate3": [
+        "rule.window",
+        "rule.order"
+      ],
+      "input": [
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr",
+        "rwrwrwrwrwrwrwrwrwrw",
+        "wrwrwrwrwrwrwrwrwrwr"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 0,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 7,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 9,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Every window holds w and r; scanning y then x, the first 10 are (0..9, 0)."
+    },
+    {
+      "id": "cap-crosses-rows",
+      "group": "error-cap-order",
+      "description": "Row 0 x=0..6 and row 10 x=0..6 alternate water/road (wrwrwrw); 18 bad windows.",
+      "gate3": [
+        "rule.window",
+        "rule.order"
+      ],
+      "input": [
+        "wrwrwrwggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "wrwrwrwggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 0,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 1,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 2,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 3,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 4,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 5,
+            "y": 0,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 0,
+            "y": 9,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 1,
+            "y": 9,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 2,
+            "y": 9,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 3,
+            "y": 9,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Row 0 gives windows (0..5,0) (6 of them; y=-1 is off-grid). Row 10 gives (0..5,9) and (0..5,10) (12). Scan y then x, keep the first 10: 6 from y=0, then (0..3,9)."
+    },
+    {
+      "id": "order-y-before-x",
+      "group": "error-cap-order",
+      "description": "Three diagonal water/road pairs: (5,1)-(6,2), (17,1)-(18,2), (2,3)-(3,4).",
+      "gate3": [
+        "rule.window",
+        "rule.order"
+      ],
+      "input": [
+        "gggggggggggggggggggg",
+        "gggggwgggggggggggwgg",
+        "ggggggrgggggggggggrg",
+        "ggwggggggggggggggggg",
+        "gggrgggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg",
+        "gggggggggggggggggggg"
+      ],
+      "expected": {
+        "outcome": "BUFFER",
+        "windows": [
+          {
+            "x": 5,
+            "y": 1,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 17,
+            "y": 1,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          },
+          {
+            "x": 2,
+            "y": 3,
+            "terrains": [
+              "r",
+              "w"
+            ]
+          }
+        ]
+      },
+      "derivation": "Each diagonal pair lies in one window (its top-left cell); pairs are at Chebyshev 3+ from each other. y then x puts (17,1) before (2,3)."
+    }
+  ]
+}
