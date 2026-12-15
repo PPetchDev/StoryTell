@@ -1,12 +1,30 @@
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from 'next/constants';
+
+const appRoot = path.dirname(fileURLToPath(import.meta.url));
 
 // This checkout's root. Worktrees live under .claude/worktrees/ inside the main checkout,
 // and Next would otherwise pick the outermost lockfile as the root and watch every
 // worktree, reloading the page whenever another session builds.
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const repoRoot = path.resolve(appRoot, '../..');
+
+// The Terrain assets must match their pins (S4b). Checked only for `next dev` and
+// `next build`, by exact phase, never `next start`. The check is a plain .mjs script run as a
+// child process, so TypeScript never imports it. With STORYTELL_TERRAIN_SOURCE_ROOT set, it
+// first copies the four production files from that folder; a bad source fails the run.
+function verifyTerrainAssets(): void {
+    try {
+        execFileSync(process.execPath, [path.join(appRoot, 'scripts', 'verify-terrain-assets.mjs'), '--production', appRoot], {
+            stdio: 'inherit',
+        });
+    } catch {
+        throw new Error('Terrain assets failed the integrity check (see the messages above). Stopping.');
+    }
+}
 
 // Where the NestJS API listens. The browser only ever talks to this Next.js server, which
 // proxies /api/* to the API, so Tailscale serve fronts a single port. Read at `next dev`,
@@ -53,4 +71,7 @@ const nextConfig: NextConfig = {
     },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+    if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_BUILD) verifyTerrainAssets();
+    return nextConfig;
+}

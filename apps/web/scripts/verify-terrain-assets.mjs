@@ -1,21 +1,39 @@
 #!/usr/bin/env node
 // Fail-closed integrity check for the pinned Terrain assets (Phase 2.8 S4b-M1).
 //
-// - Stand-alone: not wired into `next dev` or `next build` yet.
+// - next.config.ts runs it (child process, `--production`) for `next dev` and `next build` only.
 // - The manifest lives in this file. Every entry has a `role`:
 //     production: served from public/tiles/map/v1/
 //     test-only:  kept under unit/fixtures/terrain/ (Forest is disabled for v1)
 // - verify(rootDir) reads the files under rootDir (the apps/web folder) and returns every
 //   problem it finds in one pass. It never throws for a bad asset and never "fixes" anything.
-// - CLI: node scripts/verify-terrain-assets.mjs [rootDir]  (exit 0 = ok, 1 = problems)
+//   The hash is the proof of equality; a size is only an extra hint, never a pass.
+// - verify(rootDir, manifest, { productionOnly: true }) (D08) checks exactly the four files of
+//   PRODUCTION_ALLOWLIST and ignores the test-only (Forest) files.
+// - syncFromSource(rootDir, sourceRoot) (D10-B) copies the four allowlisted files from an
+//   external source folder, after checking every source file against its pin, with rollback.
+// - CLI: node scripts/verify-terrain-assets.mjs [rootDir] [--production]
+//     (exit 0 = ok, 1 = problems)
+//     --production: when STORYTELL_TERRAIN_SOURCE_ROOT is set, copy from it first and fail
+//     when it is unusable (never a silent fallback); when it is not set, verify the committed
+//     copy only. Then verify the four production files.
 
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const PRODUCTION_ROOT = 'public/tiles/map/v1';
 export const TEST_ONLY_ROOT = 'unit/fixtures/terrain';
+export const SOURCE_ENV = 'STORYTELL_TERRAIN_SOURCE_ROOT';
+
+// D08: the only files the production mode and the copy step may touch. Never a folder.
+export const PRODUCTION_ALLOWLIST = Object.freeze([
+    'public/tiles/map/v1/water-grass-pro-r2/tileset-128x128.png',
+    'public/tiles/map/v1/water-grass-pro-r2/metadata.json',
+    'public/tiles/map/v1/grass-road-pro/tileset-128x128.png',
+    'public/tiles/map/v1/grass-road-pro/metadata.json',
+]);
 
 // Pins are copied from unit/terrain-resolve.test.ts (Phase 2.6 hashes). Sizes are the byte
 // lengths of those same files.
@@ -85,17 +103,78 @@ function walk(dirAbs, relPrefix, out, problems) {
     }
 }
 
+function sha256Of(bytes) {
+    return createHash('sha256').update(bytes).digest('hex');
+}
+
+/**
+ * D09: explain a CR (0x0D) byte in a text asset. Only used after a mismatch, and only for
+ * .json files: a PNG legitimately holds CR bytes (its signature has CRLF). It looks at a
+ * copy in memory; nothing is normalized or rewritten.
+ */
+function crDiagnostic(where, bytes, entry) {
+    if (!where.endsWith('.json')) return null;
+    let cr = 0;
+    let crlf = 0;
+    for (let i = 0; i < bytes.length; i += 1) {
+        if (bytes[i] === 0x0d) {
+            cr += 1;
+            if (bytes[i + 1] === 0x0a) crlf += 1;
+        }
+    }
+    if (cr === 0) return null;
+    const withoutCr = Buffer.from(Array.from(bytes).filter((byte) => byte !== 0x0d));
+    const hint =
+        sha256Of(withoutCr) === entry.sha256
+            ? 'without them the file matches the pin, so it was saved or checked out with CRLF line endings (.gitattributes keeps LF)'
+            : 'without them the file still does not match the pin';
+    return `CR bytes: ${where}: ${cr} CR (0x0D) byte(s), ${crlf} in CRLF pairs; ${hint}; the file is not normalized or rewritten`;
+}
+
+/** Problems of one file's bytes against its pin. The hash decides; the size is only a hint. */
+function byteProblems(where, bytes, entry) {
+    const problems = [];
+    if (bytes.length !== entry.bytes) {
+        problems.push(`size mismatch: ${where}: expected ${entry.bytes}, got ${bytes.length}`);
+    }
+    const actual = sha256Of(bytes);
+    if (actual !== entry.sha256) {
+        problems.push(`hash mismatch: ${where}: expected ${entry.sha256}, got ${actual}`);
+        const cr = crDiagnostic(where, bytes, entry);
+        if (cr) problems.push(cr);
+    }
+    return problems;
+}
+
 /**
  * @param {string} rootDir the apps/web folder
  * @param {ReadonlyArray<{role:string,path:string,bytes:number,sha256:string}>} [manifest]
+ * @param {{ productionOnly?: boolean }} [options] productionOnly (D08): check exactly the four
+ *   PRODUCTION_ALLOWLIST files, ignore test-only entries and the test-only folder.
  * @returns {{ ok: boolean, problems: string[], checked: number }}
  */
-export function verify(rootDir, manifest = MANIFEST) {
+export function verify(rootDir, manifest = MANIFEST, options = {}) {
+    const productionOnly = options.productionOnly === true;
     const problems = [];
     const known = new Set();
     let checked = 0;
 
-    for (const entry of manifest) {
+    let entries = manifest;
+    if (productionOnly) {
+        for (const entry of manifest) {
+            if (entry?.role === 'production' && !PRODUCTION_ALLOWLIST.includes(entry.path)) {
+                problems.push(`manifest: production entry not in the allowlist: ${entry.path}`);
+            }
+        }
+        for (const allowed of PRODUCTION_ALLOWLIST) {
+            if (!manifest.some((entry) => entry?.path === allowed && entry.role === 'production')) {
+                problems.push(`manifest: allowlisted file has no production entry: ${allowed}`);
+            }
+        }
+        entries = manifest.filter((entry) => PRODUCTION_ALLOWLIST.includes(entry?.path) && entry.role === 'production');
+    }
+
+    for (const entry of entries) {
         const where = entry?.path;
         const roleRoot = ROLE_ROOT[entry?.role];
         if (!roleRoot) {
@@ -136,17 +215,11 @@ export function verify(rootDir, manifest = MANIFEST) {
             continue;
         }
         checked += 1;
-        if (bytes.length !== entry.bytes) {
-            problems.push(`size mismatch: ${where}: expected ${entry.bytes}, got ${bytes.length}`);
-        }
-        const actual = createHash('sha256').update(bytes).digest('hex');
-        if (actual !== entry.sha256) {
-            problems.push(`hash mismatch: ${where}: expected ${entry.sha256}, got ${actual}`);
-        }
+        problems.push(...byteProblems(where, bytes, entry));
     }
 
-    // Extra files: anything under the two asset roots that the manifest does not list.
-    for (const base of [PRODUCTION_ROOT, TEST_ONLY_ROOT]) {
+    // Extra files: anything under the asset roots that the manifest does not list.
+    for (const base of productionOnly ? [PRODUCTION_ROOT] : [PRODUCTION_ROOT, TEST_ONLY_ROOT]) {
         const baseAbs = path.join(rootDir, ...base.split('/'));
         if (!existsSync(baseAbs)) {
             if (base === PRODUCTION_ROOT) problems.push(`missing folder: ${base}`);
@@ -162,17 +235,174 @@ export function verify(rootDir, manifest = MANIFEST) {
     return { ok: problems.length === 0, problems, checked };
 }
 
+/** Read one regular file (no symlink). Returns { bytes } or { problem }. */
+function readRegular(abs, label) {
+    let stat;
+    try {
+        stat = lstatSync(abs);
+    } catch (error) {
+        return { problem: error.code === 'ENOENT' ? `missing: ${label}` : `unreadable: ${label}: ${error.code ?? error.message}` };
+    }
+    if (stat.isSymbolicLink() || !stat.isFile()) return { problem: `not a regular file: ${label}` };
+    try {
+        return { bytes: readFileSync(abs) };
+    } catch (error) {
+        return { problem: `unreadable: ${label}: ${error.code ?? error.message}` };
+    }
+}
+
+/**
+ * D10-B: copy the four PRODUCTION_ALLOWLIST files from `sourceRoot` into `rootDir`.
+ * sourceRoot holds <folder>/<file> exactly like public/tiles/map/v1/ (the owner's `map` folder).
+ * - A source root that is missing, not a folder or not readable fails at once: no copy, no
+ *   fallback to the committed copy.
+ * - Every source file is checked against its pin BEFORE anything is written. One bad file
+ *   means no file is written.
+ * - Each file is written to a temp name next to its destination, re-read and hashed, renamed
+ *   over the destination, and hashed again. A file that already matches is not rewritten.
+ * - On any failure the temp files are removed and the files already replaced are put back
+ *   (or removed when they did not exist), so no partial destination stays.
+ * @returns {{ ok: boolean, problems: string[], copied: string[], unchanged: string[] }}
+ */
+export function syncFromSource(rootDir, sourceRoot, manifest = MANIFEST) {
+    const result = { ok: false, problems: [], copied: [], unchanged: [] };
+    const fail = (...problems) => {
+        result.problems.push(...problems);
+        return result;
+    };
+
+    if (typeof sourceRoot !== 'string' || sourceRoot.trim() === '') {
+        return fail(`${SOURCE_ENV} is set but empty`);
+    }
+    try {
+        if (!statSync(sourceRoot).isDirectory()) return fail(`${SOURCE_ENV}: not a folder: ${sourceRoot}`);
+        readdirSync(sourceRoot);
+    } catch (error) {
+        return fail(`${SOURCE_ENV}: source folder is missing or not accessible: ${sourceRoot}: ${error.code ?? error.message}`);
+    }
+
+    const items = [];
+    for (const rel of PRODUCTION_ALLOWLIST) {
+        const entry = manifest.find((candidate) => candidate?.path === rel && candidate.role === 'production');
+        if (!entry) return fail(`manifest: allowlisted file has no production entry: ${rel}`);
+        const sub = rel.slice(PRODUCTION_ROOT.length + 1);
+        items.push({ entry, rel, src: path.join(sourceRoot, ...sub.split('/')), dst: path.join(rootDir, ...rel.split('/')), sub });
+    }
+
+    // 1. Check every source file against its pin before any write.
+    for (const item of items) {
+        const read = readRegular(item.src, `source ${item.sub}`);
+        if (read.problem) {
+            result.problems.push(read.problem);
+            continue;
+        }
+        const problems = byteProblems(`source ${item.sub}`, read.bytes, item.entry);
+        if (problems.length) result.problems.push(...problems);
+        else item.bytes = read.bytes;
+    }
+    if (result.problems.length) return result;
+
+    // 2. Read each destination (it may be missing, but never something that is not a file).
+    for (const item of items) {
+        if (!existsSyncLstat(item.dst)) {
+            item.before = null;
+            continue;
+        }
+        const read = readRegular(item.dst, item.rel);
+        if (read.problem) {
+            result.problems.push(`destination: ${read.problem}`);
+            continue;
+        }
+        item.before = read.bytes;
+    }
+    if (result.problems.length) return result;
+
+    // 3. Write the files that differ; roll back on any failure.
+    const applied = [];
+    const temps = [];
+    const writeAtomic = (dst, bytes, tag) => {
+        mkdirSync(path.dirname(dst), { recursive: true });
+        const tmp = `${dst}.tmp-${process.pid}-${tag}`;
+        temps.push(tmp);
+        writeFileSync(tmp, bytes, { flag: 'wx' });
+        if (sha256Of(readFileSync(tmp)) !== sha256Of(bytes)) throw new Error('temp file hash differs from the bytes written');
+        renameSync(tmp, dst);
+    };
+    try {
+        for (const item of items) {
+            if (item.before && sha256Of(item.before) === item.entry.sha256) {
+                result.unchanged.push(item.sub);
+                continue;
+            }
+            applied.push(item);
+            writeAtomic(item.dst, item.bytes, 'copy');
+            const after = readRegular(item.dst, item.rel);
+            if (after.problem) throw new Error(after.problem);
+            if (sha256Of(after.bytes) !== item.entry.sha256) {
+                throw new Error(`destination hash differs from the pin after copy: ${item.rel}`);
+            }
+            result.copied.push(item.sub);
+        }
+    } catch (error) {
+        result.problems.push(`copy failed: ${error.code ? `${error.code}: ` : ''}${error.message}`);
+        for (const item of applied.reverse()) {
+            try {
+                const now = readRegular(item.dst, item.rel);
+                if (item.before && now.bytes && now.bytes.equals(item.before)) continue; // never replaced
+                if (item.before) writeAtomic(item.dst, item.before, 'undo');
+                else rmSync(item.dst, { force: true });
+            } catch (undoError) {
+                result.problems.push(`rollback failed: ${item.rel}: ${undoError.code ?? undoError.message}`);
+            }
+        }
+        result.copied = [];
+        result.unchanged = [];
+    } finally {
+        for (const tmp of temps) {
+            try {
+                rmSync(tmp, { force: true });
+            } catch (cleanupError) {
+                result.problems.push(`temp cleanup failed: ${tmp}: ${cleanupError.code ?? cleanupError.message}`);
+            }
+        }
+    }
+    result.ok = result.problems.length === 0;
+    return result;
+}
+
+function existsSyncLstat(abs) {
+    try {
+        lstatSync(abs);
+        return true;
+    } catch (error) {
+        if (error.code === 'ENOENT') return false;
+        throw error;
+    }
+}
+
+function report(problems) {
+    console.error(`terrain assets FAILED (${problems.length} problem${problems.length === 1 ? '' : 's'}):`);
+    for (const problem of problems) console.error(`  - ${problem}`);
+    process.exitCode = 1;
+}
+
 function main() {
-    const rootArg = process.argv[2];
+    const args = process.argv.slice(2);
+    const production = args.includes('--production');
+    const rootArg = args.find((arg) => !arg.startsWith('--'));
     const rootDir = rootArg ? path.resolve(rootArg) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-    const result = verify(rootDir);
+
+    if (production && process.env[SOURCE_ENV] !== undefined) {
+        const synced = syncFromSource(rootDir, process.env[SOURCE_ENV]);
+        if (!synced.ok) return report(synced.problems);
+        console.log(`terrain assets: copied ${synced.copied.length}, already identical ${synced.unchanged.length} (source ${process.env[SOURCE_ENV]})`);
+    }
+    const result = verify(rootDir, MANIFEST, { productionOnly: production });
     if (result.ok) {
-        console.log(`terrain assets OK (${result.checked} files)`);
+        console.log(`terrain assets OK (${result.checked} files${production ? ', production only' : ''})`);
         return;
     }
-    console.error(`terrain assets FAILED (${result.problems.length} problem${result.problems.length === 1 ? '' : 's'}):`);
-    for (const problem of result.problems) console.error(`  - ${problem}`);
-    process.exitCode = 1;
+    report(result.problems);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

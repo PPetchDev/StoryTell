@@ -43,7 +43,10 @@ const SET_NAMES = Object.keys(SETS) as TerrainSet[];
 const CHAR_OF: Record<TerrainSet, string> = { water: 'w', road: 'r', forest: 'f' };
 
 // Optional: the original source folder of the pinned sets (owner machine). Override with the
-// STORYTELL_TERRAIN_SOURCE_ROOT environment variable. The source check is skipped when absent.
+// STORYTELL_TERRAIN_SOURCE_ROOT environment variable. The source check is skipped when the
+// default folder is absent, but never when the variable is set: a configured source that is
+// missing must fail, not be skipped (D10-B).
+const SOURCE_CONFIGURED = process.env.STORYTELL_TERRAIN_SOURCE_ROOT !== undefined;
 const SOURCE_ROOT =
     process.env.STORYTELL_TERRAIN_SOURCE_ROOT ??
     'C:/Users/titiw/Downloads/Storytell Stories/The Silver Fox of the Hushwood/map';
@@ -87,7 +90,7 @@ describe('pinned assets', () => {
             expect(sha256(readBytes(set, 'tileset-128x128.png'))).toBe(atlasPin);
             expect(sha256(readBytes(set, 'metadata.json'))).toBe(metaPin);
         });
-        it.skipIf(!existsSync(`${SOURCE_ROOT}/${folder}`))(`${folder}: source bytes equal destination bytes and the pins`, () => {
+        it.skipIf(!SOURCE_CONFIGURED && !existsSync(`${SOURCE_ROOT}/${folder}`))(`${folder}: source bytes equal destination bytes and the pins`, () => {
             for (const [file, pin] of [
                 ['tileset-128x128.png', atlasPin],
                 ['metadata.json', metaPin],
