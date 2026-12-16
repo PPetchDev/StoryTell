@@ -8,6 +8,7 @@ import { useApiQuery } from '@/components/connection';
 import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
 import { CharacterBadge, MoreBadge } from '@/components/map/character-badge';
 import { Locator, MapView as PanView, useMapWindow } from '@/components/map/map-window';
+import { StoryTerrain } from '@/components/map/terrain-layer';
 import { PlaceCell, PlaceDisc } from '@/components/map/place-cell';
 import { ClosedDot, PlaceDot } from '@/components/map/place-dot';
 import { CharacterSheet, CharactersSheet, PlaceSheet } from '@/components/map/place-sheet';
@@ -125,6 +126,9 @@ function MapFailed({ onRetry }: { onRetry(): void }) {
 }
 
 /** The Map of a Story, opened from a Chat (`chatId`) or from the Story's sheet. */
+/** A thin halo in the surface colour keeps Place names readable on Grass and Road without a background box. */
+const LABEL_HALO = { textShadow: '0 0 2px var(--surface), 0 0 2px var(--surface), 0 1px 3px var(--surface), 0 0 6px var(--surface)' } as const;
+
 export function StoryMap({ storyId, chatId }: { storyId: string; chatId: string | null }) {
     const story = useApiQuery<Story>(`/stories/${storyId}`);
     const places = useApiQuery<Places>(`/stories/${storyId}/places`);
@@ -335,6 +339,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
                     <div className="min-w-0">
                     <PanView win={win} label="Places on the Map" panFromDots>
+                        <StoryTerrain storyId={story.id} />
                         {positioned.map((place) => {
                             const isCurrent = current.kind === 'listed' && current.placeId === place.id;
                             const align = place.x <= 25 ? 'left-0 items-start text-left' : place.x >= 75 ? 'right-0 items-end text-right' : 'left-1/2 -translate-x-1/2 items-center text-center';
@@ -350,7 +355,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                                     onClick={() => tapPlace(place)}
                                 >
                                     <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isCurrent} closed={stateOf(place) === 'closed'} name={place.name} />
-                                    <span className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'} ${stateOf(place) === 'closed' ? 'text-faint' : ''}`}>
+                                    <span style={LABEL_HALO} className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'} ${stateOf(place) === 'closed' ? 'text-faint' : ''}`}>
                                         <span className={isCurrent ? '[overflow-wrap:anywhere]' : 'truncate'}>{isCurrent ? place.name : shortName(place.name)}</span>
                                         {isCurrent && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
                                     </span>
@@ -360,6 +365,9 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                     </PanView>
                     <div className="mt-2 flex items-start gap-3">
                         <p className="m-0 min-w-0 flex-1 text-sm text-muted">{win.view.pannable ? 'Drag the Map to look around.' : ''}</p>
+                        <Link href={`/stories/${story.id}/map/terrain`} className="button button-quiet !ml-0 flex-none">
+                            Edit Terrain
+                        </Link>
                         <Locator win={win} marks={positioned.map((place) => ({ x: place.x, y: place.y, accent: place.id === hereSpot?.id }))} />
                     </div>
                     </div>

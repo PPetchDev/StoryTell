@@ -34,6 +34,7 @@ import { CharacterExpressionEntity } from '../../model/story/entities/character-
 import { ReferenceCutoutEntity } from '../../model/story/entities/reference-cutout.entity.js';
 import { OutfitSpriteEntity, PlacePictureEntity, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
 import { ChatRoomCharacterEntity, ChatRoomStateEntity, ChatVisitedPlaceEntity } from '../../model/room/room.entities.js';
+import { StoryMapTerrainEntity } from '../../model/map-terrain/map-terrain.entities.js';
 import { CharacterSecretEntity } from '../../model/story/entities/character-secret.entity.js';
 import { CharacterWardrobeEntity } from '../../model/story/entities/character-wardrobe.entity.js';
 import { SecretRevealEntity } from '../../model/ledger/entities/secret-reveal.entity.js';
@@ -73,6 +74,7 @@ export const entities = [
     ChatRoomStateEntity,
     ChatRoomCharacterEntity,
     ChatVisitedPlaceEntity,
+    StoryMapTerrainEntity,
     OutfitSpriteEntity,
     CharacterSecretEntity,
     CharacterWardrobeEntity,

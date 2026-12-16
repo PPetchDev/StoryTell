@@ -7,6 +7,7 @@ import { DocumentApiModule } from './document/document.module.js';
 import { ExpressionApiModule } from './expression/expression.module.js';
 import { PlaceApiModule } from './place/place.module.js';
 import { RoomApiModule } from './room/room.module.js';
+import { MapTerrainApiModule } from './map-terrain/map-terrain.module.js';
 import { ChatApiModule } from './chat/chat.module.js';
 import { HealthApiController } from './health/health.controller.js';
 import { ImageApiModule } from './image/image.module.js';
@@ -57,6 +58,7 @@ import { VoiceApiModule } from './voice/voice.module.js';
         ExpressionApiModule,
         PlaceApiModule,
         RoomApiModule,
+        MapTerrainApiModule,
         PersonaApiModule,
         PeopleApiModule,
         SavedReplyApiModule,
