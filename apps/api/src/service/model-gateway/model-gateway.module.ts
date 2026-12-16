@@ -10,6 +10,7 @@ import { CappedModelGateway } from './capped-model-gateway.js';
 import { FakeModelGateway } from './fake-model-gateway.js';
 import { OwnCutout } from './real/own-cutout.js';
 import { OwnEmbedder } from './real/own-embedding.js';
+import { CloudflareEmbedder } from './real/cloudflare-embedding.js';
 import { OwnSpeech } from './real/own-speech.js';
 import { SoftCutout } from './real/soft-cutout.js';
 import { SpendCap } from './spend-cap.js';
@@ -71,6 +72,7 @@ function gatewayFor(config: AppConfig, fetchImpl: FetchLike, settings: SettingsM
         ownCutout: new OwnCutout(config.cutoutModelPath),
         softCutout: new SoftCutout(config.enlargeModelPath),
         ownEmbedder: new OwnEmbedder(config.embedModelDir),
+        cloudflareEmbedder: keys.cloudflare ? new CloudflareEmbedder(keys.cloudflare.accountId, keys.cloudflare.apiToken, fetchImpl) : undefined,
         ownSpeech: new OwnSpeech(config.speechModelDir),
         settings: {
             current: async () => {

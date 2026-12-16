@@ -6,6 +6,7 @@ import {
     RealModelGateway,
 } from '../../src/service/model-gateway/real/real-model-gateway.js';
 import { buildTextHosts } from '../../src/service/model-gateway/real/text-hosts.js';
+import { CloudflareEmbedder } from '../../src/service/model-gateway/real/cloudflare-embedding.js';
 import { AlibabaImageClient } from '../../src/service/model-gateway/real/alibaba-client.js';
 import { ModelScopeImageClient } from '../../src/service/model-gateway/real/modelscope-client.js';
 import { NanoGptImageClient } from '../../src/service/model-gateway/real/nanogpt-image-client.js';
@@ -49,6 +50,8 @@ export function gatewayUnderTest(
         softCutout?: { removeBackground(image: { bytes: Buffer; mimeType: string }): Promise<{ bytes: Buffer; mimeType: string }>; plan?(image: { bytes: Buffer; mimeType: string }): Promise<'now' | 'later'>; enlarges?(): boolean };
         /** The embeddings backup (.scratch/own-embeddings/spec.md); none by default, as without its model files. */
         ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
+        /** Cloudflare Workers AI embeddings, on the same scripted fetch; none by default, as without CLOUDFLARE_* keys. */
+        cloudflare?: { accountId: string; apiToken: string };
         /** The app's own speech (.scratch/own-speech/spec.md); none by default, as without its model files. */
         ownSpeech?: { available(): boolean; voices(): string[]; speaks(voice: string): boolean; speak(text: string, voice: string): Promise<Buffer> };
         /** An Alibaba key, so the Alibaba model can draw Snapshots; none by default. */
@@ -85,6 +88,7 @@ export function gatewayUnderTest(
         ownCutout: options.ownCutout,
         softCutout: options.softCutout,
         ownEmbedder: options.ownEmbedder,
+        cloudflareEmbedder: options.cloudflare ? new CloudflareEmbedder(options.cloudflare.accountId, options.cloudflare.apiToken, fetchImpl) : undefined,
         ownSpeech: options.ownSpeech,
         settings: { current: async () => ({ ...settings }) },
         usage: {

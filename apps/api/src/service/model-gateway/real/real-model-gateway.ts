@@ -75,6 +75,7 @@ import { TextHost } from './text-hosts.js';
 import { OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
 import { OWN_CUTOUT_HOST, OWN_CUTOUT_MODEL } from './own-cutout.js';
 import { OWN_EMBEDDING_HOST } from './own-embedding.js';
+import { CLOUDFLARE_EMBEDDING_HOST } from './cloudflare-embedding.js';
 import { OWN_SPEECH_HOST } from './own-speech.js';
 import { SOFT_CUTOUT_MODEL } from './soft-cutout.js';
 import { VeniceClient } from './venice-client.js';
@@ -156,6 +157,11 @@ export interface RealModelGatewayDeps {
      * Asked only when no host that embeds can answer, and only where its model files are there.
      */
     ownEmbedder?: { available(): boolean; embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number }> };
+    /**
+     * bge-m3 on Cloudflare Workers AI (cloudflare-embedding.ts), tried first for every embedding call;
+     * any failure goes on to the text hosts and the VM's own as before. Absent without CLOUDFLARE_* keys.
+     */
+    cloudflareEmbedder?: { embed(inputs: string[]): Promise<{ vectors: number[][]; promptTokens: number; costUsd: number }> };
     /**
      * The app's own speech (.scratch/own-speech/spec.md): Kokoro on this computer, for nothing, for
      * every English voice whose file is here. Other speech goes to Venice.
@@ -664,6 +670,8 @@ export class RealModelGateway extends ModelGateway {
 
     async embedTexts(request: EmbeddingRequest): Promise<EmbeddingResult> {
         if (request.inputs.length === 0) throw new RangeError('embedTexts needs at least one input');
+        const onCloudflare = await this.embedOnCloudflare(request);
+        if (onCloudflare) return onCloudflare;
         const modelName = EMBEDDING_MODEL;
         const model = EMBEDDING_MODELS[modelName];
         const hosts = this.deps.textHosts.filter((host) => host.embeds);
@@ -703,6 +711,37 @@ export class RealModelGateway extends ModelGateway {
             messageId: request.servedFor?.messageId ?? null,
         });
         return { vectors: result.vectors, model: modelName, usage: { promptTokens: result.promptTokens }, costUsd };
+    }
+
+    /**
+     * The call answered by bge-m3 on Cloudflare, where it is set up; undefined when it isn't, or when it
+     * failed in any way, so the text hosts and the VM's own answer as before.
+     */
+    private async embedOnCloudflare(request: EmbeddingRequest): Promise<EmbeddingResult | undefined> {
+        const cloudflare = this.deps.cloudflareEmbedder;
+        if (!cloudflare) return undefined;
+        let answered: Awaited<ReturnType<typeof cloudflare.embed>>;
+        try {
+            answered = await cloudflare.embed(request.inputs);
+        } catch (error) {
+            this.logger.warn(`${request.kind}: Cloudflare could not embed; going on to the next host: ${error instanceof Error ? error.message : String(error)}`);
+            return undefined;
+        }
+        const { vectors, promptTokens, costUsd } = answered;
+        await this.deps.usage.record({
+            kind: request.kind,
+            pool: 'text',
+            model: EMBEDDING_MODEL,
+            host: CLOUDFLARE_EMBEDDING_HOST,
+            promptTokens,
+            completionTokens: 0,
+            images: null,
+            costUsd,
+            storyId: request.servedFor?.storyId ?? null,
+            chatId: request.servedFor?.chatId ?? null,
+            messageId: request.servedFor?.messageId ?? null,
+        });
+        return { vectors, model: EMBEDDING_MODEL, usage: { promptTokens }, costUsd };
     }
 
     /** The call answered by the app's own bge-m3: the same vectors, slower, for nothing. */

@@ -133,6 +133,22 @@ export interface ProviderKeys {
     readonly modelScope?: string | undefined;
     /** ModelScope's host, optional: https://api-inference.modelscope.ai/v1 by default (the .cn host refuses the token). */
     readonly modelScopeBaseUrl?: string | undefined;
+    /**
+     * Cloudflare Workers AI, optional: CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN. Set, embeddings go
+     * to its bge-m3 first, ahead of the text hosts and the VM's own. Never printed.
+     */
+    readonly cloudflare?: { readonly accountId: string; readonly apiToken: string } | undefined;
+}
+
+/** CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN. Neither: off. Half the pair fails start-up, so a typo never leaves it silently off. */
+function readCloudflare(env: NodeJS.ProcessEnv): ProviderKeys['cloudflare'] {
+    const accountId = env.CLOUDFLARE_ACCOUNT_ID?.trim() || undefined;
+    const apiToken = env.CLOUDFLARE_API_TOKEN?.trim() || undefined;
+    if (accountId === undefined && apiToken === undefined) return undefined;
+    if (accountId === undefined || apiToken === undefined) {
+        throw new ConfigError('CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN go together: set both, or neither to leave Cloudflare embeddings off.');
+    }
+    return { accountId, apiToken };
 }
 
 /**
@@ -321,6 +337,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
             alibabaBaseUrl: env.ALIBABA_BASE_URL || undefined,
             modelScope: env.MODELSCOPE_API_TOKEN || undefined,
             modelScopeBaseUrl: env.MODELSCOPE_BASE_URL || undefined,
+            cloudflare: readCloudflare(env),
         },
     };
 }
