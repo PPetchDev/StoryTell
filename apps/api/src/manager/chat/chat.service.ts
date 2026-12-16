@@ -2241,8 +2241,6 @@ export class ChatManagerService {
         await this.unarchiveToPlay(chat);
         // An Epilogue written again (Regenerate) is written as one again.
         const asEpilogue = epilogue || replacing?.epilogue === true;
-        // The calls this turn makes before its Message exists go to it once stored (.scratch/cost-view/spec.md).
-        const costsFrom = await this.usageModel.lastId();
         const userText = exchangeUserText(chat.messages, chat.messages.length);
         const identity: WornIdentity = wornIdentity(story, chat);
         const history: PromptHistoryMessage[] = (userText !== null ? chat.messages.slice(0, -1) : chat.messages)
@@ -2260,9 +2258,12 @@ export class ChatManagerService {
                           ),
             }));
         const sittingOut = sittingOutOf(story, chat);
-        // The Hard limits as the turn starts (.scratch/hard-limits/spec.md): a text saved while it is written applies from the next turn.
-        const hardLimits = await this.hardLimitsFor(story);
-        const [state, memories, held, entries, meanwhileRows] = await Promise.all([
+        // Reads only, read together; no model call starts before they are all in.
+        const [costsFrom, hardLimits, state, memories, held, entries, meanwhileRows] = await Promise.all([
+            // The calls this turn makes before its Message exists go to it once stored (.scratch/cost-view/spec.md).
+            this.usageModel.lastId(),
+            // The Hard limits as the turn starts (.scratch/hard-limits/spec.md): a text saved while it is written applies from the next turn.
+            this.hardLimitsFor(story),
             this.ledger.state(chat.id),
             this.memoryModel.findByChat(chat.id),
             this.beliefModel.findByChat(chat.id),
@@ -2270,14 +2271,24 @@ export class ChatManagerService {
             this.ledger.meanwhilesOf(chat.id),
         ]);
         const beliefs = choiceBeliefs(story, held);
+        // Each Character in the moment thinks first, from only what they know (.scratch/character-minds/spec.md). Never on an Epilogue.
+        // And, beside them, a note of what still holds right now (.scratch/characters-think-first/spec.md, "Scene note"), under the same setting.
+        const thinking = !asEpilogue && chat.characterThoughts;
         // Before the prompt is built (.scratch/documents/spec.md): out of text credit fails the turn here, with nothing stored.
-        // One search for Documents and Memory (.scratch/memory-by-meaning/spec.md: "The query").
-        const search = await this.documentSearch.embedQuery(
-            story,
-            chat.id,
-            documentQuery(history, userText),
-            memories.some((memory) => memory.embedding !== null),
-        );
+        // One search for Documents and Memory (.scratch/memory-by-meaning/spec.md: "The query"). The Thoughts and the Scene note
+        // read nothing it finds, so they run beside it, not after it. A failed search is thrown only once the Thoughts and the
+        // Scene note are in (or timed out), so their costs are not counted to the next turn's Message.
+        const [searched, thoughtsSettled, sceneNoteSettled] = await Promise.allSettled([
+            this.documentSearch.embedQuery(story, chat.id, documentQuery(history, userText), memories.some((memory) => memory.embedding !== null)),
+            thinking ? this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut }) : [],
+            thinking ? this.noteScene(story, chat, { identity, state, history, userText }) : null,
+        ]);
+        if (searched.status === 'rejected') throw searched.reason;
+        if (thoughtsSettled.status === 'rejected') throw thoughtsSettled.reason;
+        if (sceneNoteSettled.status === 'rejected') throw sceneNoteSettled.reason;
+        const search = searched.value;
+        const thoughts = thoughtsSettled.value;
+        const sceneNote = sceneNoteSettled.value;
         const documents = await this.documentSearch.forTurn(story, chat.id, search);
         const query: ContextQueryVector | null = search.status === 'found' ? { vector: search.vector, model: search.model } : null;
         const choice = chooseForChat({
@@ -2291,13 +2302,6 @@ export class ChatManagerService {
         });
         if (query) this.logger.debug(memorySearchLogLine(story.id, chat.id, choice));
         const memoryRecord: TurnMemoryRecord = { used: memoriesUsedOf(choice), query };
-        // Each Character in the moment thinks first, from only what they know (.scratch/character-minds/spec.md). Never on an Epilogue.
-        // And, beside them, a note of what still holds right now (.scratch/characters-think-first/spec.md, "Scene note"), under the same setting.
-        const thinking = !asEpilogue && chat.characterThoughts;
-        const [thoughts, sceneNote] = await Promise.all([
-            thinking ? this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut }) : [],
-            thinking ? this.noteScene(story, chat, { identity, state, history, userText }) : null,
-        ]);
         // What a Character pressed the user for in the newest reply, told once; only a turn with a Message of the user's reads it.
         const pressingRead = userText === null ? [] : pressingOf(state.detailChanges, newestAiMessage(chat)?.id ?? null, story.characters);
         // The play model's budget: less than TURN_PROMPT_TOKEN_BUDGET for one that reads less (.scratch/kyrune-provider/spec.md).
@@ -2591,9 +2595,12 @@ export class ChatManagerService {
      */
     private async requireSendable(story: StoryEntity, chat: ChatEntity): Promise<ChatEntity> {
         this.requirePlayable(story);
-        if (await this.textCreditOut()) throw new OutOfCreditError('text');
+        // Both checks read only, so they run together; credit out is still told before the cap, as it was when they ran in turn.
         // Before anything is saved, so a refused send leaves the Chat as it was (.scratch/accounts/spec.md).
-        await this.spendCap.assertUnderCap();
+        const [creditOut, underCap] = await Promise.allSettled([this.textCreditOut(), this.spendCap.assertUnderCap()]);
+        if (creditOut.status === 'rejected') throw creditOut.reason;
+        if (creditOut.value) throw new OutOfCreditError('text');
+        if (underCap.status === 'rejected') throw underCap.reason;
         if (this.inFlight.has(chat.id)) throw new TurnInProgressError();
         const settled = await this.settleBackground(chat);
         if (settled.pending) throw new BackgroundStillSavingError();
