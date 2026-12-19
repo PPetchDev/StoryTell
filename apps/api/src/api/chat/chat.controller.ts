@@ -3,6 +3,8 @@ import { ApiCreatedResponse, ApiNoContentResponse, ApiOkResponse, ApiProduces, A
 import type { Request, Response } from 'express';
 
 import { ChatManagerService } from '../../manager/chat/chat.service.js';
+import { PeopleMetService } from '../../manager/chat/people-met.service.js';
+import { LooseEndsService } from '../../manager/chat/loose-ends.service.js';
 import {
     ChooseReplyVersionRequestBodyDTO,
     EditMessageRequestBodyDTO,
@@ -15,6 +17,8 @@ import {
     SetNowNoteRequestBodyDTO,
     SetFactRequestBodyDTO,
     SetItemRequestBodyDTO,
+    SetPersonRequestBodyDTO,
+    SetLooseEndRequestBodyDTO,
     SetSittingOutRequestBodyDTO,
     SwapIdentityRequestBodyDTO,
     TurnRequestBodyDTO,
@@ -56,6 +60,8 @@ export class ChatApiController {
     constructor(
         private readonly chatManager: ChatManagerService,
         private readonly turns: LiveTurns,
+        private readonly peopleMet: PeopleMetService,
+        private readonly looseEnds: LooseEndsService,
     ) {}
 
     @Get()
@@ -157,6 +163,20 @@ export class ChatApiController {
     @ApiOkResponse({ type: ChatResponseBodyDTO })
     setItem(@Id('storyId') storyId: number, @Id('chatId') chatId: number, @Body() body: SetItemRequestBodyDTO): Promise<ChatResponseBodyDTO> {
         return this.chatManager.setItem(storyId, chatId, body);
+    }
+
+    /** Sets or deletes the user's own person met (.scratch/people-met/spec.md). Never rolled back. */
+    @Put(':chatId/people')
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    setPerson(@Id('storyId') storyId: number, @Id('chatId') chatId: number, @Body() body: SetPersonRequestBodyDTO): Promise<ChatResponseBodyDTO> {
+        return this.peopleMet.setPerson(storyId, chatId, body);
+    }
+
+    /** Sets, marks or deletes the user's own loose end (.scratch/open-threads/spec.md). Never rolled back. */
+    @Put(':chatId/loose-ends')
+    @ApiOkResponse({ type: ChatResponseBodyDTO })
+    setLooseEnd(@Id('storyId') storyId: number, @Id('chatId') chatId: number, @Body() body: SetLooseEndRequestBodyDTO): Promise<ChatResponseBodyDTO> {
+        return this.looseEnds.setLooseEnd(storyId, chatId, body);
     }
 
     /**

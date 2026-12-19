@@ -258,6 +258,14 @@ export interface Chat extends ChatSummary {
     /** The Chat's Items (.scratch/story-items/spec.md), held and gone, in the order first recorded; `holder` is `{user}` for the user. */
     items?: ChatItem[];
     /**
+     * The Chat's people met (.scratch/people-met/spec.md), in the order first recorded. Optional only
+     * while the API's chat.service.ts (the owner's work in progress) does not yet carry it: missing
+     * reads as none yet.
+     */
+    people?: ChatPerson[];
+    /** The Chat's loose ends (.scratch/open-threads/spec.md), in the order first recorded; left out by an older API. */
+    looseEnds?: ChatLooseEnd[];
+    /**
      * How the user (`characterId` null) and each Character are now in body or senses
      * (.scratch/scene-state/spec.md): the user's first, then the cast's in cast order.
      */
@@ -551,6 +559,55 @@ export interface ItemChange {
     remove?: boolean;
 }
 
+/** One person met in a Chat (CONTEXT.md, "Person met", .scratch/people-met/spec.md). */
+export interface ChatPerson {
+    /** The person's name, as the story first gave it. */
+    name: string;
+    /** One line on who they are: their role, where they belong, and what they are to the user or the cast. */
+    who: string;
+    /** The current record is the user's own, set in the People met sheet. */
+    byUser: boolean;
+}
+
+/** The limits of a person met (mirror PERSON_NAME_MAX, PERSON_WHO_MAX and PEOPLE_MAX in apps/api/src/manager/chat/details/people.ts). */
+export const PERSON_NAME_MAX = 60;
+export const PERSON_WHO_MAX = 120;
+export const PEOPLE_MAX = 40;
+
+/** What the user sends to set a person met; `remove` deletes them. */
+export interface PersonChange {
+    name: string;
+    who?: string;
+    remove?: boolean;
+}
+
+/** Where a loose end stands (CONTEXT.md, "Loose end", .scratch/open-threads/spec.md). */
+export type LooseState = 'open' | 'kept' | 'broken';
+
+/** One loose end of a Chat (CONTEXT.md, "Loose end", .scratch/open-threads/spec.md). */
+export interface ChatLooseEnd {
+    /** One line on what is promised, planned or asked, as the story first gave it. */
+    text: string;
+    /** Where it stands; an event in the Chat, or the user, moves it. */
+    state: LooseState;
+    /** The event that kept or broke it, as the story showed it; null while it is open, and for the user's own marking. */
+    cause: string | null;
+    /** The current record is the user's own, set in the Loose ends sheet. */
+    byUser: boolean;
+}
+
+/** The limits of a loose end (mirror LOOSE_TEXT_MAX and LOOSE_MAX in apps/api/src/manager/chat/details/loose-ends.ts). */
+export const LOOSE_TEXT_MAX = 120;
+/** At most this many loose ends are open at once. */
+export const LOOSE_MAX_OPEN = 30;
+
+/** What the user sends to set a loose end; `state` marks one kept or broken, or reopens it; `remove` deletes it. */
+export interface LooseEndChange {
+    text: string;
+    state?: LooseState;
+    remove?: boolean;
+}
+
 /** The longest Cue the API takes (mirrors CUE_MAX in apps/api/src/manager/chat/turn/prompt.ts). */
 export const CUE_MAX = 300;
 
@@ -640,6 +697,10 @@ export const chatApi = {
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/facts`, { topic, fact }),
     /** Sets, ends or deletes the user's own Item (.scratch/story-items/spec.md). */
     setItem: (storyId: number, chatId: number, change: ItemChange) => apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/items`, change),
+    /** Sets or deletes the user's own person met (.scratch/people-met/spec.md). */
+    setPerson: (storyId: number, chatId: number, change: PersonChange) => apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/people`, change),
+    /** Adds, marks or deletes the user's own loose end (.scratch/open-threads/spec.md). */
+    setLooseEnd: (storyId: number, chatId: number, change: LooseEndChange) => apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/loose-ends`, change),
     /** Sets or clears the user's own Condition for themselves (`characterId` null) or one Character (.scratch/scene-state/spec.md). */
     setCondition: (storyId: number, chatId: number, characterId: number | null, text: string) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/conditions`, { characterId, text }),

@@ -342,7 +342,9 @@ describe('Rooms of Places (HTTP)', () => {
             const dataSource = createDataSource(t.databaseUrl);
             await dataSource.initialize();
             try {
-                // MapTerrain follows ChatRooms, so it comes down first.
+                // LooseEnds, PeopleMet and MapTerrain follow ChatRooms, so they come down first, in that order.
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 const terrain: unknown[] = await dataSource.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'story_map_terrain'`);
                 expect(terrain).toEqual([]);
@@ -351,7 +353,12 @@ describe('Rooms of Places (HTTP)', () => {
                 expect(gone).toEqual([]);
                 const column: unknown[] = await dataSource.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'story_place' AND column_name = 'room'`);
                 expect(column).toEqual([]);
-                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['ChatRooms1764720000000', 'MapTerrain1764730000000']);
+                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual([
+                    'ChatRooms1764720000000',
+                    'MapTerrain1764730000000',
+                    'PeopleMet1764740000000',
+                    'LooseEnds1764750000000',
+                ]);
             } finally {
                 await dataSource.destroy();
             }

@@ -149,6 +149,11 @@ nothing more: the request is gone. See `apps/api/src/api/chat/turn-response.ts`.
 | `422.004.140` | `ItemWithoutNameError` | An Item set (`PUT /api/stories/:storyId/chats/:chatId/items`) with a name of no letters or digits (`.scratch/story-items/spec.md`). Nothing is written. |
 | `422.004.141` | `ItemWithoutHolderError` | An Item set as held (no `end`) with no holder. Nothing is written. |
 | `422.004.142` | `TooManyItemsError` | A new held Item, or a gone one set held again, when the Chat already holds 30. A change to a held one, or marking one gone, is always taken. Nothing is written. |
+| `422.004.144` | `PersonWithoutNameError` | A person met (`PUT /api/stories/:storyId/chats/:chatId/people`) whose name has no letters or digits. Nothing is written. |
+| `422.004.145` | `TooManyPeopleError` | A new person met when the Chat already lists 40. A change to a listed one is always taken. Nothing is written. |
+| `422.004.146` | `NotAPersonMetError` | A person met set to a name a Character of the cast or the user already has. Nothing is written. |
+| `422.004.147` | `LooseEndWithoutTextError` | A loose end set (`PUT /api/stories/:storyId/chats/:chatId/loose-ends`) whose text has no letters or digits (`.scratch/open-threads/spec.md`). Nothing is written. |
+| `422.004.148` | `TooManyLooseEndsError` | A new open loose end when the Chat already keeps 30 open. Marking one kept or broken is always taken. Nothing is written. |
 | `403.004.143` | `PlaceNotOpenError` | A Place's room in a Chat (`GET /api/stories/:storyId/chats/:chatId/rooms/:placeId`, `PUT …/rooms/:placeId/state`, Map step 2b) when the Place is not open to the Chat: it is not the Chat's Place now and the Chat has never been there. A missing Chat or Place is a 404 first. Nothing changes. |
 | `409.004.160` | `WatchRunningError` | Watch started (`POST /api/stories/:storyId/chats/:chatId/watch`) while one already runs in the Chat (`.scratch/watch-mode/spec.md`). Nothing changes; Stop it first. Other refusals of a start are a Continue's: `409.004.013`, `422.004.002`, `409.004.004`, out of credit, the Monthly cap. |
 | `409.004.161` | `WatchNeedsYouError` | Watch started while a Sudden event is under way: its Gauge moves by how the user plays, so the user must play it. Nothing changes. |

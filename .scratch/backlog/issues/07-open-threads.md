@@ -1,7 +1,7 @@
 # Open threads
 
 Type: task
-Status: ready-for-agent
+Status: built, QA PASS 2026-12-19 (not committed, not deployed; live needs a production migration)
 Needs: a few lines on the Judge's Flash call
 
 ## The idea

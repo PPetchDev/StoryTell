@@ -9,6 +9,8 @@ import { NOW_MAX } from '../../../manager/chat/details/now-notes.js';
 import { CONDITION_MAX } from '../../../manager/chat/details/conditions.js';
 import { FACT_TEXT_MAX, FACT_TOPIC_MAX } from '../../../manager/chat/details/facts.js';
 import { ITEM_ENDS, ITEM_HOLDER_MAX, ITEM_HOW_MAX, ITEM_NAME_MAX, ItemEnd } from '../../../manager/chat/details/items.js';
+import { PERSON_NAME_MAX, PERSON_WHO_MAX } from '../../../manager/chat/details/people.js';
+import { LOOSE_TEXT_MAX } from '../../../manager/chat/details/loose-ends.js';
 import { WRITE_FOR_ME_DRAFT_MAX } from '../../../manager/chat/write-for-me/write-for-me-prompt.js';
 
 const TITLE_MAX = 200;
@@ -225,6 +227,43 @@ export class SetItemRequestBodyDTO {
     end?: ItemEnd | null;
 
     @ApiPropertyOptional({ description: 'Deletes the Item; the rest is ignored.' })
+    @IsOptional()
+    @IsBoolean()
+    remove?: boolean;
+}
+
+/** The user's own person met (.scratch/people-met/spec.md). */
+export class SetPersonRequestBodyDTO {
+    @ApiProperty({ maxLength: PERSON_NAME_MAX, description: 'The person\'s name ("Bertram"). Matched loosely to a listed one, which keeps its wording.' })
+    @IsString()
+    @MaxLength(PERSON_NAME_MAX)
+    name: string;
+
+    @ApiPropertyOptional({ maxLength: PERSON_WHO_MAX, description: 'One line on who they are: their role, where they belong, and what they are to the user or the cast.' })
+    @IsOptional()
+    @IsString()
+    @MaxLength(PERSON_WHO_MAX)
+    who?: string;
+
+    @ApiPropertyOptional({ description: 'Deletes the person; the rest is ignored.' })
+    @IsOptional()
+    @IsBoolean()
+    remove?: boolean;
+}
+
+/** The user's own loose end (.scratch/open-threads/spec.md). */
+export class SetLooseEndRequestBodyDTO {
+    @ApiProperty({ maxLength: LOOSE_TEXT_MAX, description: 'One line on what is promised, planned or asked ("I promised Nara the key by the festival"). Matched loosely by its opening words to a listed one, which keeps its wording.' })
+    @IsString()
+    @MaxLength(LOOSE_TEXT_MAX)
+    text: string;
+
+    @ApiPropertyOptional({ enum: ['open', 'kept', 'broken'], description: 'Marks the loose end kept or broken by the user\'s own say-so, or reopens it; the user\'s marking carries no cause. Left out: open for a new one, unchanged for a listed one.' })
+    @IsOptional()
+    @IsIn(['open', 'kept', 'broken'])
+    state?: 'open' | 'kept' | 'broken';
+
+    @ApiPropertyOptional({ description: 'Deletes the loose end; the rest is ignored.' })
     @IsOptional()
     @IsBoolean()
     remove?: boolean;

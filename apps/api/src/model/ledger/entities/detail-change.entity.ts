@@ -32,6 +32,16 @@ export enum DetailKind {
      */
     Item = 'item',
     /**
+     * One of the Chat's people met (.scratch/people-met/spec.md), as JSON `{name, who}`;
+     * `{name, removed: true}` is the user deleting them. The newest record of a name wins.
+     */
+    Person = 'person',
+    /**
+     * One of the Chat's loose ends (.scratch/open-threads/spec.md), as JSON `{text, state, cause}`;
+     * `{text, removed: true}` is the user deleting it. The newest record of a text wins.
+     */
+    LooseEnd = 'loose_end',
+    /**
      * A Character pressed the user for something the user's Message was not about
      * (.scratch/reply-repair/spec.md), as `Character: what for`; read by the next turn only.
      */

@@ -149,6 +149,8 @@ import { DetailKind } from '../../model/ledger/entities/detail-change.entity.js'
 import { FACTS_MAX, factsState, promptFacts, userFactChange } from './details/facts.js';
 import { pressingOf } from './details/pressing.js';
 import { currentItems, ItemEnd, ITEMS_MAX, itemsState, userItemChange } from './details/items.js';
+import { currentPeople, peopleState } from './details/people.js';
+import { currentLooseEnds, looseEndsState } from './details/loose-ends.js';
 import { ChatCondition, currentConditions, PromptCondition, promptConditions, tidyCondition } from './details/conditions.js';
 import { keptStateBlock } from './thoughts/kept-state.js';
 import { secretsState, StorySecret, storySecrets } from './secrets/secrets.js';
@@ -239,6 +241,10 @@ export interface ChatDetail extends ChatSummary {
     facts: Array<{ topic: string; fact: string; byUser: boolean }>;
     /** The Chat's Items (.scratch/story-items/spec.md), held and gone, in the order first recorded; `holder` is `{user}` for the user. */
     items: Array<{ name: string; holder: string; how: string; end: ItemEnd | null; byUser: boolean }>;
+    /** The Chat's people met (.scratch/people-met/spec.md), in the order first recorded. */
+    people: Array<{ name: string; who: string; byUser: boolean }>;
+    /** The Chat's loose ends (.scratch/open-threads/spec.md), in the order first recorded. */
+    looseEnds: Array<{ text: string; state: 'open' | 'kept' | 'broken'; cause: string | null; byUser: boolean }>;
     /**
      * How the user (`characterId` null) and each Character are now in body or senses
      * (.scratch/scene-state/spec.md): the user's first, then the cast's in cast order; `byUser` when the user set it.
@@ -2322,6 +2328,10 @@ export class ChatManagerService {
             pressing: pressingRead,
             // Who holds what (.scratch/story-items/spec.md), after the facts.
             items: currentItems(state.detailChanges),
+            // The people the story has named (.scratch/people-met/spec.md), after the Items.
+            people: currentPeople(state.detailChanges),
+            // The promises, plans and unanswered questions the story has left open (.scratch/open-threads/spec.md), after the people met.
+            loose: currentLooseEnds(state.detailChanges),
             // How each person is now in body or senses (.scratch/scene-state/spec.md), after the Items.
             conditions: conditionsFor(story, state, identity.name),
             // What each Character may now tell, and what they have told (.scratch/secret-reveals/spec.md).
@@ -2537,6 +2547,8 @@ export class ChatManagerService {
             details: detailsFor(story, chat, state),
             facts: promptFacts(state.detailChanges, newest?.id ?? null),
             items: currentItems(state.detailChanges),
+            people: currentPeople(state.detailChanges),
+            loose: currentLooseEnds(state.detailChanges),
             conditions: conditionsFor(story, state, identity.name),
             secrets: promptSecrets(story, chat, state),
             lore: promptLore(story),
@@ -2711,6 +2723,8 @@ export class ChatManagerService {
             nowNotes: castNowNotes(currentNowNotes(detailChanges), story.characters).map(({ characterId, note }) => ({ characterId, note })),
             facts: factsState(detailChanges).facts,
             items: itemsState(detailChanges).items,
+            people: peopleState(detailChanges).people,
+            looseEnds: looseEndsState(detailChanges).loose,
             conditions: chatConditions(currentConditions(detailChanges), story.characters),
             identityName: identity.name,
             personaId: identity.personaId,

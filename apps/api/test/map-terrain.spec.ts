@@ -235,9 +235,16 @@ describe('Map Terrain', () => {
         const dataSource = createDataSource(t.databaseUrl);
         await dataSource.initialize();
         try {
+            // PeopleMet and LooseEnds follow MapTerrain, so they come down first, in that order.
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             expect(await dataSource.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'story_map_terrain'`)).toEqual([]);
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['MapTerrain1764730000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual([
+                'MapTerrain1764730000000',
+                'PeopleMet1764740000000',
+                'LooseEnds1764750000000',
+            ]);
         } finally {
             await dataSource.destroy();
         }

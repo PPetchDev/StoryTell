@@ -437,6 +437,33 @@ export class ChatItemDTO {
     byUser: boolean;
 }
 
+/** One person the Chat has met (.scratch/people-met/spec.md). */
+export class ChatPersonDTO {
+    @ApiProperty({ description: 'The person\'s name, as the story first gave it.' })
+    name: string;
+
+    @ApiProperty({ description: 'One line on who they are; `{user}` for the user.' })
+    who: string;
+
+    @ApiProperty({ description: "The current record is the user's own, set in the People met sheet." })
+    byUser: boolean;
+}
+
+/** One of the Chat's loose ends (.scratch/open-threads/spec.md). */
+export class ChatLooseEndDTO {
+    @ApiProperty({ description: 'One line on what is promised, planned or asked, as the story first gave it.' })
+    text: string;
+
+    @ApiProperty({ enum: ['open', 'kept', 'broken'], description: 'Where it stands; an event in the Chat, or the user, moves it.' })
+    state: 'open' | 'kept' | 'broken';
+
+    @ApiProperty({ description: 'The event that kept or broke it, as the story showed it; null while it is open, and for the user\'s own marking.', nullable: true })
+    cause: string | null;
+
+    @ApiProperty({ description: "The current record is the user's own, set in the Loose ends sheet." })
+    byUser: boolean;
+}
+
 export class MessageDTO {
     @ApiProperty()
     id: number;
@@ -693,6 +720,12 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
 
     @ApiProperty({ type: () => ChatItemDTO, isArray: true, description: 'The Items, held and gone, in the order they were first recorded.' })
     items: ChatItemDTO[];
+
+    @ApiProperty({ type: () => ChatPersonDTO, isArray: true, description: 'The people met, named people the story made up, in the order they were first recorded.' })
+    people: ChatPersonDTO[];
+
+    @ApiProperty({ type: () => ChatLooseEndDTO, isArray: true, description: 'The loose ends, promises, plans and unanswered questions of this Chat, in the order they were first recorded.' })
+    looseEnds: ChatLooseEndDTO[];
 
     @ApiProperty({ type: () => ChatConditionDTO, isArray: true, description: "How the user and each Character are now in body or senses: the user's first, then the cast's in cast order." })
     conditions: ChatConditionDTO[];

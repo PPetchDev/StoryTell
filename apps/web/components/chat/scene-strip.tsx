@@ -57,6 +57,14 @@ interface SceneStripProps {
     itemCount?: number;
     /** Opens the Items sheet; without it, the strip has no Items row. */
     onOpenItems?(): void;
+    /** How many people the Chat has met (.scratch/people-met/spec.md). */
+    peopleCount?: number;
+    /** Opens the People met sheet; without it, the strip has no People met row. */
+    onOpenPeople?(): void;
+    /** How many loose ends the Chat keeps open (.scratch/open-threads/spec.md). */
+    openLooseCount?: number;
+    /** Opens the Loose ends sheet; without it, the strip has no Loose ends row. */
+    onOpenLoose?(): void;
     /** Opens the Chapters, with Move on (.scratch/scene-chapters/spec.md); left out where the Story has no Scenes. */
     onOpenChapters?(): void;
     /** The Role's Stats (CONTEXT.md, "Stat"), shown once opened; empty without. */
@@ -84,8 +92,9 @@ const STRIP_ICON = 'mr-1 inline-block shrink-0 align-[-0.2em]';
  * The Chat re-reads until each turn's background calls settle, so a Scene or time the judge moved
  * on to shows then. A tap opens it to read the goal whole and closes it again; its own ✕ hides it,
  * and ⋯ brings it back (audit M30: a tap used to hide it, with the goal cut off and no way to read it).
- * Opened, its last rows open the Chat's Established facts (.scratch/facts-panel/spec.md) and its
- * Items (.scratch/story-items/spec.md).
+ * Opened, its last rows open the Chat's Established facts (.scratch/facts-panel/spec.md), its
+ * Items (.scratch/story-items/spec.md), its People met (.scratch/people-met/spec.md) and its
+ * Loose ends (.scratch/open-threads/spec.md).
  */
 export function SceneStrip({
     current,
@@ -101,6 +110,10 @@ export function SceneStrip({
     onOpenFacts,
     itemCount = 0,
     onOpenItems,
+    peopleCount = 0,
+    onOpenPeople,
+    openLooseCount = 0,
+    onOpenLoose,
     onOpenChapters,
     stats = [],
     onHide,
@@ -283,6 +296,36 @@ export function SceneStrip({
                 >
                     <span>
                         <span className="font-semibold text-text">Items</span> · {itemCount === 0 ? 'none yet' : itemCount}
+                    </span>
+                    <ChevronRightIcon size={16} className="shrink-0" />
+                </button>
+            )}
+            {/* And the Chat's People met, the named people the story made up, under the Items (.scratch/people-met/spec.md). */}
+            {open && onOpenPeople && (
+                <button
+                    type="button"
+                    className={DETAIL_ROW}
+                    aria-haspopup="dialog"
+                    onClick={onOpenPeople}
+                    data-open-people
+                >
+                    <span>
+                        <span className="font-semibold text-text">People met</span> · {peopleCount === 0 ? 'none yet' : peopleCount}
+                    </span>
+                    <ChevronRightIcon size={16} className="shrink-0" />
+                </button>
+            )}
+            {/* And the Chat's Loose ends, its promises, plans and unanswered questions, under the People met (.scratch/open-threads/spec.md). */}
+            {open && onOpenLoose && (
+                <button
+                    type="button"
+                    className={DETAIL_ROW}
+                    aria-haspopup="dialog"
+                    onClick={onOpenLoose}
+                    data-open-loose
+                >
+                    <span>
+                        <span className="font-semibold text-text">Loose ends</span> · {openLooseCount === 0 ? 'none yet' : `${openLooseCount} open`}
                     </span>
                     <ChevronRightIcon size={16} className="shrink-0" />
                 </button>

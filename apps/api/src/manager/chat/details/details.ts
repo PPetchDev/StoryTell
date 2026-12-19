@@ -19,6 +19,10 @@ export const DETAIL_MAX: Record<DetailKind, number> = {
     [DetailKind.Now]: 300,
     // Items keep their own limits (items.ts); this only bounds a record, which is JSON.
     [DetailKind.Item]: 400,
+    // People met keep their own limits (people.ts); this only bounds a record, which is JSON.
+    [DetailKind.Person]: 220,
+    // Loose ends keep their own limits (loose-ends.ts); this only bounds a record, which is JSON.
+    [DetailKind.LooseEnd]: 320,
     // A pressing note keeps its own limit (pressing.ts); this entry only completes the record.
     [DetailKind.Pressing]: 190,
     // A Condition keeps its own limit (conditions.ts); this entry only completes the record.

@@ -1280,7 +1280,7 @@ describe('Chats through the real gateway', () => {
             provider: { only: ['deepinfra'], allow_fallbacks: false },
             reasoning: { enabled: false },
             response_format: { type: 'json_object' },
-            max_tokens: 1530, // 90 for the pressing notes (.scratch/reply-repair/spec.md), 700, the 220 the Place, weather, outfits and goals answer takes (.scratch/info-box/spec.md, .scratch/character-minds/spec.md, with "where" from .scratch/cache-and-voices/spec.md), 160 for the Established facts (.scratch/story-quality/spec.md), 120 for the Now notes (.scratch/growing-cards/spec.md) 140 for the Items (.scratch/story-items/spec.md) and 100 for the Conditions (.scratch/scene-state/spec.md)
+            max_tokens: 1770, // 90 for the pressing notes (.scratch/reply-repair/spec.md), 700, the 220 the Place, weather, outfits and goals answer takes (.scratch/info-box/spec.md, .scratch/character-minds/spec.md, with "where" from .scratch/cache-and-voices/spec.md), 160 for the Established facts (.scratch/story-quality/spec.md), 120 for the Now notes (.scratch/growing-cards/spec.md) 140 for the Items (.scratch/story-items/spec.md), 120 for the People met (.scratch/people-met/spec.md), 120 for the Loose ends (.scratch/open-threads/spec.md) and 100 for the Conditions (.scratch/scene-state/spec.md)
         });
         expect(judgeRequest.body).not.toHaveProperty('stop');
         expect(memoryRequest.body).toMatchObject({

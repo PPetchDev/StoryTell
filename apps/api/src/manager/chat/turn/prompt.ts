@@ -18,6 +18,8 @@ import { EPILOGUE_MIN_TOKENS, epilogueFinalInstruction, epilogueInstruction, Pro
 import { factsBlock, PromptFacts } from '../details/facts.js';
 import { pressingBlock, PressingNote } from '../details/pressing.js';
 import { ChatItem, itemsBlock } from '../details/items.js';
+import { ChatPerson, peopleBlock } from '../details/people.js';
+import { ChatLooseEnd, looseBlock } from '../details/loose-ends.js';
 import { conditionsBlock, PromptCondition } from '../details/conditions.js';
 import { CardSecret, cardSecretLines, secretsBlock, StorySecret } from '../secrets/secrets.js';
 import { repeatedGestures, repeatedGesturesLine, repeatedPhrases, repeatedPhrasesLine, repeatedTopics, repeatedTopicsLine } from '../speech/repeated-phrases.js';
@@ -297,6 +299,16 @@ export interface TurnPromptInput {
      * right after the Established facts. None, null or left out sends no block.
      */
     items?: ChatItem[] | null;
+    /**
+     * The Chat's people met (.scratch/people-met/spec.md), read in the trailing blocks right after
+     * the Items. None, null or left out sends no block.
+     */
+    people?: ChatPerson[] | null;
+    /**
+     * The Chat's loose ends (.scratch/open-threads/spec.md), their open ones read in the trailing
+     * blocks right after the People met. None, null or left out sends no block.
+     */
+    loose?: ChatLooseEnd[] | null;
     /**
      * How the user and each Character are now in body or senses (.scratch/scene-state/spec.md), read
      * in the trailing blocks right after the Items; never on an Epilogue. None, null or left out sends no block.
@@ -1027,6 +1039,8 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
         // Only on a turn the user sent a Message with: on a Continue, Watch or Epilogue the user said nothing to be an answer.
         input.userText === null ? null : pressingBlock(input.pressing, identity),
         itemsBlock(input.items, identity),
+        peopleBlock(input.people, identity, [input.history.at(-1)?.text ?? '', input.userText ?? ''].join('\n')),
+        looseBlock(input.loose),
         // An Epilogue may run weeks or years past the ending: a twisted ankle from that night does not hold there.
         epilogue ? null : conditionsBlock(input.conditions),
         secretsBlock(input.secrets, identity),

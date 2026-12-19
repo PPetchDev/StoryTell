@@ -25,6 +25,8 @@ import { applyPressing, judgePressingSection } from '../details/pressing.js';
 import { applyNow, currentNowNotes, judgeNowSection } from '../details/now-notes.js';
 import { applyConditions, currentConditions, judgeConditionsSection, readJudgedConditionsFrom, withConditionsJudge } from '../details/conditions.js';
 import { applyItems, itemsState, judgeItemsSection, readJudgedItemsFrom, withItemsJudge } from '../details/items.js';
+import { applyPeople, judgePeopleSection, peopleState, readJudgedPeopleFrom, withPeopleJudge } from '../details/people.js';
+import { applyLoose, judgeLooseSection, looseEndsState, currentLooseEnds, readJudgedLooseFrom, withLooseJudge } from '../details/loose-ends.js';
 import { applyEnding, ENDING_SUGGEST_AFTER_REPLIES, endingState, judgeEndingSection } from '../ending/ending.js';
 import { AUTHOR_MODEL } from '../../../model/chat/entities/message.entity.js';
 import { Attempt, BackgroundRuns } from '../background-runs.js';
@@ -200,6 +202,12 @@ export class JudgeManagerService {
             // The Items before this reply (.scratch/story-items/spec.md), read the same way, with the names the user deleted.
             const itemsBefore = itemsState(state.detailChanges.filter((change) => change.messageId !== message.id));
             const items = itemsBefore.items.map(({ name, holder, how, end }) => ({ name, holder, how, end }));
+            // The people met before this reply (.scratch/people-met/spec.md), read the same way, with the names the user deleted.
+            const peopleBefore = peopleState(state.detailChanges.filter((change) => change.messageId !== message.id));
+            const people = peopleBefore.people.map(({ name, who }) => ({ name, who }));
+            // The loose ends before this reply (.scratch/open-threads/spec.md), read the same way, with the texts the user deleted.
+            const looseBefore = looseEndsState(state.detailChanges.filter((change) => change.messageId !== message.id));
+            const loose = looseBefore.loose.map(({ text, state, cause }) => ({ text, state, cause }));
             // How each person is now in body or senses before this reply (.scratch/scene-state/spec.md), read the same way.
             const conditions = currentConditions(state.detailChanges.filter((change) => change.messageId !== message.id));
             // The Chat's Ending before this reply (.scratch/endings/spec.md), read the same way: only one not yet reached is asked about.
@@ -237,7 +245,9 @@ export class JudgeManagerService {
                 sittingOut,
             });
             // Items go on before the made-up events (.scratch/story-items/spec.md): their shape on every call, their section last but for a new event's.
-            const prompt = withAiEvents(withConditionsJudge(withItemsJudge(buildJudgePrompt({
+            // The people met go on after the Items (.scratch/people-met/spec.md): their shape on every call, their section after the Items' and before the Conditions'.
+            // The loose ends go on after the people met (.scratch/open-threads/spec.md): their shape on every call, their section after the People met's and before the Conditions'.
+            const prompt = withAiEvents(withConditionsJudge(withLooseJudge(withPeopleJudge(withItemsJudge(buildJudgePrompt({
                 cast: story.characters.map((character) => ({
                     name: character.name,
                     personality: character.personality,
@@ -284,7 +294,7 @@ export class JudgeManagerService {
                 rollOfferSection: offering.section,
                 ...(secretsShape ? { secretsShape, secretsSection: judgeSecretsSection(secrets.offered) } : {}),
                 ...(askFace ? { userFace: true } : {}),
-            }), judgeItemsSection(items)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id))), aiEvents);
+            }), judgeItemsSection(items)), judgePeopleSection(people)), judgeLooseSection(loose)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id))), aiEvents);
 
             // .scratch/scene-decisions/spec.md: whether the Scene's condition has happened is asked of a
             // decision model, alongside the Judge, reading what the Judge reads; never in free play, in a
@@ -375,9 +385,19 @@ export class JudgeManagerService {
                 { current: items, identityName, cast: detailsCast.map((member) => member.name), userText: userText ?? '', clearedByUser: itemsBefore.clearedByUser },
                 readJudgedItemsFrom(result.text),
             );
+            // The Judge extracts the people met; the code decides what is taken (.scratch/people-met/spec.md).
+            const peopled = applyPeople(
+                { current: people, identityName, cast: detailsCast.map((member) => member.name), loreNames: story.allLore().map((entry) => entry.name), userText: userText ?? '', clearedByUser: peopleBefore.clearedByUser },
+                readJudgedPeopleFrom(result.text),
+            );
+            // The Judge adds and settles the loose ends; the code decides what is taken (.scratch/open-threads/spec.md).
+            const loosened = applyLoose(
+                { current: loose, userText: userText ?? '', clearedByUser: looseBefore.clearedByUser },
+                readJudgedLooseFrom(result.text),
+            );
             // The Judge extracts the Condition changes; the code decides what is taken (.scratch/scene-state/spec.md).
             const conditioned = applyConditions({ current: conditions, cast: detailsCast, sittingOut, identityName }, readJudgedConditionsFrom(result.text));
-            for (const reason of [...applied.rejected, ...stepped.rejected, ...detailed.rejected, ...noted.rejected, ...ended.rejected, ...facted.rejected, ...pressed.rejected, ...itemed.rejected, ...conditioned.rejected]) {
+            for (const reason of [...applied.rejected, ...stepped.rejected, ...detailed.rejected, ...noted.rejected, ...ended.rejected, ...facted.rejected, ...pressed.rejected, ...itemed.rejected, ...peopled.rejected, ...loosened.rejected, ...conditioned.rejected]) {
                 this.logger.log(`Chat ${chat.id}, Message ${message.id}: judge item dropped: ${reason}`);
             }
             if (applied.passedBy !== null && applied.scene) {
@@ -388,7 +408,7 @@ export class JudgeManagerService {
             // Written with the rest of the judgement, in its one transaction, never after it. Without
             // Expressions the parts are not touched, so the record is exactly as before.
             const emotions = tagLines ? emotionsOfParts(message.parts, judgement.expressions) : undefined;
-            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}) });
+            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}) });
             if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
             // The place, light, outfits and line emotions are settled: dress the stage (.scratch/dressed-stage/spec.md).
             this.stage.dress(story.id, chat.id);

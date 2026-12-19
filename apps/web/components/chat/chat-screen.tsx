@@ -20,6 +20,8 @@ import { CueSheet } from '@/components/chat/cue-sheet';
 import { FindSheet, FindTab } from '@/components/chat/find-sheet';
 import { FactsSheet } from '@/components/chat/facts-sheet';
 import { ItemsSheet } from '@/components/chat/items-sheet';
+import { PeopleSheet } from '@/components/chat/people-sheet';
+import { LooseEndsSheet } from '@/components/chat/loose-ends-sheet';
 import { ConditionsSheet } from '@/components/chat/conditions-sheet';
 import { MemoryDrawer } from '@/components/chat/memory-drawer';
 import { NovelRequest, NovelView } from '@/components/chat/novel-view';
@@ -206,6 +208,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [factsSheet, setFactsSheet] = useState(false);
     // The Items sheet (.scratch/story-items/spec.md), opened from the Scene strip too.
     const [itemsSheet, setItemsSheet] = useState(false);
+    // The People met sheet (.scratch/people-met/spec.md), opened from the Scene strip too.
+    const [peopleSheet, setPeopleSheet] = useState(false);
+    // The Loose ends sheet (.scratch/open-threads/spec.md), opened from the Scene strip too.
+    const [looseEndsSheet, setLooseEndsSheet] = useState(false);
     const [conditionsSheet, setConditionsSheet] = useState(false);
     /** The Chapters sheet, with Move on (.scratch/scene-chapters/spec.md). */
     const [chaptersOpen, setChaptersOpen] = useState(false);
@@ -848,6 +854,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     onOpenFacts={() => setFactsSheet(true)}
                     itemCount={(chat.items ?? []).filter((item) => item.end === null).length}
                     onOpenItems={() => setItemsSheet(true)}
+                    peopleCount={(chat.people ?? []).length}
+                    onOpenPeople={() => setPeopleSheet(true)}
+                    openLooseCount={(chat.looseEnds ?? []).filter((end) => end.state === 'open').length}
+                    onOpenLoose={() => setLooseEndsSheet(true)}
                     onOpenChapters={scenes.length > 0 ? () => setChaptersOpen(true) : undefined}
                     onHide={() => {
                         setSceneStripHidden(true);
@@ -1189,6 +1199,36 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                         }
                     }}
                     onClose={() => setItemsSheet(false)}
+                />
+            )}
+            {peopleSheet && (
+                <PeopleSheet
+                    people={chat.people ?? []}
+                    onSave={async (change) => {
+                        try {
+                            setChat(await chatApi.setPerson(chat.storyId, chat.id, change));
+                            return null;
+                        } catch (caught) {
+                            if (caught instanceof ApiUnreachableError) reportUnreachable();
+                            return caught instanceof ApiError ? caught.message : 'Something went wrong.';
+                        }
+                    }}
+                    onClose={() => setPeopleSheet(false)}
+                />
+            )}
+            {looseEndsSheet && (
+                <LooseEndsSheet
+                    looseEnds={chat.looseEnds ?? []}
+                    onSave={async (change) => {
+                        try {
+                            setChat(await chatApi.setLooseEnd(chat.storyId, chat.id, change));
+                            return null;
+                        } catch (caught) {
+                            if (caught instanceof ApiUnreachableError) reportUnreachable();
+                            return caught instanceof ApiError ? caught.message : 'Something went wrong.';
+                        }
+                    }}
+                    onClose={() => setLooseEndsSheet(false)}
                 />
             )}
             {conditionsSheet && (

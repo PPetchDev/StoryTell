@@ -86,6 +86,8 @@ import { PlayProvider1764700000000 } from './1764700000000-PlayProvider.js';
 import { PlaceLayout1764710000000 } from './1764710000000-PlaceLayout.js';
 import { ChatRooms1764720000000 } from './1764720000000-ChatRooms.js';
 import { MapTerrain1764730000000 } from './1764730000000-MapTerrain.js';
+import { PeopleMet1764740000000 } from './1764740000000-PeopleMet.js';
+import { LooseEnds1764750000000 } from './1764750000000-LooseEnds.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -203,4 +205,6 @@ export const migrations = [
     PlaceLayout1764710000000,
     ChatRooms1764720000000,
     MapTerrain1764730000000,
+    PeopleMet1764740000000,
+    LooseEnds1764750000000,
 ];

@@ -254,6 +254,45 @@ export class TooManyItemsError extends AppError {
     }
 }
 
+// People met (.scratch/people-met/spec.md). Numbered from 144, the next free codes after the Items'.
+
+/** A person met in the People met sheet whose name has no letters or digits. */
+export class PersonWithoutNameError extends AppError {
+    constructor() {
+        super('422.004.144', 'Give the person a name, such as "Bertram".');
+    }
+}
+
+/** A new person met when the Chat already lists the most it keeps. */
+export class TooManyPeopleError extends AppError {
+    constructor(max: number) {
+        super('422.004.145', `This Chat already lists ${max} people met. Delete one to add another.`);
+    }
+}
+
+/** A person met set to a name a Character of the cast or the user already has. */
+export class NotAPersonMetError extends AppError {
+    constructor() {
+        super('422.004.146', 'That name is a Character of the cast, or the user; People met keeps only people the story made up.');
+    }
+}
+
+// Loose ends (.scratch/open-threads/spec.md). Numbered from 147, the next free codes after the People met's.
+
+/** A loose end set in the Loose ends sheet whose text has no letters or digits. */
+export class LooseEndWithoutTextError extends AppError {
+    constructor() {
+        super('422.004.147', 'Give the loose end a few words, such as "I promised Nara the key by the festival".');
+    }
+}
+
+/** A new open loose end when the Chat already keeps the most open ones. */
+export class TooManyLooseEndsError extends AppError {
+    constructor(max: number) {
+        super('422.004.148', `This Chat already keeps ${max} loose ends open. Keep or break one to add another.`);
+    }
+}
+
 /** A Place's room asked for in a Chat that has not been there (Map step 2b). Nothing changes. */
 export class PlaceNotOpenError extends AppError {
     constructor() {

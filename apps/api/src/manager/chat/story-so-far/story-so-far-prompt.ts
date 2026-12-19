@@ -18,6 +18,10 @@ import { loreReserveTokens } from '../lore/lore-select.js';
 import { beliefCost, memoryCost } from '../memory/memory-choice.js';
 import { factsBlock } from '../details/facts.js';
 import { itemsBlock } from '../details/items.js';
+import { peopleBlock } from '../details/people.js';
+import type { ChatPerson } from '../details/people.js';
+import { looseBlock } from '../details/loose-ends.js';
+import type { ChatLooseEnd } from '../details/loose-ends.js';
 import { conditionsBlock } from '../details/conditions.js';
 import { secretsBlock } from '../secrets/secrets.js';
 import { PRESSING_RESERVE_TOKENS } from '../details/pressing.js';
@@ -81,6 +85,12 @@ export function storySoFarCoverage(layers: PromptLayersInput, history: PromptHis
         estimateTokens(factsBlock(layers.facts) ?? '') +
         // And the Items as they stand (.scratch/story-items/spec.md).
         estimateTokens(itemsBlock(layers.items, layers.identity.name) ?? '') +
+        // And the People met as they stand (.scratch/people-met/spec.md). The field is optional here
+        // only while the turn prompt's layers do not carry it (chat.service.ts is the owner's work
+        // in progress); a prompt without them budgets exactly as before.
+        estimateTokens(peopleBlock((layers as PromptLayersInput & { people?: readonly ChatPerson[] | null }).people, layers.identity.name) ?? '') +
+        // And the open Loose ends as they stand (.scratch/open-threads/spec.md), read the same way.
+        estimateTokens(looseBlock((layers as PromptLayersInput & { loose?: readonly ChatLooseEnd[] | null }).loose) ?? '') +
         // And the Conditions (.scratch/scene-state/spec.md).
         estimateTokens(conditionsBlock(layers.conditions) ?? '') +
         // And the Secrets block as it stands (.scratch/secret-reveals/spec.md).
