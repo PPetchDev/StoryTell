@@ -1,5 +1,18 @@
+import { useState } from 'react';
+
+import { PinIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
-import { hereNames } from '@/lib/map';
+import { hereNames, showsPicture } from '@/lib/map';
+
+/**
+ * The Place sheet's picture: a quiet pin card stands in when it fails to load (the Map's dots do
+ * the same). The one error ends it, with no retry; a new URL starts fresh. Owner order 2026-12-20.
+ */
+function SheetPicture({ url }: { url: string }) {
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    if (!showsPicture(url, failedUrl)) return <div data-picture-failed className="grid h-24 place-items-center rounded-lg bg-quiet-fill text-muted" aria-hidden="true"><PinIcon size={32} /></div>;
+    return <img src={url} alt="" className="max-h-[200px] w-full rounded-lg object-cover" onError={() => setFailedUrl(url)} />;
+}
 
 /** What a tapped Place shows: its picture, its looks, and who is here. View only: nothing here changes the Chat. */
 export function PlaceSheet({
@@ -21,7 +34,7 @@ export function PlaceSheet({
     return (
         <Sheet label={name} title={name} onClose={onClose}>
             <div className="flex flex-col gap-2 pb-1">
-                {pictureUrl && <img src={pictureUrl} alt="" className="max-h-[200px] w-full rounded-lg object-cover" />}
+                {pictureUrl && <SheetPicture url={pictureUrl} />}
                 {looks.trim() !== '' && <p className="m-0 text-md [overflow-wrap:anywhere] whitespace-pre-line">{looks}</p>}
                 {current && (
                     <p className="m-0 text-md font-semibold">
