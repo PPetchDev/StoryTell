@@ -11,6 +11,7 @@
 //   npm run eval:live -- voice --spend --samples 6
 //   npm run eval:live -- all --spend --model all      (each play model, one scorecard side by side)
 //   npm run eval:live -- all --spend --parallel 1     (one call at a time; four unless told)
+//   npm run eval:live -- all --spend --model glm-5.3,alibaba/glm-5.4   (eval only: GLM-5.4 on the Alibaba Token Plan host beside GLM-5.3; plan Credits, recorded as $0)
 //
 //   npm run eval:live -- --grade                   (the grader alone, on replies whose verdict is known; says its cost)
 //   npm run eval:live -- --grade --spend

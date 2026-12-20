@@ -14,7 +14,7 @@ import { BACKGROUND_MODEL, PLAY_MODEL_CATALOGUE, PLAY_MODELS, PlayModel, PromptM
 import { FetchLike } from '../../src/service/model-gateway/real/http.js';
 import { backgroundSamplers, TEXT_MODELS, TextModelSpec, ThinkingEffort } from '../../src/service/model-gateway/real/model-table.js';
 import { OpenRouterClient } from '../../src/service/model-gateway/real/openrouter-client.js';
-import { evalTextClient, spendsWhat } from './eval-host.js';
+import { EVAL_ONLY_MODELS, EvalModel, evalModelName, evalModelPrice, evalModelSpec, evalTextClient, isAlibabaEvalModel, isNanoGptEvalModel, spendsWhat } from './eval-host.js';
 import { Check, CheckContext, GradedCheck, PerReplyCheck, ReplyVerdict } from './eval-checks.js';
 import { proseOf, SceneProse } from './eval-prose.js';
 import { ChatScene, EVAL_SCENES, EvalScene, JudgedReply, ThoughtScene, TurnScene } from './eval-scenes.js';
@@ -123,7 +123,7 @@ export interface EvalReport {
     /** The commit the prompt was read from, and whether the working tree had changes on top. */
     commit: string;
     dirty: boolean;
-    model: PlayModel;
+    model: EvalModel;
     /** Set when the run's models thought first (`--think`, `--thought-model`). */
     thinking?: EvalThinking;
     /** Set when turn scenes were played as the app plays them with the Scene note and the Reply check (`--check`). */
@@ -484,9 +484,9 @@ export function scenePromptProblems(scenes: EvalScene[]): string[] {
  * is what the first real run's calls came to (`EXPECTED`); `worstUsd` is every call at its cap, as
  * the cap counts them.
  */
-export function estimateEval(scenes: EvalScene[], model: PlayModel, samples: number): { calls: number; expectedUsd: number; worstUsd: number } {
+export function estimateEval(scenes: EvalScene[], model: EvalModel, samples: number): { calls: number; expectedUsd: number; worstUsd: number } {
     const estimate = { calls: 0, expectedUsd: 0, worstUsd: 0 };
-    const playPrice = PLAY_MODEL_CATALOGUE[model].priceUsdPerMillion;
+    const playPrice = evalModelPrice(model);
     const add = (on: 'play' | 'background', messages: PromptMessage[], maxTokens: number, times = samples, expectedFrom: PromptMessage[] = messages) => {
         estimate.calls += times;
         estimate.expectedUsd +=
@@ -548,9 +548,9 @@ function isThinking(effort: string): effort is ThinkingEffort {
  * run's Thought model; both think first at the run's effort. Judge, Memory and grader calls are
  * never changed, so a thinking run is scored by the same grader as any other.
  */
-export function callSpec(model: PlayModel, role: EvalCall['role'], mind: boolean, thinking?: EvalThinking): TextModelSpec {
+export function callSpec(model: EvalModel, role: EvalCall['role'], mind: boolean, thinking?: EvalThinking): TextModelSpec {
     if (role !== 'play') return BACKGROUND;
-    const base = TEXT_MODELS[mind && thinking?.thoughtModel ? thinking.thoughtModel : model];
+    const base = mind && thinking?.thoughtModel ? TEXT_MODELS[thinking.thoughtModel] : evalModelSpec(model);
     return thinking?.effort ? { ...base, reasoning: { effort: thinking.effort } } : base;
 }
 
@@ -580,7 +580,7 @@ function timingLine(calls: EvalCall[]): string | null {
 
 export async function runEval(options: {
     scenes: EvalScene[];
-    model: PlayModel;
+    model: EvalModel;
     client: OpenRouterClient;
     samples?: number;
     capUsd?: number;
@@ -610,7 +610,7 @@ export async function runEval(options: {
         ...(options.thinking ? { thinking: options.thinking } : {}),
         ...(options.checkReplies ? { checkReplies: true } : {}),
     };
-    const playPrice = PLAY_MODEL_CATALOGUE[options.model].priceUsdPerMillion;
+    const playPrice = evalModelPrice(options.model);
     const spentBefore = options.spentUsd ?? 0;
     /** The worst case of the calls now in flight: they have not billed yet, and could each cost this. */
     let inFlightUsd = 0;
@@ -619,6 +619,9 @@ export async function runEval(options: {
         const spec = callSpec(options.model, role, mind, options.thinking);
         if (options.thinking?.effort && role === 'play') {
             request = { ...request, maxTokens: request.maxTokens + THINKING_EXTRA_TOKENS };
+        } else if (role === 'play' && spec.thinkingRoomTokens) {
+            // A model that always thinks gets the room the app gives it (TEXT_MODELS).
+            request = { ...request, maxTokens: request.maxTokens + spec.thinkingRoomTokens };
         }
         const worst = worstCaseUsd(role === 'play' ? playPrice : BACKGROUND_PRICE_USD_PER_MILLION, request.messages, request.maxTokens);
         // Once one call would not fit, the run is over: nothing later is sent, so a parallel run stops as a sequential one does.
@@ -925,7 +928,7 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
     const rows = scores(report);
     const cache = cacheLine(report.calls);
     const lines = [
-        `# Prompt eval run: ${PLAY_MODEL_CATALOGUE[report.model].name}`,
+        `# Prompt eval run: ${evalModelName(report.model)}`,
         '',
         `Commit ${report.commit}${report.dirty ? ' with uncommitted changes' : ''}, ${report.samples} samples a scene, ${report.startedAt}.`,
         report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory')
@@ -982,12 +985,12 @@ export function formatSideBySide(reports: EvalReport[]): string {
     const total = reports.reduce((sum, report) => sum + report.totalUsd, 0);
     const calls = reports.reduce((sum, report) => sum + report.calls.length, 0);
     return [
-        `# Prompt eval run: ${reports.map((report) => PLAY_MODEL_CATALOGUE[report.model].name).join(' beside ')}`,
+        `# Prompt eval run: ${reports.map((report) => evalModelName(report.model)).join(' beside ')}`,
         '',
         `Commit ${first.commit}${first.dirty ? ' with uncommitted changes' : ''}, ${first.samples} samples a scene, ${first.startedAt}.`,
-        `Judge and Memory scenes never use the play model, so they are played once, under ${PLAY_MODEL_CATALOGUE[first.model].name}.`,
+        `Judge and Memory scenes never use the play model, so they are played once, under ${evalModelName(first.model)}.`,
         '',
-        `| Scene | Check | Kind | ${reports.map((report) => PLAY_MODEL_CATALOGUE[report.model].name).join(' | ')} |`,
+        `| Scene | Check | Kind | ${reports.map((report) => evalModelName(report.model)).join(' | ')} |`,
         `|---|---|---|${reports.map(() => '---|').join('')}`,
         ...rows.map((row) => {
             const cells = columns.map((column) => {
@@ -1002,7 +1005,12 @@ export function formatSideBySide(reports: EvalReport[]): string {
 }
 
 function stem(report: EvalReport): string {
-    return `eval-${report.startedAt.replace(/[:.]/g, '-')}-${report.model}`;
+    return `eval-${report.startedAt.replace(/[:.]/g, '-')}-${fileModel(report.model)}`;
+}
+
+/** A model as it goes in a report's file name: an Alibaba model's slash would make a folder. */
+function fileModel(model: EvalModel): string {
+    return model.replace('/', '-');
 }
 
 /** Writes the full report as JSON and the scorecard as Markdown in `dir`, and answers their paths. */
@@ -1016,7 +1024,7 @@ export function writeEvalReport(report: EvalReport, dir: string, earlier?: EvalR
 }
 
 /** The report to compare against: a named file, or with "last" the newest earlier one for the same model. */
-export function earlierReport(against: string | undefined, dir: string, model: PlayModel): EvalReport | undefined {
+export function earlierReport(against: string | undefined, dir: string, model: EvalModel): EvalReport | undefined {
     if (!against) return undefined;
     if (against !== 'last') {
         if (!existsSync(against)) throw new EvalRunRefused(`No report at ${against}.`);
@@ -1024,7 +1032,7 @@ export function earlierReport(against: string | undefined, dir: string, model: P
     }
     if (!existsSync(dir)) return undefined;
     const newest = readdirSync(dir)
-        .filter((file) => file.startsWith('eval-') && file.endsWith(`-${model}.json`))
+        .filter((file) => file.startsWith('eval-') && file.endsWith(`-${fileModel(model)}.json`))
         .sort()
         .at(-1);
     return newest ? (JSON.parse(readFileSync(path.join(dir, newest), 'utf8')) as EvalReport) : undefined;
@@ -1041,7 +1049,7 @@ export function gitState(): { commit: string; dirty: boolean } {
 }
 
 /** What the command asked for, read from `env` alone: no key, no network. Refuses what it cannot read. */
-function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: PlayModel[]; samples: number; parallel: number; thinking?: EvalThinking; checkReplies: boolean } {
+function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; models: EvalModel[]; samples: number; parallel: number; thinking?: EvalThinking; checkReplies: boolean } {
     const all = EVAL_SCENES.map((scene) => scene.name);
     const named = (env.EVAL_SCENES ?? '')
         .split(',')
@@ -1054,7 +1062,12 @@ function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; 
     const host = env.EVAL_HOST || 'openrouter';
     const playable = PLAY_MODELS.filter((one) => (PLAY_MODEL_CATALOGUE[one].onlyOn?.host ?? host) === host);
     const model = env.EVAL_MODEL || playable[0];
-    if (model !== 'all' && !playable.includes(model as PlayModel)) throw new EvalRunRefused(`Unknown model "${model}". Name one of ${playable.join(', ')}, or all.`);
+    // An eval-only Alibaba model (eval-host.ts) is named beside a play model, comma-separated, for one side-by-side scorecard.
+    const listed = model === 'all' ? [] : model.split(',').map((one) => one.trim());
+    const unknownModel = listed.find((one) => !playable.includes(one as PlayModel) && !isAlibabaEvalModel(one) && !isNanoGptEvalModel(one));
+    if (unknownModel !== undefined) throw new EvalRunRefused(`Unknown model "${unknownModel}". Name one of ${playable.join(', ')}, or all. Eval only, beside one: ${EVAL_ONLY_MODELS.join(', ')}.`);
+    const offHost = host === 'nanogpt' ? undefined : listed.find((one) => isNanoGptEvalModel(one));
+    if (offHost !== undefined) throw new EvalRunRefused(`${offHost} plays on NanoGPT only: start it with --host nanogpt.`);
     const samples = env.EVAL_SAMPLES ? Number(env.EVAL_SAMPLES) : EVAL_SAMPLES;
     if (!Number.isInteger(samples) || samples < 1 || samples > 10) throw new EvalRunRefused('Samples is a whole number from 1 to 10.');
     const parallel = env.EVAL_PARALLEL ? Number(env.EVAL_PARALLEL) : EVAL_PARALLEL;
@@ -1067,7 +1080,7 @@ function asked(env: Record<string, string | undefined>): { scenes: EvalScene[]; 
     return {
         ...(thinking ? { thinking } : {}),
         scenes: named.includes('all') ? EVAL_SCENES : EVAL_SCENES.filter((scene) => named.includes(scene.name)),
-        models: model === 'all' ? playable : [model as PlayModel],
+        models: model === 'all' ? playable : (listed as EvalModel[]),
         samples,
         parallel,
         checkReplies: env.EVAL_CHECK === 'yes',
@@ -1084,7 +1097,7 @@ function costSentence(request: ReturnType<typeof asked>): string {
     const totals = request.models.map((model, index) => estimateEval(scenesFor(request.scenes, index), model, request.samples));
     const sum = (pick: (one: (typeof totals)[number]) => number) => totals.reduce((total, one) => total + pick(one), 0);
     const worst = sum((one) => one.worstUsd);
-    const names = request.models.map((model) => PLAY_MODEL_CATALOGUE[model].name).join(' and ');
+    const names = request.models.map((model) => evalModelName(model)).join(' and ');
     const capped = worst > EVAL_CAP_USD ? ` The $${EVAL_CAP_USD.toFixed(2)} cap stops it short if every call runs to its limit.` : '';
     return `The named scenes would send ${sum((one) => one.calls)} calls on ${names}: about $${sum((one) => one.expectedUsd).toFixed(3)}, at most $${worst.toFixed(3)}.${capped}`;
 }
@@ -1117,7 +1130,7 @@ export async function startEvalRun(
     const problems = scenePromptProblems(request.scenes);
     if (problems.length > 0) throw new EvalRunRefused(problems.join('\n'));
     const earlier = request.models.map((model) => earlierReport(env.EVAL_AGAINST || undefined, deps.reportDir, model));
-    const names = request.models.map((model) => PLAY_MODEL_CATALOGUE[model].name).join(' and ');
+    const names = request.models.map((model) => evalModelName(model)).join(' and ');
 
     deps.log(`Prompt eval run on ${names}, ${request.scenes.length} scenes: at most $${EVAL_CAP_USD.toFixed(2)} of OpenRouter credit.`);
     const client = evalTextClient(env, deps.fetch);

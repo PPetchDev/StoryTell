@@ -228,6 +228,163 @@ describe('The prompt eval run', () => {
             expect(card).toContain('| judge-waits | does not move on | code | 2 of 2 | - |');
             expect(card).toContain('Total $0.00600');
         });
+
+        it('plays an eval-only Alibaba model on the Token Plan host beside GLM-5.3, once a call, at $0, with everything else on OpenRouter', async () => {
+            const router = scriptedOpenRouter({ play: (index) => (index === 3 ? { status: 503 } : {}) });
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format,judge-waits',
+                EVAL_MODEL: 'glm-5.3,alibaba/glm-5.4',
+                EVAL_SAMPLES: '2',
+                EVAL_PARALLEL: '1',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                ALIBABA_API_KEY: 'sk-sp-test-not-a-real-key',
+            };
+
+            const { runs, sideBySide } = await start(env, router).started;
+
+            const alibaba = 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions';
+            expect(router.requests.map((request) => `${request.role} ${(request.body as { model: string }).model} ${request.url === alibaba ? 'alibaba' : 'openrouter'}`)).toEqual([
+                'play z-ai/glm-5.3 openrouter',
+                'play z-ai/glm-5.3 openrouter',
+                `background ${GRADER_MODEL} openrouter`,
+                `background ${GRADER_MODEL} openrouter`,
+                // The 503 is not retried: the plan's terms ban scripted use, so a call goes once.
+                'play glm-5.4 alibaba',
+                'play glm-5.4 alibaba',
+            ]);
+            const sent = router.requests[4];
+            expect(sent.headers.Authorization).toBe('Bearer sk-sp-test-not-a-real-key');
+            expect(sent.body).toMatchObject({ model: 'glm-5.4', enable_thinking: true, reasoning_effort: 'low' });
+            expect((sent.body as { max_tokens: number }).max_tokens).toBe((router.requests[0].body as { max_tokens: number }).max_tokens + 8_000);
+            expect(sent.body).not.toHaveProperty('provider');
+            expect(sent.body).not.toHaveProperty('reasoning');
+            expect(runs.map((one) => one.report.model)).toEqual(['glm-5.3', 'alibaba/glm-5.4']);
+            expect(runs[1].report.calls.map((call) => call.costUsd)).toEqual([0, 0]);
+            expect(runs[1].report.calls[1].error).toContain('Alibaba answered 503');
+            expect(runs[1].json).toMatch(/-alibaba-glm-5\.4\.json$/);
+            expect(readFileSync(sideBySide!, 'utf8')).toContain('| format | parses | code | 2 of 2 | 1 of 1 (1 not scored) |');
+        });
+
+        it('with --think medium, sends GLM-5.3 and the Alibaba model the same effort, and the run’s thinking room once', async () => {
+            const router = scriptedOpenRouter();
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format',
+                EVAL_MODEL: 'glm-5.3,alibaba/glm-5.4',
+                EVAL_SAMPLES: '1',
+                EVAL_PARALLEL: '1',
+                EVAL_THINK: 'medium',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                ALIBABA_API_KEY: 'sk-sp-test-not-a-real-key',
+            };
+
+            await start(env, router).started;
+
+            const [glm53, glm54] = router.requests.filter((request) => request.role === 'play').map((request) => request.body as Record<string, any>);
+            expect(glm53.reasoning).toEqual({ effort: 'medium' });
+            expect(glm54).toMatchObject({ model: 'glm-5.4', enable_thinking: true, reasoning_effort: 'medium', max_tokens: glm53.max_tokens });
+        });
+
+        it('with --think high, sends Qwen 4 Max a thinking budget and no reasoning_effort', async () => {
+            const router = scriptedOpenRouter();
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format',
+                EVAL_MODEL: 'alibaba/qwen4-max',
+                EVAL_SAMPLES: '1',
+                EVAL_THINK: 'high',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                ALIBABA_API_KEY: 'sk-sp-test-not-a-real-key',
+            };
+
+            await start(env, router).started;
+
+            const sent = router.requests[0].body as Record<string, unknown>;
+            expect(sent).toMatchObject({ model: 'qwen4-max', enable_thinking: true, thinking_budget: 2_000 });
+            expect(sent).not.toHaveProperty('reasoning_effort');
+        });
+
+        it('sends no more Alibaba calls after a 429, and records them as not sent', async () => {
+            const router = scriptedOpenRouter({ play: (index) => (index === 0 ? { status: 429 } : {}) });
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format',
+                EVAL_MODEL: 'alibaba/glm-5.4',
+                EVAL_SAMPLES: '3',
+                EVAL_PARALLEL: '1',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                ALIBABA_API_KEY: 'sk-sp-test-not-a-real-key',
+            };
+
+            const { report } = await start(env, router).started;
+
+            expect(router.requests).toHaveLength(1);
+            expect(report.calls.map((call) => call.error)).toEqual([
+                expect.stringContaining('Alibaba answered 429'),
+                expect.stringContaining('Alibaba not called'),
+                expect.stringContaining('Alibaba not called'),
+            ]);
+        });
+
+        it('plays an eval-only NanoGPT model on NanoGPT beside GLM-5.3, at the run’s effort, with Zero Data Retention', async () => {
+            const router = scriptedOpenRouter();
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format',
+                EVAL_MODEL: 'glm-5.3,nanogpt/qwen4-35b-a3b-abliterated',
+                EVAL_HOST: 'nanogpt',
+                EVAL_SAMPLES: '1',
+                EVAL_PARALLEL: '1',
+                EVAL_THINK: 'high',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                NANOGPT_API_KEY: 'nano-test-not-a-real-key',
+            };
+
+            const { runs } = await start(env, router).started;
+
+            const [glm, qwen] = router.requests.filter((request) => request.role === 'play');
+            expect(qwen.url).toBe('https://nano-gpt.com/api/v1/chat/completions');
+            expect(qwen.body).toMatchObject({ model: 'qwen/qwen4-35b-a3b-abliterated', reasoning_effort: 'high', provider: { zdr: true } });
+            expect((qwen.body as { max_tokens: number }).max_tokens).toBe((glm.body as { max_tokens: number }).max_tokens);
+            expect(runs.map((one) => one.report.model)).toEqual(['glm-5.3', 'nanogpt/qwen4-35b-a3b-abliterated']);
+            expect(runs[1].json).toMatch(/-nanogpt-qwen4-35b-a3b-abliterated\.json$/);
+        });
+
+        it('plays Muse Spark on NanoGPT at low effort, without ZDR, with the thinking room the app gives it', async () => {
+            const router = scriptedOpenRouter();
+            const env = {
+                EVAL_SPEND: 'yes',
+                EVAL_SCENES: 'format',
+                EVAL_MODEL: 'glm-5.3,muse-spark-1.3-contributor',
+                EVAL_HOST: 'nanogpt',
+                EVAL_SAMPLES: '1',
+                EVAL_PARALLEL: '1',
+                OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key',
+                NANOGPT_API_KEY: 'nano-test-not-a-real-key',
+            };
+
+            await start(env, router).started;
+
+            const [glm, muse] = router.requests.filter((request) => request.role === 'play');
+            expect(muse.body).toMatchObject({ model: 'meta/muse-spark-1.3-contributor', reasoning_effort: 'low' });
+            expect(muse.body).not.toHaveProperty('provider');
+            expect((muse.body as { max_tokens: number }).max_tokens).toBe((glm.body as { max_tokens: number }).max_tokens + 4_000);
+        });
+
+        it('refuses an eval-only NanoGPT model on any host but NanoGPT, before any call', async () => {
+            const router = scriptedOpenRouter();
+            const env = { EVAL_SPEND: 'yes', EVAL_SCENES: 'format', EVAL_MODEL: 'nanogpt/qwen4-35b-a3b-abliterated', OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key' };
+
+            await expect(start(env, router).started).rejects.toThrow('nanogpt/qwen4-35b-a3b-abliterated plays on NanoGPT only: start it with --host nanogpt.');
+            expect(router.requests).toEqual([]);
+        });
+
+        it('refuses a model that is neither a play model nor an eval-only Alibaba one', async () => {
+            const env = { EVAL_SPEND: 'yes', EVAL_SCENES: 'format', EVAL_MODEL: 'glm-5.3,alibaba/glm-9', OPENROUTER_API_KEY: 'sk-or-test-not-a-real-key' };
+
+            await expect(start(env).started).rejects.toThrow('Unknown model "alibaba/glm-9"');
+        });
     });
 
     it('builds each scene’s prompt with the real turn prompt builder and plays it three times, pinned to DeepInfra', async () => {

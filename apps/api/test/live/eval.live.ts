@@ -26,6 +26,10 @@ it(
         if (env.EVAL_SPEND === 'yes' && env.EVAL_HOST === 'nanogpt' && !env.NANOGPT_API_KEY && existsSync(envFile)) {
             env.NANOGPT_API_KEY = parseEnv(readFileSync(envFile, 'utf8')).NANOGPT_API_KEY;
         }
+        // --model alibaba/<id> (eval-host.ts): the Token Plan key, the same way.
+        if (env.EVAL_SPEND === 'yes' && (env.EVAL_MODEL ?? '').includes('alibaba/') && !env.ALIBABA_API_KEY && existsSync(envFile)) {
+            env.ALIBABA_API_KEY = parseEnv(readFileSync(envFile, 'utf8')).ALIBABA_API_KEY;
+        }
         // --grade checks the grader alone (eval-grade.ts); --label-sheet writes the replies to label by hand.
         // --memory runs the long-term memory eval (eval-memory-run.ts) in place of the scenes.
         // --memory account-long runs the long-input account eval (eval-long-account.ts) on copies of live Chats.
@@ -36,5 +40,6 @@ it(
             log: (line) => console.log(line),
         });
     },
-    15 * 60_000,
+    // An eval-only Alibaba model beside GLM-5.3 on the full set runs past 15 minutes.
+    90 * 60_000,
 );
