@@ -11,7 +11,7 @@ import { PlaceDot } from '@/components/map/place-dot';
 import { ConfirmButton, INPUT_BOX, inputEdge } from '@/components/story-editor/fields';
 import { ApiUnreachableError } from '@/lib/api';
 import { chipName, clampUnit, edgeStyle, closeTo, DOT, FLOOR_LABEL, FLOORS, isPlaced, nearestEmptySpot, parseUnit, snapUnit, Spot } from '@/lib/arrange';
-import { placePicturePath, placePictureUrl } from '@/lib/map';
+import { MAP_PICTURE_WIDTH, placePicturePath, placePictureUrl } from '@/lib/map';
 import { Place, PlaceFloor, PlaceLayoutChange, Places, placesApi } from '@/lib/places';
 
 // Arrange the Map (CONTEXT.md, "Map"; brief 2026-12-10-story-map-step-2a): the author puts each Place where it sits, and picks its Floor.
@@ -506,7 +506,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
                                     <button
                                         {...dotProps(place, `grid size-11 place-items-center rounded-full ${lift?.kind === 'pointer' && lift.id === place.id ? 'opacity-40' : 'cursor-grab'}`)}
                                     >
-                                        <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isSelected} lifted={lift?.kind === 'key' && picked} number={numberOf(place)} />
+                                        <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)} ringed={isSelected} lifted={lift?.kind === 'key' && picked} number={numberOf(place)} />
                                     </button>
                                     {isSelected && (
                                         <span className={`pointer-events-none absolute bottom-full z-10 mb-1.5 max-w-[11rem] truncate rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-text ${align}`}>
@@ -553,7 +553,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
                                         key={place.id}
                                         {...dotProps(place, `grid size-11 flex-none touch-pan-x touch-pan-y place-items-center rounded-full ${lift?.kind === 'pointer' && lift.id === place.id ? 'opacity-40' : 'cursor-grab'}`)}
                                     >
-                                        <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={place.id === selected.id} number={numberOf(place)} />
+                                        <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)} ringed={place.id === selected.id} number={numberOf(place)} />
                                     </button>
                                 ))
                             )}
@@ -674,7 +674,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
             </div>
             {ghost && ghostAt && lift?.kind === 'pointer' && (
                 <div className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2" style={ghostAt} aria-hidden="true">
-                    <PlaceDot url={placePictureUrl(placePicturePath(ghost.pictures), 160)} ringed lifted number={numberOf(ghost)} />
+                    <PlaceDot url={placePictureUrl(placePicturePath(ghost.pictures), MAP_PICTURE_WIDTH)} ringed lifted number={numberOf(ghost)} />
                     {lift.over === 'canvas' && lift.spot && (
                         <span className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 rounded-full border border-line bg-surface px-2 py-0.5 text-xs font-bold whitespace-nowrap text-text">
                             {lift.spot.x}, {lift.spot.y}

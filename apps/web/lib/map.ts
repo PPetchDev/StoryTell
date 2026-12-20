@@ -51,6 +51,16 @@ export function placePicturePath(pictures: PlacePictures | undefined): string | 
 
 export const placePictureUrl = (path: string | null, width: number): string | null => (path ? `${referenceImageUrl(path)}?w=${width}` : null);
 
+/**
+ * The width the Map asks a Place picture at: one of the API's THUMBNAIL_WIDTHS
+ * (apps/api image-store.service.ts). The Map used to ask 160, which that list does not hold, and
+ * every dot's picture answered 400 (owner order 2026-12-19: change the Map, not the API).
+ */
+export const MAP_PICTURE_WIDTH = 320;
+
+/** Whether a Place's dot shows its picture: there is a URL, and it has not failed to load. */
+export const showsPicture = (url: string | null, failedUrl: string | null): url is string => url !== null && url !== failedUrl;
+
 /** The pictures of a met Place the story named, by the words it used. */
 export function metPictures(met: readonly MetPlace[], name: string): PlacePictures | undefined {
     return met.find((one) => same(one.key, name))?.pictures;

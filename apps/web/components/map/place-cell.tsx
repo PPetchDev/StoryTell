@@ -1,9 +1,8 @@
 import { ReactNode } from 'react';
 
-import { PinIcon } from '@/components/icons';
-import { ClosedDot } from '@/components/map/place-dot';
+import { ClosedDot, PictureOrPin } from '@/components/map/place-dot';
 
-/** The 56px disc of a Place: its picture, or a flat disc with a pin. `met` draws the dashed edge. */
+/** The 56px disc of a Place: its picture, or a flat disc with a pin (also when the picture fails to load). `met` draws the dashed edge. */
 export function PlaceDisc({ url, current, met, size = 56 }: { url: string | null; current?: boolean; met?: boolean; size?: 56 | 40 }) {
     const edge = current
         ? `border-[3px] ${met ? 'border-dashed' : ''} border-accent shadow-[0_0_0_6px_color-mix(in_srgb,var(--accent)_30%,transparent)]`
@@ -15,7 +14,7 @@ export function PlaceDisc({ url, current, met, size = 56 }: { url: string | null
             className={`grid flex-none place-items-center overflow-hidden rounded-full bg-surface text-muted ${edge} ${size === 56 ? 'size-14' : 'size-10'}`}
             aria-hidden="true"
         >
-            {url ? <img src={url} alt="" className="size-full object-cover" loading="lazy" /> : <PinIcon size={size === 56 ? 24 : 18} />}
+            <PictureOrPin url={url} pinSize={size === 56 ? 24 : 18} />
         </span>
     );
 }

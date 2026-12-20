@@ -14,7 +14,7 @@ import { ClosedDot, PlaceDot } from '@/components/map/place-dot';
 import { CharacterSheet, CharactersSheet, PlaceSheet } from '@/components/map/place-sheet';
 import { edgeStyle, isPlaced } from '@/lib/arrange';
 import { Chat, shownCast } from '@/lib/chat';
-import { currentPlace, MAP_BADGES_SHOWN, MapView, metPictures, placePicturePath, placePictureUrl, setMapView, useMapView } from '@/lib/map';
+import { currentPlace, MAP_BADGES_SHOWN, MapView, MAP_PICTURE_WIDTH, metPictures, placePicturePath, placePictureUrl, setMapView, useMapView } from '@/lib/map';
 import { Place, Places } from '@/lib/places';
 import { roomHref, RoomsList, roomsPath } from '@/lib/room';
 import { Story, storyTitle } from '@/lib/story';
@@ -225,7 +225,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
               : `Now at: ${current.name}`;
     const firstNames = (list: typeof here) => list.map((character) => character.name.trim().split(/\s+/)[0]);
     const metName = current.kind === 'met' ? current.name : null;
-    const metUrl = metName ? placePictureUrl(placePicturePath(metPictures(places.met, metName)), 160) : null;
+    const metUrl = metName ? placePictureUrl(placePicturePath(metPictures(places.met, metName)), MAP_PICTURE_WIDTH) : null;
     const empty = places.places.length === 0;
     const positioned = places.places.filter(isPlaced);
     const unplaced = places.places.filter((place) => !isPlaced(place));
@@ -354,7 +354,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                                     aria-disabled={stateOf(place) === 'closed' ? true : undefined}
                                     onClick={() => tapPlace(place)}
                                 >
-                                    <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), 160)} ringed={isCurrent} closed={stateOf(place) === 'closed'} name={place.name} />
+                                    <PlaceDot url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)} ringed={isCurrent} closed={stateOf(place) === 'closed'} name={place.name} />
                                     <span style={LABEL_HALO} className={`pointer-events-none absolute top-full mt-0.5 flex w-max flex-col leading-tight ${align} ${isCurrent ? 'max-w-32 text-sm font-semibold' : 'max-w-24 text-xs'} ${stateOf(place) === 'closed' ? 'text-faint' : ''}`}>
                                         <span className={isCurrent ? '[overflow-wrap:anywhere]' : 'truncate'}>{isCurrent ? place.name : shortName(place.name)}</span>
                                         {isCurrent && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
@@ -383,7 +383,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                                             <PlaceCell
                                                 key={place.id}
                                                 name={place.name}
-                                                url={placePictureUrl(placePicturePath(place.pictures), 160)}
+                                                url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)}
                                                 current={isCurrent}
                                                 closed={stateOf(place) === 'closed'}
                                                 onOpen={() => tapPlace(place)}
@@ -407,7 +407,7 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                                 <PlaceCell
                                     key={place.id}
                                     name={place.name}
-                                    url={placePictureUrl(placePicturePath(place.pictures), 160)}
+                                    url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)}
                                     current={isCurrent}
                                     closed={stateOf(place) === 'closed'}
                                     onOpen={() => tapPlace(place)}
@@ -444,7 +444,7 @@ function ListRow({ place, current, names, state, onOpen }: { place: Place; curre
                 aria-disabled={closed ? true : undefined}
                 onClick={onOpen}
             >
-                {closed ? <ClosedDot name={place.name} size={40} /> : <PlaceDisc url={placePictureUrl(placePicturePath(place.pictures), 160)} current={current} size={40} />}
+                {closed ? <ClosedDot name={place.name} size={40} /> : <PlaceDisc url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)} current={current} size={40} />}
                 <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold" title={place.name}>
                         {place.name}

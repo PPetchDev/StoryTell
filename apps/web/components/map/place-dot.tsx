@@ -1,4 +1,18 @@
+import { useState } from 'react';
+
 import { LockIcon, PinIcon } from '@/components/icons';
+import { showsPicture } from '@/lib/map';
+
+/**
+ * A Place's thumbnail, or its pin: the pin shows when there is no URL and when the picture fails to
+ * load (a broken picture never shows; the one error ends it, with no retry. Owner order 2026-12-19).
+ * A new URL starts fresh.
+ */
+export function PictureOrPin({ url, pinSize }: { url: string | null; pinSize: number }) {
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    if (!showsPicture(url, failedUrl)) return <PinIcon size={pinSize} />;
+    return <img src={url} alt="" draggable={false} className="size-full object-cover" loading="lazy" onError={() => setFailedUrl(url)} />;
+}
 
 /**
  * The 44px dot of a Place on a Map canvas: its picture, or a pin on a flat disc. `number` is the small
@@ -13,7 +27,7 @@ export function PlaceDot({ url, ringed, lifted, number, closed, name }: { url: s
             aria-hidden="true"
         >
             <span className={`grid size-full place-items-center overflow-hidden rounded-full border-2 bg-quiet-fill text-muted ${ring}`}>
-                {url ? <img src={url} alt="" draggable={false} className="size-full object-cover" loading="lazy" /> : <PinIcon size={20} />}
+                <PictureOrPin url={url} pinSize={20} />
             </span>
             {number !== undefined && (
                 <span className="absolute -right-1 -bottom-1 grid size-5 place-items-center rounded-full border border-field-line bg-surface text-xs leading-none font-bold text-text">
