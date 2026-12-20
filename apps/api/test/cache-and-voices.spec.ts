@@ -5,7 +5,15 @@ import { DetailKind } from '../src/model/ledger/entities/detail-change.entity.js
 import { JUDGE_FIXTURE_INPUTS } from './judge-prompt-inputs.js';
 import { repeatedGestures, repeatedGesturesLine } from '../src/manager/chat/speech/repeated-phrases.js';
 import { storySoFarCoverage } from '../src/manager/chat/story-so-far/story-so-far-prompt.js';
-import { DETAILS_LAG_SENTENCE, PromptHistoryMessage, PromptLayersInput, stateReminder, TURN_PROMPT_TOKEN_BUDGET, voicesReminder } from '../src/manager/chat/turn/prompt.js';
+import {
+    buildTurnPrompt,
+    DETAILS_LAG_SENTENCE,
+    PromptHistoryMessage,
+    PromptLayersInput,
+    stateReminder,
+    TURN_PROMPT_TOKEN_BUDGET,
+    voicesReminder,
+} from '../src/manager/chat/turn/prompt.js';
 import { Pov, ReplyLength, Tense } from '../src/model/story/entities/story.entity.js';
 
 /**
@@ -279,13 +287,28 @@ describe('How the present Characters talk', () => {
         expect(block).not.toContain('sounding like this in every line');
     });
 
-    it("follows each Voice with the card's Example lines, quoted, leaving blank ones out", () => {
-        const block = voicesReminder(
-            [{ name: 'Tavri', voice: 'Soft and halting.', exampleLines: ["It's, um. It's a family recipe.", '  ', "I'm sorry! I mean, nothing."] }],
-            ['Tavri'],
-        )!;
-        expect(block).toContain(`- Tavri: Soft and halting. As in: "It's, um. It's a family recipe." "I'm sorry! I mean, nothing."`);
-        expect(voicesReminder([{ name: 'Tavri', voice: 'Soft.', exampleLines: [] }], ['Tavri'])).toContain('- Tavri: Soft.\n');
+    // The user (2026-12-07): Example lines break Chats; the model works from the Personality and Voice.
+    // Live Story 5 Chat 1: Odile opened with "Forgive me" in 9 of 12 Muse replies, her first Example line.
+    it("gives the Voice alone, never the card's Example lines", () => {
+        // A whole card, Example lines and all, as the turn prompt passes it.
+        const tavri = { name: 'Tavri', voice: 'Soft and halting.', exampleLines: ["It's, um. It's a family recipe.", "I'm sorry! I mean, nothing."] };
+        const block = voicesReminder([tavri], ['Tavri'])!;
+        expect(block).toContain('- Tavri: Soft and halting.\n');
+        expect(block).not.toContain('As in:');
+        expect(block).not.toContain('family recipe');
+    });
+
+    it('sends no Example lines anywhere in a turn prompt: the card gives Personality and Voice', () => {
+        const layers = liveLikeLayers(null, 1);
+        const nara = { ...layers.story.characters[0], exampleLines: ['Forgive me for staring, the stock is thin.', 'Two coins, and not a copper less.'] };
+        const prompt = buildTurnPrompt({ ...layers, story: { ...layers.story, characters: [nara] }, present: ['Nara'], history: [], userText: 'I ask the price.' });
+        const all = prompt.messages.map((message) => message.content).join('\n');
+        expect(all).toContain('Personality: Warm.');
+        expect(all).toContain('Voice: Short, sure sentences.');
+        expect(all).not.toContain('Example lines');
+        expect(all).not.toContain('Forgive me for staring');
+        expect(all).not.toContain('not a copper less');
+        expect(all).not.toContain('As in:');
     });
 
     it('is left out with no one present who has a Voice', () => {

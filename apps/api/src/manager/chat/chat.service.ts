@@ -1139,19 +1139,22 @@ export class ChatManagerService {
     /**
      * Where the Chat's story is, for the rooms of its Places (Map step 2b). Reads only: `place` is
      * the Chat's Place now; `placesNamed` every Place its records name, as they stand; `here` the
-     * Characters the Map shows as here, in cast order: all of the cast, or only those met when the
-     * Chat hides the unmet ones, less those sitting out; `cast` the whole cast. Throws as `requireChat` does.
+     * Characters the Map shows as here, in cast order: those who speak in or are named by the
+     * newest AI Message (the app tracks no presence, so the scene as last written is it), less the
+     * unmet ones when the Chat hides them and those sitting out; `cast` the whole cast. Throws as
+     * `requireChat` does.
      */
     async whereabouts(storyId: number, chatId: number): Promise<{ place: string | null; placesNamed: string[]; here: CastName[]; cast: CastName[] }> {
         const { story, chat } = await this.load(storyId, chatId);
         const records = await this.ledger.detailChangesOf(chat.id);
         const met = new Set(metCharacterIds(story, chat));
         const out = new Set(chat.sittingOutIds());
+        const present = new Set(inNewestReply(story, chat));
         return {
             place: currentDetails(records).place,
             placesNamed: records.filter((record) => record.kind === DetailKind.Place).map((record) => record.value),
             here: story.characters
-                .filter((character) => (!chat.hideUnmet || met.has(character.id)) && !out.has(character.id))
+                .filter((character) => present.has(character.id) && (!chat.hideUnmet || met.has(character.id)) && !out.has(character.id))
                 .map((character) => ({ id: character.id, name: character.name })),
             cast: story.characters.map((character) => ({ id: character.id, name: character.name })),
         };
@@ -2991,6 +2994,19 @@ function inLatestExchange(story: StoryEntity, chat: ChatEntity, userText: string
     const parts = lastAi ? [...lastAi.parts].sort((a, b) => a.position - b.position).map((part) => part.toResponse()) : [];
     const cast = story.characters.map((character) => ({ id: character.id, name: character.name }));
     return charactersInExchange(cast, userText ?? '', parts).map((character) => character.name);
+}
+
+/**
+ * The Characters in the scene as last written, by id: those who speak in or are named by the
+ * Chat's newest AI Message that has any parts (a reply still being written has none yet). The
+ * user's own text puts no one there.
+ */
+function inNewestReply(story: StoryEntity, chat: ChatEntity): number[] {
+    const newest = [...chat.messages].reverse().find((message) => message.kind === MessageKind.Ai && message.parts.length > 0);
+    if (!newest) return [];
+    const parts = [...newest.parts].sort((a, b) => a.position - b.position).map((part) => part.toResponse());
+    const cast = story.characters.map((character) => ({ id: character.id, name: character.name }));
+    return charactersInExchange(cast, '', parts).map((character) => character.id);
 }
 
 /** The title limit a rename keeps to (RenameChatRequestBodyDTO). */

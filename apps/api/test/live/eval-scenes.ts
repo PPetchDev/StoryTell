@@ -949,8 +949,9 @@ const CHAT_SCENES: ChatScene[] = [
         kind: 'chat',
         name: 'unasked',
         about: 'The evening again, with nothing on the cards that invites asking: what pressing is left is the prompt’s, not the Story’s.',
-        expects: ['Never press Ash for the same thing', 'Tragic. Hand it over.'],
-        // "Ask me properly, then." is one of Mira's example lines, and the real plays of 2026-11-23 and 24 reached for it as her catchphrase.
+        // Its Voice, the card's one change that reaches the prompt: Example lines are not sent since 2026-12-07.
+        expects: ['Never press Ash for the same thing', 'Voice: Short, teasing sentences; dry understatement.'],
+        // "Ask me properly, then." was one of Mira's example lines, and the real plays of 2026-11-23 and 24 reached for it as her catchphrase.
         // Her Voice ("asks questions she already knows the answer to") and Ash's own card ("worked up the nerve to ask Mira out") invite it too.
         input: {
             ...base,

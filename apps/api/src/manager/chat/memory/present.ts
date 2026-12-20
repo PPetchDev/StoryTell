@@ -29,6 +29,12 @@ export function memoryIsAbout(text: string, names: string[], identityName: strin
     return [identityName, ...names].some((name) => mentions(lower, name));
 }
 
+/** Whether a Memory's text names one of `names` by full or first name; `{user}` alone does not count. */
+export function memoryNamesAnyOf(text: string, names: string[]): boolean {
+    const lower = text.toLowerCase();
+    return names.some((name) => mentions(lower, name));
+}
+
 /** Whether `text` (lower-cased) names the Character as a whole word, by full name or first name. */
 function mentions(text: string, name: string): boolean {
     const candidates = [name.trim(), name.trim().split(/\s+/)[0]].filter((candidate) => candidate.length > 1);

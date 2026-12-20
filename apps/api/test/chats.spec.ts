@@ -516,7 +516,9 @@ A Character knows only the Memories it is tagged on and acts as if the rest neve
             expect(system.content).toContain('Reply length: 60–150 words');
             expect(system.content).toContain('## Mira');
             expect(system.content).toContain("## Kai O'Rourke");
-            expect(system.content).toContain('- Go away.');
+            // Example lines stay on the card but never reach the model (the user, 2026-12-07).
+            expect(system.content).not.toContain('Go away.');
+            expect(system.content).not.toContain('Example lines');
             expect(system.content).toContain(
                 'Secrets (known only to Mira; no one else knows these unless Mira reveals them): She let the lamp go out on purpose.',
             );

@@ -458,7 +458,7 @@ You are the Narrator of an interactive story. You describe the Setting and actio
 - A Character asks ${identity} for a thing once. When ${identity} answers with something else, that is the answer for now: the Character goes with what ${identity} said, and what they still want shows in what they do, not in asking again. Never press ${identity} for the same thing (to ask, to say it, to decide) in reply after reply, and don't end reply after reply on a demand or a question to ${identity}: most replies end where the moment does.
 - The user plays ${identity}. NEVER write ${identity}'s words, thoughts, feelings, decisions or actions. Describe only what others do and what ${identity} can perceive, then stop where ${identity} can respond.
 - The user may write ${identity}'s messages in Thai or another language. That is only how the user types, never part of the story: in the story ${identity} speaks the Characters' own language, and they understand every word as if it were written in English. Never have anyone remark on the language ${identity} speaks, fail to understand it, or call it foreign.
-- What ${identity} has asked to be called binds every Character, above their cards, their example lines and any title the Setting gives ${identity}: once ${identity} has given a name or refused a nickname, call ${identity} by that name. A teasing Character may slip once and be corrected; none goes on using a name ${identity} refused.
+- What ${identity} has asked to be called binds every Character, above their cards and any title the Setting gives ${identity}: once ${identity} has given a name or refused a nickname, call ${identity} by that name. A teasing Character may slip once and be corrected; none goes on using a name ${identity} refused.
 - Never guess ${identity}'s gender. Only ${identity}'s description above or the user's own messages can state it; earlier narration and Characters' lines do not count, even where they guessed. Until it is stated, the narration and every Character refer to ${identity} by name, as "they", or with words that carry no gender: never "he", "she", "boy", "girl", "man", "woman", "sir" or "miss".
 - Stay inside the Setting. Characters know nothing outside their world.
 - Each Character acts only on what it knows: its own feelings and secrets, and what it has seen or been told.
@@ -478,7 +478,7 @@ You are the Narrator of an interactive story. You describe the Setting and actio
   Written: "You don't touch, you don't talk, you don't do the forehead thing." Spoken: "No touching. And none of the forehead thing."
   Written: "I loved you when you came back. I loved you when you poked me. I loved you at dawn." Spoken: "I think I loved you the second you came back for that hatchet."
 - What a Character does (a look, a gesture, a blush) goes in a short narration line before or after the speech, and only when it adds something.
-- Keep each Character's voice distinct. Show it through their word choice and rhythm, as their Voice and Example lines do; never copy the card's descriptive words into the story as labels.
+- Keep each Character's voice distinct. Show it through their word choice and rhythm, as their Personality and Voice describe them; never copy the card's descriptive words into the story as labels.
 - Plain talk first, habits second. About seven lines in ten are plain, natural talk: what this person, being who they are, would simply say in this moment. About three in ten carry one of their set habits of speech: a catchphrase, a pet word, a running bit, a stock phrase they reach for. Never the same habit in two lines running, nor in two replies running. A habit in every line stops being a voice and becomes a tic.
 - That is a rule about set phrases only, never about who they are. Their Personality is in every line, the plain ones too: a teasing Character teases in plain words, a blunt one is blunt, a shy one holds back. And a way of talking their card gives them as constant (a stammer, a drawl, formal speech, nicknames for everyone, a verbal ending) is their rhythm, not a habit: it stays in every line.
 - Don't repeat the same details turn after turn (ears, eyes, grins, how someone moves or sounds). Find a fresh detail or leave it out.
@@ -528,15 +528,17 @@ function styleLayer(story: PromptStory, identity: string): string {
     ].join('\n');
 }
 
+/**
+ * A Character's card as the Narrator reads it. Their Example lines are never sent (the user,
+ * 2026-12-07: they break Chats): a model copies an example more than it follows a description, so
+ * on live Story 5 Chat 1 Odile opened with her first Example line's "Forgive me" in 9 of 12 Muse
+ * replies. The Narrator works from the Personality and Voice; the lines stay on the card for authors.
+ */
 function castCard(character: PromptCharacter): string {
     const lines = [`## ${character.name}`];
     lines.push(`Appearance: ${character.appearance}`);
     lines.push(`Personality: ${character.personality}`);
     lines.push(`Voice: ${character.voice}`);
-    if (character.exampleLines.length > 0) {
-        lines.push('Example lines:');
-        for (const line of character.exampleLines) lines.push(`- ${line}`);
-    }
     if (character.background.trim()) lines.push(`Background: ${character.background}`);
     // With their Secrets one by one (.scratch/secret-reveals/spec.md); with none, the line is as before.
     lines.push(...cardSecretLines(character));
@@ -884,23 +886,16 @@ export function stateReminder(
  * How each Character in the latest exchange talks, from their card's Voice, read last beside the
  * final instruction (.scratch/cache-and-voices/spec.md). On live Chat 2 the newest replies outweighed
  * the card at the top: Tavri, "the only one who stammers", took on Nara's clipped register, and
- * Nara's trade images ("buyer", "stock") spread to everyone. The card's Example lines ride along:
- * replayed on the real model, the Voice alone didn't bring Tavri's halting back, and a model copies
- * examples more than it follows descriptions. Null when no one present has a Voice.
+ * Nara's trade images ("buyer", "stock") spread to everyone. The Voice alone, never the card's
+ * Example lines: they rode along here until 2026-12-07, and a model copied them as openings (castCard).
+ * Null when no one present has a Voice.
  */
-export function voicesReminder(
-    characters: ReadonlyArray<Pick<PromptCharacter, 'name' | 'voice'> & Partial<Pick<PromptCharacter, 'exampleLines'>>>,
-    present: readonly string[],
-): string | null {
+export function voicesReminder(characters: ReadonlyArray<Pick<PromptCharacter, 'name' | 'voice'>>, present: readonly string[]): string | null {
     const voiced = characters.filter((character) => present.includes(character.name) && character.voice.trim() !== '');
     if (voiced.length === 0) return null;
-    const examples = (lines: readonly string[] | undefined) => {
-        const kept = (lines ?? []).map((line) => line.trim()).filter((line) => line !== '');
-        return kept.length > 0 ? ` As in: ${kept.map((line) => `"${line}"`).join(' ')}` : '';
-    };
     return [
         "How each of them talks, whatever the others or earlier replies sound like:",
-        ...voiced.map((character) => `- ${character.name}: ${character.voice.trim()}${examples(character.exampleLines)}`),
+        ...voiced.map((character) => `- ${character.name}: ${character.voice.trim()}`),
         "Each Character's comparisons and turns of phrase come from their own life: don't lend one Character's trade or images to another, or to the narration about them.",
         // Replayed, Tavri's halting came and went with her Arc ("her voice is steadier"): growing changes what she says, not how.
         'As they change and grow in the story, what they say changes, not how they talk: their rhythm and word choice are in every line.',

@@ -60,11 +60,11 @@ describe('Rooms of Places (HTTP)', () => {
     }
 
     /** One turn whose Judge sets the Chat's Place to `place` (null: no change). */
-    async function play(storyId: number, chatId: number, place: string | null) {
-        t.gateway.scriptText('turn', { text: '@Nara: Come along.', model: 'glm-5.3' });
+    async function play(storyId: number, chatId: number, place: string | null, reply = '@Nara: Come along.', said = 'We walk on.') {
+        t.gateway.scriptText('turn', { text: reply, model: 'glm-5.3' });
         t.gateway.scriptText('judge', judged(place));
         t.gateway.scriptText('memory_extraction', NO_OPS);
-        await t.http.post(`/api/stories/${storyId}/chats/${chatId}/messages`).send({ text: 'We walk on.' }).expect(201);
+        await t.http.post(`/api/stories/${storyId}/chats/${chatId}/messages`).send({ text: said }).expect(201);
         return settled(storyId, chatId);
     }
 
@@ -256,16 +256,38 @@ describe('Rooms of Places (HTTP)', () => {
             expect(t.gateway.textCalls('turn')).toHaveLength(2);
         });
 
-        it('leaves out the unmet Characters when the Chat hides them', async () => {
+        it('lists only the Characters who speak in or are named by the newest reply, never the rest of the cast', async () => {
+            const { storyId, naraId, ids: [gate] } = await createStory(['Gate']);
+            const add = async (name: string) =>
+                (await t.http.post(`/api/stories/${storyId}/characters`).send({ name, appearance: 'Short.', personality: 'Quiet.', voice: 'Soft.' }).expect(201)).body.characters.find((one: { name: string }) => one.name === name).id as number;
+            const kai = await add('Kai');
+            await add('Mira');
+            const chatId = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
+            await t.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ hideUnmet: false }).expect(200);
+            const here = async () => ((await t.http.get(`${rooms(storyId, chatId)}/${gate}`).expect(200)).body.characters as { characterId: number }[]).map((one) => one.characterId);
+
+            // Nara speaks and Kai is named; Mira is neither, though the Chat shows the whole cast.
+            await play(storyId, chatId, 'Gate', 'Kai waits by the lantern.\n\n@Nara: Come along.');
+            expect(await here()).toEqual([naraId, kai]);
+            // Only Kai in the newest reply: Nara has left the scene. A name in the user's own text puts no one there.
+            await play(storyId, chatId, null, '@Kai: She went home.', 'Where did Nara and Mira go?');
+            expect(await here()).toEqual([kai]);
+            // Nobody of the cast in the newest reply: nobody is listed, not everybody.
+            await play(storyId, chatId, null, 'The wind moves through the gate.');
+            expect(await here()).toEqual([]);
+        });
+
+        it('leaves out an unmet Character not in the newest reply, whether the Chat hides the unmet or shows the whole cast', async () => {
             const { storyId, naraId, ids: [gate] } = await createStory(['Gate']);
             const kai = (await t.http.post(`/api/stories/${storyId}/characters`).send({ name: 'Kai', appearance: 'Short.', personality: 'Quiet.', voice: 'Soft.' }).expect(201)).body.characters.find((one: { name: string }) => one.name === 'Kai').id as number;
             const chatId = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
             await play(storyId, chatId, 'Gate');
             const here = async () => ((await t.http.get(`${rooms(storyId, chatId)}/${gate}`).expect(200)).body.characters as { characterId: number }[]).map((one) => one.characterId);
-            // New Chats hide the unmet: Nara spoke, Kai has not been met.
+            // New Chats hide the unmet: Nara spoke; Kai has not been met and is not in the reply.
             expect(await here()).toEqual([naraId]);
             await t.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ hideUnmet: false }).expect(200);
-            expect(await here()).toEqual([naraId, kai]);
+            expect(await here()).toEqual([naraId]);
+            expect(kai).toBeGreaterThan(0);
         });
 
         it('refuses a spot off the grid or a Character twice with a 400, and a Character outside the Story with a 404; nothing is saved', async () => {

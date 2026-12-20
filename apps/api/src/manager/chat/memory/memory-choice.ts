@@ -1,7 +1,7 @@
 import { similarity } from '../../document/document-search.js';
 import { estimateTokens } from '../turn/prompt-tokens.js';
 import { memoryLine } from './memory-prompt.js';
-import { memoryIsAbout } from './present.js';
+import { memoryIsAbout, memoryNamesAnyOf } from './present.js';
 import { renderUser } from './render-user.js';
 
 /**
@@ -24,6 +24,12 @@ import { renderUser } from './render-user.js';
 export const MEMORY_BUDGET_TOKENS = 4_000;
 /** Spec: "above a similarity floor (0.35, tuned with the Documents floor in mind)". */
 export const MEMORY_MIN_SIMILARITY = 0.35;
+/**
+ * How much closer a Memory that names a Character present ranks in the search:
+ * the people in the scene are the one hop a turn's words often leave out. It moves the order only;
+ * the floor still reads the true similarity.
+ */
+export const MEMORY_PRESENT_BOOST = 0.05;
 /** How many top scores each Memory search logs. */
 export const MEMORY_LOGGED_SCORES = 5;
 
@@ -84,6 +90,8 @@ export interface MemoryChoiceInput {
     settled?: readonly number[];
     budget?: number;
     floor?: number;
+    /** Left out, `MEMORY_PRESENT_BOOST`; 0 ranks by meaning alone. */
+    presentBoost?: number;
 }
 
 export interface ChosenMemory {
@@ -178,15 +186,19 @@ export function chooseMemories(input: MemoryChoiceInput): MemoryChoice {
         used += beliefCost(belief);
     }
 
-    // 3. Closest in meaning, above the floor. Ties keep story order.
+    // 3. Closest in meaning, above the floor, a Memory naming someone present ranked as if a
+    //    little closer. The floor reads the true score. Ties keep story order.
+    const boost = input.presentBoost ?? MEMORY_PRESENT_BOOST;
     const scored = input.memories
         .flatMap((memory) => {
             const score = scoreOf(memory);
-            return score === null ? [] : [{ memory, score }];
+            if (score === null) return [];
+            const rankScore = score + (boost > 0 && memoryNamesAnyOf(memory.text, input.present) ? boost : 0);
+            return [{ memory, score, rankScore }];
         })
-        .sort((a, b) => b.score - a.score);
+        .sort((a, b) => b.rankScore - a.rankScore);
     for (const { memory, score } of scored) {
-        if (score < floor) break;
+        if (score < floor) continue;
         if (!chosen.has(memory.id) && fits(memoryCost(memory))) take(memory, 'meaning');
     }
 

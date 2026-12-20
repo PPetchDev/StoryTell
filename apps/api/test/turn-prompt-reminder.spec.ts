@@ -80,7 +80,7 @@ describe('Turn prompt: the gender rule and the reminder near the end', () => {
 
     it("tells the Narrator that the name the worn identity asked for beats the cards' nicknames and the Setting's titles", () => {
         const system = buildTurnPrompt(input()).messages[0].content;
-        expect(system).toContain("What Petch has asked to be called binds every Character, above their cards, their example lines and any title the Setting gives Petch");
+        expect(system).toContain("What Petch has asked to be called binds every Character, above their cards and any title the Setting gives Petch");
         expect(system).toContain('none goes on using a name Petch refused.');
     });
 

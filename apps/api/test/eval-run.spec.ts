@@ -850,7 +850,10 @@ describe('The prompt eval run', () => {
                 expect(unasked.turns).toEqual(evening.turns);
                 expect(unasked.gradedReplies).toEqual(evening.gradedReplies);
                 const prompt = (one: ChatScene) => buildTurnPrompt({ ...one.input, userText: one.turns[0] }).messages.map((message) => message.content).join(' ');
-                expect(prompt(evening)).toContain('Ask me properly');
+                // Her Example line "Ask me properly, then." no longer reaches the prompt (2026-12-07); her Voice and Ash's card still invite asking.
+                expect(prompt(evening)).not.toContain('Ask me properly');
+                expect(prompt(evening)).toMatch(/asks questions she already knows the answer to/);
+                expect(prompt(evening)).toMatch(/ask Mira out/);
                 expect(prompt(unasked)).not.toMatch(/ask me|asks questions|ask mira out/i);
             });
         });

@@ -67,6 +67,35 @@ describe('Choosing Memories for a turn', () => {
         expect(MEMORY_MIN_SIMILARITY).toBe(0.35);
     });
 
+    it('ranks a Memory naming someone present a little closer, so it wins the last room over a slightly closer one', () => {
+        const choice = chooseMemories(
+            input({
+                memories: [memory('Oren sold the mill', { ...near(0.6), knownBy: ['Kai'] }), memory('Kai lost the mill key', near(0.57))],
+                present: ['Kai'],
+                budget: room(1),
+            }),
+        );
+        expect(reasons(choice)).toEqual(['Kai lost the mill key: meaning']);
+    });
+
+    it('keeps the floor on the true similarity: the boost never lifts a Memory under it', () => {
+        const under = MEMORY_MIN_SIMILARITY - 0.01;
+        const choice = chooseMemories(input({ memories: [memory('Kai once whistled', { ...near(under), knownBy: ['Oren'] })], present: ['Kai'], budget: room(1) }));
+        expect(choice.memories.filter((one) => one.reason === 'meaning')).toEqual([]);
+    });
+
+    it('ranks by meaning alone with presentBoost 0', () => {
+        const choice = chooseMemories(
+            input({
+                memories: [memory('Oren sold the mill', { ...near(0.6), knownBy: ['Kai'] }), memory('Kai lost the mill key', near(0.57))],
+                present: ['Kai'],
+                budget: room(1),
+                presentBoost: 0,
+            }),
+        );
+        expect(texts(choice)).toEqual(['Oren sold the mill']);
+    });
+
     it('sends everything that fits when every Memory is locked, close in meaning or about who is present', () => {
         const memories = [memory('Kai fixed the lamp'), memory('Oren found the key', near(0.9)), memory('Kai sang', { locked: true })];
         const choice = chooseMemories(input({ memories }));
