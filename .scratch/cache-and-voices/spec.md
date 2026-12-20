@@ -252,3 +252,29 @@ On live a turn failed: "deepseek/deepseek-v4-pro is temporarily rate-limited ups
 - Still busy, V4 Pro's call goes once to **GLM-5.3** on DeepInfra, with GLM-5.3's own Sampling: cheaper ($0.5625 / $2.50 per million against $1.30 / $2.60), on the host whose terms are checked. The AI Message records GLM-5.3, so the Drift notice shows it; the next turn is V4 Pro again.
 - GLM-5.3 as the play model has no fallback: busy after the wait, its call fails as before. Busy GLM-5.3 after V4 Pro fails too.
 - Only on OpenRouter (pinned DeepInfra), never on Venice or the free host; a stream that has begun or was stopped never moves.
+
+## Example lines no longer sent (2026-12-07)
+
+Asked by the user: "ถ้าไม่มี example line ให้ model ดูจาก personality ของตัวละครเอา เพราะฉันรู้สึกว่า example line มันทำให้ chat พังบ่อยมาก" (work from the Character's Personality, not Example lines: they break Chats often).
+
+**What live showed:** in Story 5 Chat 1, Odile's first speech line opened with an apology or "Forgive me" in 9 of 12 Muse replies and 8 of 104 GLM-5.3 replies. Her first Example line is "Forgive me for staring…".
+
+**Change:** the turn prompt no longer sends Example lines, which reverses the 2026-11-19 change above.
+- The card in the Cast layer is Appearance, Personality, Voice, Background and Secrets.
+- The voices reminder gives each Voice alone, with no "As in: …".
+- The dialogue rule reads "as their Personality and Voice describe them".
+- The name rule no longer mentions example lines.
+
+Example lines stay where authors use them: stored, editable, in card import and export, and in the Story drafting and Story assistant prompts. They are still counted as the story's own material for worn topics.
+
+**Measured before shipping** (NanoGPT, free, 80 calls). Each run used the old prompt (HEAD) beside the new one.
+- Voices: a made-up cast of three, 5 samples a model each way. Every count below is 5 of 5, the same with and without Example lines, on both GLM-5.3 and Muse, except where noted:
+  - Pim, who stammers, stammered in every sample.
+  - Lady Aster kept her formal address.
+  - The grader called all three voices distinct.
+  - Korr's clipped speech averaged 3–6 words a sentence either way. The grader passed him 4 of 5 on GLM-5.3 without Example lines, on one borderline line: "Two choices. Mend it here, or split the cargo and run the other wagons on."
+  - Unlike Tavri on 2026-11-19, the Voice alone kept the stammer. Those Voice fields say it outright ("The only one who stammers: she starts words twice, trails off and says 'um'").
+- Odile: her live cards, made-up turns, a 10-turn chain each way. Her first line opened with "Forgive me":
+  - Muse: 3 of 10 with Example lines, 1 of 10 without. The one left came where the turn has Rin catch her watching ("Forgive me. I did not mean to stare.").
+  - GLM-5.3: 0 of 10 either way.
+  - The short chains do not reproduce live's 9 of 12, which grew over a long Chat.

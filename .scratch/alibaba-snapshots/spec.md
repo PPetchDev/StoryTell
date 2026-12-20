@@ -2,6 +2,8 @@ Status: done
 
 # Spec: Snapshots drawn by Alibaba Wan 2.7
 
+> Changed 2026-12-08: at the owner's word, Qwen Image 3 Pro (`qwen-image-3.0-pro`) replaces Wan 2.7 for Snapshots and Wardrobe pictures. Migration `QwenImageOnAlibaba1764680000000` moves a saved `wan2.7-image` choice to it. It draws in 61-208 s (so the draw now gives up after 170 s, before the web's 180 s rewrite limit), allows 5 a minute, costs about 45-55 Credits a picture, and its moderation is stricter than Wan's. Where this spec says Wan 2.7, read Qwen Image 3 Pro.
+
 Research and test pictures: [.scratch/alibaba-key-models.md](../alibaba-key-models.md). The user's decision and the risks they accepted are recorded there and in the session of 2026-12-04.
 
 ## Problem Statement
