@@ -16,8 +16,8 @@ import { edgeStyle, isPlaced } from '@/lib/arrange';
 import { Chat, shownCast } from '@/lib/chat';
 import { currentPlace, MAP_BADGES_SHOWN, MapView, MAP_PICTURE_WIDTH, metPictures, placePicturePath, placePictureUrl, setMapView, useMapView } from '@/lib/map';
 import { Place, Places } from '@/lib/places';
-import { roomHref, RoomsList, roomsPath } from '@/lib/room';
-import { Story, storyTitle } from '@/lib/story';
+import { mapHref, roomHref, RoomsList, roomsPath } from '@/lib/room';
+import { LatestChat, Story, StorySummary, storyTitle } from '@/lib/story';
 
 // The Map (CONTEXT.md, "Map"; brief 2026-12-10-story-map-step-1): every Place of a Story on one page,
 // the Chat's current Place marked, the Characters in the story shown there. Look only.
@@ -151,10 +151,20 @@ export function StoryMap({ storyId, chatId }: { storyId: string; chatId: string 
         );
     }
     return chatId === null ? (
-        <MapBody story={story.data} places={places.data} chat={null} rooms={null} />
+        <NoChatMap story={story.data} places={places.data} />
     ) : (
         <WithChat story={story.data} places={places.data} chatId={chatId} />
     );
+}
+
+/**
+ * The Map without a Chat (the Story's own view). GET /stories/:id carries no latestChat, so the latest
+ * Chat is read from the Home list, which has one per Story: when there is one, the Map offers its rooms.
+ */
+function NoChatMap({ story, places }: { story: Story; places: Places }) {
+    const listed = useApiQuery<{ stories: StorySummary[] }>('/stories');
+    const latestChat = listed.status === 'ready' ? (listed.data.stories.find((one) => one.id === story.id)?.latestChat ?? null) : null;
+    return <MapBody story={story} places={places} chat={null} rooms={null} latestChat={latestChat} />;
 }
 
 function WithChat({ story, places, chatId }: { story: Story; places: Places; chatId: string }) {
@@ -184,7 +194,7 @@ type Open =
     | { kind: 'more' }
     | null;
 
-function MapBody({ story, places, chat, rooms }: { story: Story; places: Places; chat: Chat | null; rooms: RoomsList | null }) {
+function MapBody({ story, places, chat, rooms, latestChat = null }: { story: Story; places: Places; chat: Chat | null; rooms: RoomsList | null; latestChat?: LatestChat | null }) {
     const view = useMapView();
     const router = useRouter();
     const [open, setOpen] = useState<Open>(null);
@@ -282,6 +292,9 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
         );
     })();
 
+    // A Room opens only for a Chat (CONTEXT.md, "Room"): without one, the latest Chat's Map is the way in.
+    const latestChatMap = current.kind === 'no-chat' && latestChat ? mapHref(story.id, latestChat.id) : null;
+
     return (
         <Frame
             storyId={story.id}
@@ -291,6 +304,11 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
             note={nothingOpen ? 'No room is open yet. Places open as the story reaches them.' : null}
             toggle={empty ? null : <Toggle view={view} onChange={setMapView} />}
         >
+            {latestChatMap && (
+                <Link href={latestChatMap} className="button button-quiet mb-3 w-full sm:w-auto sm:self-start">
+                    Open the Map of your latest Chat.
+                </Link>
+            )}
             {empty ? (
                 <div className="grid gap-4">
                     <section className="card grid gap-2" aria-label="No Places yet">
@@ -399,25 +417,34 @@ function MapBody({ story, places, chat, rooms }: { story: Story; places: Places;
                     )}
                 </div>
             ) : (
-                <div className="rounded-lg px-1 py-4" style={DOT_GRID}>
-                    <ul role="list" aria-label="Places" className={`${GRID} max-sm:px-0`}>
-                        {places.places.map((place) => {
-                            const isCurrent = current.kind === 'listed' && current.placeId === place.id;
-                            return (
-                                <PlaceCell
-                                    key={place.id}
-                                    name={place.name}
-                                    url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)}
-                                    current={isCurrent}
-                                    closed={stateOf(place) === 'closed'}
-                                    onOpen={() => tapPlace(place)}
-                                >
-                                    {isCurrent ? badges : null}
-                                </PlaceCell>
-                            );
-                        })}
-                        {metCell}
-                    </ul>
+                <div className="grid gap-3">
+                    {/* Nothing is placed yet: say so and lead to the Arrange view instead of a bare dot grid. */}
+                    <div className="grid gap-2">
+                        <p className="m-0 text-md text-muted">No Place is on the Map yet.</p>
+                        <Link href={`/stories/${story.id}/map/arrange`} className="button w-full sm:w-auto sm:self-start">
+                            Arrange on the Map
+                        </Link>
+                    </div>
+                    <div className="rounded-lg px-1 py-4" style={DOT_GRID}>
+                        <ul role="list" aria-label="Places" className={`${GRID} max-sm:px-0`}>
+                            {places.places.map((place) => {
+                                const isCurrent = current.kind === 'listed' && current.placeId === place.id;
+                                return (
+                                    <PlaceCell
+                                        key={place.id}
+                                        name={place.name}
+                                        url={placePictureUrl(placePicturePath(place.pictures), MAP_PICTURE_WIDTH)}
+                                        current={isCurrent}
+                                        closed={stateOf(place) === 'closed'}
+                                        onOpen={() => tapPlace(place)}
+                                    >
+                                        {isCurrent ? badges : null}
+                                    </PlaceCell>
+                                );
+                            })}
+                            {metCell}
+                        </ul>
+                    </div>
                 </div>
             )}
             {sheet}

@@ -13,12 +13,12 @@ test.afterEach(async ({ request }) => {
 
 interface Made {
     storyId: number;
-    chatId: number;
+    chatId: number | null;
     ids: Record<string, number>;
 }
 
-/** A playable Story with the named Places and Characters, and a Chat on its Opening. No pictures. */
-async function makeStory(request: APIRequestContext, places: Array<[string, string]>, characters: string[]): Promise<Made> {
+/** A playable Story with the named Places and Characters, and unless `chat: false` a Chat on its Opening. No pictures. */
+async function makeStory(request: APIRequestContext, places: Array<[string, string]>, characters: string[], options: { chat?: boolean } = {}): Promise<Made> {
     const created = await request.post('/api/stories', { data: { title: 'The Lantern Keeper' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
@@ -31,6 +31,7 @@ async function makeStory(request: APIRequestContext, places: Array<[string, stri
         ids[name] = (await added.json()).characters.find((one: { name: string }) => one.name === name).id;
     }
     for (const [name, looks] of places) await request.post(`/api/stories/${storyId}/places`, { data: { name, looks } });
+    if (options.chat === false) return { storyId, chatId: null, ids };
     const chat = await request.post(`/api/stories/${storyId}/chats`);
     expect(chat.ok()).toBe(true);
     return { storyId, chatId: (await chat.json()).id as number, ids };
@@ -183,8 +184,25 @@ test('the List view shows the same Places in order, and this device keeps the ch
     await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('opened from the Story sheet there is no Chat: no tag, no badges, and a line says so', async ({ page, request }) => {
-    const { storyId } = await makeStory(request, PLACES, ['Mira']);
+test('from the Story sheet with a latest Chat, Map opens that Chat\'s Map', async ({ page, request }) => {
+    const { storyId, chatId } = await makeStory(request, PLACES, ['Mira']);
+    await chatAt(page, 'The cellar');
+
+    await page.goto('/');
+    await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lantern Keeper/ }).tap();
+    const sheet = page.getByRole('dialog', { name: 'The Lantern Keeper' });
+    await expect(sheet.getByRole('link', { name: /^Map/ })).toContainText('Walk into the Places of your latest Chat.');
+    await sheet.getByRole('link', { name: /^Map/ }).tap();
+
+    // The Chat's own Map, not the Story's: the Chat's Place is marked and its Characters stand there.
+    await expect(page).toHaveURL(`/stories/${storyId}/map?chat=${chatId}`);
+    await expect(page.getByRole('heading', { name: 'Map', level: 1 })).toBeVisible();
+    await expect(page.getByText('Now at: The cellar')).toBeVisible();
+    await fits(page);
+});
+
+test('opened from the Story sheet with no Chat at all: no tag, no badges, and a line says so', async ({ page, request }) => {
+    const { storyId } = await makeStory(request, PLACES, ['Mira'], { chat: false });
 
     await page.goto('/');
     await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lantern Keeper/ }).tap();
@@ -194,12 +212,39 @@ test('opened from the Story sheet there is no Chat: no tag, no badges, and a lin
 
     await expect(page).toHaveURL(`/stories/${storyId}/map`);
     await expect(page.getByText('Start a Chat to see who is here.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the Map of your latest Chat.' })).toHaveCount(0);
     await expect(page.getByText('You are here')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'In the story here' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Places' }).getByRole('button')).toHaveCount(3);
     await fits(page);
     await page.getByRole('link', { name: 'Back' }).tap();
     await expect(page).toHaveURL('/');
+});
+
+test('the Story\'s own Map, when a Chat exists, offers that Chat\'s Map: rooms open only there', async ({ page, request }) => {
+    const { storyId, chatId } = await makeStory(request, PLACES, ['Mira']);
+    await chatAt(page, 'The cellar');
+
+    await page.goto(`/stories/${storyId}/map`);
+    await expect(page.getByText('Start a Chat to see who is here.')).toBeVisible();
+    const link = page.getByRole('link', { name: 'Open the Map of your latest Chat.' });
+    await expect(link).toBeVisible();
+    await fits(page);
+    await link.tap();
+    await expect(page).toHaveURL(`/stories/${storyId}/map?chat=${chatId}`);
+    await expect(page.getByText('Now at: The cellar')).toBeVisible();
+});
+
+test('a Story whose Places have no spot: the dot grid says so and leads to Arrange on the Map', async ({ page, request }) => {
+    const { storyId } = await makeStory(request, PLACES, ['Mira'], { chat: false });
+
+    await page.goto(`/stories/${storyId}/map`);
+    await expect(page.getByText('No Place is on the Map yet.')).toBeVisible();
+    const arrange = page.getByRole('link', { name: 'Arrange on the Map' });
+    await expect(arrange).toBeVisible();
+    await fits(page);
+    await arrange.tap();
+    await expect(page).toHaveURL(`/stories/${storyId}/map/arrange`);
 });
 
 test('the states: no Place yet, nobody here, a met Place, and a Story with no Places', async ({ page, request }) => {

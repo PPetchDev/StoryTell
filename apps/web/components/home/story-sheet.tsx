@@ -11,6 +11,7 @@ import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi } from '@/lib/chat';
 import { editHref, firstMissingLine, stillToFillIn } from '@/lib/home';
+import { mapHref } from '@/lib/room';
 import { storyTitle, storyApi, StorySummary } from '@/lib/story';
 
 /** The sheet's buttons: one full-width column, each 44px or taller. */
@@ -90,9 +91,9 @@ export function StorySheet({ story, onClose }: { story: StorySummary; onClose():
                         All Chats
                     </Link>
                 )}
-                <Link href={`/stories/${story.id}/map`} className="flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1 text-center font-semibold text-text no-underline press focus-ring active:bg-quiet-fill">
+                <Link href={story.latestChat ? mapHref(story.id, story.latestChat.id) : `/stories/${story.id}/map`} className="flex min-h-11 flex-col items-center justify-center rounded-lg px-3 py-1 text-center font-semibold text-text no-underline press focus-ring active:bg-quiet-fill">
                     Map
-                    <span className="text-sm font-normal text-muted">Look at the Places before you start a Chat.</span>
+                    <span className="text-sm font-normal text-muted">{story.latestChat ? 'Walk into the Places of your latest Chat.' : 'Look at the Places before you start a Chat.'}</span>
                 </Link>
                 <Link href={story.playable ? `/stories/${story.id}` : editHref(story)} className={story.playable ? QUIET : PRIMARY}>
                     Edit Story
