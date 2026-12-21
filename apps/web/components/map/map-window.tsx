@@ -267,13 +267,16 @@ export interface LocatorMark {
 }
 
 /** "Where am I": a 40 x 50 sketch of the whole Map with the window drawn on it. Only when the window is smaller than the canvas. */
-export function Locator({ win, marks }: { win: MapWindowState; marks: readonly LocatorMark[] }) {
+export function Locator({ win, marks, size }: { win: MapWindowState; marks: readonly LocatorMark[]; size?: { w: number; h: number } }) {
     const { view } = win;
     if (!view.pannable) return null;
+    // The Map's 40 x 50 box by default; the Room passes its own, so its 792 x 444 world keeps its wide shape.
+    const width = size?.w ?? LOCATOR_W;
+    const height = size?.h ?? LOCATOR_H;
     return (
         <div
             className="relative flex-none overflow-hidden rounded-md border border-line bg-surface-raised"
-            style={{ width: LOCATOR_W, height: LOCATOR_H }}
+            style={{ width, height }}
             aria-hidden="true"
             data-locator=""
         >
@@ -287,10 +290,10 @@ export function Locator({ win, marks }: { win: MapWindowState; marks: readonly L
             <span
                 className="absolute border-[1.5px] border-accent"
                 style={{
-                    left: (view.left / win.canvas.w) * LOCATOR_W,
-                    top: (view.top / win.canvas.h) * LOCATOR_H,
-                    width: (Math.min(view.width, win.canvas.w) / win.canvas.w) * LOCATOR_W,
-                    height: (Math.min(view.height, win.canvas.h) / win.canvas.h) * LOCATOR_H,
+                    left: (view.left / win.canvas.w) * width,
+                    top: (view.top / win.canvas.h) * height,
+                    width: (Math.min(view.width, win.canvas.w) / win.canvas.w) * width,
+                    height: (Math.min(view.height, win.canvas.h) / win.canvas.h) * height,
                 }}
             />
         </div>

@@ -6,15 +6,15 @@ import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useStat
 
 import { useApiQuery } from '@/components/connection';
 import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
-import { CharacterLetter, DoorBox, DPad, floorStyle, OwnerBadge, PieceBox, RugTiles, TapRing, TileChip, Walker } from '@/components/map/room-parts';
+import { BadgeStand, CharacterLetter, DoorBox, DPad, GhostRing, IsoFloor, OwnerBadge, OwnerSprite, PieceBox, SPRITE_FRAME_MS, TapRing, TileChip, useOwnerSprite, Walker, warmOwnerSprite } from '@/components/map/room-parts';
 import { Locator, MapView, ROOM_WINDOW_CLASS, useMapWindow } from '@/components/map/map-window';
 import { ApiError } from '@/lib/api';
+import { ISO_H, ISO_SPRITE, ISO_WALL_H, ISO_W, ISO_WORLD_H, ISO_WORLD_W, IsoDrawable, isoBox, isoCellAt, isoCentre, isoDepth, isoDrawOrder, isoTap, ownerHidden, pieceHeight } from '@/lib/room-iso';
 import { Places } from '@/lib/places';
 import { mapHref, ROOM_NOT_OPEN, roomHref, RoomsList, roomPath, roomsPath, RoomView, saveRoomState } from '@/lib/room';
 import {
     aheadWords,
     blockedText,
-    COLS,
     Thing,
     Dir,
     doorSide,
@@ -23,17 +23,16 @@ import {
     floorplan,
     followScroll,
     inwardOf,
+    isWalkable,
     keepOrReroll,
     nextTile,
     Occupants,
     ownerStart,
     planDoor,
     planTap,
-    ROOM_H,
-    ROOM_W,
     RoomDoor,
     RoomLayout,
-    ROWS,
+    RoomPiece,
     routeBlocked,
     sameTile,
     spotWords,
@@ -41,20 +40,18 @@ import {
     stepFrom,
     thingAt,
     Tile,
-    tileAt,
-    tileCentre,
     tileKey,
-    TILE,
     TapPlan,
     wanderDelay,
     wanderPath,
 } from '@/lib/room-walk';
 import { useWideScreen } from '@/lib/use-wide-screen';
 
-// The Room (CONTEXT.md; brief 2026-12-11-story-map-step-2b and its open-places amendment): a Place's floor, furniture, doors and
-// who is there. The owner walks; nothing here changes the Chat's Place, the story, memory or a Turn (view only).
+// The Room (CONTEXT.md; brief 2026-12-21-room-isometric-brief): a Place's floor, furniture, doors and who is
+// there, drawn as an isometric 2:1 room. The owner walks; nothing here changes the Chat's Place, the story,
+// memory or a Turn (view only). The locked grid (15 x 18 tiles) and the 482 x 578 window are untouched.
 
-const ROOM_CANVAS = { w: ROOM_W, h: ROOM_H };
+const ROOM_CANVAS = { w: ISO_WORLD_W, h: ISO_WORLD_H };
 const CHIP_MS = 1500;
 const CLOSED_CHIP_MS = 2000;
 const FADE_MS = 250;
@@ -126,6 +123,11 @@ export function RoomScreen({ storyId, chatId, placeId, from }: { storyId: string
     const rooms = useApiQuery<RoomsList>(roomsPath(storyId, chatId));
     const places = useApiQuery<Places>(`/stories/${storyId}/places`);
 
+    // The owner's sprite loads while the room's own data loads, so it never flashes in (brief section 5).
+    useEffect(() => {
+        void warmOwnerSprite();
+    }, []);
+
     const failed = [view, rooms, places].find((one) => one.status === 'error');
     if (failed && failed.status === 'error') {
         const error: ApiError = failed.error;
@@ -175,6 +177,8 @@ interface Sim {
     /** Walk to this closed door's doorstep, then say it is closed. */
     pendingClosed: RoomDoor | null;
     ownerMoveAt: number;
+    /** When the owner's walk frames started: a route restarts them, a single step plays one loop. */
+    walkAt: number;
     walkers: Walking[];
     busy: boolean;
 }
@@ -184,19 +188,29 @@ interface ChipState {
     text: string;
     more?: string;
     tile: Tile;
-    rows: number;
+    /** The chip of a piece sits over that piece's top face, not the cell's. */
+    piece?: { w: number; h: number; height: number };
 }
 
-/** Where a blocked chip sits: above the blocked piece's top edge, so it never covers the piece. */
-function chipAt(thing: Thing, tile: Tile, shown: { text: string; more?: string }, ms = CHIP_MS): [string, Tile, string | undefined, number, number] {
-    if (thing.kind === 'piece') return [shown.text, { col: tile.col, row: thing.piece.row }, shown.more, ms, thing.piece.h];
-    return [shown.text, tile, shown.more, ms, 1];
+type ChipSpec = Omit<ChipState, 'id'>;
+
+/** What draws on the Floor: a piece, a Character, or the owner, each with the box its depth comes from. */
+type Drawable =
+    | (IsoDrawable & { kind: 'piece'; box: RoomPiece; piece: RoomPiece })
+    | (IsoDrawable & { kind: 'character'; box: Tile; walker: Walking })
+    | (IsoDrawable & { kind: 'owner'; box: Tile });
+
+/** Where a blocked chip sits: over the blocked piece's top face, so it never covers the piece. */
+function chipAt(thing: Thing, tile: Tile, shown: { text: string; more?: string }): ChipSpec {
+    if (thing.kind === 'piece') return { text: shown.text, tile: { col: thing.piece.col, row: thing.piece.row }, more: shown.more, piece: { w: thing.piece.w, h: thing.piece.h, height: pieceHeight(thing.piece.piece) } };
+    return { text: shown.text, tile, more: shown.more };
 }
 
 function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string; chatId: string; view: RoomView; rooms: RoomsList; places: Places; from: number | null }) {
     const router = useRouter();
     const wide = useWideScreen();
     const reduced = useReducedMotion();
+    const spriteReady = useOwnerSprite();
     const placeId = view.place.id;
     const placeName = useCallback((id: number) => places.places.find((one) => one.id === id)?.name ?? 'another Place', [places]);
     const openById = useMemo(() => new Map(rooms.places.map((one) => [one.id, one.open])), [rooms]);
@@ -225,20 +239,21 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
             walkers.push({ id: character.characterId, name: character.name, tile, dir: 'down', path: [], moveAt: 0, wanderAt: performance.now() + wanderDelay(Math.random, false) });
         }
         const owner = ownerStart(plan, view.owner, from, taken);
-        const sim: Sim = { owner, dir: 'down', path: [], goal: null, pendingClosed: null, ownerMoveAt: 0, walkers, busy: false };
+        const sim: Sim = { owner, dir: 'down', path: [], goal: null, pendingClosed: null, ownerMoveAt: 0, walkAt: 0, walkers, busy: false };
         return { sim, rolled: rolled || view.owner === null || from !== null };
     });
     const sim = start.sim;
     const [, bump] = useReducer((count: number) => count + 1, 0);
 
-    const centre = tileCentre(sim.owner);
-    const win = useMapWindow({ x: (centre.x / ROOM_W) * 100, y: (centre.y / ROOM_H) * 100 }, ROOM_CANVAS);
+    const centre = isoCentre(sim.owner);
+    const win = useMapWindow({ x: (centre.x / ISO_WORLD_W) * 100, y: (centre.y / ISO_WORLD_H) * 100 }, ROOM_CANVAS);
     const canvasRef = win.canvasRef;
 
     const [chip, setChip] = useState<ChipState | null>(null);
     const chipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const [note, setNote] = useState<{ n: number; text: string }>({ n: 0, text: '' });
     const [ring, setRing] = useState<{ n: number; tile: Tile } | null>(null);
+    const [spriteFailed, setSpriteFailed] = useState(false);
     const [saveFailed, setSaveFailed] = useState(false);
     const [following, setFollowing] = useState(true);
     const followingRef = useRef(true);
@@ -250,9 +265,9 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
     const closedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const say = useCallback((text: string) => setNote((old) => ({ n: old.n + 1, text })), []);
-    const showChip = useCallback((text: string, tile: Tile, more?: string, ms = CHIP_MS, rows = 1) => {
+    const showChip = useCallback((state: ChipSpec, ms = CHIP_MS) => {
         if (chipTimer.current) clearTimeout(chipTimer.current);
-        setChip((old) => ({ id: (old?.id ?? 0) + 1, text, more, tile, rows }));
+        setChip((old) => ({ id: (old?.id ?? 0) + 1, ...state }));
         chipTimer.current = setTimeout(() => setChip(null), ms);
     }, []);
 
@@ -328,9 +343,9 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
         if (!followingRef.current) return;
         const el = win.winRef.current;
         if (!el) return;
-        const where = tileCentre(sim.owner);
-        const left = followScroll(el.scrollLeft, where.x, el.clientWidth, ROOM_W);
-        const top = followScroll(el.scrollTop, where.y, el.clientHeight, ROOM_H);
+        const where = isoCentre(sim.owner);
+        const left = followScroll(el.scrollLeft, where.x, el.clientWidth, ISO_WORLD_W);
+        const top = followScroll(el.scrollTop, where.y, el.clientHeight, ISO_WORLD_H);
         if (left !== null || top !== null) win.scrollTo(left ?? el.scrollLeft, top ?? el.scrollTop, true);
         // The camera answers the owner's tile.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -380,7 +395,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
             const door = sim.pendingClosed;
             sim.pendingClosed = null;
             const shown = blockedText({ kind: 'door', door }, placeName);
-            showChip(shown.text, nextTile(sim.owner, sim.dir === 'up' ? 'up' : inwardOf(door) === 'down' ? 'up' : 'down'), shown.more, CLOSED_CHIP_MS);
+            showChip({ text: shown.text, tile: nextTile(sim.owner, sim.dir === 'up' ? 'up' : inwardOf(door) === 'down' ? 'up' : 'down'), more: shown.more }, CLOSED_CHIP_MS);
             say(`${shown.text} ${shown.more}`);
             return;
         }
@@ -407,7 +422,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                         sim.path = [];
                         sim.pendingClosed = null;
                         const shown = blockedText(blocker, placeName);
-                        showChip(...chipAt(blocker, next, shown));
+                        showChip(chipAt(blocker, next, shown));
                         say(`${shown.text}${shown.more ? ` ${shown.more}` : ''}`);
                     }
                     changed = true;
@@ -422,6 +437,8 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                 // Already on the doorstep: say the door is closed.
                 arrive();
             }
+            // The owner's walk frames advance while a route (or a single step's slide) runs.
+            if (sim.path.length > 0 || now - sim.walkAt < STEP_MS + SPRITE_FRAME_MS) changed = true;
             // The Characters.
             const everyone = [sim.owner, ...sim.walkers.map((walker) => walker.tile)];
             for (const walker of sim.walkers) {
@@ -458,12 +475,12 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                     return;
                 case 'blocked': {
                     const shown = blockedText(result.thing, placeName);
-                    showChip(...chipAt(result.thing, target, shown));
+                    showChip(chipAt(result.thing, target, shown));
                     say(shown.text);
                     return;
                 }
                 case 'no-route':
-                    showChip("Can't get there.", sim.owner);
+                    showChip({ text: "Can't get there.", tile: sim.owner });
                     say("Can't get there.");
                     return;
                 case 'walk':
@@ -471,6 +488,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                     sim.path = result.path.slice();
                     sim.goal = goal;
                     sim.pendingClosed = result.kind === 'closed-door' ? result.door : null;
+                    sim.walkAt = performance.now();
                     setRing((old) => ({ n: (old?.n ?? 0) + 1, tile: target }));
                     say(`Walking to ${spotWords(target)}.`);
                     if (result.path.length === 0 && result.kind === 'closed-door') arrive();
@@ -499,11 +517,12 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
             const result = stepFrom(plan, sim.owner, dir, occupants());
             if (result.kind === 'blocked') {
                 const shown = blockedText(result.thing, placeName);
-                showChip(...chipAt(result.thing, nextTile(sim.owner, dir), shown, result.thing.kind === 'door' ? CLOSED_CHIP_MS : CHIP_MS));
+                showChip(chipAt(result.thing, nextTile(sim.owner, dir), shown), result.thing.kind === 'door' ? CLOSED_CHIP_MS : CHIP_MS);
                 say(`${shown.text}${shown.more ? ` ${shown.more}` : ''}`);
                 bump();
                 return;
             }
+            sim.walkAt = performance.now();
             moveOwner(result.to, result.door);
             if (!result.door) say(`Moved ${dir}. Ahead: ${aheadOf(result.to, dir)}.`);
         },
@@ -515,7 +534,17 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
         if (event.detail === 0 || sim.busy) return;
         const rect = canvasRef.current?.getBoundingClientRect();
         if (!rect) return;
-        const target = tileAt(event.clientX - rect.left, event.clientY - rect.top);
+        const point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+        // A tap on a piece's own drawn box counts as its base cell (brief section 1); anything else is the diamond under the tap.
+        const hit = [...layout.pieces]
+            .filter((piece) => !isWalkable(piece.piece))
+            .sort((a, b) => isoDepth(b) - isoDepth(a))
+            .find((piece) => {
+                const { rect: box } = isoBox(piece, pieceHeight(piece.piece));
+                return point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom;
+            });
+        const target = hit ? { col: hit.col, row: hit.row } : isoCellAt(point.x, point.y);
+        if (!target) return;
         const result = planTap(plan, sim.owner, target, occupants());
         const door = plan.doorAt(target);
         startWalk(result, target, door ? { door } : { target });
@@ -540,7 +569,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
     };
 
     // "Find me" shows when the owner is not at least 44px inside the window after a pan.
-    const where = tileCentre(sim.owner);
+    const where = isoCentre(sim.owner);
     const { view: seen } = win;
     const inside = where.x - 22 >= seen.left && where.x + 22 <= seen.left + seen.width && where.y - 22 >= seen.top && where.y + 22 <= seen.top + seen.height;
     const findMe = seen.pannable && !following && !inside;
@@ -557,40 +586,74 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
     const empty = layout.pieces.length === 0;
 
     const marks = [
-        { x: (where.x / ROOM_W) * 100, y: (where.y / ROOM_H) * 100, accent: true },
-        ...layout.doors.map((door) => ({
-            x: ((door.col + door.w / 2) / COLS) * 100,
-            y: ((door.row + door.h / 2) / ROWS) * 100,
-            accent: false,
-            tick: { w: door.w >= 2 ? 5 : 2, h: door.w >= 2 ? 2 : 5, faint: !door.open },
-        })),
+        { x: (where.x / ISO_WORLD_W) * 100, y: (where.y / ISO_WORLD_H) * 100, accent: true },
+        ...layout.doors.map((door) => {
+            const { T, B } = isoBox(door);
+            return {
+                x: (((T.x + B.x) / 2) / ISO_WORLD_W) * 100,
+                y: (((T.y + B.y) / 2) / ISO_WORLD_H) * 100,
+                accent: false,
+                tick: { w: door.w >= 2 ? 5 : 2, h: door.w >= 2 ? 2 : 5, faint: !door.open },
+            };
+        }),
     ];
+
+    // What stands on the Floor, and in what order it draws: by the far-front cell's depth, pieces under Characters under the owner.
+    const drawables: Drawable[] = [
+        ...layout.pieces.map((piece) => ({ kind: 'piece' as const, box: piece, piece })),
+        ...sim.walkers.map((walker) => ({ kind: 'character' as const, box: walker.tile, walker })),
+        { kind: 'owner' as const, box: sim.owner },
+    ].sort(isoDrawOrder);
+    const now = performance.now();
+    const walking = !reduced && (sim.path.length > 0 || now - sim.walkAt < STEP_MS);
+    const frame = walking ? Math.floor((now - sim.walkAt) / SPRITE_FRAME_MS) % 8 : 0;
+    const showSprite = spriteReady && !spriteFailed;
+    const hidden = ownerHidden(sim.owner, layout.pieces);
+    const ownerStand = showSprite ? (
+        <OwnerSprite facing={sim.dir} walking={walking} frame={frame} onFail={() => setSpriteFailed(true)} />
+    ) : (
+        <BadgeStand>
+            <OwnerBadge />
+        </BadgeStand>
+    );
 
     return (
         <Frame storyId={storyId} chatId={chatId} title={view.place.name} chip={storyChip}>
             <div className="lg:grid lg:grid-cols-[482px_minmax(0,1fr)] lg:items-start lg:gap-8">
                 <div className="min-w-0">
                     <div className="relative">
-                        <MapView win={win} label={`Room of ${view.place.name}`} panFromDots windowClass={ROOM_WINDOW_CLASS} onPan={() => { followingRef.current = false; setFollowing(false); }} role="application" tabIndex={0} onKeyDown={onKeyDown}>
-                            <div className="absolute inset-0 bg-surface-raised" data-floor={view.place.floor ?? 'stone'} style={floorStyle(view.place.floor)} onClick={onTap}>
-                                {view.place.floor === 'rug' && <RugTiles />}
-                                {layout.pieces.map((piece, index) => (
-                                    <PieceBox key={index} piece={piece} />
-                                ))}
+                        <MapView win={win} label={`Room of ${view.place.name}`} panFromDots windowClass={`${ROOM_WINDOW_CLASS} !bg-bg`} onPan={() => { followingRef.current = false; setFollowing(false); }} role="application" tabIndex={0} onKeyDown={onKeyDown}>
+                            <div className="absolute inset-0 bg-bg" data-floor={view.place.floor ?? 'stone'} onClick={onTap}>
+                                <IsoFloor floor={view.place.floor} doors={layout.doors} />
                                 {layout.doors.map((door) => (
                                     <DoorBox key={`${door.col},${door.row}`} door={door} />
                                 ))}
+                                {drawables.map((item, index) => {
+                                    const z = 10 + index;
+                                    if (item.kind === 'piece') return <PieceBox key={`piece-${item.piece.col},${item.piece.row}`} piece={item.piece} z={z} />;
+                                    if (item.kind === 'character')
+                                        return (
+                                            <Walker key={item.walker.id} col={item.walker.tile.col} row={item.walker.tile.row} facing={item.walker.dir} name={item.walker.name} z={z}>
+                                                <BadgeStand>
+                                                    <CharacterLetter name={item.walker.name} />
+                                                </BadgeStand>
+                                            </Walker>
+                                        );
+                                    return (
+                                        <Walker key="owner" col={sim.owner.col} row={sim.owner.row} facing={sim.dir} owner z={z}>
+                                            {ownerStand}
+                                        </Walker>
+                                    );
+                                })}
+                                {hidden && (
+                                    <div aria-hidden="true" className="pointer-events-none absolute z-[80] opacity-50" style={{ left: where.x - ISO_SPRITE / 2, top: where.y + 2 - ISO_SPRITE, width: ISO_SPRITE, height: ISO_SPRITE }}>
+                                        {ownerStand}
+                                        <GhostRing />
+                                    </div>
+                                )}
                                 {ring && <TapRing tile={ring.tile} />}
-                                {sim.walkers.map((walker) => (
-                                    <Walker key={walker.id} col={walker.tile.col} row={walker.tile.row} facing={walker.dir} name={walker.name}>
-                                        <CharacterLetter name={walker.name} />
-                                    </Walker>
-                                ))}
-                                <Walker col={sim.owner.col} row={sim.owner.row} facing={sim.dir} owner>
-                                    <OwnerBadge />
-                                </Walker>
                                 {ownerDoor && !fade && !chip && <DoorChip door={ownerDoor} name={placeName(ownerDoor.toPlaceId)} />}
-                                {chip && <TileChip key={chip.id} tile={chip.tile} text={chip.text} more={chip.more} below={chip.tile.row < 2} rows={chip.rows} />}
+                                {chip && <TileChip key={chip.id} tile={chip.tile} piece={chip.piece} text={chip.text} more={chip.more} owner={{ x: where.x, headY: where.y + 2 - ISO_SPRITE - 4 }} />}
                             </div>
                         </MapView>
                         {findMe && (
@@ -631,7 +694,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                                     </button>
                                 </p>
                             )}
-                            <Locator win={win} marks={marks} />
+                            <Locator win={win} marks={marks} size={{ w: 50, h: 28 }} />
                         </div>
                         <DPad onStep={stepOwner} />
                     </div>
@@ -710,18 +773,21 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
 function DoorChip({ door, name }: { door: RoomDoor; name: string }) {
     const side = doorSide(door);
     const label = door.open ? `Door to ${name}` : `Door to ${name} (closed)`;
-    const inward = inwardOf(door);
-    const base: React.CSSProperties = { maxWidth: 176 };
-    // Two tiles in from the doorstep, so the owner on the doorstep is never covered.
-    const centreX = (door.col + door.w / 2) * TILE;
-    const centreY = (door.row + door.h / 2) * TILE;
-    let style: React.CSSProperties;
-    if (inward === 'down') style = { ...base, left: Math.min(Math.max(centreX, 90), ROOM_W - 90), top: (door.row + door.h + 1) * TILE + 4, transform: 'translateX(-50%)' };
-    else if (inward === 'up') style = { ...base, left: Math.min(Math.max(centreX, 90), ROOM_W - 90), top: (door.row - 1) * TILE - 4, transform: 'translate(-50%, -100%)' };
-    else if (inward === 'right') style = { ...base, left: (door.col + 2) * TILE + 4, top: centreY, transform: 'translateY(-50%)' };
-    else style = { ...base, left: door.col * TILE - TILE - 4, top: centreY, transform: 'translate(-100%, -50%)' };
+    const { T, B } = isoBox(door);
+    const centreX = (T.x + B.x) / 2;
+    const centreY = (T.y + B.y) / 2;
+    // Back doors sit above the wall opening; near doors sit above their mat.
+    const offset: Record<'top' | 'bottom' | 'left' | 'right', { x: number; y: number }> = {
+        top: { x: 0, y: -(ISO_WALL_H + 16) },
+        left: { x: -ISO_W, y: -16 },
+        bottom: { x: 0, y: ISO_H + 4 },
+        right: { x: ISO_W, y: ISO_H + 4 },
+    };
+    const at = offset[side];
+    const x = Math.min(Math.max(centreX + at.x, 90), ISO_WORLD_W - 90);
+    const y = Math.max(centreY + at.y, 4);
     return (
-        <div data-door-chip={side} aria-hidden="true" className="pointer-events-none absolute z-[55] w-max rounded-md border border-line bg-surface px-2 py-1 text-xs leading-snug font-semibold text-text shadow-md" style={style}>
+        <div data-door-chip={side} aria-hidden="true" className="pointer-events-none absolute z-[85] w-max rounded-md border border-line bg-surface px-2 py-1 text-xs leading-snug font-semibold text-text shadow-md" style={{ left: x, top: y, maxWidth: 176, transform: 'translate(-50%, -100%)' }}>
             {label}
         </div>
     );

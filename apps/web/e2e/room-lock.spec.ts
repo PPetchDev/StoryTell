@@ -1,7 +1,10 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
-// Room lock (Phase 2.8, stage S1). At 1280 wide the Room window is 482 x 578 around a 480 x 576 canvas (15 x 18 tiles of
-// 32px), the Map window is 642 x 802 around a 640 x 800 canvas, and the Room has no terrain canvas. Terrain must not leak into
+import { ISO_WORLD_H, ISO_WORLD_W } from '../lib/room-iso';
+
+// Room lock (Phase 2.8, stage S1). At 1280 wide the Room window is 482 x 578 around the iso world (lib/room-iso.ts:
+// 792 x 444, the 15 x 18 grid of 48 x 24 diamonds), which is wider than the window so it pans left and right, the Map
+// window is 642 x 802 around a 640 x 800 canvas, and the Room has no terrain canvas. Terrain must not leak into
 // the Room through the MapView that both screens share.
 test.use({ viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
 
@@ -72,7 +75,7 @@ async function size(locator: ReturnType<Page['locator']>) {
     return { w: Math.round(box.width), h: Math.round(box.height) };
 }
 
-test('the Room is a 482 x 578 window around a 480 x 576 canvas, with no terrain canvas', async ({ page, request }) => {
+test('the Room is a 482 x 578 window around the 792 x 444 iso canvas, which pans, with no terrain canvas', async ({ page, request }) => {
     const made = await makeStory(request);
     await rooms(page, made);
     await page.goto(`/stories/${made.storyId}/chats/${made.chatId}/map/room/${made.ids[0]}`);
@@ -80,13 +83,19 @@ test('the Room is a 482 x 578 window around a 480 x 576 canvas, with no terrain 
     const window_ = page.getByRole('application', { name: 'Room of The lamp room' });
     await expect(window_).toBeVisible();
     expect(await size(window_)).toEqual({ w: 482, h: 578 });
-    // The canvas is the one child of the window that carries the tiles.
+    // The canvas is the one child of the window that carries the tiles: the iso world (lib/room-iso.ts).
     const canvas = window_.locator('> div').first();
-    expect(await size(canvas)).toEqual({ w: 480, h: 576 });
-    // The window does not scroll: nothing is wider or taller than the 480 x 576 floor.
+    expect(await size(canvas)).toEqual({ w: ISO_WORLD_W, h: ISO_WORLD_H });
+    // The iso world is wider than the window, so the window pans left and right; the world is never taller than it.
     const scroll = await window_.evaluate((el) => ({ w: el.scrollWidth - el.clientWidth, h: el.scrollHeight - el.clientHeight }));
-    expect(scroll.w).toBeLessThanOrEqual(4);
+    expect(scroll.w).toBe(ISO_WORLD_W - 480);
     expect(scroll.h).toBeLessThanOrEqual(4);
+    // Panning really moves the window over the world.
+    const panned = await window_.evaluate((el) => {
+        el.scrollLeft = 100;
+        return el.scrollLeft;
+    });
+    expect(panned).toBe(100);
     // No terrain in the Room: no <canvas> and no terrain layer anywhere in the window.
     await expect(window_.locator('canvas')).toHaveCount(0);
     await expect(window_.locator('[data-terrain], [data-testid*="terrain" i], [class*="terrain" i]')).toHaveCount(0);

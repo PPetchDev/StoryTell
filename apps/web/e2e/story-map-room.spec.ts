@@ -113,6 +113,9 @@ const room = (made: Made, id: number) => `/stories/${made.storyId}/chats/${made.
 const owner = (page: Page) => page.locator('[data-walker="owner"]');
 const tileOf = async (page: Page) => (await owner(page).getAttribute('data-tile'))!;
 
+/** The centre of an iso cell in world px (lib/room-iso.ts: 48 x 24 diamonds from the corner at 432, 48). */
+const isoCentre = (col: number, row: number) => ({ x: 432 + (col - row) * 24, y: 48 + (col + row) * 12 + 12 });
+
 async function noSidewaysScroll(page: Page) {
     for (const width of [360, 320]) {
         await page.setViewportSize({ width, height: 740 });
@@ -160,7 +163,7 @@ test('the Room at 360 and 320: a window of the page column, 44px D-pad, tap walk
         const floor = document.querySelector('[data-floor]')!.getBoundingClientRect();
         return { x: floor.left, y: floor.top };
     });
-    await page.mouse.click(spot.x + 5 * 32 + 16, spot.y + 9 * 32 + 16);
+    await page.mouse.click(spot.x + isoCentre(5, 9).x, spot.y + isoCentre(5, 9).y);
     await expect(owner(page)).toHaveAttribute('data-tile', '5,9', { timeout: 6000 });
     await expect.poll(() => saves[saves.length - 1]?.owner, { timeout: 5000 }).toEqual({ col: 5, row: 9 });
     // Opening it again puts the owner where it stopped.
@@ -177,7 +180,7 @@ test('furniture is in the way, a Character is passed, a wall is a wall', async (
     await page.locator('[data-floor]').scrollIntoViewIfNeeded();
     const o = await origin();
     // The bed is at column 2, rows 4 and 5.
-    await page.mouse.click(o.left + 2 * 32 + 16, o.top + 4 * 32 + 16);
+    await page.mouse.click(o.left + isoCentre(2, 4).x, o.top + isoCentre(2, 4).y);
     await expect(page.locator('[data-chip]')).toContainText('Bed is in the way.');
     // The chip goes by itself.
     await expect(page.locator('[data-chip]')).toHaveCount(0, { timeout: 4000 });
@@ -275,7 +278,7 @@ test('saving fails: walking goes on and the quiet line offers Try again', async 
 test.describe('wide', () => {
     test.use({ viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
 
-    test('1280: the whole room in a 482px window, no locator, the lists beside it', async ({ page, request }) => {
+    test('1280: the room in a 482px window you can drag, the lists beside it', async ({ page, request }) => {
         const made = await makeStory(request);
         await rooms(page, made, { open: [made.ids[0], made.ids[1]], current: made.ids[0] });
         await page.goto(room(made, made.ids[0]));
@@ -284,7 +287,7 @@ test.describe('wide', () => {
         const box = (await window_.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(480);
         expect(box.width).toBeLessThanOrEqual(484);
-        await expect(page.getByText('Tap the floor to walk, or use the arrow keys.')).toBeVisible();
+        await expect(page.getByText('Tap the floor to walk. Drag to look around.')).toBeVisible();
         await expect(page.getByRole('button', { name: /^Doors \(2\)/ })).toHaveAttribute('aria-expanded', 'true');
         await expect(page.getByRole('link', { name: 'Close' })).toBeVisible();
         // Arrow keys walk.
