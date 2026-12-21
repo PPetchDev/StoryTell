@@ -1,0 +1,14 @@
+[
+ {"slug":"tower-room","name":"Solenne's Tower Room","looks":"A small cluttered round tower bedroom of a young noble mage in a royal academy: a canopy bed with rose-pink silk curtains, piles of scorched spellbooks, a desk with brass astrolabe and candles, a round window showing a blue lake far below, warm cosy mess, gold trims"},
+ {"slug":"summoning-field","name":"The Summoning Field","looks":"A wide green lawn ringed by tall ancient standing stones, the white towers of a grand fantasy academy rising behind it, a fresh smoking crater with faint glowing runes in the middle of the grass"},
+ {"slug":"academy","name":"Royal Academy of Sainte-Aube","looks":"A grand palace-like academy of white towers with blue spires, arched cloisters and rose gardens, standing on a cliff above a sparkling blue lake, seen from its front courtyard"},
+ {"slug":"grand-library","name":"The Grand Library","looks":"A vast vaulted library with towering dark-wood shelves, rolling ladders, balconies, floating candles in the air and tall stained-glass windows, long reading tables"},
+ {"slug":"refectory","name":"The Refectory","looks":"A long grand dining hall of an academy with long oak tables, hanging heraldic banners in blue and gold, crystal chandeliers and steaming silver tureens"},
+ {"slug":"rose-garden","name":"The Rose Garden","looks":"A walled garden of climbing pink and red roses, a white marble fountain and a little white tea pavilion with a laid tea table"},
+ {"slug":"chapel","name":"The Chapel Beneath the West Tower","underground":true,"looks":"A sealed underground chapel of pale ancient stone with pillars and a vaulted ceiling, an ancient summoning circle carved into the floor glowing faint gold and violet"},
+ {"slug":"lysandre","name":"Lysandre","looks":"A beautiful European fantasy capital street: blue slate roofs, stone bridges over a canal, patisserie shopfronts with pastries in the windows, cobbled streets and market stalls"},
+ {"slug":"palais-dazur","name":"The Palais d'Azur","looks":"A shining royal palace of white stone with blue domes and gold trims, formal gardens and fountains in front, seen from the garden path"},
+ {"slug":"cathedral","name":"The Cathedral of the Radiant Wing","looks":"The vast interior nave of a colossal white cathedral with marble statues of winged angels, golden light, tall stained-glass windows and rows of pews"},
+ {"slug":"ballroom","name":"The Founders' Ballroom","looks":"A grand ballroom of gold and white marble with crystal chandeliers full of candles, sweeping twin staircases, an empty orchestra stage with music stands, polished dance floor"},
+ {"slug":"pandemonium","name":"Pandemonium","looks":"The throne hall of a vast black-and-gold demon palace in Hell, open arches showing a crimson sky and distant fire, a single lonely black-and-gold throne on a dais, obsidian floor"}
+]
