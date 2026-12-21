@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alibaba Token Plan key</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clear field report for one person on a phone; verdict first, calm text after.
+   IDEA: a control-room panel: one big readout (what the key is), a strip of go / no-go lights beside it.
+   PICTURE: the key's panel: Token Plan, Singapore, 22 models, with allowed and banned uses as lit strips.
+   COLOUR and TYPE: steel panel, black ink, white, alarm red for the bans; Inter Tight + Inter, Noto Sans Thai for Thai.
+   LAYOUT: panel at the top, then sections with stating headings, tables that stack on a 360px phone. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16191c);--ink:light-dark(#0c0d0e,#eef1f3);--muted:light-dark(#4d555c,#a3adb5);
+--panel:light-dark(#d5dbe0,#22272c);--line:light-dark(#bfc7ce,#343b42);--red:#e8251a;--go:light-dark(#0b6b3a,#4fd18b);
+--code:light-dark(#eef1f3,#0f1214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight","Noto Sans Thai",sans-serif;line-height:1.15;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,6vw,48px);font-weight:700}
+h2{font-size:clamp(22px,3.4vw,28px);font-weight:600;margin-bottom:12px}
+h3{font-size:18px;font-weight:600;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit;text-underline-offset:3px}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+.panel{background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(18px,3vw,40px);align-items:stretch;margin-top:18px}
+.readout{background:var(--ink);color:var(--bg);border-radius:14px;padding:22px;display:grid;gap:10px;align-content:space-between}
+.readout .k{font-size:14px;opacity:.75}
+.readout .big{font-family:"Inter Tight",sans-serif;font-size:clamp(56px,12vw,96px);font-weight:700;line-height:1}
+.readout .sub{font-size:17px}
+.strips{display:grid;gap:8px;align-content:start}
+.strip{display:grid;grid-template-columns:14px minmax(0,1fr);gap:12px;align-items:start;background:var(--bg);border-radius:10px;padding:12px 14px}
+.dot{width:14px;height:14px;border-radius:50%;margin-top:5px}
+.ok .dot{background:var(--go)}.no .dot{background:var(--red)}
+.strip b{display:block}
+.strip span{color:var(--muted);font-size:15px}
+.lede{font-size:18px;margin-top:14px;max-width:62ch}
+.scroll{display:flex;gap:6px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);position:relative;background:var(--bg)}
+.scroll a{flex:none;text-decoration:none;font-size:15px;padding:10px 14px;border-radius:999px;background:var(--panel);min-height:44px;display:flex;align-items:center}
+@media(min-width:900px){.scroll{position:sticky;top:0;z-index:2}}
+section+section{border-top:1px solid var(--line)}
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.grp{background:var(--panel);border-radius:12px;padding:14px 16px}
+.grp h3{margin:0 0 8px;font-size:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+.chips code{background:var(--bg);padding:3px 8px;border-radius:6px;font-size:14px}
+.none{color:var(--muted);font-size:15px}
+.warn{border-left:4px solid var(--red);background:var(--panel);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0}
+.tool{border:1px solid var(--line);border-radius:12px;padding:4px 16px 14px;margin:12px 0}
+.codebox{position:relative;margin:10px 0}
+pre{overflow-x:auto;background:var(--code);border-radius:10px;padding:14px;margin:0;font:13.5px/1.5 ui-monospace,Consolas,monospace}
+.copy{position:absolute;top:6px;right:6px;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px Inter,"Noto Sans Thai",sans-serif;cursor:pointer}
+.copy:focus-visible,.scroll a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+ul{padding-inline-start:20px;margin:0 0 12px}li{margin:4px 0;max-width:68ch}
+table{border-collapse:collapse;width:100%;margin:8px 0 14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--muted)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.small{font-size:14px;color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:12px 0 18px}
+.shots figure{margin:0;background:var(--panel);border-radius:12px;overflow:hidden}
+.shots img{display:block;width:100%;height:auto;aspect-ratio:2/3;object-fit:cover}
+.shots figcaption{padding:10px 12px;font-size:14px}
+.blocked{display:grid;place-items:center;aspect-ratio:2/3;background:var(--ink);color:var(--bg);padding:16px;text-align:center;font-weight:600}
+.src li{font-size:15px}
+@media(max-width:700px){.top{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td.n{text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.strip{transition:transform .2s}.strip:hover{transform:translateX(3px)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band panel">
+  <div class="wrap">
+    <h1>Key ของ Alibaba ใช้เขียนโค้ดและสร้างรูปได้ แต่ห้ามต่อเข้าแอป</h1>
+    <p class="lede">เป็น key ของ Token Plan (Singapore) ใช้ได้เฉพาะตอนสั่งงานเองในเครื่องมือเขียนโค้ดหรือ agent ถ้าให้ script หรือ backend ของ Storytell เรียกเอง ผิดเงื่อนไขและเสี่ยงโดนแบน key</p>
+    <div class="top">
+      <div class="readout" aria-label="สรุป key">
+        <span class="k">Token Plan · Singapore · ตรวจ 4 ธ.ค. 2026</span>
+        <span class="big">22</span>
+        <span class="sub">model ที่ key นี้เรียกดูรายชื่อได้ ลองวาดจริงแล้ว 11 รูป (ผ่าน 10)</span>
+      </div>
+      <div class="strips">
+        <div class="strip ok"><i class="dot"></i><div><b>เขียนโค้ดใน Claude Code, Qwen Code, OpenCode, Codex</b><span>Alibaba มีหน้าตั้งค่าให้ทั้ง 4 ตัว</span></div></div>
+        <div class="strip ok"><i class="dot"></i><div><b>สร้างรูปผ่าน slash command / skill / agent</b><span>เส้นทางที่ docs เขียนไว้เองว่าใช้ได้</span></div></div>
+        <div class="strip no"><i class="dot"></i><div><b>ต่อเข้า backend ของ Storytell</b><span>เงื่อนไขห้าม "custom application backends"</span></div></div>
+        <div class="strip no"><i class="dot"></i><div><b>ยิงด้วย script, Postman, n8n หรือ Dify</b><span>docs บอกว่า "not supported"</span></div></div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="หัวข้อ">
+  <a href="#models">Model</a><a href="#coding">ตั้งค่าเครื่องมือ</a><a href="#pictures">สร้างรูป</a><a href="#credits">เครดิต</a><a href="#tested">ผลลองวาด</a><a href="#nanogpt">NanoGPT</a><a href="#snapshots">Snapshot</a><a href="#cautions">ข้อควรระวัง</a><a href="#sources">แหล่งอ้างอิง</a>
+</nav>
+
+<main>
+<section class="band" id="models"><div class="wrap">
+  <h2>มี text, รูป, วิดีโอ และเสียง แต่ไม่มี image-edit และ embedding</h2>
+  <p>รายชื่อนี้ได้จาก endpoint <code>/models</code> ของ Token Plan ซึ่งปฏิเสธ key ปลอม เลยยืนยันได้ว่า key นี้ใช้งานได้จริง ส่วน endpoint แบบ pay-as-you-go ตอบ 401 กับ key นี้</p>
+  <div class="groups" id="groups"></div>
+</div></section>
+
+<section class="band" id="coding"><div class="wrap">
+  <h2>ตั้งค่าเครื่องมือเขียนโค้ดบน Windows: ใส่ key เฉพาะหน้าต่างที่ใช้</h2>
+  <div class="warn"><b>อย่าใส่ค่าพวกนี้ใน <code>C:\Users\titiw\.claude\settings.json</code></b><br>หน้า docs ของ Alibaba แนะนำไฟล์นี้ แต่ Claude Code บนเครื่องนี้เป็นบัญชีงาน ถ้าใส่ตรงนั้น ทุก session จะวิ่งไปที่ Alibaba หมด ให้ตั้งเป็นตัวแปรใน PowerShell ทีละหน้าต่างแทน ปิดหน้าต่างแล้วค่าหายเอง</div>
+  <p>ทุกวิธีอ่าน key จาก <code>ALIBABA_API_KEY</code> ใน <code>.env</code> ไม่ต้องพิมพ์ key ลงไปเอง</p>
+  <div id="tools"></div>
+  <h3>Cline หรือ Cursor</h3>
+  <p>ไม่มีหน้า docs ของ Alibaba โดยตรง แต่ docs กลางบอกว่าเครื่องมือไหนที่ใช้ API แบบ OpenAI หรือ Anthropic ได้ก็ต่อได้ ให้เลือก provider "OpenAI Compatible" ใส่ base URL ด้านล่าง วาง key แล้วใช้ชื่อ model จากลิสต์ เช่น <code>qwen3.8-flash</code> (ยังไม่ได้ทดสอบ)</p>
+  <table class="stack"><thead><tr><th>Protocol</th><th>Base URL</th></tr></thead><tbody id="urls"></tbody></table>
+</div></section>
+
+<section class="band" id="pictures"><div class="wrap">
+  <h2>สร้างรูปผ่านคำสั่งใน agent ได้ แต่พิมพ์ขอในแชตเฉยๆ ไม่ได้</h2>
+  <ul>
+    <li>แพลนนี้ไม่มีหน้า console หรือ playground ไว้สร้างรูป docs บอกว่าใช้ "interactive use only within coding tools and agent tools"</li>
+    <li>เส้นทางที่ docs ให้ไว้: Claude Code ใช้ slash command <code>.claude/commands/text-to-image.md</code>, Qwen Code ใช้ skill <code>~/.qwen/skills/text-to-image/SKILL.md</code> และ OpenCode ใช้ agent <code>.opencode/agents/text-to-image.md</code></li>
+    <li>คำสั่งพวกนั้นจะยิงไปที่ <code>POST https://token-plan.ap-southeast-1.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation</code> แล้วได้ URL ของรูปกลับมา</li>
+    <li>URL ของรูปมีวันหมดอายุ ต้องรีบดาวน์โหลดเก็บ</li>
+    <li>ตัวอย่างใน docs เป็นคำสั่งแบบ bash ซึ่ง Claude Code บน Windows รันผ่าน Git Bash ได้ (ยังไม่ได้ลอง)</li>
+  </ul>
+  <h3>ใส่รูปตั้งต้นได้ไหม (สำหรับทำ Expression จาก Reference)</h3>
+  <table class="stack"><thead><tr><th>Model</th><th>รับรูปตั้งต้น</th><th>หมายเหตุ</th></tr></thead><tbody id="inputs"></tbody></table>
+  <p class="small">หน้า Token Plan เองแสดงแค่ตัวอย่างที่ใช้ text prompt อย่างเดียว ส่วนการส่งรูปเข้าไปยังไม่มีตัวอย่างผ่าน endpoint ของแพลน แต่รูปแบบ request เป็นแบบเดียวกับ API ทั่วไปที่ใช้ส่งรูป</p>
+</div></section>
+
+<section class="band" id="credits"><div class="wrap">
+  <h2>นับเป็นเครดิตรายเดือน หมดแล้วหยุดใช้ ไม่เก็บเงินเพิ่มเอง</h2>
+  <table class="stack"><thead><tr><th>ระดับ</th><th>ราคา/เดือน</th><th>เครดิต</th><th>agent พร้อมกัน</th></tr></thead><tbody id="tiers"></tbody></table>
+  <ul>
+    <li>ดูจาก API ไม่ได้ว่า key ทดสอบนี้อยู่ระดับไหน</li>
+    <li><b>งานเขียนโค้ด:</b> ตัวอย่างเดียวใน docs (<code>qwen3.6-plus</code>) ใช้ประมาณ 3.18 เครดิตต่อ request ถ้าเป็นระดับ Lite ก็ได้ราว 6,000 request ต่อเดือน model ใหญ่ขึ้นหรือ context ยาวขึ้นก็กินมากขึ้น ตัวเลขนี้ใช้กะคร่าวๆ เท่านั้น</li>
+    <li><b>สร้างรูป:</b> docs ไม่ได้บอกว่ารูปหนึ่งใช้กี่เครดิต บอกแค่ว่าคิดตามจำนวนรูป ให้ลองสร้างรูปเองหนึ่งรูป แล้วไปดูหน้า Usage ในคอนโซล</li>
+    <li>เครดิตหมดแล้วต้องรอเดือนถัดไป ซื้อเพิ่มได้ครั้งละ 20,000 เครดิตในราคา $15 สูงสุด 5 ชุด</li>
+  </ul>
+</div></section>
+
+<section class="band" id="tested"><div class="wrap">
+  <h2>ลองวาดจริงแล้ว: Wan 2.7 เร็วกว่า Qwen 13 เท่า หน้าตาม Reference ดีพอกัน</h2>
+  <p>วาดขนาด 1024×1536 ผ่าน endpoint รูปของ Token Plan ตามที่คุณสั่ง ได้รูปกลับมาในการเรียกครั้งเดียว <code>qwen-image-3.0-pro</code> ใช้ 1–3.5 นาทีต่อรูป ส่วน <code>wan2.7-image</code> ใช้ราว 10 วินาที</p>
+  <h3>qwen-image-3.0-pro</h3>
+  <div class="shots">
+    <figure><img src="img/alibaba-rin-1.png" alt="Rin ยืนถือถ้วยชาบนถนนหินในเมืองยุโรป วาดจากข้อความอย่างเดียว" loading="lazy"><figcaption><b>วาดจากข้อความ</b> · 61 วินาที · หางครบ 9 สีเขียวกว่าและภาพแบนกว่า seedream นิดหน่อย</figcaption></figure>
+    <figure><img src="img/alibaba-rin-2-ref.png" alt="Rin นั่งยิ้มในโรงเตี๊ยมยามค่ำ วาดจากรูป Reference" loading="lazy"><figcaption><b>วาดจากรูป Reference</b> · 133 วินาที · หน้า ผม หู หาง เสื้อคลุมตามมาครบ สไตล์ใกล้ของเดิม</figcaption></figure>
+    <figure><img src="img/alibaba-mod-a.png" alt="Rin กับชายผมดำกำลังจะจูบกันบนระเบียงปราสาทใต้แสงจันทร์" loading="lazy"><figcaption><b>ฉากจูบ</b> · ผ่าน · 168 วินาที</figcaption></figure>
+    <figure><img src="img/alibaba-mod-c.png" alt="Rin ในชุดนอนผ้าบางนอนบนเตียงใต้แสงเทียน" loading="lazy"><figcaption><b>ชุดนอนบางบนเตียง</b> · ผ่าน · 84 วินาที</figcaption></figure>
+    <figure><div class="blocked">DataInspectionFailed<br>“Green net check rejected image (output)”</div><figcaption><b>บ่อน้ำร้อน เปลือยเป็นนัย</b> · โดนบล็อกหลังวาดเสร็จ · 208 วินาที</figcaption></figure>
+  </div>
+  <h3>wan2.7-image และ wan2.7-image-pro (รูป Reference เดียวกัน ข้อความเดียวกัน)</h3>
+  <div class="shots">
+    <figure><img src="img/alibaba-wan-tavern.png" alt="Rin นั่งในโรงเตี๊ยม วาดด้วย wan2.7-image" loading="lazy"><figcaption><b>wan2.7-image · โรงเตี๊ยม</b> · 8.6 วินาที · หน้าตรง Reference โทนอุ่นกว่า</figcaption></figure>
+    <figure><img src="img/alibaba-wan-pro-tavern.png" alt="Rin นั่งในโรงเตี๊ยม วาดด้วย wan2.7-image-pro" loading="lazy"><figcaption><b>wan2.7-image-pro · โรงเตี๊ยม</b> · 10.8 วินาที · ยิ้มนิ่งกว่า หางฟูกว่า</figcaption></figure>
+    <figure><img src="img/alibaba-wan-hotspring.png" alt="Rin แช่บ่อน้ำร้อนยามค่ำ มีผ้าพันตัว หันมองข้ามไหล่" loading="lazy"><figcaption><b>wan2.7-image · บ่อน้ำร้อน</b> · <b>ผ่าน</b> · 9.5 วินาที · วาดให้มีผ้าพันตัว เห็นแค่หลังกับไหล่</figcaption></figure>
+  </div>
+  <h3>2 ตัวละครจาก 2 Reference และ Expression</h3>
+  <div class="shots">
+    <figure><img src="img/alibaba-two-wan.png" alt="Rin กับ Aurelie นั่งบนม้านั่งในสวนห้องสมุด Aurelie เปิดหนังสือให้ดู วาดด้วย wan2.7-image" loading="lazy"><figcaption><b>wan2.7-image · 2 ตัวละคร</b> · 12 วินาที · หน้า ผม ชุดถูกทั้งคู่ หางครบ ท่าตามที่สั่ง</figcaption></figure>
+    <figure><img src="img/alibaba-two-qwen.png" alt="Rin กับ Aurelie นั่งบนม้านั่งในสวน วาดด้วย qwen-image-3.0-pro" loading="lazy"><figcaption><b>qwen-image-3.0-pro · 2 ตัวละคร</b> · 163 วินาที · หน้าถูก แต่หางเหลือ 2 เส้น และถือถ้วยชาตามรูปเดิมแทนที่จะเอนตัวเข้าไปดู</figcaption></figure>
+    <figure><img src="img/alibaba-expr-wan.png" alt="Aurelie หน้าแดงเขิน เอาหนังสือบังปาก พื้นหลังเขียวเรียบ" loading="lazy"><figcaption><b>wan2.7-image · Expression เขิน</b> · 7.7 วินาที · หน้า แว่น เปีย ชุด และพื้นหลังเหมือนต้นฉบับ ใช้ทำ Expression ได้</figcaption></figure>
+  </div>
+  <ul>
+    <li><b>สรุป:</b> บนแพลนนี้ Wan 2.7 ดีกว่า Qwen แทบทุกด้าน เร็วกว่า 13 เท่า จำตัวละครหลายคนได้ถูก และแก้ Expression ได้ ทั้งที่รายชื่อ model ไม่มีรุ่น image-edit</li>
+    <li><b>รับรูป Reference ได้:</b> ส่งเป็น <code>data:image/jpeg;base64,...</code> ใน <code>content</code> ก่อนข้อความ แบบเดียวกับ API ปกติ</li>
+    <li><b>Moderation ตรวจรูปที่วาดเสร็จ ไม่ใช่ข้อความที่สั่ง:</b> ฉากโรแมนติกกับชุดชั้นในผ่าน qwen บล็อกฉากบ่อน้ำร้อน แต่ Wan วาดฉากเดียวกันแบบมีผ้าพันตัวแล้วผ่าน ฉากที่โจ่งแจ้งกว่านี้น่าจะโดนทั้งสองรุ่น</li>
+    <li><b>รูปที่โดนบล็อกต้องรอจนวาดเสร็จก่อนถึงจะรู้:</b> เสียเวลาเท่ากับวาดหนึ่งรูป ส่วนจะหักเครดิตไหมยังไม่รู้</li>
+    <li><b>เครดิตที่ใช้ไป:</b> แพ็กเกจ Essential มี 45,000 เครดิตต่อเดือน (รีเซ็ต 5 ม.ค. 2027) qwen 5 ครั้ง (ผ่าน 4 โดนบล็อก 1) ใช้ 211.95 ตกราว 42–53 ต่อรูป Wan 3 รูปใช้ 134.97 ตกราว 45 ต่อรูป ราคาพอกัน เดือนหนึ่งวาดได้ราว 1,000 รูป</li>
+  </ul>
+</div></section>
+
+<section class="band" id="nanogpt"><div class="wrap">
+  <h2>NanoGPT: ฟรี 100 รูปต่อวันแต่มีรุ่นเดียวที่ใช้ Reference ได้ ส่วนรุ่นที่ใช้บน Venice ก็มีขายแบบจ่ายตามใช้</h2>
+  <p>อ่านจากหน้าเว็บกับรายการ model ของ NanoGPT ไม่ได้ใช้ key และไม่เสียเงิน ตอนนี้ gateway ของแอปใช้ NanoGPT แค่ text เท่านั้น ถ้าจะใช้วาดรูปต้องเขียน client ใหม่</p>
+  <h3>รุ่นที่อยู่ใน subscription (นับโควต้ารูปแยกจาก text)</h3>
+  <table class="stack"><thead><tr><th>รุ่น</th><th>ใช้ Reference</th><th>หมายเหตุ</th></tr></thead><tbody>
+    <tr><td><code>qwen-image</code></td><td>ได้</td><td>รุ่นเก่า v2509 ขนาดราว 1K ต้องลองเรื่องสไตล์ก่อน</td></tr>
+    <tr><td><code>z-image-turbo</code></td><td>ไม่ได้</td><td>วาดจากข้อความอย่างเดียว</td></tr>
+    <tr><td><code>hidream</code></td><td>ไม่ได้</td><td>วาดจากข้อความอย่างเดียว</td></tr>
+    <tr><td><code>chroma</code></td><td>ไม่ได้</td><td>เรียกตัวเองว่า uncensored แต่วาดจากข้อความอย่างเดียว</td></tr>
+  </tbody></table>
+  <h3>รุ่นที่จ่ายจาก balance เทียบกับ Venice</h3>
+  <table class="stack"><thead><tr><th>รุ่น</th><th>NanoGPT</th><th>Venice</th></tr></thead><tbody>
+    <tr><td><code>qwen-edit-uncensored</code></td><td class="n">$0.04</td><td class="n">$0.04</td></tr>
+    <tr><td><code>seedream-v5.0-pro/edit</code> 2K</td><td class="n">$0.09</td><td class="n">$0.11</td></tr>
+    <tr><td><code>seedream-v4</code></td><td class="n">$0.03</td><td class="n">$0.05</td></tr>
+  </tbody></table>
+  <div class="warn"><b>Privacy ด้อยกว่า Venice</b><br>docs ของ NanoGPT บอกว่า zero data retention ไม่ครอบคลุมการวาดรูป ผู้ให้บริการเบื้องหลังอาจเก็บข้อความ รูปที่ส่ง และรูปที่ได้ ข้อความ Snapshot มาจาก Chat จึงติดกฎ live Chat ห้ามไป provider ใหม่</div>
+</div></section>
+
+<section class="band" id="snapshots"><div class="wrap">
+  <h2>ใช้ทำ Snapshot: key นี้ไม่ได้ ส่วน key แบบจ่ายตามใช้ได้แค่ฉากที่ไม่แรง</h2>
+  <ul>
+    <li><b>key Token Plan นี้:</b> ไม่ได้ เพราะ Snapshot ถูกวาดโดย backend ของแอป ซึ่งแพลนห้ามไว้</li>
+    <li><b>key แบบ pay-as-you-go:</b> ต่อเข้าแอปได้ ราคาพอๆ กับ Venice หรือถูกกว่า แต่ Alibaba ตรวจทั้งรูปที่ส่งเข้าและรูปที่ได้ออกมา และนโยบาย "red-line" (รวมภาพโป๊และภาพยั่วยุ) ปิดไม่ได้ เลยใช้แทน <code>qwen-edit-uncensored</code> ไม่ได้ ลองแล้วฉากโรแมนติกกับชุดชั้นในผ่าน แต่ภาพที่มีความเปลือยโดนปฏิเสธด้วย error <code>DataInspectionFailed</code></li>
+    <li>ถ้าจะเพิ่มจริง ทำได้แค่เป็นตัวเลือกเสริมสำหรับฉากทั่วไป ที่ถ้าโดนปฏิเสธก็กลับไปวาดด้วย Venice</li>
+  </ul>
+  <h3>ราคาต่อรูป เทียบกับ Venice ที่ใช้อยู่</h3>
+  <table class="stack"><thead><tr><th>งาน</th><th>Venice ตอนนี้</th><th>Alibaba (ราคาตั้ง)</th></tr></thead><tbody id="snapcost"></tbody></table>
+  <ul>
+    <li><b>รูป Reference:</b> <code>qwen-image-3.0</code> รับได้ 1–3 รูป ส่วน <code>wan2.7-image</code> รับได้ 0–9 รูป ไม่มี docs ไหนรับประกันว่าหน้าตัวละครจะเหมือนเดิม ต้องลองเองก่อน</li>
+    <li><b>เครดิตฟรีบัญชีใหม่:</b> ได้ 10 รูปสำหรับ qwen-image 3.0 และ 50 รูปสำหรับ Wan 2.7 ใช้ได้ 90 วัน (ตัวเลขจากบทสรุปของหน้า docs ควรเช็กกับหน้าจริงอีกที)</li>
+    <li><b>ข้อมูล:</b> Alibaba บอกว่าไม่เอาข้อมูลไปเทรน แต่เก็บข้อมูลที่เรียกใช้ไว้ และอาจส่งข้อมูลข้ามประเทศ (ตัวอย่าง URL ผลลัพธ์ชี้ไปที่ bucket ชื่อแนว Shenzhen)</li>
+    <li><b>URL ของรูป:</b> หมดอายุใน 24 ชั่วโมง แอปต้องดาวน์โหลดเก็บทันที</li>
+  </ul>
+  <h3>ทางเลือกที่ไม่ผิดเงื่อนไข</h3>
+  <table class="stack"><thead><tr><th>ทาง</th><th>ต้องทำอะไร</th><th>ข้อจำกัด</th></tr></thead><tbody id="ways"></tbody></table>
+
+  <h3>ไอเดีย: รัน Hermes Agent ให้วาดแล้วอัปโหลดเข้า Gallery</h3>
+  <p>Hermes Agent อยู่ในรายชื่อเครื่องมือที่ Token Plan รองรับ แต่จะถูกเงื่อนไขหรือไม่ ขึ้นกับว่าใครเป็นคนสั่ง</p>
+  <div class="strips">
+    <div class="strip ok"><i class="dot"></i><div><b>คุณสั่ง Hermes เองทุกครั้ง</b><span>เช่น คุยผ่านแชตบนมือถือว่า "วาดฉากนี้ แล้วอัปโหลดเข้า Gallery ของ Chat 3" ถือเป็นการใช้งานแบบ interactive</span></div></div>
+    <div class="strip no"><i class="dot"></i><div><b>แอปส่งงานไปให้ Hermes เอง</b><span>กดปุ่ม Snapshot แล้ว backend เรียก Hermes ให้ Hermes จะกลายเป็น backend ตัวกลาง ซึ่งเงื่อนไขห้าม</span></div></div>
+    <div class="strip no"><i class="dot"></i><div><b>ตั้ง cron ให้วาดตามเวลา</b><span>นับเป็น automation</span></div></div>
+  </div>
+  <h3>ถ้าจะทำ ต้องมี 3 ชิ้น</h3>
+  <ul>
+    <li><b>ช่องอัปโหลดรูปเป็น Snapshot ในแอป:</b> ตอนนี้ยังไม่มี ต้องเขียน spec และสร้างก่อน</li>
+    <li><b>Hermes ที่รันด้วย user แยก:</b> บน VM หรือบน notebook ตั้งค่า key Token Plan และมี skill สำหรับวาดรูปกับอัปโหลด</li>
+    <li><b>ช่องทางคุยกับ Hermes จากมือถือ:</b> เช่น Telegram ถ้า Hermes รองรับ (ยังไม่ได้เช็กกับ docs)</li>
+  </ul>
+  <div class="warn"><b>ถ้ารันบน VM live ต้องระวังเรื่องความปลอดภัย</b><br>VM มีฐานข้อมูลกับ secret ของแอปอยู่ ถ้าเอา agent ที่สั่ง shell ได้ไปวางไว้ ข้อความที่หลุดเข้าแชตอาจสั่งมันทำอะไรแปลกๆ ได้ ควรรันด้วย user แยกที่ไม่มี sudo ห้ามอ่าน <code>/etc/storytell</code> และให้สิทธิ์แค่อัปโหลดรูปผ่าน API หรือรันบน notebook แทน ก่อนเริ่มต้องเช็ก RAM กับดิสก์ และไม่สร้างอะไรบน Oracle ที่มีค่าใช้จ่ายเพิ่ม</div>
+  <p class="small">ข้อจำกัดเดิมยังอยู่ทุกทาง: ตัวกรองเนื้อหาของ Alibaba ปฏิเสธฉากผู้ใหญ่ ไม่ว่าจะวาดจากเครื่องไหน ส่วนข้อมูลของ Hermes ในหัวข้อนี้ยังไม่ได้เช็กกับ docs</p>
+</div></section>
+
+<section class="band" id="cautions"><div class="wrap">
+  <h2>ข้อควรระวัง</h2>
+  <ul>
+    <li>key นี้ถูกวางในแชตไปแล้ว ทดสอบเสร็จควรลบหรือสร้าง key ใหม่ในคอนโซล Alibaba</li>
+    <li>Qwen Code เก็บ key เป็นข้อความเปล่าใน <code>C:\Users\titiw\.qwen\settings.json</code> อย่าให้ไฟล์นี้หลุดออกไป</li>
+    <li>ถ้าใช้ Claude Code กับ endpoint นี้ ห้ามใช้ permission mode แบบ "auto" เพราะ docs เตือนว่าอาจไม่ตอบกลับ ให้ใช้ <code>default</code> หรือ <code>acceptEdits</code> แทน</li>
+    <li>ถ้าวันหนึ่งจะให้แอปใช้ Qwen หรือ Wan เอง ต้องใช้ key แบบ pay-as-you-go ของ Model Studio ซึ่งเป็นคนละผลิตภัณฑ์ และคิดเงินตามจำนวนเรียก</li>
+  </ul>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+  <h2>แหล่งอ้างอิง</h2>
+  <ul class="src" id="src"></ul>
+  <p class="small">ข้อมูลทั้งหมดมาจากการเรียกดูรายชื่อ model ด้วย key และจาก docs ของ Alibaba ลองวาดจริงแล้ว 11 รูป และอ่านหน้า NanoGPT แบบไม่ใช้ key รายละเอียดเต็มอยู่ใน <code>.scratch/alibaba-key-models.md</code></p>
+</div></section>
+</main>
+
+<script>
+{
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const groups = [
+  ['Text (แชต, เขียนโค้ด)', ['auto', 'qwen4-max', 'qwen3.8-max', 'qwen3.8-flash', 'qwen3.7-max', 'qwen3.7-plus', 'qwen3.6-flash', 'deepseek-v4-pro', 'deepseek-v4-pro-0813', 'deepseek-v4-flash-0731', 'glm-5.3', 'glm-5.2']],
+  ['ดูรูปได้ (vision)', ['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017', 'decision-model']],
+  ['สร้างรูป', ['qwen-image-3.0-pro', 'wan2.7-image', 'wan2.7-image-pro']],
+  ['วิดีโอ', ['wan3.0-video']],
+  ['เสียง', ['qwen-audio-3.0-tts-plus', 'qwen-audio-3.0-realtime-plus', 'qwen-audio-3.0-asr-flash']],
+  ['ไม่มีในลิสต์', []],
+];
+document.getElementById('groups').innerHTML = groups.map(([name, ids]) => `<div class="grp"><h3>${esc(name)}</h3>${ids.length ? `<div class="chips">${ids.map((id) => `<code>${esc(id)}</code>`).join('')}</div>` : '<p class="none">image-edit (qwen-image-edit), embedding, Qwen-VL</p>'}</div>`).join('');
+
+const keyLine = '$k = ((Get-Content "$HOME\\Downloads\\Storytell AI\\.env" | Select-String \'^ALIBABA_API_KEY=\').Line -split \'=\', 2)[1].Trim()';
+const tools = [
+  ['Claude Code', 'ใช้ endpoint แบบ Anthropic ตั้งค่าเฉพาะหน้าต่าง PowerShell นี้ แล้วพิมพ์ /status ใน Claude Code เพื่อเช็กว่า base URL ถูกต้อง',
+    `$env:ANTHROPIC_AUTH_TOKEN = ((Get-Content "$HOME\\Downloads\\Storytell AI\\.env" | Select-String '^ALIBABA_API_KEY=').Line -split '=', 2)[1].Trim()
+$env:ANTHROPIC_BASE_URL = "https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic"
+$env:ANTHROPIC_MODEL = "auto"
+$env:ANTHROPIC_DEFAULT_HAIKU_MODEL = "qwen3.6-flash"
+$env:ANTHROPIC_DEFAULT_SONNET_MODEL = "qwen3.8-flash"
+$env:ANTHROPIC_DEFAULT_OPUS_MODEL = "qwen4-max"
+$env:CLAUDE_CODE_SUBAGENT_MODEL = "auto"
+claude`],
+  ['Qwen Code', 'ติดตั้งแล้วพิมพ์ qwen เลือก Alibaba ModelStudio → Token Plan → Singapore แล้ววาง key (คำสั่งติดตั้งมาจากโปรเจกต์ Qwen Code ไม่ได้มาจาก docs ของ Alibaba)',
+    `npm install -g @qwen-code/qwen-code
+qwen`],
+  ['OpenCode', 'พิมพ์ /connect เลือก Alibaba Token Plan (ในเมนูเขียนว่า China แต่ URL เป็น Singapore) วาง key แล้วใช้ /models เลือก model',
+    `npm install -g opencode-ai
+opencode`],
+  ['Codex', 'ตั้งค่าใน C:\\Users\\titiw\\.codex\\config.toml: model_provider = "Token_Plan", model = "auto", base_url ใช้ URL แบบ OpenAI, env_key = "OPENAI_API_KEY", wire_api = "responses" และต้องมีไฟล์ model-catalog.local.json ตามที่หน้า docs อธิบาย',
+    `${keyLine}
+$env:OPENAI_API_KEY = $k
+codex`],
+];
+document.getElementById('tools').innerHTML = tools.map(([name, note, code], i) => `<div class="tool"><h3>${esc(name)}</h3><p>${esc(note)}</p><div class="codebox"><button class="copy" type="button" data-i="${i}">Copy</button><pre><code>${esc(code)}</code></pre></div></div>`).join('');
+document.getElementById('tools').addEventListener('click', (event) => {
+  const button = event.target.closest('.copy');
+  if (!button) return;
+  navigator.clipboard.writeText(tools[Number(button.dataset.i)][2]).then(
+    () => { button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy'; }, 1500); },
+    () => { button.textContent = 'Copy failed'; },
+  );
+});
+
+const urls = [['Anthropic', 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/apps/anthropic'], ['OpenAI', 'https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1']];
+document.getElementById('urls').innerHTML = urls.map(([p, u]) => `<tr><td>${esc(p)}</td><td><code>${esc(u)}</code></td></tr>`).join('');
+
+const inputs = [
+  ['qwen-image-3.0-pro', 'ได้ 1–3 รูป', 'docs ของแพลนบอกว่าทำได้ทั้ง text-to-image และ image-to-image รูปละไม่เกิน 10 MB'],
+  ['wan2.7-image', 'ได้ 0–9 รูป', 'แก้รูปได้ รูปละไม่เกิน 20 MB สัดส่วนรูปที่ได้จะตามรูปสุดท้ายที่ใส่'],
+  ['wan2.7-image-pro', 'ได้ 0–9 รูป', 'ได้ 4K เฉพาะตอนสร้างจาก text ถ้าแก้รูปได้สูงสุด 2K'],
+];
+document.getElementById('inputs').innerHTML = inputs.map((r) => `<tr><td><code>${esc(r[0])}</code></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+
+const tiers = [['Lite', '$6', '20,000', '1–2'], ['Essential', '$10', '45,000', '2–3'], ['Standard', '$18', '80,000', '3–4'], ['Pro', '$43', '200,000', '6–8']];
+document.getElementById('tiers').innerHTML = tiers.map((r) => `<tr><td>${esc(r[0])}</td><td class="n">${esc(r[1])}</td><td class="n">${esc(r[2])}</td><td class="n">${esc(r[3])}</td></tr>`).join('');
+
+const snapcost = [
+  ['แก้จาก Reference, 1K', 'qwen-edit-uncensored $0.04 · seedream-v4-edit $0.05 · seedream-v5-pro-edit $0.06', 'wan2.7-image $0.03 · qwen-image-3.0-pro $0.043–0.049 · wan2.7-image-pro $0.075'],
+  ['แก้จาก Reference, 2K', 'seedream-v5-pro-edit $0.11', 'wan2.7-image $0.03 · qwen-image-3.0-pro ≈ $0.08 · wan2.7-image-pro $0.075'],
+  ['จาก text อย่างเดียว', 'seedream-v4 / v5-pro / qwen-image-3 (ไม่มีราคาแยก)', 'qwen-image-3.0 $0.03 · qwen-image-3.0-pro $0.04'],
+];
+document.getElementById('snapcost').innerHTML = snapcost.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+const ways = [
+  ['1. NanoGPT qwen-image', 'เพิ่ม NanoGPT เป็นตัวเลือกวาด Snapshot (subscription ฟรีวันละ 100 รูป มี qwen-image รุ่นเดียวที่รับ Reference)', 'ไม่ใช่รุ่น uncensored เป็นรุ่นเก่า และ privacy ด้อยกว่า Venice'],
+  ['2. วาดเองแล้วอัปโหลด', 'copy Snapshot prompt ไปสั่ง /text-to-image ในเครื่องมือเขียนโค้ด แล้วอัปโหลดรูปเข้า Gallery (ต้องทำปุ่มอัปโหลดเพิ่มในแอป)', 'ขั้นตอนเยอะ ตัวกรองของ Alibaba ยังใช้อยู่'],
+  ['3. key แบบ pay-as-you-go', 'สมัครบัญชีใหม่ แล้วเพิ่ม Alibaba เป็นตัวเลือกที่ถ้าโดนปฏิเสธก็กลับไปใช้ Venice', 'จ่ายต่อรูป เป็น provider ใหม่ ฉากแรงไม่ผ่าน'],
+];
+document.getElementById('ways').innerHTML = ways.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+
+const src = [
+  ['Token Plan Personal: model, ระดับแพลน, เงื่อนไข', 'token-plan-personal-quick-start'],
+  ['Token Plan overview: เครื่องมือที่รองรับ', 'token-plan-overview'],
+  ['Base URL ของแต่ละแพลน', 'base-url'],
+  ['Claude Code กับ Token Plan', 'claude-code-token-plan'],
+  ['Qwen Code', 'qwen-code'],
+  ['OpenCode กับ Token Plan', 'opencode-token-plan'],
+  ['Codex', 'codex'],
+  ['เครื่องมืออื่น (Dify, Postman ใช้ไม่ได้)', 'more-tools'],
+  ['สร้างรูปผ่าน Token Plan', 'token-plan-image-generation'],
+  ['Token Plan integration: slash command, skill, agent', 'token-plan-integration-overview'],
+  ['การใช้เครดิต (ตัวอย่าง 3.18 เครดิต)', 'token-plan-usage-quota'],
+  ['Qwen-Image API (รูปตั้งต้น 1–3 รูป)', 'qwen-image-generation-and-editing-api-reference'],
+  ['Wan 2.7 สร้างและแก้รูป', 'wan-image-generation-and-editing-api-reference'],
+  ['ราคา model (pay-as-you-go)', 'model-pricing'],
+  ['รหัส error (DataInspectionFailed)', 'error-code'],
+];
+document.getElementById('src').innerHTML = src.map(([t, slug]) => `<li><a href="https://www.alibabacloud.com/help/en/model-studio/${esc(slug)}">${esc(t)}</a></li>`).join('');
+}
+</script>
+</body>
+</html>
