@@ -1284,16 +1284,23 @@ export class ChatManagerService {
             cast: story.characters.filter((character) => !sittingOut.has(character.id)).map((character) => character.id),
             lastEntryAt,
         });
+        const expectedRevision = at.stateRevision ?? 0;
         for (const characterId of writers) {
             const character = story.characters.find((candidate) => candidate.id === characterId);
             if (!character) continue;
             try {
-                // Read again for each: a later turn may have moved on or taken the reply back meanwhile.
+                // Read again for each: a later reply may have moved the story on (the next entry would be
+                // written from what happens after `at`), or `at` may have been taken back or replaced.
                 const now = await this.reload(chatId);
-                if (newestAiMessage(now)?.id !== at.id) return;
+                const newest = newestAiMessage(now);
+                if (newest?.id !== at.id || (newest.stateRevision ?? 0) !== expectedRevision) return;
                 const written = await this.ledger.diaryEntriesOf(chatId);
                 if (written.some((entry) => entry.characterId === characterId && entry.messageId === at.id)) continue;
-                await this.composeDiaryEntry(story, now, character, at, written, true);
+                const entry = await this.composeDiaryEntry(story, now, character, at, written, true);
+                if (!entry) {
+                    this.logger.log(`Chat ${chatId}, Message ${at.id}: ${character.name}'s Diary entry dropped; the reply was taken back or replaced`);
+                    return;
+                }
             } catch (error) {
                 this.logger.warn(`Chat ${chatId}, Message ${messageId}: ${character.name}'s Diary entry not written: ${error instanceof Error ? error.message : String(error)}`);
             }
@@ -2297,7 +2304,9 @@ export class ChatManagerService {
             const entries = await this.ledger.diaryEntriesOf(chat.id);
             const previous = entries.filter((entry) => entry.characterId === character.id).at(-1) ?? null;
             if (previous?.messageId === at.id) throw new NothingNewForDiaryError(character.name);
-            return (await this.composeDiaryEntry(story, chat, character, at, entries)).toResponse();
+            const entry = await this.composeDiaryEntry(story, chat, character, at, entries);
+            if (!entry) throw new Error('The Diary entry was not kept');
+            return entry.toResponse();
         });
     }
 
@@ -2310,7 +2319,7 @@ export class ChatManagerService {
         entries: DiaryEntryEntity[],
         /** Written by themselves at the reply, so its cost is the reply's (.scratch/cost-view/spec.md); not one the user asked for. */
         byThemselves = false,
-    ): Promise<DiaryEntryEntity> {
+    ): Promise<DiaryEntryEntity | null> {
         {
             const [state, held, memories] = await Promise.all([
                 this.ledger.state(chat.id),
@@ -2354,7 +2363,10 @@ export class ChatManagerService {
                 },
                 { storyId: story.id, chatId: chat.id, ...(byThemselves ? { messageId: at.id } : {}) },
             );
-            return this.ledger.addDiaryEntry({ chatId: chat.id, characterId: character.id, messageId: at.id, moment, text, innerLife });
+            return this.ledger.addDiaryEntry(
+                { chatId: chat.id, characterId: character.id, messageId: at.id, moment, text, innerLife },
+                byThemselves ? { revision: at.stateRevision ?? 0, position: at.position } : undefined,
+            );
         }
     }
 

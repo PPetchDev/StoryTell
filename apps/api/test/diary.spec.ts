@@ -14,6 +14,7 @@ import {
     storySince,
 } from '../src/manager/chat/diary/diary.js';
 import { ChatManagerService } from '../src/manager/chat/chat.service.js';
+import { ChatModelService } from '../src/model/chat/chat.service.js';
 import { buildTurnPrompt, TurnPromptInput } from '../src/manager/chat/turn/prompt.js';
 import { Pov, ReplyLength, Tense } from '../src/model/story/entities/story.entity.js';
 import { UnreadableDiaryEntryError } from '../src/errors/chat.errors.js';
@@ -418,6 +419,18 @@ describe('Diary: asking, keeping and taking back (HTTP)', () => {
         return (await t.http.get(diaryPath(storyId, chatId)).expect(200)).body.entries as Entry[];
     }
 
+    async function playMany(storyId: number, chatId: number, count: number): Promise<void> {
+        for (let n = 1; n <= count; n++) await play(storyId, chatId, `Turn ${n}.`);
+    }
+
+    async function waitForDiaryCalls(count: number): Promise<void> {
+        const deadline = Date.now() + 2_000;
+        while (t.gateway.textCalls('diary_entry').length < count) {
+            if (Date.now() > deadline) throw new Error('The Diary call did not start');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    }
+
     function lastDiaryCall(): TextCompletionRequest {
         const calls = t.gateway.textCalls('diary_entry');
         return calls[calls.length - 1];
@@ -686,5 +699,200 @@ describe('Diary: asking, keeping and taking back (HTTP)', () => {
 
         await t.http.delete(`/api/stories/${storyId}/characters/${kai}`).expect(200);
         expect((await entries(storyId, chat.id)).map((entry) => entry.text)).toEqual(['Still counting.', 'He counts aloud.']);
+    });
+
+    it('drops a Diary entry still in flight when its reply is regenerated, and the new reply gets its own entry when due', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About the old tenth.', delayMs: 400 });
+        t.gateway.scriptText('diary_entry', 'About the new tenth.');
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const at = tenth.messages.at(-1)!;
+        await waitForDiaryCalls(1);
+
+        script('@Mira: Turn 10, again.');
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/messages/${at.id}/regenerate`).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, messageId: at.id, text: 'About the new tenth.' }]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(2);
+    });
+
+    it('drops a Diary entry still in flight when another Reply version is shown, and the shown version gets its own entry', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', 'About the first tenth.');
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const at = tenth.messages.at(-1)!;
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, text: 'About the first tenth.' }]);
+
+        t.gateway.scriptText('diary_entry', { text: 'About the second tenth.', delayMs: 400 });
+        t.gateway.scriptText('diary_entry', 'About the first tenth again.');
+        script('@Mira: Second tenth.');
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/messages/${at.id}/regenerate`).expect(200);
+        await settled(storyId, chat.id);
+        await waitForDiaryCalls(2);
+
+        await t.http.put(`/api/stories/${storyId}/chats/${chat.id}/messages/${at.id}/version`).send({ version: 1 }).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, messageId: at.id, text: 'About the first tenth again.' }]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(3);
+    });
+
+    it('drops a Diary entry still in flight when the reply is edited, and the edited reply gets its own entry', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About the old wording.', delayMs: 400 });
+        t.gateway.scriptText('diary_entry', 'About the edited wording.');
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const at = tenth.messages.at(-1)!;
+        await waitForDiaryCalls(1);
+
+        t.gateway.scriptText('judge', judgement());
+        t.gateway.scriptText('memory_extraction', NO_OPS);
+        await t.http.patch(`/api/stories/${storyId}/chats/${chat.id}/messages/${at.id}`).send({ text: '@Mira: The edited tenth.' }).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, messageId: at.id, text: 'About the edited wording.' }]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(2);
+    });
+
+    it('drops a Diary entry still in flight when the User Message is edited (rewind), and the new reply gets its own entry', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About the old reply.', delayMs: 400 });
+        t.gateway.scriptText('diary_entry', 'About the new reply.');
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const oldReply = tenth.messages.at(-1)!;
+        const userMessage = tenth.messages.at(-2)!;
+        await waitForDiaryCalls(1);
+
+        script('@Mira: Rewound tenth.');
+        await t.http.patch(`/api/stories/${storyId}/chats/${chat.id}/messages/${userMessage.id}`).send({ text: 'Turn 10 again.' }).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        const after = await getChat(storyId, chat.id);
+        const newReply = after.messages.at(-1)!;
+        expect(newReply.id).not.toBe(oldReply.id);
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, messageId: newReply.id, text: 'About the new reply.' }]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(2);
+    });
+
+    it('drops a Diary entry still in flight when its reply is deleted', async () => {
+        const { storyId } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About a reply now gone.', delayMs: 400 });
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const at = tenth.messages.at(-1)!;
+        await waitForDiaryCalls(1);
+
+        await t.app.get(ChatModelService).deleteMessage(at.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toEqual([]);
+    });
+
+    it('drops a Diary entry still in flight when the Chat is reset', async () => {
+        const { storyId } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About a reset Chat.', delayMs: 400 });
+        await play(storyId, chat.id, 'Turn 10.');
+        await waitForDiaryCalls(1);
+
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/reset`).expect(200);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toEqual([]);
+    });
+
+    it('stops the loop of writers when the reply changes under the first entry', async () => {
+        const { storyId } = await createStory();
+        const chat = await createChat(storyId);
+        t.gateway.scriptText('diary_entry', { text: 'Mira about the old ending.', delayMs: 400 });
+        t.gateway.scriptText('diary_entry', 'Kai about the old ending.');
+        script('@Mira: The end.\n\n@Kai: The end too.');
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/epilogue`).expect(200);
+        await settled(storyId, chat.id);
+        await waitForDiaryCalls(1);
+        const epilogue = (await getChat(storyId, chat.id)).messages.at(-1)!;
+
+        // The regenerated Epilogue is narration only, so no new writer is due; the old loop must stop after Mira.
+        t.gateway.scriptText('turn', { text: 'The lamp burns on.', model: 'glm-5.3' });
+        t.gateway.scriptText('judge', judgement());
+        t.gateway.scriptText('memory_extraction', NO_OPS);
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/messages/${epilogue.id}/regenerate`).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toEqual([]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(1);
+    });
+
+    it('keeps a Diary entry when the next turn is sent while it is being written', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'About the tenth, still true.', delayMs: 400 });
+        const tenth = await play(storyId, chat.id, 'Turn 10.');
+        const at = tenth.messages.at(-1)!;
+        await waitForDiaryCalls(1);
+
+        script('@Mira: Turn 11.');
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/messages`).send({ text: 'Turn 11.' }).expect(201);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        const after = await getChat(storyId, chat.id);
+        expect(after.messages.at(-1)!.id).not.toBe(at.id);
+        expect(await entries(storyId, chat.id)).toMatchObject([{ characterId: mira, messageId: at.id, text: 'About the tenth, still true.' }]);
+        expect(t.gateway.textCalls('diary_entry')).toHaveLength(1);
+    });
+
+    it('starts no further entry at a reply the story has moved on from: the next Character writes at the newer one', async () => {
+        const { storyId, mira, kai } = await createStory();
+        const chat = await createChat(storyId);
+        await playMany(storyId, chat.id, 9);
+        t.gateway.scriptText('diary_entry', { text: 'Mira about the tenth.', delayMs: 800 });
+        t.gateway.scriptText('diary_entry', 'Kai about the eleventh.');
+        script('@Mira: Ten.\n\n@Kai: Ten too.');
+        await t.http.post(`/api/stories/${storyId}/chats/${chat.id}/messages`).send({ text: 'Turn 10.' }).expect(201);
+        const tenth = (await settled(storyId, chat.id)).messages.at(-1)!;
+        await waitForDiaryCalls(1);
+
+        const eleventh = (await play(storyId, chat.id, 'Turn 11.')).messages.at(-1)!;
+        // The first entry is still being written, or this proves nothing.
+        expect(await entries(storyId, chat.id)).toEqual([]);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        expect(await entries(storyId, chat.id)).toMatchObject([
+            { characterId: kai, messageId: eleventh.id, text: 'Kai about the eleventh.' },
+            { characterId: mira, messageId: tenth.id, text: 'Mira about the tenth.' },
+        ]);
+    });
+
+    it('the entry the user asks for is still kept and keeps its errors', async () => {
+        const { storyId, mira } = await createStory();
+        const chat = await createChat(storyId);
+        const one = await play(storyId, chat.id, 'One.');
+        const entry = await write(storyId, chat.id, mira, 'Asked for at one.');
+        expect(await entries(storyId, chat.id)).toMatchObject([{ id: entry.id, characterId: mira, messageId: one.messages.at(-1)!.id, text: 'Asked for at one.' }]);
+
+        await play(storyId, chat.id, 'Two.');
+        t.gateway.scriptText('diary_entry', '   ');
+        const empty = await t.http.post(writePath(storyId, chat.id, mira)).expect(502);
+        expect(empty.body.error.code).toBe('502.004.027');
+        expect((await entries(storyId, chat.id)).map((e) => e.id)).toEqual([entry.id]);
     });
 });

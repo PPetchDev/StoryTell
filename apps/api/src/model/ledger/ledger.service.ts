@@ -338,9 +338,22 @@ export class LedgerModelService {
         return this.diaryEntries.find({ where: { chatId }, order: { id: 'ASC' } });
     }
 
-    /** Keeps an entry a Character wrote, against the AI Message the story stood at. */
-    addDiaryEntry(entry: { chatId: number; characterId: number; messageId: number; moment: string | null; text: string; innerLife: string | null }): Promise<DiaryEntryEntity> {
-        return this.diaryEntries.save(this.diaryEntries.create(entry));
+    /**
+     * Keeps an entry a Character wrote, against the AI Message the story stood at. With `expected`
+     * (an entry the Character writes by themselves), the check and the write are one transaction:
+     * the entry is kept only while that Message is still the same AI Message at the same revision
+     * and position. A newer Message is no reason to drop it. Returns null when the reply was taken
+     * back or replaced meanwhile.
+     */
+    addDiaryEntry(
+        entry: { chatId: number; characterId: number; messageId: number; moment: string | null; text: string; innerLife: string | null },
+        expected?: { revision: number; position: number },
+    ): Promise<DiaryEntryEntity | null> {
+        if (!expected) return this.diaryEntries.save(this.diaryEntries.create(entry));
+        return this.dataSource.transaction(async (manager) => {
+            if (!(await this.replyAtRevision(manager, entry.chatId, entry.messageId, expected))) return null;
+            return manager.save(manager.create(DiaryEntryEntity, entry));
+        });
     }
 
     /** Deletes one entry of the Chat; false when the Chat has none with that id. */
@@ -399,12 +412,12 @@ export class LedgerModelService {
     }
 
     /**
-     * Inside a transaction: locks the target AI Message and confirms it is still at the same
-     * revision and position and has no newer Message in the Chat. Rollback bumps state_revision
-     * in the same transaction that locks the Messages it undoes, so a late writer either sees
-     * the new revision or runs before the rollback and is undone with it.
+     * Inside a transaction: locks the target AI Message and confirms it is still the same AI
+     * Message at the expected revision and position. Rollback bumps state_revision in the same
+     * transaction that locks the Messages it undoes, so a late writer either sees the new revision
+     * or runs before the rollback and is undone with it.
      */
-    private async replyStillCurrent(
+    private async replyAtRevision(
         manager: EntityManager,
         chatId: number,
         messageId: number,
@@ -414,9 +427,21 @@ export class LedgerModelService {
             `SELECT "id", "kind", "position", "state_revision" FROM "message" WHERE "id" = $1 AND "chat_id" = $2 FOR UPDATE`,
             [messageId, chatId],
         );
-        if (locked.length !== 1 || locked[0].kind !== 'ai' || locked[0].state_revision !== expected.revision || locked[0].position !== expected.position) {
-            return false;
-        }
+        return locked.length === 1 && locked[0].kind === 'ai' && locked[0].state_revision === expected.revision && locked[0].position === expected.position;
+    }
+
+    /**
+     * Inside a transaction: the target AI Message is still at the expected revision and position,
+     * and has no newer Message in the Chat. Used by writers whose result belongs to the newest reply
+     * only (Meanwhile, Bond stretch).
+     */
+    private async replyStillCurrent(
+        manager: EntityManager,
+        chatId: number,
+        messageId: number,
+        expected: { revision: number; position: number },
+    ): Promise<boolean> {
+        if (!(await this.replyAtRevision(manager, chatId, messageId, expected))) return false;
         const newer: Array<{ id: number }> = await manager.query(
             `SELECT "id" FROM "message" WHERE "chat_id" = $1 AND "position" > $2 ORDER BY "position" DESC LIMIT 1`,
             [chatId, expected.position],
