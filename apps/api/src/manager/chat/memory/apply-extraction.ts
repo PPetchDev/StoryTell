@@ -1,4 +1,5 @@
 import { NewBeliefChange, NewMemoryChange } from '../../../model/ledger/ledger.service.js';
+import { castMemberNamed, sameName } from '../names.js';
 import { Extraction } from './memory-prompt.js';
 import { placeholderUser } from './render-user.js';
 
@@ -54,7 +55,6 @@ export interface AppliedExtraction {
     rejected: string[];
 }
 
-const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 /** Two Belief texts say the same when they match ignoring case, spacing and a closing full stop. */
 const sameBelief = (a: string, b: string): boolean => {
     const plain = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, '');
@@ -76,8 +76,8 @@ export function applyExtraction(input: ApplyExtractionInput, extraction: Extract
     const resolve = (names: string[], what: string): number[] => {
         const found: number[] = [];
         for (const name of names) {
-            if (same(name, 'user') || same(name, '{user}') || same(name, input.identityName)) continue;
-            const member = input.cast.find((candidate) => same(candidate.name, name));
+            if (sameName(name, 'user') || sameName(name, '{user}') || sameName(name, input.identityName)) continue;
+            const member = castMemberNamed(input.cast, name);
             if (!member) rejected.push(`${what}: unknown name "${name}" in known by`);
             else if (sittingOut.has(member.id)) rejected.push(`${what}: ${member.name} is sitting out; left off known by`);
             else if (!found.includes(member.id)) found.push(member.id);
@@ -172,7 +172,7 @@ export function applyExtraction(input: ApplyExtractionInput, extraction: Extract
             }
             case 'believe': {
                 // Spec: "Apply drops a Belief about an unknown or sitting-out Character, a duplicate of an active Belief".
-                const member = input.cast.find((candidate) => same(candidate.name, operation.character));
+                const member = castMemberNamed(input.cast, operation.character);
                 if (!member) {
                     rejected.push(`believe: unknown Character "${operation.character}"`);
                     break;

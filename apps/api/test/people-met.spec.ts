@@ -548,10 +548,14 @@ describe('People met: the migration', () => {
         }
 
         // Down on the same Chat: the person records go, the Items stay, and person is refused again. Up once more.
-        // LooseEnds follows PeopleMet, so it comes down first.
+        // MessageRevision, QuietMessage, StoryCompany, BondStretch and LooseEnds follow PeopleMet, so they come down first, in that order.
         const dataSource = createDataSource(t.databaseUrl);
         await dataSource.initialize();
         try {
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             const again = new pg.Client({ connectionString: t.databaseUrl });
@@ -566,7 +570,14 @@ describe('People met: the migration', () => {
             } finally {
                 await again.end();
             }
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['PeopleMet1764740000000', 'LooseEnds1764750000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual([
+                'PeopleMet1764740000000',
+                'LooseEnds1764750000000',
+                'BondStretch1764760000000',
+                'StoryCompany1764770000000',
+                'QuietMessage1764780000000',
+                'MessageRevision1764790000000',
+            ]);
         } finally {
             await dataSource.destroy();
         }

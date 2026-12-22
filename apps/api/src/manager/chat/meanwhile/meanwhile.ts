@@ -1,5 +1,6 @@
 import { bondLevelsInWords } from '../../../model/ledger/bond-axes.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
+import { castNameNamed, startsWithName } from '../names.js';
 import { ThoughtBond } from '../thoughts/thoughts.js';
 import { estimateTokens, hardLimitsBlock } from '../turn/prompt.js';
 
@@ -25,6 +26,8 @@ export interface MeanwhileActorsInput {
     /** The cast in cast order, each with their current Goal (null or empty: none). */
     cast: { id: number; goal: string | null }[];
     sittingOut: number[];
+    /** Characters on stage in the latest reply, narrated and silent as well as speaking. */
+    presentAtLatest?: number[];
     /** Each Character's newest Meanwhile, by the position of the Message it is at; none for one with none. */
     lastMeanwhileAt: ReadonlyMap<number, number>;
 }
@@ -41,7 +44,7 @@ export function meanwhileActors(input: MeanwhileActorsInput): number[] {
     const { at } = input;
     if (at.epilogue || at.endingReached) return [];
     const written = input.messages.filter((message) => message.written && message.position <= at.position);
-    const inTheMoment = new Set(written.slice(-MEANWHILE_AWAY_REPLIES).flatMap((message) => message.speakers));
+    const inTheMoment = new Set([...written.slice(-MEANWHILE_AWAY_REPLIES).flatMap((message) => message.speakers), ...(input.presentAtLatest ?? [])]);
     const met = new Set(input.messages.filter((message) => message.position <= at.position).flatMap((message) => message.speakers));
     const out = new Set(input.sittingOut);
     const due = input.cast.flatMap((character, order) => {
@@ -188,7 +191,7 @@ export function buildMeanwhilePrompt(input: MeanwhilePromptInput): MeanwhileProm
         input.storySoFar?.trim() ? `Story so far: ${input.storySoFar.trim()}` : null,
         where.length > 0 ? `Where the story is, away from them: ${where.join(' ')}` : null,
         `The latest of the story, as it was told. Lines labelled "${identity}:" are ${identity}'s own.\n<story>\n${story.join('\n\n')}\n</story>`,
-        `${listOf(names, 'and')} ${names.length === 1 ? 'is' : 'are'} away from this moment. For each, say what they did meanwhile, on their own: one small, concrete step toward what they are after, somewhere that fits where they last were and the Setting.
+        `${listOf(names, 'and')} ${names.length === 1 ? 'is' : 'are'} away from this moment. For each, say what they did meanwhile, on their own: one small, concrete step toward their own life and aim from their card (work, family, a craft, a worry), unless something urgent with ${identity} is open; keep that own aim while their errand changes. Somewhere that fits where they last were and the Setting.
 - Alone, or with people who are not characters of this story (a shopkeeper, a guard). Never with or to ${everyone}: they are not there.
 - Nothing that kills, badly hurts or removes anyone, ends the story, or gives away what they keep secret. No sexual act.
 - One or two sentences, past tense, plain fact, under about 40 words, starting with their name ("${names[0]} sold the nets…"), ending with where they are now.
@@ -233,9 +236,11 @@ function oneLine(text: string, max: number): string {
 /**
  * Reads a run's answer: one Meanwhile per actor, the first given, named as the actor is. One for
  * someone who is not an actor, with nothing done, or naming the Role (the Role was not there) is
- * dropped. Null when no JSON object with a "meanwhile" list can be read.
+ * dropped. Null when no JSON object with a "meanwhile" list can be read. `castNames` is every
+ * Character of the Story when it is wider than the actors, so a word two cast members share is
+ * not taken as a name.
  */
-export function readMeanwhile(text: string, actorNames: string[], identityName: string): ReadMeanwhile[] | null {
+export function readMeanwhile(text: string, actorNames: string[], identityName: string, castNames: string[] = actorNames): ReadMeanwhile[] | null {
     const match = text.match(/\{[\s\S]*\}/);
     if (!match) return null;
     let json: unknown;
@@ -251,10 +256,14 @@ export function readMeanwhile(text: string, actorNames: string[], identityName: 
     for (const item of list) {
         if (typeof item !== 'object' || item === null) continue;
         const { character, did, goal } = item as Record<string, unknown>;
-        const name = typeof character === 'string' ? actorNames.find((actor) => actor.toLowerCase() === character.trim().toLowerCase()) : undefined;
+        const name = typeof character === 'string' ? castNameNamed(actorNames, character) : undefined;
         if (!name || read.some((entry) => entry.character === name)) continue;
-        // A line opening with a pronoun names who did it: the Memory it becomes is read without them (seen on a real model, 2026-11-27).
-        const line = typeof did === 'string' ? oneLine(did, MEANWHILE_MAX).replace(/^(she|he|they)\b/i, name) : '';
+        // A line opening with a pronoun names who did it; any other line that does not open with
+        // the actor's name (full, quoted nickname, or given name after a title) gets the full name
+        // put in front, so the Memory it becomes names them (seen on a real model).
+        const raw = typeof did === 'string' ? oneLine(did, MEANWHILE_MAX) : '';
+        let line = raw.replace(/^(she|he|they)\b/i, name);
+        if (line !== '' && !startsWithName(line, name, castNames)) line = `${name} ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
         if (line === '' || namesRole?.test(line)) continue;
         read.push({ character: name, did: line, goal: typeof goal === 'string' ? oneLine(goal, GOAL_MAX) : null });
     }

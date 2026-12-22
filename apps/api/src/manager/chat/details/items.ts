@@ -1,5 +1,6 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
+import { castNameNamed, sameName } from '../names.js';
 import { NewDetail } from './details.js';
 import { saidByUser } from './facts.js';
 
@@ -229,9 +230,8 @@ export function readJudgedItemsFrom(reply: string): JudgedItem[] {
 /** Who a holder is: the user, a Character as the cast writes them, or the words given, tidied. */
 export function itemHolder(given: string, context: { identityName: string; cast: readonly string[] }): string {
     const holder = tidy(given, ITEM_HOLDER_MAX);
-    const lower = holder.toLowerCase();
-    if (['user', 'you', 'the user', USER_HOLDER].includes(lower) || lower === context.identityName.trim().toLowerCase()) return USER_HOLDER;
-    return context.cast.find((name) => name.toLowerCase() === lower) ?? holder;
+    if (['user', 'you', 'the user', USER_HOLDER].some((alias) => sameName(alias, holder)) || sameName(holder, context.identityName)) return USER_HOLDER;
+    return castNameNamed(context.cast, holder) ?? holder;
 }
 
 /**
@@ -298,7 +298,7 @@ export function applyItems(
         } else if (!holder) {
             rejected.push(`Item "${name}": no holder and no end, nothing changed`);
             continue;
-        } else if (now.end === null && holder.toLowerCase() === now.holder.toLowerCase()) {
+        } else if (now.end === null && sameName(holder, now.holder)) {
             rejected.push(`Item "${name}": still held by ${holder}, unchanged`);
             continue;
         } else {

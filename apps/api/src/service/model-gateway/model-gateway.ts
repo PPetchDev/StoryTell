@@ -147,6 +147,8 @@ export type TextCallKind =
     | 'speech_repair_fallback'
     // A Character messaging the user first (.scratch/reach-outs/spec.md): a background-model call.
     | 'reach_out'
+    /** The call kind of a stretch look over Bonds (.scratch/lives-of-their-own/issues/02-bonds-over-a-stretch.md). */
+    | 'bond_stretch'
     // What Characters away from the moment do on their own (.scratch/meanwhile/spec.md): a background-model call.
     | 'meanwhile';
 

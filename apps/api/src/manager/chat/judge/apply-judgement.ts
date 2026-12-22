@@ -2,6 +2,7 @@ import { TimeOfDay } from '../../../model/chat/entities/chat.entity.js';
 import { BOND_AXES, BOND_AXIS_NAMES, BondLevels, clampToRange, sameBondLevels } from '../../../model/ledger/bond-axes.js';
 import { MessageChanges, NewBondChange, PartEmotion } from '../../../model/ledger/ledger.service.js';
 import { PASSED_BY_REPLIES } from '../scene-replies.js';
+import { castMemberNamed, sameName } from '../names.js';
 import { BondGate, bondGateInWords, GateBond, gatesHold } from './bond-gates.js';
 import { Judgement, JudgedExpression } from './judge-prompt.js';
 
@@ -66,12 +67,12 @@ export interface AppliedJudgement extends MessageChanges {
     passedBy: string | null;
 }
 
-const same = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Bond labels still compare ignoring case and outer spaces only; only names share the quote-folding match. */
+const sameLabel = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function applyJudgement(input: ApplyInput, judgement: Judgement): AppliedJudgement {
     const rejected: string[] = [];
-    const byName = (name: string): ApplyCastMember | undefined =>
-        input.cast.find((member) => same(member.name, name));
+    const byName = (name: string): ApplyCastMember | undefined => castMemberNamed(input.cast, name);
     const bondKey = (fromId: number, toId: number | null): string => `${fromId}->${toId ?? 'user'}`;
     const current = new Map(input.bonds.map((bond) => [bondKey(bond.fromCharacterId, bond.toCharacterId), bond]));
 
@@ -80,7 +81,7 @@ export function applyJudgement(input: ApplyInput, judgement: Judgement): Applied
     const changed = new Set<string>();
     for (const change of judgement.bondChanges) {
         const from = byName(change.from);
-        const towardUser = same(change.to, 'user') || same(change.to, input.identityName);
+        const towardUser = sameName(change.to, 'user') || sameName(change.to, input.identityName);
         const to = towardUser ? null : byName(change.to);
         if (!from || (!towardUser && !to)) {
             rejected.push(`Bond ${change.from} → ${change.to}: unknown name`);
@@ -103,8 +104,8 @@ export function applyJudgement(input: ApplyInput, judgement: Judgement): Applied
         const before = current.get(key);
         const step = stepLevels(before?.levels ?? null, change.levels);
         for (const clamp of step.clamped) rejected.push(`Bond ${key}: ${clamp}`);
-        const sameLabel = before !== undefined && same(before.label, change.label);
-        if (sameLabel && sameBondLevels(before.levels, step.levels)) {
+        const sameLabelChange = before !== undefined && sameLabel(before.label, change.label);
+        if (sameLabelChange && sameBondLevels(before.levels, step.levels)) {
             rejected.push(`Bond ${key}: same label "${change.label}" and levels — not a change`);
             continue;
         }
@@ -113,8 +114,8 @@ export function applyJudgement(input: ApplyInput, judgement: Judgement): Applied
             fromCharacterId: from.id,
             toCharacterId: toId,
             // A same-label change only moved levels: it keeps the label as it was written, and its description unless given a new one.
-            label: sameLabel ? before.label : change.label,
-            description: sameLabel && !change.description ? before.description : change.description,
+            label: sameLabelChange ? before.label : change.label,
+            description: sameLabelChange && !change.description ? before.description : change.description,
             levels: step.levels,
             before: before ? { label: before.label, description: before.description } : null,
             event: change.cause,

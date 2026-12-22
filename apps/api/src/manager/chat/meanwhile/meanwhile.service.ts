@@ -20,6 +20,7 @@ export class MeanwhileManagerService {
                 result.text,
                 input.actors.map((actor) => actor.character.name),
                 input.identityName,
+                input.castNames,
             ),
             model: result.model,
         };

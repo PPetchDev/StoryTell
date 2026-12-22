@@ -45,6 +45,8 @@ export interface FakeStreamOptions {
     pieceDelayMs?: number;
     failAfterPieces?: number;
     failWith?: ModelGatewayError;
+    /** Holds a completeText reply back, so a test can act while the call is in flight. */
+    delayMs?: number;
 }
 
 const DEFAULT_PIECE_SIZE = 12;
@@ -302,7 +304,9 @@ export class FakeModelGateway extends ModelGateway {
 
     async completeText(request: TextCompletionRequest): Promise<TextCompletionResult> {
         this.calls.push({ method: 'completeText', request });
-        return this.nextTextReply(request).result;
+        const { result, options } = this.nextTextReply(request);
+        if (options.delayMs) await new Promise((resolve) => setTimeout(resolve, options.delayMs));
+        return result;
     }
 
     async streamText(request: TextCompletionRequest, stream: TextStream): Promise<TextStreamResult> {
@@ -337,10 +341,10 @@ export class FakeModelGateway extends ModelGateway {
         }
         if (reply instanceof ModelGatewayError) throw reply;
 
-        const { pieceSize, pieceDelayMs, failAfterPieces, failWith, ...partial } = typeof reply === 'string' ? { text: reply } : reply;
+        const { pieceSize, pieceDelayMs, failAfterPieces, failWith, delayMs, ...partial } = typeof reply === 'string' ? { text: reply } : reply;
         return {
             result: { text: '', model: FAKE_TEXT_MODEL, usage: { promptTokens: 0, completionTokens: 0 }, costUsd: 0, ...partial },
-            options: { pieceSize, pieceDelayMs, failAfterPieces, failWith },
+            options: { pieceSize, pieceDelayMs, failAfterPieces, failWith, delayMs },
         };
     }
 

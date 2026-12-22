@@ -12,6 +12,8 @@ export type Tense = 'past' | 'present';
 export type ReplyLength = 'short' | 'medium' | 'long';
 /** Style controls (.scratch/style-controls/spec.md): the middle value of each leaves it to the Narrator. */
 export type Pacing = 'fast' | 'natural' | 'slow';
+/** Who keeps the user company on an ordinary day (.scratch/lives-of-their-own/spec.md); `quiet` limits company and honours the wish to be alone. */
+export type Company = 'natural' | 'quiet';
 export type Balance = 'dialogue' | 'balanced' | 'action';
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
@@ -49,6 +51,7 @@ export interface Style {
     tense: Tense;
     replyLength: ReplyLength;
     pacing: Pacing;
+    company: Company;
     balance: Balance;
     difficulty: Difficulty;
     imageStyle: string;
@@ -439,6 +442,7 @@ export const REPLY_LENGTH_LABELS: Record<ReplyLength, string> = {
     long: 'Long',
 };
 export const PACING_LABELS: Record<Pacing, string> = { fast: 'Fast', natural: 'Natural', slow: 'Slow burn' };
+export const COMPANY_LABELS: Record<Company, string> = { natural: 'Natural', quiet: 'Quiet' };
 export const BALANCE_LABELS: Record<Balance, string> = { dialogue: 'More dialogue', balanced: 'Balanced', action: 'More action' };
 export const DIFFICULTY_LABELS: Record<Difficulty, string> = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 

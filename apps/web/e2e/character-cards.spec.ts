@@ -251,6 +251,7 @@ test.describe('Export as Character card (desktop: the file downloads)', () => {
                 data: { appearance: 'Tall, grey-green eyes.', voice: 'Short sentences.', secrets: 'She put the lamp out.' },
             });
             await request.patch(`/api/stories/${storyId}/role`, { data: { description: 'The new keeper.' } });
+            await request.patch(`/api/stories/${storyId}`, { data: { company: 'quiet' } });
             const original = await story(request, storyId);
 
             const file = await exportFirstCharacter(page, storyId);
@@ -267,6 +268,7 @@ test.describe('Export as Character card (desktop: the file downloads)', () => {
                 return { character, role: { name: s.role.name, description: s.role.description }, style: s.style, setting: s.setting, opening: s.opening, lore: s.lore.map(({ id: _l, ...entry }) => entry) };
             };
             expect(fields(back)).toEqual(fields(original));
+            expect(back.style).toMatchObject({ company: 'quiet' });
             expect(back.characters[0].referenceImagePath).toMatch(/\.png$/);
         } finally {
             for (const id of ids) await request.delete(`/api/stories/${id}`);

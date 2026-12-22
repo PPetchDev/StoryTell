@@ -1,4 +1,5 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
+import { castMemberNamed, sameName } from '../names.js';
 
 /**
  * Pressing notes (.scratch/reply-repair/spec.md, "4. Pressing notes"). In every Chat the prompt
@@ -77,10 +78,10 @@ export function applyPressing(
     const changes: Array<{ kind: DetailKind; characterId: number | null; value: string }> = [];
     const rejected: string[] = [];
     for (const note of judged) {
-        const character = context.cast.find((member) => member.name.toLowerCase() === note.character.toLowerCase());
+        const character = castMemberNamed(context.cast, note.character);
         const forWhat = note.forWhat.slice(0, PRESSING_TEXT_MAX).trim().replace(/[.!?]+$/, '');
         if (!context.userSpoke) rejected.push(`Pressing note for "${note.character}": the user sent no Message this turn`);
-        else if (note.character.toLowerCase() === context.identityName.trim().toLowerCase()) rejected.push(`Pressing note for "${note.character}": the user's own character`);
+        else if (sameName(note.character, context.identityName)) rejected.push(`Pressing note for "${note.character}": the user's own character`);
         else if (!character) rejected.push(`Pressing note for "${note.character}": not a Character of the Story`);
         else if (context.sittingOut.includes(character.id)) rejected.push(`Pressing note for "${character.name}": sitting out`);
         else if (forWhat === '') rejected.push(`Pressing note for "${character.name}": nothing pressed for`);

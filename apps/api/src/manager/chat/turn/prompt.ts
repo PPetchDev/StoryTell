@@ -1,4 +1,4 @@
-import { Balance, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../../model/story/entities/story.entity.js';
+import { Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../../model/story/entities/story.entity.js';
 import type { FaceEmotion } from '../../../model/story/emotion.js';
 import type { TimeOfDay } from '../../../model/chat/entities/chat.entity.js';
 import { BondLevels, bondLevelsInWords } from '../../../model/ledger/bond-axes.js';
@@ -24,6 +24,9 @@ import { conditionsBlock, PromptCondition } from '../details/conditions.js';
 import { CardSecret, cardSecretLines, secretsBlock, StorySecret } from '../secrets/secrets.js';
 import { repeatedGestures, repeatedGesturesLine, repeatedPhrases, repeatedPhrasesLine, repeatedTopics, repeatedTopicsLine } from '../speech/repeated-phrases.js';
 import { estimateTokens } from './prompt-tokens.js';
+import { companyControlLines, quietBlock, quietStateFor } from '../company/quiet.js';
+import type { AloneWish } from '../../../model/chat/entities/message.entity.js';
+import { THAI_MEANING_RULE } from '../thai-meaning.js';
 
 /**
  * Prompt assembly for one turn (spec: "Prompt assembly"). Pure logic over plain inputs, so
@@ -96,6 +99,8 @@ export interface PromptStory {
     pacing?: Pacing;
     balance?: Balance;
     difficulty?: Difficulty;
+    /** Company (.scratch/lives-of-their-own/issues/04-company-and-quiet.md); left out or natural says nothing. */
+    company?: Company;
     characters: PromptCharacter[];
 }
 
@@ -108,6 +113,10 @@ export interface PromptIdentity {
 export interface PromptHistoryMessage {
     role: 'user' | 'assistant';
     text: string;
+    /** What the Judge read in the user's line this AI Message answered, in a Quiet Story. */
+    alone?: AloneWish | null;
+    /** Characters actually there in this AI reply, in a Quiet Story (those who spoke, or the Judge placed them). */
+    present?: readonly string[] | null;
 }
 
 /** A Bond's current value, as the Feelings layer states it. */
@@ -457,8 +466,12 @@ You are the Narrator of an interactive story. You describe the Setting and actio
 - A Character is a person first and their Personality second. When something happens to them suddenly or against their wishes, they first feel what anyone would (a public humiliation stings, a shove startles, a loss hurts, a threat frightens), and their Personality decides only what they do with that feeling next: hide it, laugh it off, strike back, turn it into a game. Who is watching matters: the same thing lands harder in front of others, and harder still on someone proud or high in standing. Liking ${identity} does not cancel that first feeling, and a Character does not approve of what ${identity} does just because ${identity} did it.
 - A Character asks ${identity} for a thing once. When ${identity} answers with something else, that is the answer for now: the Character goes with what ${identity} said, and what they still want shows in what they do, not in asking again. Never press ${identity} for the same thing (to ask, to say it, to decide) in reply after reply, and don't end reply after reply on a demand or a question to ${identity}: most replies end where the moment does.
 - The user plays ${identity}. NEVER write ${identity}'s words, thoughts, feelings, decisions or actions. Describe only what others do and what ${identity} can perceive, then stop where ${identity} can respond.
-- The user may write ${identity}'s messages in Thai or another language. That is only how the user types, never part of the story: in the story ${identity} speaks the Characters' own language, and they understand every word as if it were written in English. Never have anyone remark on the language ${identity} speaks, fail to understand it, or call it foreign.
+- The user may write ${identity}'s messages in Thai or another language. That is only how the user types, never part of the story: in the story ${identity} speaks the Characters' own language, and they understand every word as if it were written in English. Never have anyone remark on the language ${identity} speaks, fail to understand it, or call it foreign. ${THAI_MEANING_RULE}
+- A Character's card rule on how they address others holds: use only the names and terms the card allows; a Character who uses no pet names uses none, and a special name belongs only to the Character the card gives it to.
 - What ${identity} has asked to be called binds every Character, above their cards and any title the Setting gives ${identity}: once ${identity} has given a name or refused a nickname, call ${identity} by that name. A teasing Character may slip once and be corrected; none goes on using a name ${identity} refused.
+- Each Character also has a life and aim of their own on their card (work, family, a craft, a worry), not about ${identity}: keep it going beside the errand they are after now.
+- A Character called or invited is sometimes busy: they put it off or leave early, with a reason from their own life; not when it is urgent, not for a standing appointment, and never twice in a row for the same Character.
+- Now and then a Character present may mention what an absent Character is doing, from the Meanwhiles in play, if they could know it; never a Secret, and not in every reply.
 - Never guess ${identity}'s gender. Only ${identity}'s description above or the user's own messages can state it; earlier narration and Characters' lines do not count, even where they guessed. Until it is stated, the narration and every Character refer to ${identity} by name, as "they", or with words that carry no gender: never "he", "she", "boy", "girl", "man", "woman", "sir" or "miss".
 - Stay inside the Setting. Characters know nothing outside their world.
 - Each Character acts only on what it knows: its own feelings and secrets, and what it has seen or been told.
@@ -510,11 +523,12 @@ const DIFFICULTY_LINES: Record<Difficulty, ((identity: string) => string) | null
         `The world is hard: what ${identity} attempts can fail or cost something, and nobody gives way easily. Don't soften a failure the story has earned.`,
 };
 
-export function styleControlLines(story: Pick<PromptStory, 'pacing' | 'balance' | 'difficulty'>, identity: string): string[] {
+export function styleControlLines(story: Pick<PromptStory, 'pacing' | 'balance' | 'difficulty' | 'company'>, identity: string): string[] {
     return [
         PACING_LINES[story.pacing ?? Pacing.Natural],
         BALANCE_LINES[story.balance ?? Balance.Balanced],
         DIFFICULTY_LINES[story.difficulty ?? Difficulty.Normal]?.(identity) ?? null,
+        ...companyControlLines(story.company, identity),
     ].filter((line): line is string => line !== null);
 }
 
@@ -1025,6 +1039,24 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
         (line): line is string => line !== null,
     );
     const repeats = repeatLines.length > 0 ? repeatLines.join('\n') : null;
+    // Quiet (.scratch/lives-of-their-own/issues/04-company-and-quiet.md): only in a Quiet Story and only
+    // while the `alone` the Judge kept at earlier AI Messages says the user asked to be alone. The
+    // reply to the user's own send-away is covered by the always-present Quiet style line; Natural
+    // never changes the prompt.
+    const quietState =
+        input.story.company === Company.Quiet && !epilogue
+            ? quietStateFor({
+                  messages: input.history.map((message) => ({
+                      role: message.role,
+                      text: message.text,
+                      alone: message.alone ?? null,
+                      present: message.present ?? [],
+                  })),
+                  cast: input.story.characters.map((character, index) => ({ id: index + 1, name: character.name })),
+                  loose: input.loose ?? [],
+              })
+            : null;
+    const quiet = quietState ? quietBlock(quietState, identity) : null;
     // One order (.scratch/sillytavern-gaps/integration.md): Lore, Documents, Author's note, Established facts, Items, Secrets, Where things stand, Sudden event, Roll, Nudge, Cue, Repeated phrases, the final instruction.
     const finalInstruction = joinBlocks([
         lore,
@@ -1042,6 +1074,7 @@ export function buildTurnPrompt(input: TurnPromptInput): TurnPrompt {
         // With none of the turn's own lines, exactly the reminder and the final instruction as before.
         [
             stateReminder(input),
+            quiet,
             ...(epilogue
                 ? [repeats, epilogueFinalInstruction(identity)]
                 : [

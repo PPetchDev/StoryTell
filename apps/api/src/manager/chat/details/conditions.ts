@@ -1,4 +1,5 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
+import { castMemberNamed, sameName } from '../names.js';
 
 /**
  * Conditions (.scratch/scene-state/spec.md): how the user and each Character are right now in body
@@ -75,9 +76,8 @@ export function tidyCondition(text: string): string {
 
 /** Who a name is: the user (null), a Character of the cast, or nobody known (undefined). */
 function whoIs(given: string, cast: readonly ConditionCastMember[], identityName: string): ConditionCastMember | null | undefined {
-    const name = given.trim().toLowerCase();
-    if (['{user}', 'user', 'the user', 'you'].includes(name) || (identityName.trim() !== '' && name === identityName.trim().toLowerCase())) return null;
-    return cast.find((member) => same(member.name, given));
+    if (['{user}', 'user', 'the user', 'you'].some((alias) => sameName(alias, given)) || (identityName.trim() !== '' && sameName(given, identityName))) return null;
+    return castMemberNamed(cast, given);
 }
 
 /**

@@ -64,6 +64,7 @@ const SET_FIELD_LABELS: Record<string, string> = {
     pacing: 'Pacing',
     balance: 'Dialogue or action',
     difficulty: 'Difficulty',
+    company: 'Company',
 };
 
 function excerpt(text: string): string {

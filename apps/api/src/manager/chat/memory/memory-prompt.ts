@@ -1,6 +1,7 @@
 import { UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
 import { exchangeUserLine } from '../exchange.js';
+import { THAI_MEANING_RULE } from '../thai-meaning.js';
 
 /**
  * Memory extraction's prompt and output (spec: "Memory extraction"). Pure logic over plain
@@ -53,6 +54,7 @@ What a Memory is:
 
 Rules:
 - The user may write {user}'s lines in Thai or another language. That is only how the user types, never a fact of the story: never record the language {user} spoke in, and delete a Memory that says {user} spoke a language others could not understand.
+- ${THAI_MEANING_RULE}
 - How {user} asked to be called, and any name, nickname or title {user} refused, is always a Memory, known by those who heard it: the Characters must keep to it long after the exchange is gone.
 - Expect nothing to change on many turns. Add only facts the story will need later; skip small talk and passing description.
 - Known by lists only the Characters who witnessed the fact or were told of it. Use "known_by" to add a Character who has now learned of an existing Memory. Names are never removed.

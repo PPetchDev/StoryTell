@@ -410,6 +410,7 @@ export class ChatModelService {
             await deleteAfter(manager, message);
             await manager.delete(MessagePartEntity, { messageId: message.id });
             await manager.save(partEntities(manager, message.id, parts));
+            await manager.update(MessageEntity, { id: message.id }, { aloneWish: null, presentCharacterIds: null });
         });
     }
 
@@ -500,6 +501,8 @@ export class ChatModelService {
                 versionOrdinal: ordinal,
                 judgeStatus: BackgroundStatus.Pending,
                 judgeError: null,
+                aloneWish: null,
+                presentCharacterIds: null,
                 memoryStatus: BackgroundStatus.Pending,
                 memoryError: null,
             },

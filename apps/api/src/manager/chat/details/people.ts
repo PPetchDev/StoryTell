@@ -1,5 +1,6 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
+import { sameName } from '../names.js';
 import { NewDetail } from './details.js';
 import { saidByUser } from './facts.js';
 
@@ -221,9 +222,9 @@ export function readJudgedPeopleFrom(reply: string): JudgedPerson[] {
 }
 
 /** Who a given name is, in the worlds the code knows: a Character of the cast, the user, or a name the author's Lore gives. */
-function whoseName(key: string, context: { identityName: string; cast: readonly string[]; loreNames?: readonly string[] }): 'cast' | 'user' | 'lore' | null {
-    if (key === 'user' || key === 'you' || key === personKey(context.identityName)) return 'user';
-    if (context.cast.some((name) => personKey(name) === key)) return 'cast';
+function whoseName(given: string, key: string, context: { identityName: string; cast: readonly string[]; loreNames?: readonly string[] }): 'cast' | 'user' | 'lore' | null {
+    if (sameName(given, 'user') || sameName(given, 'you') || (context.identityName.trim() !== '' && sameName(given, context.identityName)) || key === 'user' || key === 'you' || key === personKey(context.identityName)) return 'user';
+    if (context.cast.some((name) => sameName(name, given) || personKey(name) === key)) return 'cast';
     if ((context.loreNames ?? []).some((name) => personKey(name) === key)) return 'lore';
     return null;
 }
@@ -258,7 +259,7 @@ export function applyPeople(
             rejected.push(`Person "${name}": a second change in one turn`);
             continue;
         }
-        const whose = whoseName(key, input);
+        const whose = whoseName(given, key, input);
         if (whose === 'cast') {
             rejected.push(`Person "${name}": a Character of the cast`);
             continue;
@@ -352,7 +353,7 @@ export function userPersonChange(
     const name = tidy(given.name, PERSON_NAME_MAX);
     const key = personKey(name);
     if (key === '') return 'no-name';
-    if (whoseName(key, context) !== null) return 'cast';
+    if (whoseName(name, key, context) !== null) return 'cast';
     const listed = current.find((person) => personKey(person.name) === key);
     if (given.remove) return listed ? { value: removedPersonValue(listed.name) } : 'unchanged';
     const who = personWho(given.who ?? '', context);

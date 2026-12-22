@@ -277,7 +277,7 @@ export function isSampledKind(kind: TextCallKind): boolean {
  * "Judge temperature"): replayed on real Chats, the Judge gave the same Bond changes call after call
  * at 0.3, where the host default swung between none and six.
  */
-const BACKGROUND_SAMPLERS: Partial<Record<TextCallKind, SamplerValues>> = { judge: { temperature: 0.3 } };
+const BACKGROUND_SAMPLERS: Partial<Record<TextCallKind, SamplerValues>> = { judge: { temperature: 0.3 }, bond_stretch: { temperature: 0.3 } };
 
 export function backgroundSamplers(kind: TextCallKind): SamplerValues | undefined {
     return BACKGROUND_SAMPLERS[kind];

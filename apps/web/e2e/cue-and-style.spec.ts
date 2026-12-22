@@ -184,3 +184,69 @@ test('the Style tab sets Pacing, Dialogue or action and Difficulty; they are kep
         await request.delete(`/api/stories/${storyId}`);
     }
 });
+
+test('Company sits after Pacing, starts Natural, and Quiet autosaves and survives a reload in both themes with 44px targets', async ({ page, request }) => {
+    const { storyId } = await createChat(request);
+    try {
+        await page.goto(`/stories/${storyId}?tab=style`);
+        const style = page.getByRole('region', { name: 'Style' });
+        const company = style.getByRole('radiogroup', { name: 'Company' });
+        const natural = company.getByRole('radio', { name: 'Natural' });
+        const quiet = company.getByRole('radio', { name: 'Quiet' });
+
+        // A new Story starts Natural, with the one-line hint tied to the group.
+        await expect(natural).toBeChecked();
+        await expect(quiet).not.toBeChecked();
+        const hint = 'How many people are around you. Quiet keeps visitors few and lets you be alone.';
+        await expect(style.getByText(hint, { exact: true })).toBeVisible();
+        await expect(company).toHaveAccessibleDescription(hint);
+
+        // Company sits right after Pacing.
+        const labels = await style.evaluate((el) =>
+            [...el.querySelectorAll('[id$="-label"]')].map((node) => node.textContent?.trim()),
+        );
+        expect(labels.indexOf('Company')).toBe(labels.indexOf('Pacing') + 1);
+
+        const expect44 = async () => {
+            for (const radio of [natural, quiet]) {
+                const box = (await radio.boundingBox())!;
+                expect(box.width).toBeGreaterThanOrEqual(44);
+                expect(box.height).toBeGreaterThanOrEqual(44);
+            }
+        };
+        await expect44();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+        const darkFill = await natural.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+        // Picking Quiet saves by itself and arrives in the Story.
+        await quiet.tap();
+        await expect(quiet).toBeChecked();
+        await expect(natural).not.toBeChecked();
+        await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+        await expect
+            .poll(async () => (await (await request.get(`/api/stories/${storyId}`)).json()).style.company)
+            .toBe('quiet');
+
+        // A reload keeps Quiet, also in the light theme, where the checked segment uses the light fill.
+        await page.evaluate(() => localStorage.setItem('storytell.theme', 'light'));
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+        await expect(company.getByRole('radio', { name: 'Quiet' })).toBeChecked();
+        await expect(company.getByRole('radio', { name: 'Natural' })).not.toBeChecked();
+        await expect44();
+        const lightFill = await company
+            .getByRole('radio', { name: 'Quiet' })
+            .evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(lightFill).not.toBe(darkFill);
+        expect(lightFill).not.toBe('rgba(0, 0, 0, 0)');
+
+        // On a desktop width the control stays in the Style card, still 44px tall and without sideways scroll.
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await expect(company).toBeVisible();
+        await expect44();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+    } finally {
+        await request.delete(`/api/stories/${storyId}`);
+    }
+});

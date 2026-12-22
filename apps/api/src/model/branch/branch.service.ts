@@ -131,10 +131,10 @@ const copyMessages: CopyStep = async ({ manager, sourceChatId, chatId, through, 
     const keepVersions = newest[0]?.position === through;
     await manager.query(
         `INSERT INTO "message" ("id", "chat_id", "position", "kind", "text", "identity_name", "persona_id", "model",
-                "judge_status", "judge_error", "memory_status", "memory_error", "version_ordinal", "document_passages",
+                "judge_status", "judge_error", "state_revision", "alone_wish", "present_character_ids", "memory_status", "memory_error", "version_ordinal", "document_passages",
                 "memories_used", "context_query", "context_query_model", "roll", "roll_target", "roll_stat", "roll_bonus", "roll_offer", "epilogue", "reach_out", "created_at")
          SELECT m."new_id", $1, s."position", s."kind", s."text", s."identity_name", s."persona_id", s."model",
-                s."judge_status", s."judge_error", s."memory_status", s."memory_error",
+                s."judge_status", s."judge_error", s."state_revision", s."alone_wish", s."present_character_ids", s."memory_status", s."memory_error",
                 s."version_ordinal", s."document_passages", s."memories_used", s."context_query", s."context_query_model",
                 s."roll", s."roll_target", s."roll_stat", s."roll_bonus", s."roll_offer", s."epilogue", s."reach_out", s."created_at"
          FROM "message" s JOIN unnest($3::int[], $4::int[]) AS m("old_id", "new_id") ON m."old_id" = s."id"
@@ -243,6 +243,13 @@ const copyLedger: CopyStep = async ({ manager, sourceChatId, chatId, messageIds,
         `INSERT INTO "time_change" ("chat_id", "from_time", "to_time", "message_id", "created_at")
          SELECT $1, s."from_time", s."to_time", msg."new_id", s."created_at"
          FROM "time_change" s JOIN ${remap} WHERE s."chat_id" = $2 ORDER BY s."id"`,
+        params,
+    );
+    // Stretch looks over Bonds (.scratch/lives-of-their-own/issues/02-bonds-over-a-stretch.md): the rollback then drops those after N.
+    await manager.query(
+        `INSERT INTO "bond_stretch" ("chat_id", "message_id", "created_at")
+         SELECT $1, msg."new_id", s."created_at"
+         FROM "bond_stretch" s JOIN ${remap} WHERE s."chat_id" = $2 ORDER BY s."id"`,
         params,
     );
     // Sudden event steps (.scratch/sudden-events/spec.md): the rollback then drops those of the Messages after N.

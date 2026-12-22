@@ -30,6 +30,7 @@ import { CharacterWardrobeDTO } from './character-wardrobe.dto.js';
 import {
     Backdrop,
     Balance,
+    Company,
     CoverFocus,
     CoverSource,
     Difficulty,
@@ -155,6 +156,9 @@ export class StyleDTO {
 
     @ApiProperty({ enum: Difficulty })
     difficulty: Difficulty;
+
+    @ApiProperty({ enum: Company, description: 'Who keeps the user company: quiet limits it and honours the wish to be alone; natural leaves it to the Narrator.' })
+    company: Company;
 
     @ApiProperty({ description: 'Image style in plain language. Empty when unset.' })
     imageStyle: string;

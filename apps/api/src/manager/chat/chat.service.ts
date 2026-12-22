@@ -86,7 +86,7 @@ import { WornIdentity, wornIdentity } from './identity.js';
 import { fillPlaceholders, resolveOpeningAnswers } from '../story/opening-questions.js';
 import { currentBonds, JudgeManagerService, latestJudged, SettledBackground } from './judge/judge.service.js';
 import { latestExtracted, MemoryExtractionManagerService } from './memory/extraction.service.js';
-import { charactersInExchange } from './memory/present.js';
+import { charactersInExchange, charactersOnStage } from './memory/present.js';
 import { choiceMemories, chooseForChat, memoriesInPlayOf, memoryRoomTokens, presentForMemory } from './memory/chat-memory-choice.js';
 import { ChoiceBelief, ContextQueryVector, MemoryChoice, memorySearchLogLine } from './memory/memory-choice.js';
 import { beliefResponses, choiceBeliefs } from './memory/beliefs.js';
@@ -97,6 +97,16 @@ import { SuggestedRepliesManagerService } from './suggestions/suggested-replies.
 import { DiaryManagerService } from './diary/diary.service.js';
 import { MeanwhileManagerService } from './meanwhile/meanwhile.service.js';
 import { meanwhileActors, meanwhilesInPlay } from './meanwhile/meanwhile.js';
+import { BondStretchManagerService } from './bond-stretch/bond-stretch.service.js';
+import {
+    BOND_STRETCH_MAJORITY,
+    BondStretchExchange,
+    BondStretchInput,
+    BondStretchJudgeMove,
+    bondStretchDue,
+    boundBondStretchExchanges,
+    voteBondStretch,
+} from './bond-stretch/bond-stretch.js';
 import { ThoughtsManagerService } from './thoughts/thoughts.service.js';
 import { SpeechRepairManagerService } from './speech/speech-repair.service.js';
 import { repeatedOpenings } from './speech/repeated-openings.js';
@@ -496,6 +506,8 @@ export class ChatManagerService {
     private readonly diaryRuns = new Map<number, Promise<void>>();
     /** The Meanwhile run under way for each Chat (.scratch/meanwhile/spec.md). */
     private readonly meanwhileRuns = new Map<number, Promise<void>>();
+    /** The Bond stretch run under way for each Chat (.scratch/lives-of-their-own/issues/02-bonds-over-a-stretch.md). */
+    private readonly bondStretchRuns = new Map<number, Promise<void>>();
     /** Each Chat's newest reply's Judge and Memory extraction, settled together: what Watch waits on between replies. */
     private readonly replyCalls = new Map<number, Promise<unknown>>();
 
@@ -520,6 +532,7 @@ export class ChatManagerService {
         private readonly thaiReadings: ThaiReadingManagerService,
         private readonly diaryWriter: DiaryManagerService,
         private readonly meanwhileWriter: MeanwhileManagerService,
+        private readonly bondStretchWriter: BondStretchManagerService,
         private readonly thinker: ThoughtsManagerService,
         private readonly speechRepair: SpeechRepairManagerService,
         private readonly storySoFar: StorySoFarManagerService,
@@ -1097,11 +1110,12 @@ export class ChatManagerService {
         // reply's calls start, so a screen reading it between the two never stops looking too soon.
         const diaries = this.writeDiariesAfter(story, chatId, messageId, settled);
         const meanwhiles = this.liveMeanwhileAfter(story, chatId, messageId, settled);
+        const bondStretches = this.liveBondStretchAfter(story, chatId, messageId, settled);
         const chain = settled.then(() => {
             this.storySoFar.start(story, chatId, (chat) => this.promptLayersFor(story, chat), () => this.promptBudget());
             // A Scene the Judge moved on ends a Chapter (.scratch/scene-chapters/spec.md); never awaited.
             this.chapters.start(story, chatId);
-            return Promise.all([diaries, meanwhiles]).then(() => undefined);
+            return Promise.all([diaries, meanwhiles, bondStretches]).then(() => undefined);
         });
         this.background.set(chatId, chain);
         void chain.finally(() => {
@@ -1119,6 +1133,7 @@ export class ChatManagerService {
         await this.storySoFar.idle(chatId);
         while (this.diaryRuns.has(chatId)) await this.diaryRuns.get(chatId);
         while (this.meanwhileRuns.has(chatId)) await this.meanwhileRuns.get(chatId);
+        while (this.bondStretchRuns.has(chatId)) await this.bondStretchRuns.get(chatId);
         await this.chapters.idle(chatId);
     }
 
@@ -1320,6 +1335,13 @@ export class ChatManagerService {
         }
         const details = currentDetails(state.detailChanges);
         const goalOf = (id: number) => details.goals.find((goal) => goal.characterId === id)?.goal ?? null;
+        // On stage in the latest reply, narrated and silent as well as speaking: no Meanwhile elsewhere.
+        // A Character only spoken of in someone's speech is not on stage.
+        const latestParts = [...(at.parts ?? [])].sort((a, b) => a.position - b.position).map((part) => part.toResponse());
+        const presentAtLatest = charactersOnStage(
+            story.characters.map((character) => ({ id: character.id, name: character.name })),
+            latestParts,
+        ).map((character) => character.id);
         const actorIds = meanwhileActors({
             messages: chat.messages.map((message) => ({
                 position: message.position,
@@ -1334,6 +1356,7 @@ export class ChatManagerService {
             },
             cast: story.characters.map((character) => ({ id: character.id, goal: goalOf(character.id) })),
             sittingOut: chat.sittingOutIds(),
+            presentAtLatest,
             lastMeanwhileAt,
         });
         if (actorIds.length === 0) return;
@@ -1395,7 +1418,144 @@ export class ChatManagerService {
             const character = actors.find((candidate) => candidate.name === entry.character);
             return character ? [{ characterId: character.id, text: entry.did, goal: entry.goal }] : [];
         });
-        if (kept.length > 0) await this.ledger.recordMeanwhile(chat.id, at.id, kept);
+        if (kept.length > 0) {
+            const added = await this.ledger.recordMeanwhile(chat.id, at.id, kept, { revision: at.stateRevision ?? 0, position: at.position });
+            if (added.length === 0) this.logger.log(`Chat ${chat.id}, Message ${at.id}: Meanwhile result dropped; the reply was taken back or replaced`);
+        }
+    }
+
+    /**
+     * Bonds over a stretch (.scratch/lives-of-their-own/issues/02-bonds-over-a-stretch.md): a
+     * Bond-only background call over the exchanges since the Bonds were last looked at this way,
+     * due when an in-story day has turned or enough replies have passed. Runs after the reply's
+     * Judge and Memory extraction, like Meanwhile; never rejects, a failure is logged and the next
+     * due reply tries again.
+     */
+    private liveBondStretchAfter(story: StoryEntity, chatId: number, messageId: number, ready: Promise<unknown>): Promise<void> {
+        const before = this.bondStretchRuns.get(chatId) ?? Promise.resolve();
+        const run = Promise.all([before, ready])
+            .then(() => this.bondStretch(story, chatId, messageId))
+            .catch((error: unknown) => {
+                this.logger.warn(`Chat ${chatId}, Message ${messageId}: no Bond stretch: ${error instanceof Error ? error.message : String(error)}`);
+            });
+        this.bondStretchRuns.set(chatId, run);
+        void run.finally(() => {
+            if (this.bondStretchRuns.get(chatId) === run) this.bondStretchRuns.delete(chatId);
+        });
+        return run;
+    }
+
+    private async bondStretch(story: StoryEntity, chatId: number, messageId: number): Promise<void> {
+        const chat = await this.reload(chatId);
+        // Only at the newest reply a model wrote: one overtaken by the next turn, or taken back, is past.
+        const at = newestAiMessage(chat);
+        if (!at || at.id !== messageId || at.model === AUTHOR_MODEL || at.epilogue) return;
+        if (await this.textCreditOut()) return;
+        const [state, looks, timeChanges, beliefs] = await Promise.all([
+            this.ledger.state(chat.id),
+            this.ledger.bondStretchesOf(chat.id),
+            this.ledger.timeChangesOf(chat.id),
+            this.beliefModel.findByChat(chat.id),
+        ]);
+        const lastLookMessageId = looks.at(-1)?.messageId ?? null;
+        const due = bondStretchDue({
+            messages: chat.messages.map((message) => ({ id: message.id, position: message.position, kind: message.kind, model: message.model })),
+            timeChanges: timeChanges.map((change) => ({ fromTime: change.fromTime, toTime: change.toTime, messageId: change.messageId })),
+            lastLookMessageId,
+        });
+        if (!due) return;
+        const positionOf = new Map(chat.messages.map((message) => [message.id, message.position]));
+        const lastLookPosition = lastLookMessageId === null ? -1 : (positionOf.get(lastLookMessageId) ?? -1);
+        const identity = wornIdentity(story, chat);
+        const allExchanges: BondStretchExchange[] = [];
+        for (const [index, message] of chat.messages.entries()) {
+            if (message.kind !== MessageKind.Ai || message.model === null || message.model === AUTHOR_MODEL) continue;
+            if (message.position <= lastLookPosition || message.position > at.position) continue;
+            const previous = chat.messages[index - 1];
+            const fromUser = previous?.kind === MessageKind.User ? previous : null;
+            allExchanges.push({
+                messageId: message.id,
+                position: message.position,
+                identityName: fromUser?.identityName ?? identity.name,
+                userText: fromUser ? (fromUser.text ?? '') : null,
+                aiText: partsToText((message.parts ?? []).map((part) => part.toResponse())),
+            });
+        }
+        // An old Chat with no look yet keeps only its newest bounded stretch; any stretch has a token limit.
+        const exchanges = boundBondStretchExchanges(allExchanges, identity.name);
+        if (exchanges.length === 0) return;
+        // Moves the Judge made inside this stretch: those levels are not moved the same way again.
+        const firstExchangePosition = exchanges[0].position;
+        const previousLevels = new Map<string, BondLevels | null>();
+        const judgeMovesInStretch: BondStretchJudgeMove[] = [];
+        for (const change of state.bondChanges) {
+            const key = `${change.fromCharacterId}->${change.toCharacterId ?? 'user'}`;
+            const after = change.levels();
+            const before = previousLevels.get(key) ?? null;
+            if (after !== null) previousLevels.set(key, after);
+            if (before === null || after === null || change.messageId === null) continue;
+            const position = positionOf.get(change.messageId);
+            if (position === undefined || position < firstExchangePosition || position > at.position) continue;
+            judgeMovesInStretch.push({ fromCharacterId: change.fromCharacterId, toCharacterId: change.toCharacterId, before, after });
+        }
+        const nameOf = (id: number | null): string | null => (id === null ? null : (story.characters.find((character) => character.id === id)?.name ?? null));
+        const sittingOut = chat.sittingOutIds();
+        const bonds = currentBonds(state.bondChanges).flatMap((bond) => {
+            const fromName = nameOf(bond.fromCharacterId);
+            const toName = bond.toCharacterId === null ? 'user' : nameOf(bond.toCharacterId);
+            if (!fromName || !toName) return [];
+            return [{ fromCharacterId: bond.fromCharacterId, toCharacterId: bond.toCharacterId, label: bond.label, description: bond.description, levels: bond.levels() }];
+        });
+        if (!bonds.some((bond) => bond.levels !== null)) return;
+        const input: BondStretchInput = {
+            cast: story.characters.map((character) => ({
+                id: character.id,
+                name: character.name,
+                personality: character.personality,
+                ...(sittingOut.includes(character.id) ? { sittingOut: true } : {}),
+            })),
+            identityName: identity.name,
+            bonds,
+            beliefs: choiceBeliefs(story, beliefs).map(({ characterName, text }) => ({ characterName, text })),
+            exchanges,
+            sittingOut,
+            // The Judge moves a Bond at once on a big event; this run never moves the same Bond again at that reply.
+            movedByJudge: state.bondChanges
+                .filter((bond) => bond.messageId === at.id)
+                .map((bond) => ({ fromCharacterId: bond.fromCharacterId, toCharacterId: bond.toCharacterId })),
+            judgeMovesInStretch,
+        };
+        const result = await this.bondStretchWriter.write(input, { storyId: story.id, chatId: chat.id, messageId: at.id });
+        const readable = result.answers.filter((answer) => answer !== null).length;
+        if (readable < BOND_STRETCH_MAJORITY) {
+            throw new Error(
+                `only ${readable} of ${result.answers.length} answers could be read (${result.model}${result.errors > 0 ? `, ${result.errors} failed` : ''})`,
+            );
+        }
+        const voted = voteBondStretch(input, result.answers);
+        // The check and the write are one transaction: a late result from a reply since taken back,
+        // regenerated, switched to another version or edited drops itself and writes nothing.
+        const recorded = await this.ledger.recordBondStretch(
+            chat.id,
+            at.id,
+            voted.changes.map((change) => ({
+                fromCharacterId: change.fromCharacterId,
+                toCharacterId: change.toCharacterId,
+                label: change.label,
+                description: change.description,
+                levels: change.levels,
+                before: { label: change.before.label, description: change.before.description },
+                event: change.event,
+            })),
+            { revision: at.stateRevision ?? 0, position: at.position },
+        );
+        if (!recorded) {
+            this.logger.log(`Chat ${chat.id}, Message ${at.id}: Bond stretch result dropped; the reply was taken back or replaced`);
+            return;
+        }
+        this.logger.log(
+            `Chat ${chat.id}, Message ${at.id}: Bond stretch over ${exchanges.length} exchanges (${result.model}), kept ${voted.changes.length}, dropped ${voted.rejected.length}`,
+        );
     }
 
     /**
@@ -2265,6 +2425,16 @@ export class ChatManagerService {
                               story.characters,
                               identity.name,
                           ),
+                // Quiet state the Judge kept at the AI Message; Natural Stories have none.
+                ...(message.kind === MessageKind.Ai && message.aloneWish ? { alone: message.aloneWish } : {}),
+                ...(message.kind === MessageKind.Ai && message.presentCharacterIds
+                    ? {
+                          present: message.presentCharacterIds.flatMap((id) => {
+                              const character = story.characters.find((candidate) => candidate.id === id);
+                              return character ? [character.name] : [];
+                          }),
+                      }
+                    : {}),
             }));
         const sittingOut = sittingOutOf(story, chat);
         // Reads only, read together; no model call starts before they are all in.

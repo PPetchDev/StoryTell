@@ -1,4 +1,5 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
+import { castMemberNamed } from '../names.js';
 
 /**
  * Place, Weather and Outfits (.scratch/info-box/spec.md): a Chat's current values read from its
@@ -220,7 +221,7 @@ export function applyDetails(
     const sittingOut = new Set(input.sittingOut ?? []);
     const dressed = new Set<number>();
     for (const entry of judged.outfits) {
-        const character = input.cast.find((member) => same(member.name, entry.character));
+        const character = castMemberNamed(input.cast, entry.character);
         if (!character) {
             rejected.push(`Outfit of ${entry.character}: unknown name`);
             continue;
@@ -247,7 +248,7 @@ export function applyDetails(
     // Goals (.scratch/character-minds/spec.md): like an Outfit, one a Character a turn; "" gives one up.
     const aimed = new Set<number>();
     for (const entry of judged.goals ?? []) {
-        const character = input.cast.find((member) => same(member.name, entry.character));
+        const character = castMemberNamed(input.cast, entry.character);
         if (!character) {
             rejected.push(`Goal of ${entry.character}: unknown name`);
             continue;

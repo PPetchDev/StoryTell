@@ -50,6 +50,7 @@ import { EndingEntity, MAX_ENDINGS } from '../../model/story/entities/ending.ent
 import {
     Backdrop,
     Balance,
+    Company,
     CoverFocus,
     CoverSource,
     Difficulty,
@@ -117,6 +118,7 @@ export interface StoryFields {
     pacing?: Pacing;
     balance?: Balance;
     difficulty?: Difficulty;
+    company?: Company;
     imageStyle?: string;
     /** A voice id from the voice list, or null for the default. */
     narrationVoice?: string | null;
@@ -362,6 +364,7 @@ export class StoryManagerService {
             'pacing',
             'balance',
             'difficulty',
+            'company',
             'imageStyle',
             'narrationVoice',
             'readAloudLanguage',

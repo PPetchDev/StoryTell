@@ -3,7 +3,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 
 import { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/judge/judge-prompt.js';
+import { BOND_STRETCH_ASKS, buildBondStretchPrompt, parseBondStretch, voteBondStretch } from '../../src/manager/chat/bond-stretch/bond-stretch.js';
 import { buildExtractionPrompt, parseExtraction } from '../../src/manager/chat/memory/memory-prompt.js';
+import { buildMeanwhilePrompt, readMeanwhile } from '../../src/manager/chat/meanwhile/meanwhile.js';
 import { buildReplyCheckPrompt, readReplyCheck, ReplyFault, rewriteMessages } from '../../src/manager/chat/thoughts/reply-check.js';
 import { buildSceneNotePrompt, readSceneNote } from '../../src/manager/chat/thoughts/scene-note.js';
 import { buildThoughtPrompt, readThought } from '../../src/manager/chat/thoughts/thoughts.js';
@@ -17,7 +19,7 @@ import { OpenRouterClient } from '../../src/service/model-gateway/real/openroute
 import { EVAL_ONLY_MODELS, EvalModel, evalModelName, evalModelPrice, evalModelSpec, evalTextClient, isAlibabaEvalModel, isNanoGptEvalModel, spendsWhat } from './eval-host.js';
 import { Check, CheckContext, GradedCheck, PerReplyCheck, ReplyVerdict } from './eval-checks.js';
 import { proseOf, SceneProse } from './eval-prose.js';
-import { ChatScene, EVAL_SCENES, EvalScene, JudgedReply, ThoughtScene, TurnScene } from './eval-scenes.js';
+import { BondStretchScene, ChatScene, EVAL_SCENES, EvalScene, JudgedReply, ThoughtScene, TurnScene } from './eval-scenes.js';
 import { REPO_ROOT } from './smoke-run.js';
 
 /**
@@ -392,9 +394,18 @@ const fillerReply = (tokens: number): string => 'word '.repeat(Math.round(tokens
 /** Every turn's request of a played Chat, with earlier replies taken at `replyShare` of what a reply may run to. */
 function chatRequests(scene: ChatScene, replyShare: number): ModelRequest[] {
     const history = [...scene.input.history];
-    return scene.turns.map((userText) => {
+    return scene.turns.map((userText, index) => {
         const { request } = chatTurn(scene, [...history], userText);
-        history.push({ role: 'user', text: userText }, { role: 'assistant', text: fillerReply(request.maxTokens * replyShare) });
+        const state = scene.judgeStates?.[index];
+        history.push(
+            { role: 'user', text: userText },
+            {
+                role: 'assistant',
+                text: fillerReply(request.maxTokens * replyShare),
+                ...(state?.alone !== undefined ? { alone: state.alone } : {}),
+                ...(state?.present !== undefined ? { present: state.present } : {}),
+            },
+        );
         return request;
     });
 }
@@ -418,8 +429,26 @@ function prepare(scene: EvalScene): Prepared {
         };
         return background({ ...prompt, json: true, samplers: backgroundSamplers('judge') }, 'reads as a judgement', parseJudgement, scene.checks, grade);
     }
+    if (scene.kind === 'bond_stretch') {
+        const prompt = buildBondStretchPrompt(scene.input);
+        return background(
+            { messages: prompt.messages, maxTokens: prompt.maxTokens, json: true, samplers: backgroundSamplers('bond_stretch') },
+            'reads as a Bond stretch',
+            parseBondStretch,
+            [],
+        );
+    }
     if (scene.kind === 'memory') {
         return background({ ...buildExtractionPrompt(scene.input), json: true }, 'reads as an extraction', parseExtraction, scene.checks);
+    }
+    if (scene.kind === 'meanwhile') {
+        const prompt = buildMeanwhilePrompt(scene.input);
+        const names = scene.input.actors.map((actor) => actor.character.name);
+        return background({ messages: prompt.messages, maxTokens: prompt.maxTokens }, 'reads as a Meanwhile', (text) => {
+            const read = readMeanwhile(text, names, scene.input.identityName);
+            if (read === null) throw new Error('The Meanwhile answer could not be read.');
+            return { read };
+        }, scene.checks);
     }
     if (scene.kind === 'thought') {
         const prompt = buildThoughtPrompt(scene.input);
@@ -517,6 +546,10 @@ export function estimateEval(scenes: EvalScene[], model: EvalModel, samples: num
             continue;
         }
         const prepared = prepare(scene);
+        if (scene.kind === 'bond_stretch') {
+            add('background', prepared.request.messages, prepared.request.maxTokens, samples * BOND_STRETCH_ASKS);
+            continue;
+        }
         add(prepared.on, prepared.request.messages, prepared.request.maxTokens);
         if (scene.kind === 'thought') add('background', buildThoughtGraderPrompt(scene, 'word '.repeat(40)), GRADER_MAX_TOKENS);
         if (scene.kind === 'turn' && scene.graded.length > 0) {
@@ -727,18 +760,54 @@ export async function runEval(options: {
         }
     };
 
+    /** One sample of a Bond stretch scene: three asks as the app makes them, voted on as the app votes, then the scene's checks on what would reach the ledger. */
+    const playBondStretch = async (scene: BondStretchScene, prepared: Prepared, keep: (sample: EvalSample) => void): Promise<void> => {
+        const asks = await Promise.all(Array.from({ length: BOND_STRETCH_ASKS }, () => send(scene.name, 'background', prepared.request)));
+        const answers = asks.map((answer) => {
+            if (answer.text === null) return null;
+            try {
+                return parseBondStretch(answer.text);
+            } catch {
+                return null;
+            }
+        });
+        const result = voteBondStretch(scene.input, answers);
+        const readable = result.readable >= 2;
+        const sample: EvalSample = {
+            text: JSON.stringify({ answers: asks.map((ask) => ask.text), voted: result }),
+            error: null,
+            results: [
+                codeResult('two or more answers readable', readable, `${result.readable} of ${asks.length} readable`),
+                ...scene.checks.map((check) => {
+                    const verdict = check.run(result);
+                    return codeResult(check.name, readable && verdict.pass, readable ? verdict.reason : 'fewer than two answers could be read');
+                }),
+            ],
+        };
+        keep(sample);
+    };
+
     /** One sample of a played Chat: a call a turn, each with the replies so far as its history, then the checks over all of it. */
     const playChat = async (scene: ChatScene, keep: (sample: EvalSample) => void): Promise<void> => {
         const cast = scene.input.story.characters.map((character, index) => ({ id: index + 1, name: character.name }));
         const identityName = scene.input.identity.name;
         const history = [...scene.input.history];
         const replies: CheckContext[] = [];
-        for (const userText of scene.turns) {
+        for (const [turn, userText] of scene.turns.entries()) {
             const answer = await send(scene.name, 'play', chatTurn(scene, [...history], userText).request);
             // A Chat with a turn missing cannot be scored as a whole: it is a failed sample, and stops here.
             if (answer.text === null) return keep({ text: null, error: answer.error, results: [] });
             replies.push({ text: answer.text, parsed: parseReply(answer.text, cast, identityName), identityName });
-            history.push({ role: 'user', text: userText }, { role: 'assistant', text: answer.text });
+            const state = scene.judgeStates?.[turn];
+            history.push(
+                { role: 'user', text: userText },
+                {
+                    role: 'assistant',
+                    text: answer.text,
+                    ...(state?.alone !== undefined ? { alone: state.alone } : {}),
+                    ...(state?.present !== undefined ? { present: state.present } : {}),
+                },
+            );
         }
         const sample: EvalSample = {
             text: scene.turns.map((userText, turn) => `> ${userText}\n\n${replies[turn].text}`).join('\n\n'),
@@ -780,7 +849,7 @@ export async function runEval(options: {
         samples.map((_, index) => async () => {
             try {
                 const keep = (sample: EvalSample) => (samples[index] = sample);
-                await (scene.kind === 'chat' ? playChat(scene, keep) : playOnce(scene, prepared, keep));
+                await (scene.kind === 'chat' ? playChat(scene, keep) : scene.kind === 'bond_stretch' ? playBondStretch(scene, prepared, keep) : playOnce(scene, prepared, keep));
             } catch (error) {
                 if (!(error instanceof CapReached)) throw error;
             }
@@ -931,8 +1000,8 @@ export function formatScorecard(report: EvalReport, earlier?: EvalReport, saved?
         `# Prompt eval run: ${evalModelName(report.model)}`,
         '',
         `Commit ${report.commit}${report.dirty ? ' with uncommitted changes' : ''}, ${report.samples} samples a scene, ${report.startedAt}.`,
-        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'memory')
-            ? `Judge and Memory scenes are played on the background model (${BACKGROUND.id}), whatever the play model.`
+        report.scenes.some((scene) => scene.kind === 'judge' || scene.kind === 'bond_stretch' || scene.kind === 'memory' || scene.kind === 'meanwhile')
+            ? `Judge, Bond stretch, Memory and Meanwhile scenes are played on the background model (${BACKGROUND.id}), whatever the play model.`
             : '',
         report.thinking?.effort ? `The Characters thought first at ${report.thinking.effort} effort.` : '',
         report.thinking?.thoughtModel ? `Thoughts ran on ${PLAY_MODEL_CATALOGUE[report.thinking.thoughtModel].name}.` : '',

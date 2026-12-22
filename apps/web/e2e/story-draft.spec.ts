@@ -14,7 +14,7 @@ const draft = {
     title: 'The Lighthouse',
     setting: 'A lighthouse on a storm-cut island, 1890s.',
     opening: 'The lamp went out an hour ago.',
-    style: { pov: 'first', tense: 'present', replyLength: 'short', imageStyle: 'ink wash, muted' },
+    style: { pov: 'first', tense: 'present', replyLength: 'short', company: 'quiet', imageStyle: 'ink wash, muted' },
     role: { name: 'The new keeper', description: 'Arrived this morning, knows nothing of the island.' },
     characters: [
         {
@@ -66,6 +66,9 @@ test('drafts a playable Story from an idea after one failed try, then rewrites a
     await page.getByRole('tab', { name: 'Style' }).click();
     await expect(
         page.getByRole('region', { name: 'Style' }).getByRole('radiogroup', { name: 'Point of view' }).getByRole('radio', { name: '1st person' }),
+    ).toBeChecked();
+    await expect(
+        page.getByRole('region', { name: 'Style' }).getByRole('radiogroup', { name: 'Company' }).getByRole('radio', { name: 'Quiet' }),
     ).toBeChecked();
     await expect(page.getByRole('region', { name: 'Style' }).getByLabel('Image style')).toHaveValue('ink wash, muted');
     await page.getByRole('tab', { name: 'Role' }).click();

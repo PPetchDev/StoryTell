@@ -20,6 +20,7 @@ import { PeopleMetService } from './people-met.service.js';
 import { LooseEndsService } from './loose-ends.service.js';
 import { DiaryManagerService } from './diary/diary.service.js';
 import { MeanwhileManagerService } from './meanwhile/meanwhile.service.js';
+import { BondStretchManagerService } from './bond-stretch/bond-stretch.service.js';
 import { ThoughtsManagerService } from './thoughts/thoughts.service.js';
 import { SpeechRepairManagerService } from './speech/speech-repair.service.js';
 import { DocumentSearchManagerService } from './document-search.service.js';
@@ -40,7 +41,7 @@ import { ImageStoreModule } from '../../store/image/image-store.module.js';
 
 @Module({
     imports: [ChatModelModule, BranchModelModule, StoryModelModule, SettingsModelModule, LedgerModelModule, MemoryModelModule, PersonaModelModule, SnapshotModelModule, DocumentModelModule, SavedReplyModelModule, ReplaceRuleModelModule, ReadAloudManagerModule, UsageRecordModelModule, ReplyRecordModelModule, StageModelModule, ImageStoreModule, YourFaceModelModule],
-    providers: [ChatManagerService, PeopleMetService, LooseEndsService, DocumentSearchManagerService, JudgeManagerService, BeliefManagerService, MemoryEmbeddingManagerService, MemoryExtractionManagerService, MemoryManagerService, SuggestedRepliesManagerService, WriteForMeManagerService, ThaiReadingManagerService, DiaryManagerService, MeanwhileManagerService, ThoughtsManagerService, SpeechRepairManagerService, StorySoFarManagerService, ChaptersManagerService, ChatTranscriptManagerService, StageManagerService],
+    providers: [ChatManagerService, PeopleMetService, LooseEndsService, DocumentSearchManagerService, JudgeManagerService, BeliefManagerService, MemoryEmbeddingManagerService, MemoryExtractionManagerService, MemoryManagerService, SuggestedRepliesManagerService, WriteForMeManagerService, ThaiReadingManagerService, DiaryManagerService, MeanwhileManagerService, BondStretchManagerService, ThoughtsManagerService, SpeechRepairManagerService, StorySoFarManagerService, ChaptersManagerService, ChatTranscriptManagerService, StageManagerService],
     exports: [ChatManagerService, PeopleMetService, LooseEndsService, MemoryManagerService, BeliefManagerService, StorySoFarManagerService, ChaptersManagerService, ChatTranscriptManagerService],
 })
 export class ChatManagerModule {}

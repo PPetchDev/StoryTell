@@ -22,6 +22,7 @@ import { DEFAULT_NARRATION_VOICE, useVoices, voiceName } from '@/lib/voices';
 import {
     BACKDROP_LABELS,
     BALANCE_LABELS,
+    COMPANY_LABELS,
     DIFFICULTY_LABELS,
     LoreEntry,
     LoreEntryFields,
@@ -844,6 +845,15 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         onChange={(v) => setStyle('pacing', v)}
                                         highlighted={styleHighlighted('pacing')}
                                         domId={fieldDomId({ target: 'story', field: 'pacing' })}
+                                    />
+                                    <SegmentedField
+                                        label="Company"
+                                        value={story.style.company}
+                                        options={COMPANY_LABELS}
+                                        hint="How many people are around you. Quiet keeps visitors few and lets you be alone."
+                                        onChange={(v) => setStyle('company', v)}
+                                        highlighted={styleHighlighted('company')}
+                                        domId={fieldDomId({ target: 'story', field: 'company' })}
                                     />
                                     <SegmentedField
                                         label="Dialogue or action"

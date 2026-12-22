@@ -4,6 +4,7 @@ import { DataSource, EntityManager, In, IsNull, MoreThanOrEqual, Repository } fr
 
 import { ChatEntity, TimeOfDay } from '../chat/entities/chat.entity.js';
 import { BackgroundStatus, MessageEntity } from '../chat/entities/message.entity.js';
+import type { AloneWish } from '../chat/entities/message.entity.js';
 import { BeliefAuthor, BeliefEntity, BeliefSnapshot } from '../memory/entities/belief.entity.js';
 import { MemoryKnownByEntity } from '../memory/entities/memory-known-by.entity.js';
 import { MemoryAuthor, MemoryEntity, MemorySnapshot } from '../memory/entities/memory.entity.js';
@@ -14,6 +15,7 @@ import { BondLevels } from './bond-axes.js';
 import { ArcStepEntity } from './entities/arc-step.entity.js';
 import { BeliefChangeEntity, BeliefChangeKind } from './entities/belief-change.entity.js';
 import { BondChangeEntity } from './entities/bond-change.entity.js';
+import { BondStretchEntity } from './entities/bond-stretch.entity.js';
 import { ChatArcDirectionEntity } from './entities/chat-arc-direction.entity.js';
 import { MemoryChangeEntity, MemoryChangeKind } from './entities/memory-change.entity.js';
 import { SceneAdvanceEntity } from './entities/scene-advance.entity.js';
@@ -151,6 +153,10 @@ export interface MessageChanges {
     rollOffer?: { stakes: string; stat: string | null } | null;
     /** The Secrets this reply revealed, by id (.scratch/secret-reveals/spec.md); left out or empty when none. */
     secretReveals?: number[];
+    /** What the Judge read in the user's line in a Quiet Story; left out, the Message keeps what it has. */
+    alone?: AloneWish | null;
+    /** Characters actually there in a Quiet Story; left out, the Message keeps what it has. */
+    presentCharacterIds?: number[];
 }
 
 /**
@@ -210,6 +216,7 @@ export class LedgerModelService {
     constructor(
         @InjectDataSource() private readonly dataSource: DataSource,
         @InjectRepository(BondChangeEntity) private readonly bondChanges: Repository<BondChangeEntity>,
+        @InjectRepository(BondStretchEntity) private readonly bondStretches: Repository<BondStretchEntity>,
         @InjectRepository(ArcStepEntity) private readonly arcSteps: Repository<ArcStepEntity>,
         @InjectRepository(SceneAdvanceEntity) private readonly sceneAdvances: Repository<SceneAdvanceEntity>,
         @InjectRepository(ChatArcDirectionEntity) private readonly arcDirections: Repository<ChatArcDirectionEntity>,
@@ -351,10 +358,22 @@ export class LedgerModelService {
      * Keeps what Characters away from the moment did, all against the AI Message they came after,
      * in one transaction: for each, a Memory only they know (recorded as an addition, so a rewind
      * takes it), their Goal changed when it moved (a Goal detail record), and the Meanwhile itself.
-     * Returns the ids of the Memories added, which are then embedded.
+     * Returns the ids of the Memories added, which are then embedded; an empty list when the reply
+     * changed since the run began and nothing was written.
+     *
+     * The check and the write are one transaction, the same as recordBondStretch: lock the target
+     * Message, confirm it is still the same revision and still the newest Message, and only then
+     * write. A late result from a reply that was regenerated, switched to another version, edited,
+     * deleted or rolled back returns an empty list and writes nothing.
      */
-    recordMeanwhile(chatId: number, messageId: number, entries: Array<{ characterId: number; text: string; goal: string | null }>): Promise<number[]> {
+    recordMeanwhile(
+        chatId: number,
+        messageId: number,
+        entries: Array<{ characterId: number; text: string; goal: string | null }>,
+        expected: { revision: number; position: number },
+    ): Promise<number[]> {
         return this.dataSource.transaction(async (manager) => {
+            if (!(await this.replyStillCurrent(manager, chatId, messageId, expected))) return [];
             const added: number[] = [];
             for (const entry of entries) {
                 const memory = await createMemory(manager, {
@@ -377,6 +396,32 @@ export class LedgerModelService {
             }
             return added;
         });
+    }
+
+    /**
+     * Inside a transaction: locks the target AI Message and confirms it is still at the same
+     * revision and position and has no newer Message in the Chat. Rollback bumps state_revision
+     * in the same transaction that locks the Messages it undoes, so a late writer either sees
+     * the new revision or runs before the rollback and is undone with it.
+     */
+    private async replyStillCurrent(
+        manager: EntityManager,
+        chatId: number,
+        messageId: number,
+        expected: { revision: number; position: number },
+    ): Promise<boolean> {
+        const locked: Array<{ id: number; kind: string; position: number; state_revision: number }> = await manager.query(
+            `SELECT "id", "kind", "position", "state_revision" FROM "message" WHERE "id" = $1 AND "chat_id" = $2 FOR UPDATE`,
+            [messageId, chatId],
+        );
+        if (locked.length !== 1 || locked[0].kind !== 'ai' || locked[0].state_revision !== expected.revision || locked[0].position !== expected.position) {
+            return false;
+        }
+        const newer: Array<{ id: number }> = await manager.query(
+            `SELECT "id" FROM "message" WHERE "chat_id" = $1 AND "position" > $2 ORDER BY "position" DESC LIMIT 1`,
+            [chatId, expected.position],
+        );
+        return newer.length === 0;
     }
 
     /** The Chat's Place, Weather and Outfit records alone, oldest first: the newest of each is current. */
@@ -479,6 +524,57 @@ export class LedgerModelService {
     /** The Chat's BondChanges alone, oldest first: what the current Bonds are read from. */
     bondChangesOf(chatId: number): Promise<BondChangeEntity[]> {
         return this.bondChanges.find({ where: { chatId }, order: { id: 'ASC' } });
+    }
+
+    /** The Chat's stretch looks over Bonds, oldest first (.scratch/lives-of-their-own/issues/02-bonds-over-a-stretch.md). */
+    bondStretchesOf(chatId: number): Promise<BondStretchEntity[]> {
+        return this.bondStretches.find({ where: { chatId }, order: { id: 'ASC' } });
+    }
+
+    /** The Chat's Time of day changes, oldest first: a day turning between two looks is read from them. */
+    timeChangesOf(chatId: number): Promise<TimeChangeEntity[]> {
+        return this.dataSource.getRepository(TimeChangeEntity).find({ where: { chatId }, order: { id: 'ASC' } });
+    }
+
+    /**
+     * Keeps one stretch look over Bonds: the changes the majority agreed on as BondChanges against
+     * the AI Message the run came after, and the look itself so the next stretch begins after it.
+     * Both go when that Message is taken back.
+     *
+     * The check and the write are one transaction: lock the target Message, confirm it is still
+     * the same revision and still the newest Message, and only then write. A late result from a
+     * reply that was regenerated, switched to another version, edited, deleted or rolled back
+     * returns false and writes nothing. Returns true when the look was recorded.
+     */
+    recordBondStretch(
+        chatId: number,
+        messageId: number,
+        changes: NewBondChange[],
+        expected: { revision: number; position: number },
+    ): Promise<boolean> {
+        return this.dataSource.transaction(async (manager) => {
+            if (!(await this.replyStillCurrent(manager, chatId, messageId, expected))) return false;
+            if (changes.length > 0) {
+                await manager.save(
+                    changes.map((bond) =>
+                        manager.create(BondChangeEntity, {
+                            chatId,
+                            fromCharacterId: bond.fromCharacterId,
+                            toCharacterId: bond.toCharacterId,
+                            label: bond.label,
+                            description: bond.description,
+                            beforeLabel: bond.before?.label ?? null,
+                            beforeDescription: bond.before?.description ?? null,
+                            ...levelColumns(bond.levels),
+                            event: bond.event,
+                            messageId,
+                        }),
+                    ),
+                );
+            }
+            await manager.save(manager.create(BondStretchEntity, { chatId, messageId }));
+            return true;
+        });
     }
 
     /** The Chat's latest SceneAdvance, or null while it has never moved on from a Scene. */
@@ -620,6 +716,8 @@ export class LedgerModelService {
                 {
                     judgeStatus: BackgroundStatus.Done,
                     judgeError: null,
+                    ...(changes.alone !== undefined ? { aloneWish: changes.alone } : {}),
+                    ...(changes.presentCharacterIds !== undefined ? { presentCharacterIds: changes.presentCharacterIds } : {}),
                     ...(changes.rollOffer !== undefined ? { rollOffer: changes.rollOffer ? { ...changes.rollOffer, dismissed: false } : null } : {}),
                 },
             );
@@ -716,6 +814,9 @@ export class LedgerModelService {
             if (messages.length === 0) return counts;
             const ids = messages.map((message) => message.id);
             const positionOf = new Map(messages.map((message) => [message.id, message.position]));
+            // First, and in this transaction: bump the revision and lock each Message at or after the
+            // rewind, so a late background writer cannot check the old reply and write after the undo.
+            await manager.query(`UPDATE "message" SET "state_revision" = "state_revision" + 1, "roll_offer" = NULL WHERE "id" = ANY($1::int[])`, [ids]);
             const newestFirst = <T extends { id: number; messageId: number | null }>(records: T[]): T[] =>
                 [...records].sort(
                     (a, b) =>
@@ -761,8 +862,8 @@ export class LedgerModelService {
             await manager.delete(DiaryEntryEntity, { messageId: In(ids) });
             // A Meanwhile goes with the reply it came after (.scratch/meanwhile/spec.md); its Memory and Goal go as ledger records above. Not counted.
             await manager.delete(MeanwhileEntity, { messageId: In(ids) });
-            // A Roll offer goes with the judgement that made it (.scratch/judge-rolls/spec.md), so it never shows on a new reply. Not counted.
-            await manager.update(MessageEntity, { id: In(ids) }, { rollOffer: null });
+            // A stretch look over Bonds goes with the reply it came after; its BondChanges go above. Not counted.
+            await manager.delete(BondStretchEntity, { messageId: In(ids) });
             const arcs = newestFirst(await manager.find(ArcStepEntity, { where: { messageId: In(ids) } }));
             for (const arc of arcs) {
                 await manager.delete(ArcStepEntity, { id: arc.id });
@@ -794,6 +895,7 @@ export class LedgerModelService {
             await manager.delete(ChatVisitedPlaceEntity, { chatId });
             await manager.delete(DiaryEntryEntity, { chatId });
             await manager.delete(MeanwhileEntity, { chatId });
+            await manager.delete(BondStretchEntity, { chatId });
             await manager.delete(EndingReachedEntity, { chatId });
             await manager.delete(SecretRevealEntity, { chatId });
             await manager.delete(BeliefChangeEntity, { chatId });

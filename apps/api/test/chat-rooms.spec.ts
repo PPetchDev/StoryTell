@@ -364,7 +364,11 @@ describe('Rooms of Places (HTTP)', () => {
             const dataSource = createDataSource(t.databaseUrl);
             await dataSource.initialize();
             try {
-                // LooseEnds, PeopleMet and MapTerrain follow ChatRooms, so they come down first, in that order.
+                // MessageRevision, QuietMessage, StoryCompany, BondStretch, LooseEnds, PeopleMet and MapTerrain follow ChatRooms, so they come down first, in that order.
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
@@ -380,6 +384,10 @@ describe('Rooms of Places (HTTP)', () => {
                     'MapTerrain1764730000000',
                     'PeopleMet1764740000000',
                     'LooseEnds1764750000000',
+                    'BondStretch1764760000000',
+                    'StoryCompany1764770000000',
+                    'QuietMessage1764780000000',
+                    'MessageRevision1764790000000',
                 ]);
             } finally {
                 await dataSource.destroy();

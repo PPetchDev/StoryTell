@@ -10,6 +10,7 @@ import { BondChangeEntity } from '../../../model/ledger/entities/bond-change.ent
 import { LedgerModelService } from '../../../model/ledger/ledger.service.js';
 import { BeliefModelService } from '../../../model/memory/belief.service.js';
 import { StoryEntity } from '../../../model/story/entities/story.entity.js';
+import { Company } from '../../../model/story/entities/story.entity.js';
 import { RoleStat } from '../../../model/story/entities/role.entity.js';
 import { ModelGateway, PromptMessage, ServedFor, TextCompletionResult } from '../../../service/model-gateway/model-gateway.js';
 import { UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
@@ -37,6 +38,7 @@ import { applyRollOffer, judgeRollOfferSection, rollOfferAllowed } from '../roll
 import { StageManagerService } from '../stage/stage.service.js';
 import { applySecretReveals, hasLevelledSecret, judgeSecretsSection, secretsState, storySecrets } from '../secrets/secrets.js';
 import { choiceBeliefs } from '../memory/beliefs.js';
+import { castMemberNamed } from '../names.js';
 
 /** What a send found when it looked at the previous AI Message's judge. */
 export interface SettledBackground {
@@ -294,6 +296,7 @@ export class JudgeManagerService {
                 rollOfferSection: offering.section,
                 ...(secretsShape ? { secretsShape, secretsSection: judgeSecretsSection(secrets.offered) } : {}),
                 ...(askFace ? { userFace: true } : {}),
+                ...(story.company === Company.Quiet ? { quietStory: true } : {}),
             }), judgeItemsSection(items)), judgePeopleSection(people)), judgeLooseSection(loose)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id))), aiEvents);
 
             // .scratch/scene-decisions/spec.md: whether the Scene's condition has happened is asked of a
@@ -408,7 +411,21 @@ export class JudgeManagerService {
             // Written with the rest of the judgement, in its one transaction, never after it. Without
             // Expressions the parts are not touched, so the record is exactly as before.
             const emotions = tagLines ? emotionsOfParts(message.parts, judgement.expressions) : undefined;
-            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}) });
+            // Quiet Story state kept at this AI Message: what the Judge read in the user's line, and
+            // who was actually there (who spoke, plus whom the Judge placed in the exchange).
+            const quietChanges =
+                story.company === Company.Quiet
+                    ? {
+                          alone: judgement.alone ?? null,
+                          presentCharacterIds: quietPresentIds(
+                              story.characters,
+                              sittingOut,
+                              message.parts.map((part) => part.toResponse()),
+                              judgement.present ?? [],
+                          ),
+                      }
+                    : {};
+            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}), ...quietChanges });
             if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
             // The place, light, outfits and line emotions are settled: dress the stage (.scratch/dressed-stage/spec.md).
             this.stage.dress(story.id, chat.id);
@@ -455,6 +472,24 @@ export class JudgeManagerService {
             this.logger.error(`Chat ${chatId}, Message ${messageId}: could not record the judge failure: ${String(writeError)}`);
         }
     }
+}
+
+/** The cast Characters who were there in a Quiet Story reply: those who spoke, and those the Judge named as present. */
+function quietPresentIds(
+    cast: ReadonlyArray<{ id: number; name: string }>,
+    sittingOut: readonly number[],
+    parts: ReadonlyArray<{ kind: string; characterId?: number | null }>,
+    judgedPresent: readonly string[],
+): number[] {
+    const ids = new Set<number>();
+    for (const part of parts) {
+        if (part.kind === 'speech' && part.characterId !== null && part.characterId !== undefined) ids.add(part.characterId);
+    }
+    for (const name of judgedPresent) {
+        const member = castMemberNamed(cast, name);
+        if (member) ids.add(member.id);
+    }
+    return cast.filter((member) => ids.has(member.id) && !sittingOut.includes(member.id)).map((member) => member.id);
 }
 
 /**

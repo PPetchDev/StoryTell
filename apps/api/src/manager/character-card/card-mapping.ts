@@ -1,6 +1,6 @@
 import { InvalidGreetingError } from '../../errors/character-card.errors.js';
 import { LORE_GROUP_MAX, LORE_TIMED_MAX, LoreSecondaryMode, LoreTriggers } from '../../model/story/entities/lore-entry.entity.js';
-import { Backdrop, Balance, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
+import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
 import { cleanPatterns, compileLorePattern } from '../chat/lore/lore-pattern.js';
 import type { OpeningQuestion } from '../../model/story/entities/story.entity.js';
 import { cleanOpeningQuestions } from '../story/opening-questions.js';
@@ -36,7 +36,7 @@ export type CardLoreEntry = Required<LoreEntryFields> & LoreTriggers;
 
 export interface CardStoryPlan {
     story: Required<Pick<StoryFields, 'title' | 'setting' | 'opening'>> &
-        Pick<StoryFields, 'pov' | 'tense' | 'replyLength' | 'pacing' | 'balance' | 'difficulty' | 'imageStyle'> & { narrationVoice: string | null; backdrop: Backdrop };
+        Pick<StoryFields, 'pov' | 'tense' | 'replyLength' | 'pacing' | 'balance' | 'difficulty' | 'company' | 'imageStyle'> & { narrationVoice: string | null; backdrop: Backdrop };
     role: { name: string; description: string; sections: RoleSection[] };
     character: Required<Omit<CharacterFields, 'speakingVoice' | 'dubVoice'>> & { speakingVoice: string | null };
     lore: CardLoreEntry[];
@@ -72,6 +72,7 @@ export interface StorytellBlock {
         pacing?: Pacing;
         balance?: Balance;
         difficulty?: Difficulty;
+        company?: Company;
         imageStyle: string;
         narrationVoice?: unknown;
         backdrop?: unknown;
@@ -126,6 +127,7 @@ export function storytellBlock(card: CardData): StorytellBlock | null {
             pacing: oneOf(Pacing, style.pacing),
             balance: oneOf(Balance, style.balance),
             difficulty: oneOf(Difficulty, style.difficulty),
+            company: oneOf(Company, style.company),
             imageStyle: str(style.imageStyle),
             narrationVoice: style.narrationVoice,
             backdrop: style.backdrop,
@@ -245,6 +247,7 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
             ...(block.style.pacing && { pacing: block.style.pacing }),
             ...(block.style.balance && { balance: block.style.balance }),
             ...(block.style.difficulty && { difficulty: block.style.difficulty }),
+            ...(block.style.company && { company: block.style.company }),
             imageStyle: field('The Image style', block.style.imageStyle),
         });
     }

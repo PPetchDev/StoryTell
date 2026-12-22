@@ -56,6 +56,12 @@ export enum Balance {
     Action = 'action',
 }
 
+/** Who keeps the user company on an ordinary day (.scratch/lives-of-their-own/issues/04-company-and-quiet.md). `natural` adds nothing to the prompt. */
+export enum Company {
+    Quiet = 'quiet',
+    Natural = 'natural',
+}
+
 /** How readily the world lets the user's attempts succeed. `normal` adds nothing to the prompt. */
 export enum Difficulty {
     Easy = 'easy',
@@ -127,7 +133,7 @@ export interface StoryResponse extends StorySummary {
     opening: string;
     /** Asked when a Chat starts (.scratch/opening-questions/spec.md), in the author's order. */
     openingQuestions: OpeningQuestion[];
-    style: { pov: Pov; tense: Tense; replyLength: ReplyLength; pacing: Pacing; balance: Balance; difficulty: Difficulty; imageStyle: string };
+    style: { pov: Pov; tense: Tense; replyLength: ReplyLength; pacing: Pacing; balance: Balance; difficulty: Difficulty; company: Company; imageStyle: string };
     role: RoleResponse;
     characters: CharacterResponse[];
     startingBonds: StartingBondResponse[];
@@ -211,6 +217,10 @@ export class StoryEntity {
 
     @Column({ type: 'enum', enum: Difficulty, enumName: 'story_difficulty_enum', default: Difficulty.Normal })
     difficulty: Difficulty;
+
+    /** Quiet limits company and honours the wish to be alone; natural adds nothing to the prompt. */
+    @Column({ type: 'enum', enum: Company, enumName: 'story_company_enum', default: Company.Natural })
+    company: Company;
 
     /** "Let the story make up events" (.scratch/ai-events/spec.md): the Judge may propose Sudden events in its Chats. */
     @Column({ name: 'ai_events', type: 'boolean', default: false })
@@ -345,6 +355,7 @@ export class StoryEntity {
                 pacing: this.pacing,
                 balance: this.balance,
                 difficulty: this.difficulty,
+                company: this.company,
                 imageStyle: this.imageStyle,
             },
             role: this.role.toResponse(),

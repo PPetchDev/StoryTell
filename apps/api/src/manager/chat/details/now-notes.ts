@@ -1,5 +1,6 @@
 import { DetailKind } from '../../../model/ledger/entities/detail-change.entity.js';
 import { placeholderUser, renderUser } from '../memory/render-user.js';
+import { castMemberNamed } from '../names.js';
 
 /**
  * Now notes (.scratch/growing-cards/spec.md): what has lastingly changed about each Character in one
@@ -164,7 +165,7 @@ export function applyNow(
     const sittingOut = new Set(input.sittingOut ?? []);
     const noted = new Set<number>();
     for (const entry of judged) {
-        const character = input.cast.find((member) => same(member.name, entry.character));
+        const character = castMemberNamed(input.cast, entry.character);
         if (!character) {
             rejected.push(`Now note of ${entry.character}: unknown name`);
             continue;

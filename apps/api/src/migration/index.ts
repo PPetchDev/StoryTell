@@ -88,6 +88,10 @@ import { ChatRooms1764720000000 } from './1764720000000-ChatRooms.js';
 import { MapTerrain1764730000000 } from './1764730000000-MapTerrain.js';
 import { PeopleMet1764740000000 } from './1764740000000-PeopleMet.js';
 import { LooseEnds1764750000000 } from './1764750000000-LooseEnds.js';
+import { BondStretch1764760000000 } from './1764760000000-BondStretch.js';
+import { StoryCompany1764770000000 } from './1764770000000-StoryCompany.js';
+import { QuietMessage1764780000000 } from './1764780000000-QuietMessage.js';
+import { MessageRevision1764790000000 } from './1764790000000-MessageRevision.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -207,4 +211,8 @@ export const migrations = [
     MapTerrain1764730000000,
     PeopleMet1764740000000,
     LooseEnds1764750000000,
+    BondStretch1764760000000,
+    StoryCompany1764770000000,
+    QuietMessage1764780000000,
+    MessageRevision1764790000000,
 ];

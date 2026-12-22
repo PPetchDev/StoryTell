@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ArcStepEntity } from './entities/arc-step.entity.js';
 import { BeliefChangeEntity } from './entities/belief-change.entity.js';
 import { BondChangeEntity } from './entities/bond-change.entity.js';
+import { BondStretchEntity } from './entities/bond-stretch.entity.js';
 import { ChatArcDirectionEntity } from './entities/chat-arc-direction.entity.js';
 import { MemoryChangeEntity } from './entities/memory-change.entity.js';
 import { SceneAdvanceEntity } from './entities/scene-advance.entity.js';
@@ -20,6 +21,7 @@ import { LedgerModelService } from './ledger.service.js';
     imports: [
         TypeOrmModule.forFeature([
             BondChangeEntity,
+            BondStretchEntity,
             ArcStepEntity,
             SceneAdvanceEntity,
             TimeChangeEntity,

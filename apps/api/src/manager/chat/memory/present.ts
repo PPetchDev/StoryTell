@@ -1,3 +1,4 @@
+import { mentionsName } from '../names.js';
 import { CastName, ReplyPart } from '../turn/reply-parser.js';
 import { USER_PLACEHOLDER } from './render-user.js';
 
@@ -15,8 +16,21 @@ export function presentCharacters(cast: CastName[], userText: string, reply: Rep
 /** The Characters who speak in the reply or are named in it or the user's text; possibly none. */
 export function charactersInExchange(cast: CastName[], userText: string, reply: ReplyPart[]): CastName[] {
     const spoke = new Set(reply.flatMap((part) => (part.kind === 'speech' && part.characterId !== null ? [part.characterId] : [])));
-    const text = `${userText}\n${reply.map((part) => part.text).join('\n')}`.toLowerCase();
-    return cast.filter((character) => spoke.has(character.id) || mentions(text, character.name));
+    const text = `${userText}\n${reply.map((part) => part.text).join('\n')}`;
+    const castNames = cast.map((character) => character.name);
+    return cast.filter((character) => spoke.has(character.id) || mentionsName(text, character.name, castNames));
+}
+
+/**
+ * The Characters on stage in a reply: who speaks there, and who is named in the narration.
+ * A Character only spoken of in someone else's speech is not on stage (a trace about them does
+ * not put them in the scene).
+ */
+export function charactersOnStage(cast: CastName[], reply: ReplyPart[]): CastName[] {
+    const spoke = new Set(reply.flatMap((part) => (part.kind === 'speech' && part.characterId !== null ? [part.characterId] : [])));
+    const narration = reply.flatMap((part) => (part.kind === 'narration' ? [part.text] : [])).join('\n');
+    const castNames = cast.map((character) => character.name);
+    return cast.filter((character) => spoke.has(character.id) || mentionsName(narration, character.name, castNames));
 }
 
 /**
@@ -25,21 +39,11 @@ export function charactersInExchange(cast: CastName[], userText: string, reply: 
  */
 export function memoryIsAbout(text: string, names: string[], identityName: string): boolean {
     if (text.includes(USER_PLACEHOLDER)) return true;
-    const lower = text.toLowerCase();
-    return [identityName, ...names].some((name) => mentions(lower, name));
+    const all = [identityName, ...names];
+    return all.some((name) => mentionsName(text, name, all));
 }
 
 /** Whether a Memory's text names one of `names` by full or first name; `{user}` alone does not count. */
 export function memoryNamesAnyOf(text: string, names: string[]): boolean {
-    const lower = text.toLowerCase();
-    return names.some((name) => mentions(lower, name));
-}
-
-/** Whether `text` (lower-cased) names the Character as a whole word, by full name or first name. */
-function mentions(text: string, name: string): boolean {
-    const candidates = [name.trim(), name.trim().split(/\s+/)[0]].filter((candidate) => candidate.length > 1);
-    return candidates.some((candidate) => {
-        const escaped = candidate.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'u').test(text);
-    });
+    return names.some((name) => mentionsName(text, name, names));
 }

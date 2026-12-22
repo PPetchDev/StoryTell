@@ -4,6 +4,7 @@ import {
     documentQuery,
     DOCUMENTS_HEADING,
     documentsBlock,
+    documentsReserveTokens,
     SearchablePassage,
     searchLogLine,
     selectPassages,
@@ -12,7 +13,7 @@ import {
 import { LORE_HEADING } from '../src/manager/chat/lore/lore-select.js';
 import { storySoFarCoverage } from '../src/manager/chat/story-so-far/story-so-far-prompt.js';
 import { buildSuggestionsPrompt } from '../src/manager/chat/suggestions/suggestions-prompt.js';
-import { buildTurnPrompt, PromptLayersInput, TURN_PROMPT_TOKEN_BUDGET, TurnPromptInput } from '../src/manager/chat/turn/prompt.js';
+import { buildTurnPrompt, PromptLayersInput, systemPrompt, TURN_PROMPT_TOKEN_BUDGET, TurnPromptInput } from '../src/manager/chat/turn/prompt.js';
 import { estimateTokens } from '../src/manager/chat/turn/prompt-tokens.js';
 import { Pov, ReplyLength, Tense } from '../src/model/story/entities/story.entity.js';
 
@@ -191,15 +192,24 @@ describe('Document search (pure)', () => {
 
         it('makes room for the Documents block when the Story has passages', () => {
             const messages = history(24);
+            // The first budget where the whole history fits without Documents, so nothing is covered: it
+            // moves with the prompt itself. The sweep spans one Documents reserve on each side of it.
+            let allFits = estimateTokens(systemPrompt(layers()).text);
+            while (storySoFarCoverage(layers(), messages, allFits) !== null) allFits += 100;
+            const reserve = documentsReserveTokens(true);
             let differs = 0;
-            for (let budget = 3_000; budget <= 8_000; budget += 100) {
+            let bothCovered = 0;
+            for (let budget = allFits - reserve; budget <= allFits + reserve; budget += 100) {
                 const without = storySoFarCoverage(layers(), messages, budget) ?? 0;
                 const withDocuments = storySoFarCoverage({ ...layers(), hasDocuments: true }, messages, budget) ?? 0;
                 // Never less covered with the reserve; at some budgets, more.
                 expect(withDocuments).toBeGreaterThanOrEqual(without);
                 if (withDocuments > without) differs++;
+                if (without > 0) bothCovered++;
             }
             expect(differs).toBeGreaterThan(5);
+            // The never-less check above says something only where the history is covered without Documents too.
+            expect(bothCovered).toBeGreaterThan(5);
         });
 
         it('reserves nothing for a Story without Documents', () => {

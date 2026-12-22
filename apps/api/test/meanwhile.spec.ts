@@ -120,7 +120,8 @@ describe('Meanwhile: what the actors are told (pure)', () => {
         expect(user).toContain('Where the story is, away from them: Scene: Arrival (Reach the lamp room.). Time: night. Place: the lighthouse stair.');
         expect(user).toContain('<story>\nMira: Boots off, keeper.\n\nAsh: I climb the stair.\n</story>');
         expect(user).toContain('Kai and Lio are away from this moment.');
-        expect(user).toContain('one small, concrete step toward what they are after');
+        expect(user).toContain('one small, concrete step toward their own life and aim from their card');
+        expect(user).toContain('unless something urgent with Ash is open');
         expect(user).toContain('starting with their name ("Kai sold the nets…")');
         expect(user).toContain('Never with or to Ash, Mira, Kai or Lio');
         expect(user).toContain('{"meanwhile":[{"character":"Name","did":"...","goal":null}]}');
@@ -163,17 +164,33 @@ describe('Meanwhile: reading the answer (pure)', () => {
         expect(read![0].did.endsWith('wall…')).toBe(true);
     });
 
-    it('names who did it when the line opens with a pronoun, as the Memory it becomes is read without them (seen on a real model)', () => {
+    it('names who did it when the line opens with a pronoun, and puts the name in front of a line that starts without it', () => {
         const text = JSON.stringify({
             meanwhile: [
                 { character: 'Kai', did: 'She wandered to the edge of camp and traded a coil of rope.', goal: null },
                 { character: 'Lio', did: 'they sat on the bank to watch a heron fish.', goal: null },
+                { character: 'Mira', did: 'Went to the stables before dawn and mended the tack.', goal: null },
             ],
         });
-        expect(readMeanwhile(text, actors, 'Ash')!.map((entry) => entry.did)).toEqual([
+        expect(readMeanwhile(text, [...actors, 'Mira'], 'Ash')!.map((entry) => entry.did)).toEqual([
             'Kai wandered to the edge of camp and traded a coil of rope.',
             'Lio sat on the bank to watch a heron fish.',
+            'Mira went to the stables before dawn and mended the tack.',
         ]);
+    });
+
+    it('never gives a Meanwhile to a Character on stage in the latest reply, even one only narrated and silent', () => {
+        const at = { position: 6, epilogue: false, sceneMoved: false, endingReached: false };
+        const six = replies([[1, 2, 6], [1], [1], [1], [1, 4], [1]]);
+        const cast = [
+            { id: 1, goal: 'Light the lamp' },
+            { id: 2, goal: 'Pay the harbour debt' },
+            { id: 3, goal: 'Find the lost ring' },
+            { id: 4, goal: 'Mend the boat' },
+            { id: 5, goal: null },
+            { id: 6, goal: null },
+        ];
+        expect(meanwhileActors({ messages: six, at, cast, sittingOut: [], lastMeanwhileAt: new Map(), presentAtLatest: [2, 3] })).toEqual([6]);
     });
 
     it('is null when there is no JSON to read', () => {
@@ -416,5 +433,58 @@ describe('Meanwhile: written, read, taken back (HTTP)', () => {
         await t.http.patch(chatPath(storyId, chat.id)).send({ charactersLive: 'yes' }).expect(400);
         for (let n = 7; n <= 13; n++) await play(storyId, chat.id, `@Mira: Step ${n}.`);
         expect(t.gateway.textCalls('meanwhile')).toHaveLength(2);
+    });
+
+    it('a Character only spoken of in speech is not on stage and still takes a Meanwhile', async () => {
+        const { storyId, kai } = await createStory();
+        const chat = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body as Chat;
+        await play(
+            storyId,
+            chat.id,
+            '@Kai: I owe the harbour master. I am off.',
+            judgement({ details: { place: 'same', goals: [{ character: 'Kai', goal: 'Pay the harbour debt' }] } }),
+        );
+        for (let n = 2; n <= 5; n++) await play(storyId, chat.id, `@Mira: Step ${n}.`);
+        t.gateway.scriptText('meanwhile', JSON.stringify({ meanwhile: [{ character: 'Kai', did: KAI_DID, goal: null }] }));
+        const after = await play(storyId, chat.id, '@Mira: Kai is at the archive.');
+        expect(t.gateway.textCalls('meanwhile')).toHaveLength(1);
+        expect(after.messages.at(-1)!.meanwhile).toEqual([{ characterId: kai, characterName: 'Kai', text: KAI_DID }]);
+    });
+
+    it('drops a Meanwhile run still in flight when the reply is regenerated', async () => {
+        const { storyId, kai } = await createStory();
+        const chat = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body as Chat;
+        await kaiGoesAway(storyId, chat.id);
+
+        // Reply six is due a Meanwhile; its answer is held back while we regenerate the reply.
+        t.gateway.scriptText('turn', { text: '@Mira: Step 6.', model: 'glm-5.3' });
+        t.gateway.scriptText('judge', judgement());
+        t.gateway.scriptText('memory_extraction', NO_OPS);
+        t.gateway.scriptText('meanwhile', {
+            text: JSON.stringify({ meanwhile: [{ character: 'Kai', did: KAI_DID, goal: 'Win back his boat' }] }),
+            delayMs: 400,
+        });
+        await t.http.post(`${chatPath(storyId, chat.id)}/messages`).send({ text: 'I climb the stair.' }).expect(201);
+        await settled(storyId, chat.id);
+        const deadline = Date.now() + 2_000;
+        while (t.gateway.textCalls('meanwhile').length < 1) {
+            if (Date.now() > deadline) throw new Error('The Meanwhile did not start');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        const chatNow = await getChat(storyId, chat.id);
+        const aiId = chatNow.messages.at(-1)!.id;
+
+        // Regenerate the same reply while its Meanwhile is in flight. The new reply has Kai on stage, so no new Meanwhile is due.
+        t.gateway.scriptText('turn', { text: '@Kai: I am back.', model: 'glm-5.3' });
+        t.gateway.scriptText('judge', judgement());
+        t.gateway.scriptText('memory_extraction', NO_OPS);
+        await t.http.post(`${chatPath(storyId, chat.id)}/messages/${aiId}/regenerate`).expect(200);
+        await settled(storyId, chat.id);
+        await t.app.get(ChatManagerService).backgroundIdle(chat.id);
+
+        const after = await getChat(storyId, chat.id);
+        expect(after.messages.every((message) => message.meanwhile.length === 0)).toBe(true);
+        expect(after.goals).toContainEqual({ characterId: kai, goal: 'Pay the harbour debt' });
+        expect((await memories(storyId, chat.id)).map((memory) => memory.text)).not.toContain(KAI_DID);
     });
 });

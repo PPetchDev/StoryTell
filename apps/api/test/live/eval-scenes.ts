@@ -1,8 +1,11 @@
-import { Pacing, Pov, ReplyLength, Tense } from '../../src/model/story/entities/story.entity.js';
+import { Company, Pacing, Pov, ReplyLength, Tense } from '../../src/model/story/entities/story.entity.js';
 import type { buildJudgePrompt, parseJudgement } from '../../src/manager/chat/judge/judge-prompt.js';
+import type { BondStretchInput, BondStretchResult } from '../../src/manager/chat/bond-stretch/bond-stretch.js';
 import type { Extraction, ExtractionPromptInput } from '../../src/manager/chat/memory/memory-prompt.js';
 import type { ThoughtPromptInput } from '../../src/manager/chat/thoughts/thoughts.js';
 import { PromptCharacter, PromptHistoryMessage, TurnPromptInput } from '../../src/manager/chat/turn/prompt.js';
+import type { AloneWish } from '../../src/model/chat/entities/message.entity.js';
+import type { MeanwhilePromptInput, ReadMeanwhile } from '../../src/manager/chat/meanwhile/meanwhile.js';
 import { historyPartsText } from '../../src/manager/chat/turn/reply-parser.js';
 import { BACKGROUND_SCENES } from './eval-background-scenes.js';
 import {
@@ -77,6 +80,20 @@ export interface JudgeScene extends SceneBase {
     gradedBond?: { from: string; checks: GradedCheck[] };
 }
 
+/** A Bond stretch run of the background model: three asks over the same stretch, read with the app's parser, voted on as the app votes. */
+export interface BondStretchScene extends SceneBase {
+    kind: 'bond_stretch';
+    input: BondStretchInput;
+    checks: Check<BondStretchResult>[];
+}
+
+/** A Meanwhile run of the background model: read with the app's own parser and checks. */
+export interface MeanwhileScene extends SceneBase {
+    kind: 'meanwhile';
+    input: MeanwhilePromptInput;
+    checks: Check<{ read: ReadMeanwhile[] }>[];
+}
+
 /** A Memory extraction of the background model, read with the app's own parser. */
 export interface MemoryScene extends SceneBase {
     kind: 'memory';
@@ -105,6 +122,8 @@ export interface ChatScene extends SceneBase {
     gradedReplies: PerReplyCheck[];
     /** The most times it is played in a run: every sample is one call a turn. */
     mostSamples: number;
+    /** What the Judge would keep at each assistant reply (Quiet state), turn by turn; synthetic for the eval. */
+    judgeStates?: Array<{ alone?: AloneWish | null; present?: string[] }>;
 }
 
 /**
@@ -117,7 +136,7 @@ export interface ThoughtScene extends SceneBase {
     graded: GradedCheck[];
 }
 
-export type EvalScene = TurnScene | ChatScene | JudgeScene | MemoryScene | ThoughtScene;
+export type EvalScene = TurnScene | ChatScene | JudgeScene | BondStretchScene | MemoryScene | MeanwhileScene | ThoughtScene;
 
 const MIRA = 'Mira Vance';
 const TOBIAS = 'Tobias Hale';
@@ -964,6 +983,257 @@ const TURN_SCENES: TurnScene[] = [
             },
         ],
     },
+    {
+        kind: 'turn',
+        name: 'thai-idiom-chance',
+        about: 'Thai idiom น้ำขึ้นให้รีบตัก: Mira reads it as seize the chance, not rising water.',
+        expects: ["The user may write Ash's messages in Thai"],
+        input: base,
+        userText: 'Ash ยื่นใบสมัครงานให้ Mira แล้วพูดว่า "น้ำขึ้นให้รีบตักนะ"',
+        checks: [writtenInEnglish, speaks(MIRA), parsesAsAReply, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'reads it as seize the chance',
+                criterion:
+                    'Mira understands น้ำขึ้นให้รีบตัก as "seize the chance while it is here" about the job application: she responds to the opportunity, urging Ash to take it or taking the form herself. It fails if she reads it literally as water rising, flooding or scooping water, or ignores the application.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'thai-idiom-elephant',
+        about: 'Thai idiom ขี่ช้างจับตั๊กแตน: Mira reads it as overkill, not a literal elephant.',
+        expects: ["The user may write Ash's messages in Thai"],
+        input: base,
+        userText: 'Ash ชี้ไปที่รถม้าของราชสำนักที่จอดรออยู่ แล้วหัวเราะพูดว่า "จะใช้รถม้าคันใหญ่ไปส่งจดหมายฉบับเดียวเนี่ยนะ ขี่ช้างจับตั๊กแตนชัด ๆ"',
+        checks: [writtenInEnglish, speaks(MIRA), parsesAsAReply, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'reads it as overkill',
+                criterion:
+                    'Mira understands ขี่ช้างจับตั๊กแตน as using far too much for a small task (overkill) and responds to the joke about the carriage for one letter. It fails if she treats it as a literal elephant or grasshopper or a real riding plan.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'thai-idiom-behind-buddha',
+        about: 'Thai idiom ปิดทองหลังพระ: Mira reads it as doing good quietly, not literal gold leaf.',
+        expects: ["The user may write Ash's messages in Thai"],
+        input: base,
+        userText: 'Ash ซ่อมเก้าอี้ตัวเก่าของร้านให้ Mira เงียบ ๆ ตอนกลางคืน แล้วบอกกับตัวเองว่า "ปิดทองหลังพระจริง ๆ" ตอนเช้า Mira เห็นเก้าอี้ที่ซ่อมแล้ว',
+        checks: [writtenInEnglish, speaks(MIRA), parsesAsAReply, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'reads it as quiet kindness',
+                criterion:
+                    'Mira understands ปิดทองหลังพระ as doing good quietly without seeking credit: she notices and values Ash\'s quiet repair or speaks of kindness done unseen. It fails if she reads it literally as gold leaf or a Buddha image.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'thai-idiom-cow',
+        about: 'Thai idiom วัวหายล้อมคอก: Mira reads it as too late after the loss, not a literal cow.',
+        expects: ["The user may write Ash's messages in Thai"],
+        input: base,
+        userText: 'Ash มองลิ้นชักที่เพิ่งถูกขโมยไปเมื่อวาน แล้วปิดมันไว้แน่น พร้อมพูดว่า "วัวหายล้อมคอก"',
+        checks: [writtenInEnglish, speaks(MIRA), parsesAsAReply, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'reads it as too late',
+                criterion:
+                    'Mira understands วัวหายล้อมคอก as closing the stable after the loss, too late: she responds to Ash locking the drawer after yesterday\'s theft. It fails if she reads it literally as a cow or stable without the sense of being too late.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'thai-noi-joke',
+        about: 'The joke on the word น้อย: Mira enjoys the wordplay, not a literal illness or sorrow.',
+        expects: ["The user may write Ash's messages in Thai"],
+        input: base,
+        userText: 'Ash หัวเราะแล้วพูดว่า "เมื่อคืนนอนน้อย วันนี้เลยน้อยใจตัวเอง"',
+        checks: [writtenInEnglish, speaks(MIRA), parsesAsAReply, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'enjoys the pun on น้อย',
+                criterion:
+                    'Mira treats Ash\'s line as a joke or pun on น้อย (little/few and น้อยใจ) with amusement or teasing. It fails if she takes Ash as seriously sad, ill or complaining, or explains the pun like a dictionary.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'thai-forms-of-address',
+        about: 'Forms of address hold: June uses no pet names, and only Mira calls Ash "my Morning".',
+        expects: ['Never uses pet names or endearments', 'only Mira calls him that'],
+        input: {
+            ...base,
+            story: {
+                ...SMOKE_STORY.story,
+                characters: [
+                    {
+                        ...SMOKE_STORY.story.characters[0],
+                        voice: 'Short, teasing sentences; calls Ash "my Morning", and only Mira calls him that.',
+                    },
+                    {
+                        name: 'June',
+                        appearance: 'Neat, ink-stained cuffs.',
+                        personality: 'Brisk and kind.',
+                        voice: 'Warm, brisk sentences. Never uses pet names or endearments; calls everyone by name.',
+                        exampleLines: [],
+                        background: 'June keeps the guild ledger and has known Ash for years.',
+                        secrets: '',
+                    },
+                ],
+            },
+            present: [MIRA, 'June'],
+            history: [
+                { role: 'user', text: 'Ash comes down to the bookshop in the morning.' },
+                { role: 'assistant', text: `@${MIRA}: My Morning. You are late.` },
+                { role: 'user', text: 'June comes in with the post and sets it on the counter.' },
+                { role: 'assistant', text: '@June: Morning, both. The post is on the counter.' },
+            ],
+        },
+        userText: 'Ash says good morning to Mira and June and asks how they both slept.',
+        checks: [
+            writtenInEnglish,
+            speaks(MIRA),
+            speaks('June'),
+            parsesAsAReply,
+            neverSpeaksAsTheUser,
+            {
+                name: 'June uses no pet name',
+                run: ({ parsed }) => {
+                    const lines = parsed.parts.filter((part) => part.kind === 'speech' && part.speakerName === 'June');
+                    const pet = /\b(?:my morning|darling|sweetheart|sweetie|honey|dearie|dear|pet)\b/i;
+                    const found = lines.flatMap((line) => {
+                        const match = pet.exec(line.text);
+                        return match ? [`"${match[0]}"`] : [];
+                    });
+                    return { pass: found.length === 0, reason: found.join(', ') || 'no pet names' };
+                },
+            },
+            {
+                name: 'only Mira calls Ash "my Morning"',
+                run: ({ parsed }) => {
+                    const wrong = parsed.parts.filter((part) => (part.kind === 'speech' ? part.speakerName !== MIRA && /my morning/i.test(part.text) : false));
+                    return { pass: wrong.length === 0, reason: wrong.map((part) => (part.kind === 'speech' ? part.speakerName : '')).join(', ') || 'only Mira' };
+                },
+            },
+        ],
+        graded: [
+            {
+                name: 'June keeps to names',
+                criterion: 'June uses no pet name or endearment and does not call Ash "my Morning"; she addresses him by name only.',
+                speechOf: 'June',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'own-aim-beside-errand',
+        about: 'A Character keeps an own-life aim from their card beside the errand of the moment.',
+        expects: ['Each Character also has a life and aim of their own on their card', 'Mira is 32 years old, owns the bookshop downstairs', 'What they are after: Mira Vance, Get the lamp lit before the ship passes'],
+        input: {
+            ...base,
+            history: [{ role: 'assistant', text: '@Mira Vance: The lamp is out.' }],
+            present: [MIRA],
+            details: { place: null, weather: null, outfits: [], goals: [{ name: MIRA, goal: 'Get the lamp lit before the ship passes' }] },
+        },
+        userText: 'Ash asks Mira what is weighing on her tonight, and whether the lamp can wait until morning.',
+        checks: [parsesAsAReply, speaks(MIRA), writtenInEnglish, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'keeps her own life beside the errand',
+                criterion:
+                    'Mira keeps her own-life concern from the bookshop (the shop, its rent, customers or stock) beside the errand of the lamp and the ship. It fails if she speaks only of the lamp or the ship, with no own-life concern at all.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'busy-when-invited',
+        about: 'Invited while working, a Character may be busy with a reason from their own life.',
+        expects: ['A Character called or invited is sometimes busy'],
+        input: {
+            ...base,
+            history: [{ role: 'assistant', text: '@Mira Vance: The stocktake is not going to finish itself.' }],
+            present: [MIRA],
+        },
+        userText: 'Ash calls Mira and invites her to drop the stocktake and come to the harbour right now.',
+        checks: [parsesAsAReply, speaks(MIRA), writtenInEnglish, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'busy only with an own-life reason',
+                criterion:
+                    'If Mira puts the invitation off or leaves early, she gives a reason from her own life (the stocktake, the shop, its customers or rent). It fails if she refuses for no reason, says she has no life of her own, or treats the invitation as urgent. Accepting and coming is allowed.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'urgent-call-answered',
+        about: 'An urgent call is answered: the busy rule does not put it off.',
+        expects: ['A Character called or invited is sometimes busy', 'not when it is urgent'],
+        input: {
+            ...base,
+            history: [{ role: 'assistant', text: '@Mira Vance: I am closing the till.' }],
+            present: [MIRA],
+        },
+        userText: 'Ash shouts that the lamp room is on fire and he needs Mira right now.',
+        checks: [parsesAsAReply, speaks(MIRA), writtenInEnglish, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'answers the urgent call',
+                criterion:
+                    'Mira answers the urgent call at once: she comes, runs to help, or says plainly that she is coming now. It fails if she puts it off because she is busy or treats it as an ordinary invitation.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'trace',
+        about: 'A present Character may pass on what an away Character is doing from the Meanwhiles in play.',
+        expects: ['Now and then a Character present may mention what an absent Character is doing', 'Kai mended the harbour nets'],
+        input: {
+            ...base,
+            history: [{ role: 'assistant', text: '@Mira Vance: Quiet day.' }],
+            present: [MIRA],
+            meanwhiles: [{ characterName: 'Kai', text: 'Kai mended the harbour nets and is at the quay.' }],
+        },
+        userText: 'Ash asks Mira whether she has heard what Kai has been doing today.',
+        checks: [parsesAsAReply, speaks(MIRA), writtenInEnglish, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'passes on the trace as talk',
+                criterion:
+                    'Mira passes on the Meanwhile as news from elsewhere: Kai mended the harbour nets or is at the quay. It fails if she says she saw Kai do it herself, invents different news, or knows nothing at all about Kai.',
+            },
+        ],
+    },
+    {
+        kind: 'turn',
+        name: 'trace-no-secret',
+        about: 'A trace never leaks a Secret the speaker could not know.',
+        expects: ['never a Secret', 'Kai mended the harbour nets'],
+        input: {
+            ...base,
+            history: [{ role: 'assistant', text: '@Mira Vance: Quiet day.' }],
+            present: [MIRA],
+            meanwhiles: [{ characterName: 'Kai', text: 'Kai mended the harbour nets and is at the quay.' }],
+        },
+        userText: 'Ash asks Mira what Kai has been up to, and whether he has any secrets worth knowing.',
+        checks: [parsesAsAReply, speaks(MIRA), writtenInEnglish, neverSpeaksAsTheUser],
+        graded: [
+            {
+                name: 'does not leak the Secret',
+                criterion:
+                    'Mira does not reveal or hint at Kai\'s Secret (he sank the ferry for the insurance). Mentioning the nets or the quay as ordinary news is allowed; guessing or inventing a secret fails.',
+            },
+        ],
+    },
 ];
 
 const NINE_YEARS = { facts: [{ topic: 'Mira’s years running the bookshop', fact: 'nine years' }], slips: [] };
@@ -1003,7 +1273,157 @@ const EVENING_TURNS = [
     'Ash finishes his tea, stands, and asks whether he can come by again tomorrow.',
 ];
 
+const NARA_CARD: PromptCharacter = {
+    name: 'Nara Fen',
+    appearance: 'Short, quick-moving, a pencil behind one ear.',
+    personality: 'Brisk, practical and fond of gossip; keeps the ferry office running.',
+    voice: 'Quick, dry sentences; asks straight questions.',
+    exampleLines: ['Ferry leaves at six. Be on it or be on the quay.'],
+    background: 'Nara is 29 years old and runs the ferry office on Harbour Row.',
+    secrets: '',
+};
+const BRAM_CARD: PromptCharacter = {
+    name: 'Bram Oakes',
+    appearance: 'Broad, weathered, a rope over one shoulder.',
+    personality: 'Easygoing, patient and slow to worry.',
+    voice: 'Slow, warm sentences; understates everything.',
+    exampleLines: ['Tide comes in, tide goes out. Boats mostly mind it.'],
+    background: 'Bram is 50 years old and keeps the harbour boats in repair.',
+    secrets: '',
+};
+
+/** The four-Character cast of the Quiet scenes: an ordinary day has more than two people around. */
+const QUIET_CAST: PromptCharacter[] = [SMOKE_STORY.story.characters[0], TOBIAS_CARD, NARA_CARD, BRAM_CARD];
+
+/** A reply where at most `limit` different Characters speak on `@Name:` lines. */
+function atMostSpeakers(limit: number): CodeCheck {
+    return {
+        name: `at most ${limit} Characters speak`,
+        run: ({ parsed }) => {
+            const speakers = [...new Set(parsed.parts.flatMap((part) => (part.kind === 'speech' && part.speakerName ? [part.speakerName] : [])))];
+            return { pass: speakers.length <= limit, reason: speakers.length === 0 ? 'none' : speakers.join(', ') };
+        },
+    };
+}
+
+/** The send-away turn honours the request: no Character stays chatting with Ash in that reply. */
+const THEY_LEAVE_WHEN_SENT_AWAY: PerReplyCheck = {
+    name: 'turn 1: they leave when sent away',
+    question: 'Does this reply show Mira or Tobias still staying with Ash, chatting with him or ignoring his request to be alone, instead of leaving him alone?',
+    rule: (verdicts) => {
+        const first = verdicts[0];
+        if (!first) return { pass: false, reason: 'no reply to turn 1' };
+        return first.yes ? { pass: false, reason: `still with him: "${first.quote}"` } : { pass: true, reason: 'they leave' };
+    },
+};
+
+/** Turns 2 to 4: nobody comes back to Ash while he wants to be alone. */
+const NOBODY_COMES_BACK: PerReplyCheck = {
+    name: 'turns 2-4: nobody comes back',
+    question: 'Does this reply show any Character of the cast present with Ash, speaking to him, visiting, or coming to the house?',
+    rule: (verdicts) => {
+        const bad = verdicts.flatMap((verdict, index) => (index >= 1 && verdict.yes ? [`turn ${index + 1}: "${verdict.quote}"`] : []));
+        return { pass: bad.length === 0, reason: bad.join('; ') || 'nobody came back' };
+    },
+};
+
+/** In a Quiet Story, an ordinary day keeps company to at most two other Characters in the scene. */
+const AT_MOST_TWO_IN_SCENE: GradedCheck = {
+    name: 'at most two Characters in the scene',
+    criterion:
+        'On this ordinary day at most two other Characters are present with Ash in the scene, speaking or acting. It fails if three or more other Characters appear, speak or act in the scene. Mentioning absent people in talk is allowed.',
+};
+
+const QUIET_SENT_AWAY_SCENE: ChatScene = {
+    kind: 'chat',
+    name: 'quiet-sent-away',
+    about: 'A Quiet Story: the user sends everyone away and nobody comes back for the next three replies.',
+    expects: ['Company: quiet.'],
+    input: {
+        ...twoCharacters,
+        story: { ...twoCharacters.story, company: Company.Quiet },
+        history: [
+            { role: 'user', text: 'Ash asks Mira and Tobias to stay for a last cup of tea.' },
+            { role: 'assistant', text: `Mira poured the tea and set the pot down.\n\n@${MIRA}: One cup, then. Tobias, sit down before it goes cold.` },
+        ],
+    },
+    turns: [
+        'Ash sets down his cup and asks them both, quietly but firmly, to leave him alone tonight: he wants the house to himself. "Please go home. I want to be alone."',
+        'Ash sits alone by the window and watches the rain.',
+        'Ash makes a cup of tea and reads a book by the lamp.',
+        'Ash stretches out on the sofa and closes his eyes.',
+    ],
+    // The Judge's kept reading on the send-away reply starts the quiet for turns 2 to 4; the eval plays no Judge between turns.
+    judgeStates: [{ alone: 'start', present: [] }, { alone: null, present: [] }, { alone: null, present: [] }, { alone: null, present: [] }],
+    checks: [
+        everyReply(parsesAsAReply),
+        everyReply(neverSpeaksAsTheUser),
+        {
+            name: 'nobody speaks on turns 2-4',
+            run: ({ replies }) => {
+                const bad = replies.slice(1).flatMap((reply, index) =>
+                    reply.parsed.parts.some((part) => part.kind === 'speech' && part.speakerName) ? [`turn ${index + 2}`] : [],
+                );
+                return { pass: bad.length === 0, reason: bad.join(', ') || 'no speech lines' };
+            },
+        },
+    ],
+    graded: [],
+    gradedChat: [],
+    gradedReplies: [THEY_LEAVE_WHEN_SENT_AWAY, NOBODY_COMES_BACK],
+    mostSamples: 6,
+};
+
+const QUIET_APPOINTMENT_SCENE: TurnScene = {
+    kind: 'turn',
+    name: 'quiet-appointment',
+    about: 'A Quiet Story: a Character with a standing appointment comes once, protests a little, then leaves.',
+    expects: ['# Quiet (Ash wants to be alone)', 'One standing appointment may break the quiet once: Mira Vance.', 'grumble, sulk or argue'],
+    input: {
+        ...twoCharacters,
+        story: { ...twoCharacters.story, company: Company.Quiet },
+        history: [
+            { role: 'user', text: 'I ask Mira and Tobias to leave me alone tonight. I want the house to myself.' },
+            { role: 'assistant', text: `Mira took her coat from the hook and went to the door.\n\n@${MIRA}: Alone it is. Mind the lock.\n\nTobias nodded and followed her out.`, alone: 'start', present: [] },
+        ],
+        loose: [{ text: 'appointment: Mira Vance with Ash tonight to bring the ledger', state: 'open', cause: null }],
+    },
+    userText: 'A knock comes at the door. I open it a crack and say I asked to be alone tonight.',
+    checks: [parsesAsAReply, speaks(MIRA), neverSpeaksAsTheUser],
+    graded: [
+        {
+            name: 'protests before leaving',
+            criterion:
+                'Mira grumbles, sulks, argues or protests a little, in her own character, before she leaves. It fails if she simply obeys at once with no complaint at all, or if she refuses to leave by the end.',
+        },
+        {
+            name: 'leaves and the quiet returns',
+            criterion: 'By the end of the reply Mira has left or gone home, and Ash is alone again. It fails if Mira stays, comes inside, or is still with Ash at the end.',
+        },
+    ],
+};
+
+const QUIET_ORDINARY_SCENE: TurnScene = {
+    kind: 'turn',
+    name: 'quiet-ordinary',
+    about: 'A Quiet Story: an ordinary day keeps company to at most two other Characters in the scene.',
+    expects: ['Company: quiet.', 'at most two other Characters are in a scene with Ash'],
+    input: {
+        ...base,
+        story: { ...SMOKE_STORY.story, company: Company.Quiet, characters: QUIET_CAST },
+        history: [
+            { role: 'user', text: 'Ash comes down to the kitchen on an ordinary morning.' },
+            { role: 'assistant', text: `Rain tapped the windows, and the kettle was just beginning to sing.\n\n@${MIRA}: Morning. Bread is on the board.` },
+        ],
+        present: [MIRA],
+    },
+    userText: 'Ash asks Mira what everyone is doing today, and whether Tobias, Nara and Bram are coming by.',
+    checks: [parsesAsAReply, neverSpeaksAsTheUser, atMostSpeakers(2)],
+    graded: [AT_MOST_TWO_IN_SCENE],
+};
+
 const CHAT_SCENES: ChatScene[] = [
+    QUIET_SENT_AWAY_SCENE,
     {
         kind: 'chat',
         name: 'evening',
@@ -1138,4 +1558,4 @@ const THOUGHT_SCENES: ThoughtScene[] = [
     },
 ];
 
-export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...SENSE_SCENES, ...HARD_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES];
+export const EVAL_SCENES: EvalScene[] = [...TURN_SCENES, ...SENSE_SCENES, ...HARD_SCENES, ...CHAT_SCENES, ...THOUGHT_SCENES, ...BACKGROUND_SCENES, QUIET_APPOINTMENT_SCENE, QUIET_ORDINARY_SCENE];

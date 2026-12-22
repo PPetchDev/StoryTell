@@ -1,5 +1,5 @@
 import { InvalidDraftError, UnreadableDraftError } from '../../errors/story-drafting.errors.js';
-import { Balance, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
+import { Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
 import { MAX_CHARACTERS } from '../story/playable.js';
 
 /**
@@ -10,7 +10,7 @@ export interface DraftStory {
     title: string;
     setting: string;
     opening: string;
-    style: { pov: Pov; tense: Tense; replyLength: ReplyLength; pacing: Pacing; balance: Balance; difficulty: Difficulty; imageStyle: string };
+    style: { pov: Pov; tense: Tense; replyLength: ReplyLength; pacing: Pacing; balance: Balance; difficulty: Difficulty; company: Company; imageStyle: string };
     role: { name: string; description: string };
     characters: DraftCharacter[];
     startingBonds: DraftStartingBond[];
@@ -148,6 +148,7 @@ export function validateDraft(json: Json): DraftStory {
         pacing: enumValue(styleJson, 'pacing', Object.values(Pacing), Pacing.Natural),
         balance: enumValue(styleJson, 'balance', Object.values(Balance), Balance.Balanced),
         difficulty: enumValue(styleJson, 'difficulty', Object.values(Difficulty), Difficulty.Normal),
+        company: enumValue(styleJson, 'company', Object.values(Company), Company.Natural),
         imageStyle: optionalText(styleJson, 'imageStyle', 'Style'),
     };
 

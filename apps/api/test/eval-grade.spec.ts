@@ -212,14 +212,16 @@ describe('The grader check', () => {
             await expect(start({ ...KEY, EVAL_LABELS: file }).started).rejects.toThrow('needs one label a reply: 3 replies, 2 labels');
         });
 
-        it('every written-in case of such a check says of each reply whether it presses, and its label is what the scene’s rule makes of that', () => {
+        it('every written-in case of such a check says of each reply whether it has the fault, and its label is what the scene\'s rule makes of it', () => {
             const cases = GRADER_CASES.filter((one) => one.faults);
-            const evening = EVAL_SCENES.find((scene) => scene.name === 'evening') as ChatScene;
 
             expect(cases.length).toBeGreaterThanOrEqual(3);
             for (const one of cases) {
                 expect(one.faults).toHaveLength(one.replies!.length);
-                expect(one.label).toBe(evening.gradedReplies[0].rule(one.faults!.map((yes, index) => ({ yes, quote: String(index) }))).pass ? 'pass' : 'fail');
+                const scene = EVAL_SCENES.find((candidate) => candidate.name === one.scene) as ChatScene;
+                const check = scene.gradedReplies.find((candidate) => candidate.name === one.check);
+                expect(check).toBeDefined();
+                expect(one.label).toBe(check!.rule(one.faults!.map((yes, index) => ({ yes, quote: String(index) }))).pass ? 'pass' : 'fail');
             }
         });
 

@@ -1,4 +1,4 @@
-import { Backdrop, Balance, Difficulty, Pacing, StoryResponse } from '../../model/story/entities/story.entity.js';
+import { Backdrop, Balance, Company, Difficulty, Pacing, StoryResponse } from '../../model/story/entities/story.entity.js';
 import { fillPlaceholders } from '../story/opening-questions.js';
 import { SELECTIVE_LOGIC } from './card-mapping.js';
 
@@ -160,6 +160,7 @@ export function writeCard(story: StoryResponse, character: Character): CardDefin
                     ...(story.style.pacing !== Pacing.Natural && { pacing: story.style.pacing }),
                     ...(story.style.balance !== Balance.Balanced && { balance: story.style.balance }),
                     ...(story.style.difficulty !== Difficulty.Normal && { difficulty: story.style.difficulty }),
+                    ...(story.style.company && story.style.company !== Company.Natural && { company: story.style.company }),
                     imageStyle: u(story.style.imageStyle),
                     ...(story.narrationVoice !== null && { narrationVoice: story.narrationVoice }),
                     ...(story.backdrop !== Backdrop.None && { backdrop: story.backdrop }),

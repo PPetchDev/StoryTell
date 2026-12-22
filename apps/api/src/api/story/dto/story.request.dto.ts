@@ -37,7 +37,7 @@ import { BOND_AXES, BOND_AXIS_RANGE } from '../../../model/ledger/bond-axes.js';
 import type { BondAxis } from '../../../model/ledger/bond-axes.js';
 import { LORE_GROUP_MAX, LORE_SECONDARY_MODES, LORE_TIMED_MAX } from '../../../model/story/entities/lore-entry.entity.js';
 import type { LoreSecondaryMode } from '../../../model/story/entities/lore-entry.entity.js';
-import { Backdrop, Balance, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../../model/story/entities/story.entity.js';
+import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../../model/story/entities/story.entity.js';
 import { GaugeDirection, SUDDEN_EVENT_TURNS } from '../../../model/story/entities/sudden-event.entity.js';
 
 // Long enough for any passage an author writes, short enough to refuse a runaway client.
@@ -96,6 +96,11 @@ export class StoryRequestBodyDTO implements StoryFields {
     @IsOptional()
     @IsEnum(Difficulty)
     difficulty?: Difficulty;
+
+    @ApiPropertyOptional({ enum: Company, description: 'Style: who keeps the user company. `quiet` limits company and honours the wish to be alone; `natural` leaves it to the Narrator.' })
+    @IsOptional()
+    @IsEnum(Company)
+    company?: Company;
 
     @ApiPropertyOptional({ description: 'Style: Image style, in plain language.' })
     @IsOptional()

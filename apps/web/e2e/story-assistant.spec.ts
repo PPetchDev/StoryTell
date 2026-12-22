@@ -246,3 +246,49 @@ test('an instruction changes fields, lit up with Undo; a removal asks first; reo
     await page.getByRole('group', { name: 'Delete this Story and everything under it?' }).getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });
+
+test('an assistant change to Company opens the Style tab, lights the control, and Undo brings Natural back', async ({
+    page,
+    request,
+}) => {
+    const story = await createStory(request);
+    await scriptText(request, 'story_assistant', [
+        JSON.stringify({
+            reply: 'It is quiet company now.',
+            changes: [{ op: 'set', target: 'story', field: 'company', value: 'quiet' }],
+        }),
+    ]);
+    try {
+        await page.goto(`/stories/${story.id}`);
+        await page.getByRole('button', { name: 'Assistant' }).click();
+        const assistant = page.getByRole('dialog', { name: 'Assistant' });
+        await assistant.getByLabel('Instruction').fill('Make company quiet.');
+        await assistant.getByRole('button', { name: 'Send' }).click();
+
+        // Company lives on the Style tab, so the editor switches there, lit up.
+        await expect(page.getByRole('tab', { name: 'Style', exact: true })).toHaveAttribute('aria-selected', 'true');
+        const style = page.getByRole('region', { name: 'Style' });
+        const company = style.getByRole('radiogroup', { name: 'Company' });
+        await expect(company.getByRole('radio', { name: 'Quiet' })).toBeChecked();
+        await expect(company.getByRole('radio', { name: 'Natural' })).not.toBeChecked();
+        await expect(style.getByText('changed by the assistant')).toBeVisible();
+
+        // Its change link goes back to the field and focuses the chosen segment.
+        await page.getByRole('tab', { name: 'Story', exact: true }).click();
+        await expect(company).toHaveCount(0);
+        const change = assistant.getByRole('list', { name: 'Changes' }).getByRole('listitem');
+        await expect(change).toContainText('Company');
+        await change.getByRole('button', { name: 'Company', exact: true }).click();
+        await expect(page.getByRole('tab', { name: 'Style', exact: true })).toHaveAttribute('aria-selected', 'true');
+        await expect(style.getByRole('radiogroup', { name: 'Company' }).getByRole('radio', { name: 'Quiet' })).toBeFocused();
+        await expect(style.getByText('changed by the assistant')).toBeVisible();
+
+        // Undo puts Natural back and clears the mark.
+        await change.getByRole('button', { name: 'Undo' }).click();
+        await expect(style.getByRole('radiogroup', { name: 'Company' }).getByRole('radio', { name: 'Natural' })).toBeChecked();
+        await expect(style.getByText('changed by the assistant')).toHaveCount(0);
+        await expect(page.getByRole('status').filter({ hasText: /Saved|Saving/ })).toHaveText('Saved');
+    } finally {
+        await request.delete(`/api/stories/${story.id}`);
+    }
+});

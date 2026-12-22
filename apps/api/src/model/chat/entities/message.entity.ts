@@ -42,6 +42,9 @@ export interface MemoriesUsed {
     pickedIds?: number[];
 }
 
+/** What the user's own line asks for in a Quiet Story: to be alone (`start`), or to end the quiet (`end`). */
+export type AloneWish = 'start' | 'end';
+
 /** The model recorded on the Opening, which no model wrote. */
 export const AUTHOR_MODEL = 'author';
 
@@ -225,6 +228,28 @@ export class MessageEntity {
 
     @Column({ name: 'judge_error', type: 'text', nullable: true })
     judgeError: string | null;
+
+    /**
+     * Bumped whenever the reply is taken back or replaced (Regenerate, another Reply version, an
+     * edit, rollback), so a late background result can prove the reply it read is still the one there.
+     */
+    @Column({ name: 'state_revision', type: 'integer', default: 0 })
+    stateRevision: number;
+
+    /**
+     * What the Judge read in the user's own line in this reply, in a Quiet Story
+     * (.scratch/lives-of-their-own/issues/04-company-and-quiet.md); NULL when neither start nor end,
+     * and on every Message of a Natural Story.
+     */
+    @Column({ name: 'alone_wish', type: 'text', nullable: true })
+    aloneWish: AloneWish | null;
+
+    /**
+     * The Characters of the cast who were there in this reply, in a Quiet Story: those who spoke,
+     * or whom the Judge placed in the exchange. NULL on a Natural Story and on Messages before it.
+     */
+    @Column({ name: 'present_character_ids', type: 'jsonb', nullable: true })
+    presentCharacterIds: number[] | null;
 
     // Memory extraction's status; set together with the judge's on every reply a model wrote.
     @Column({

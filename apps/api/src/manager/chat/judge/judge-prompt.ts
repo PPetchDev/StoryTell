@@ -4,6 +4,7 @@ import { BOND_AXES, bondAxisScale, BondLevels, bondLevelsInWords, isBondLevel } 
 import { Emotion, isEmotion, isFaceEmotion } from '../../../model/story/emotion.js';
 import type { FaceEmotion } from '../../../model/story/emotion.js';
 import { PromptMessage } from '../../../service/model-gateway/model-gateway.js';
+import type { AloneWish } from '../../../model/chat/entities/message.entity.js';
 import { exchangeUserLine } from '../exchange.js';
 import { PASSED_BY_REPLIES } from '../scene-replies.js';
 import { JudgedSuddenEvent, readJudgedSuddenEvent } from '../sudden-event/sudden-event.js';
@@ -16,6 +17,7 @@ import { ReplyPart } from '../turn/reply-parser.js';
 import { JudgedRollOffer, readJudgedRollOffer, ROLL_OFFER_EXTRA_TOKENS } from '../roll-offer/roll-offer.js';
 import { readJudgedSecrets, SECRETS_EXTRA_TOKENS } from '../secrets/secrets.js';
 import { renderUser } from '../memory/render-user.js';
+import { THAI_MEANING_RULE } from '../thai-meaning.js';
 
 /**
  * The Bond, Arc, Scene and Time of day judge's prompt and output (spec: "Background judge"), from the turn
@@ -129,6 +131,12 @@ export interface JudgePromptInput {
      * last, after the Established facts section. Left out, the prompt is as it was before.
      */
     nowSection?: string | null;
+    /**
+     * The Story is set to Quiet (.scratch/lives-of-their-own/issues/04-company-and-quiet.md): ask the
+     * Judge for `alone` and `present`, the wish read from the user's own line and who was actually
+     * there. False or left out: the prompt is exactly as it was, Natural included.
+     */
+    quietStory?: boolean;
 }
 
 /** How a Character sitting out is marked in the judge's cast (.scratch/speaker-controls/spec.md). */
@@ -182,9 +190,9 @@ const SYSTEM = `You track hidden feelings (Bonds) and lasting personality change
 Bond rules:
 - A Bond is directional: one Character's feelings toward the user ("user") or toward another Character. Shape: a 1–3 word English label plus a 1–3 sentence description, and a level on four axes:
 ${BOND_AXES.map((axis) => `  ${bondAxisScale(axis)}`).join('\n')}
-- Bonds shift GRADUALLY. Expect NO change on most turns — a normal conversation, flirting, or a feeling simply growing a little stronger is not a new label.
+- Bonds shift GRADUALLY. Expect NO change on most turns: a plain conversation, ordinary courtesy, flirting, or small talk moves nothing. A good in-story day together may move a level one step; a big event may change the label or move a level at once.
 - Change a Bond's label only when the feeling changes in KIND (e.g. suspicion → trust, desire → betrayal), or on a major event (betrayal, rescue, confession, first intimacy, a serious threat). Never just rephrase or intensify the current label.
-- Move a level only when the latest exchange clearly moves that feeling. Each axis moves at most ONE step per turn; Tension may rise two steps but falls only one. A change may move levels and keep the same label.
+- Move a level when the latest exchange earns it: real care, a kept promise, a shared confidence, a kindness beyond courtesy, or a warm evening that clearly deepens the bond. Each axis moves at most ONE step per turn; Tension may rise two steps but falls only one. A change may move levels and keep the same label.
 - When a Bond shows "levels not set yet", give a change for it setting all four levels to where the feeling stands now, keeping its label unless the feeling changed.
 - "levels" gives the NEW level of each axis, as a number.
 - At most one change per Bond per turn.
@@ -209,6 +217,9 @@ Scene rule:
 
 Time of day rule:
 - Give the in-story time of day only when the latest exchange moves it on to a new one, or first makes it clear: one of "dawn", "morning", "noon", "afternoon", "evening" or "night". Otherwise null. Read it from the story (light, meals, sleep, the sky); never guess.
+
+Thai rule:
+- ${THAI_MEANING_RULE}
 
 Reply with JSON only:
 {"bond_changes":[{"from":"Name","to":"user|Name","label":"...","description":"...","levels":{"trust":0,"affection":0,"desire":0,"tension":0},"cause":"..."}],
@@ -432,6 +443,10 @@ export interface Judgement {
     pressing?: PressingNote[];
     /** The Now notes it gave (.scratch/growing-cards/spec.md); empty or left out when none. */
     now?: JudgedNow[];
+    /** What the user's own line asks for in a Quiet Story; null when neither start nor end. */
+    alone?: AloneWish | null;
+    /** Characters actually there in the latest exchange, in a Quiet Story; names as the Judge gave them. */
+    present?: string[];
 }
 
 /** One numbered line's emotion (.scratch/expressions/spec.md). */
@@ -486,7 +501,7 @@ function parseJudgementCore(text: string): Judgement {
         const emotion = str(item.emotion).toLowerCase();
         return isEmotion(emotion) ? [{ line: item.line, emotion }] : [];
     });
-    return { bondChanges, arcSteps, scenes, timeOfDay: readTimeOfDay(json.time_of_day), expressions, suddenEvent: readJudgedSuddenEvent(json.sudden_event), details: readJudgedDetails(detailsWithGoals(json.details, json.goals)), ending: readJudgedEnding(json.ending), facts: readJudgedFacts(json.facts, json.slips), ...withPressing(readJudgedPressing(json.pressing)), ...withNow(readJudgedNow(json.details, json.now)) };
+    return { bondChanges, arcSteps, scenes, timeOfDay: readTimeOfDay(json.time_of_day), expressions, suddenEvent: readJudgedSuddenEvent(json.sudden_event), details: readJudgedDetails(detailsWithGoals(json.details, json.goals)), ending: readJudgedEnding(json.ending), facts: readJudgedFacts(json.facts, json.slips), ...withPressing(readJudgedPressing(json.pressing)), ...withNow(readJudgedNow(json.details, json.now)), alone: readAlone(json.alone), present: readPresent(json.present) };
 }
 
 /** The pressing notes as a field of the judgement only when there are some, so a judgement without them reads as before. */
@@ -508,6 +523,20 @@ function readLevels(value: unknown): Partial<BondLevels> | null {
         if (isBondLevel(axis, level)) levels[axis] = level;
     }
     return levels;
+}
+
+/** "start", "end", or null; any other value means neither. */
+function readAlone(value: unknown): AloneWish | null {
+    const text = str(value).toLowerCase();
+    return text === 'start' || text === 'end' ? text : null;
+}
+
+/** Character names the Judge listed as present, trimmed and without blanks. */
+function readPresent(value: unknown): string[] {
+    return list(value).flatMap((item): string[] => {
+        const name = str(item);
+        return name === '' ? [] : [name];
+    });
 }
 
 /** One of the six, in any case; a missing field, a null or anything else means unchanged. */
@@ -557,7 +586,8 @@ export function buildJudgePrompt(input: JudgePromptInput & RollOfferJudgeInput &
     const section = input.rollOfferSection?.trim();
     const secrets = input.secretsShape ? input.secretsSection?.trim() : undefined;
     const face = input.userFace ? userFaceSection(input.identityName) : undefined;
-    const sections = [section, secrets, face].filter((text): text is string => !!text);
+    const quiet = input.quietStory ? aloneAndPresentSection() : undefined;
+    const sections = [section, secrets, face, quiet].filter((text): text is string => !!text);
     return {
         messages: prompt.messages.map((message) => {
             if (message.role === 'system') {
@@ -566,11 +596,12 @@ export function buildJudgePrompt(input: JudgePromptInput & RollOfferJudgeInput &
                 const offered = input.pressingSection ? withPressingShape(rolled) : rolled;
                 const content = input.secretsShape ? withSecretsShape(offered) : offered;
                 const detailed = input.detailsSection ? withDetailsShape(content) : content;
-                return { ...message, content: input.userFace ? withUserFaceShape(detailed) : detailed };
+                const faced = input.userFace ? withUserFaceShape(detailed) : detailed;
+                return { ...message, content: input.quietStory ? withAloneAndPresentShape(faced) : faced };
             }
             return sections.length > 0 && message.role === 'user' ? { ...message, content: [message.content, ...sections].join('\n\n') } : message;
         }),
-        maxTokens: prompt.maxTokens + (section ? ROLL_OFFER_EXTRA_TOKENS : 0) + (secrets ? SECRETS_EXTRA_TOKENS : 0) + (face ? USER_FACE_EXTRA_TOKENS : 0),
+        maxTokens: prompt.maxTokens + (section ? ROLL_OFFER_EXTRA_TOKENS : 0) + (secrets ? SECRETS_EXTRA_TOKENS : 0) + (face ? USER_FACE_EXTRA_TOKENS : 0) + (quiet ? QUIET_JUDGE_EXTRA_TOKENS : 0),
     };
 }
 
@@ -626,6 +657,27 @@ ${Object.entries(EMOTION_MEANINGS)
     .map(([emotion, meaning]) => `  - "${emotion}": ${meaning}`)
     .join('\n')}
 When unsure, "neutral".`;
+}
+
+/** What asking about the wish to be alone and who is present adds to the Judge's token cap. */
+export const QUIET_JUDGE_EXTRA_TOKENS = 260;
+
+/** What the Judge is told in a Quiet Story: the wish read from the user's own line, and who is actually there. */
+export function aloneAndPresentSection(): string {
+    return `# Alone and present
+Alone rule: read the user's own line in the latest exchange, in whatever language they wrote it, by what they mean, not by particular words. This detects a change in whether the user wants to be alone, not whether the line mentions being alone. Give "alone":
+- "start" when they send people away, ask to be left alone or for quiet, say they are going to sleep or to bed, or clearly want the house or the evening to themselves;
+- "end" when they go out or leave the house to go somewhere, call someone, or invite someone in, over, along or to stay. Give "end" whenever the user's own line does any of these, even if it never mentions being alone: going out for a walk, to town, to work or home, or asking someone to come along is "end";
+- null when the line does none of these: an ordinary remark, an action, or a mention of someone who is not being called or invited is null. If the line both ends and starts, "end" wins. When the user sent no line (a Continue), null.
+Examples: "Everyone out, I want the house to myself." -> "start". "I am going out for a walk." -> "end". "Mira, come with me." -> "end". "ฉันจะออกไปข้างนอก" -> "end". "Pass the bread." -> null.
+Present rule: give "present": the names of the Characters of the cast who are actually there in the latest exchange, speaking, acting, or clearly in the scene. Never list a Character only mentioned, thought of, rumoured or absent. Empty when none are there.`;
+}
+
+/** The reply shape with `alone` and `present`, only in a Quiet Story. */
+export function withAloneAndPresentShape(system: string): string {
+    const shaped = system.replace(/\}\nEmpty arrays when nothing changed\.$/, ',\n "alone":null,\n "present":[]}\nEmpty arrays when nothing changed.');
+    if (shaped === system) throw new Error('judge prompt: the reply shape no longer ends as expected');
+    return shaped;
 }
 
 /** The reply shape with `user_emotion`, so DeepSeek V4 Flash gives it (as with the facts and the details). */

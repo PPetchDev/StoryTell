@@ -235,7 +235,11 @@ describe('Map Terrain', () => {
         const dataSource = createDataSource(t.databaseUrl);
         await dataSource.initialize();
         try {
-            // PeopleMet and LooseEnds follow MapTerrain, so they come down first, in that order.
+            // MessageRevision, QuietMessage, StoryCompany, BondStretch and LooseEnds follow MapTerrain, so they come down first, in that order.
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
@@ -244,6 +248,10 @@ describe('Map Terrain', () => {
                 'MapTerrain1764730000000',
                 'PeopleMet1764740000000',
                 'LooseEnds1764750000000',
+                'BondStretch1764760000000',
+                'StoryCompany1764770000000',
+                'QuietMessage1764780000000',
+                'MessageRevision1764790000000',
             ]);
         } finally {
             await dataSource.destroy();
