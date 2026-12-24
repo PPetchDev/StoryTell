@@ -1,6 +1,6 @@
 # Spec: The Story so far writer skips the story's start
 
-Status: done — way F committed a65194f (2026-11-26) and the 28,000 budget 34102e1 (2026-11-27), both in live, which runs 9a8dfd3 (checked 2026-12-07); the 32,000 budget (2026-12-07, below) is built, not committed.
+Status: done — way F committed a65194f (2026-11-26) and the 28,000 budget 34102e1 (2026-11-27), both in live, which runs 9a8dfd3 (checked 2026-12-07); the 32,000 budget (2026-12-07, below) committed 4400fda and live (checked 2026-12-23).
 Builds on: [Spec: Story so far](../story-so-far/spec.md) (how and when it is written, the output guard), [Spec: The Story so far writer overruns its length](../story-so-far-length/spec.md) (the shorter second try, deployed 2026-11-25 as 5c10f01), [Spec: Long-term memory eval](../long-term-memory-eval/spec.md) (Layer 4, the account scenes)
 
 Written 2026-11-26. **No way to mend it is chosen here.** This sets out what was seen, the ways open, and what each costs, for the user to choose. Nothing in the app is changed.

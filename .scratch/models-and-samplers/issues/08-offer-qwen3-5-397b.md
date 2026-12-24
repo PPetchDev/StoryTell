@@ -1,6 +1,6 @@
 # 08 — Offer Qwen3.5-397B as a play model
 
-**Status:** needs-info
+**Status:** wontfix
 
 **Waiting on:** ticket 05's paid smoke-test results, which only the user runs (see [05 — Smoke-test the candidates](05-smoke-test-candidates.md)).
 
@@ -20,3 +20,5 @@ Its candidate entry goes. The maker also suggests top-k 20 and presence penalty 
 - [ ] Contract test: a turn on it is sent to `qwen/qwen3.5-397b-a17b`, pinned to DeepInfra with `allow_fallbacks: false` and the confirmed reasoning setting. Stop strings are sent or left out as confirmed.
 - [ ] `GET /api/settings` lists it with its price, offered samplers and suggestions. `PUT /api/settings` takes it, and the Chat's Drift notice names it.
 - [ ] No other code changes are needed beyond `PLAY_MODELS`, the catalogue and the real model table.
+
+**2026-12-23, the user:** not offered as built-in play models: Kimi K2.6 and Qwen3.5-397B can already be picked from the NanoGPT list in Settings; the official Kimi K3.1-Pro is only there as a changed community version.

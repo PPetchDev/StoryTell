@@ -1,5 +1,7 @@
 # Text on Venice
 
+Status: done, on live (c4929e1); status line added 2026-12-23 from the commit history.
+
 Built 2026-11-17. The user: "ปรับไปใช้ model ฟรีก่อนนะ หรือ ใช้ model จาก venice ก่อนก็ได้ ตอนนี้ credit ของ openrouter หมดน่ะ" (switch to a free model for now, or to Venice's; OpenRouter's credit has run out).
 
 ## What was found

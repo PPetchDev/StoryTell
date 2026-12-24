@@ -1,7 +1,7 @@
 # Open threads
 
 Type: task
-Status: built, QA PASS 2026-12-19 (not committed, not deployed; live needs a production migration)
+Status: done, on live (2f2b8f2, migration LooseEnds1764750000000; checked on the server 2026-12-23). QA PASS 2026-12-19.
 Needs: a few lines on the Judge's Flash call
 
 ## The idea

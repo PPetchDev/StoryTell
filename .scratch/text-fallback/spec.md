@@ -1,5 +1,7 @@
 # Text fallback chain
 
+Status: done, on live (b4c58b3); status line added 2026-12-23 from the commit history.
+
 Built 2026-11-17, the day OpenRouter's credit ran out ($30.01 used of $30) and live moved to Venice by hand (`TEXT_HOST=venice`, .scratch/venice-text/spec.md). The user wants this to happen on its own: OpenRouter, then Venice, then a free model when Venice runs out too.
 
 ## The chain

@@ -1,6 +1,6 @@
 # Kyrune as a text host
 
-Status: built, not on live (uncommitted 2026-12-07)
+Status: closed by the user 2026-12-23. The code is on live since 8f950b3 but switched off: live's `TEXT_HOSTS` does not name `kyrune`.
 
 ## Problem
 

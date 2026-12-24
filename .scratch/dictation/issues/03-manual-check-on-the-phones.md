@@ -14,3 +14,5 @@ Part of: [Spec: Dictation](../spec.md)
 - [ ] The two-minute auto-stop finishes as Done on one phone.
 - [ ] Switching away mid-recording transcribes what was said so far.
 - [ ] Results, including how well Whisper heard the Thai, noted under `## Comments` here.
+
+**2026-12-23:** the user says they have tried this ("ส่วนของลองเล่นฉันลองหมดแล้ว"). Live has no `dictation` usage record since it began, so no recording reached the transcriber there. Asked the user; open until they answer.

@@ -1,5 +1,7 @@
 # Cache and voices
 
+Status: done, on live; status line added 2026-12-23 from the commit history.
+
 Asked 2026-11-19, after the user had played for a while: "ลองดูพวกเรื่อง cach กับ เรื่องสำนวนการพูดของตัวละครหน่อยสิ" (look at the caching and at how the Characters talk). After the findings, they said: "แก้ทั้งสองเรื่อง" (fix both).
 
 ## What live showed (Chat 2, 2026-11-19, 41 turns on DeepSeek V4 Pro)

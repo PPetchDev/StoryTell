@@ -1,5 +1,7 @@
 # Per-task provider + model (Settings) — spec by Rin, 2026-12-08
 
+Status: done, on live (1bb93de); status line added 2026-12-23 from the commit history.
+
 Owner words: "setting เลือก text และ image provider ต้องเลือกได้ว่าจะใช้ model ไหน จากเจ้าไหนทำอะไร
 เช่นใช้ qwen image 3 pro ของ alibaba วาด snapshot แต่ใช้ model จาก modelscope วาด expression".
 Owner accepted all recommended answers ("ตามแนะนำ"). No change to flows; only where a picture/reply is drawn.

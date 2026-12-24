@@ -1,7 +1,7 @@
 # A Character's outfits drawn ahead of the story
 
 Type: task
-Status: needs-info
+Status: resolved (built 2026-12-24 as .scratch/living-stage/spec.md, Hana PASS)
 Needs: Venice credit (one sprite set per outfit)
 From: .scratch/dressed-stage/spec.md, Out of Scope ("Drawing a Character's outfits ahead of the story")
 
@@ -17,3 +17,7 @@ The outfits a Character is known to wear are drawn before the story reaches them
 ## Triage (2026-12-03)
 
 needs-info: Where the outfits come from and the cap per Character are the user's call. The free ModelScope route may draw outfit sprite sets without Venice credit, but that is not checked yet. Waiting on the user.
+
+## Comments
+
+**2026-12-23, the user:** the outfits the story has noted, all of them.

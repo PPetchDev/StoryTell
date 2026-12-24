@@ -1,6 +1,6 @@
 # 06 — Offer Kimi K3.1-Pro as a play model
 
-**Status:** needs-info
+**Status:** wontfix
 
 **Waiting on:** ticket 05's paid smoke-test results, which only the user runs (see [05 — Smoke-test the candidates](05-smoke-test-candidates.md)).
 
@@ -14,3 +14,5 @@ Part of: [Spec: Play models and Sampling](../spec.md)
 - [ ] Contract test: a turn on it is sent to `moonshotai/kimi-k3.1-pro`, pinned to DeepInfra with `allow_fallbacks: false` and the confirmed reasoning setting. Stop strings are sent or left out as confirmed.
 - [ ] `GET /api/settings` lists it with its price and offered samplers. `PUT /api/settings` takes it, and the Chat's Drift notice names it.
 - [ ] No other code changes are needed beyond `PLAY_MODELS`, the catalogue and the real model table. If any were, the catalogue prefactor missed something: note it here.
+
+**2026-12-23, the user:** not offered as built-in play models: Kimi K2.6 and Qwen3.5-397B can already be picked from the NanoGPT list in Settings; the official Kimi K3.1-Pro is only there as a changed community version.

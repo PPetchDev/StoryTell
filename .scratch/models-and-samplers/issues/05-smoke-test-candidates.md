@@ -1,6 +1,6 @@
 # 05 — Smoke-test Kimi K3.1-Pro, Kimi K2.6 and Qwen3.5-397B (spends credit)
 
-**Status:** ready-for-human
+**Status:** done (the user decided 2026-12-23: none offered)
 
 Part of: [Spec: Play models and Sampling](../spec.md)
 
@@ -45,3 +45,5 @@ The agent read only the numbers and a mechanical scan of the text: word counts, 
 | Cost of one turn (adult turn 2) | $0.0081 | $0.0026 | $0.0022 |
 
 **Verdict:** all three pass every mechanical check. Whether each one is offered waits on the user reading the adult turns in the report for quality.
+
+**2026-12-23, the user:** not offered as built-in play models: Kimi K2.6 and Qwen3.5-397B can already be picked from the NanoGPT list in Settings; the official Kimi K3.1-Pro is only there as a changed community version.

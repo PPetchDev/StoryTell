@@ -1,6 +1,6 @@
 # Spec: Loose ends (Open threads)
 
-Status: built, QA PASS 2026-12-19 (Hana: typecheck, API 3123 passed, e2e 566 passed). Not committed, not deployed; going live needs the owner order and a production migration. Spec: .scratch/open-threads/spec.md; Backlog 07.
+Status: done, on live (2f2b8f2, migration LooseEnds1764750000000; checked on the server 2026-12-23). QA PASS 2026-12-19.
 Builds on: [Spec: People met](../people-met/spec.md) (a detail record per Chat, the Judge extracts and the code decides, a sheet from the Scene strip, the user's own record has no Message), [Spec: Items](../story-items/spec.md), [Spec: Bonds keep what is still open](../open-matters-in-bonds/spec.md) (matters between two people stay in the Bond), [Backlog 07](../backlog/issues/07-open-threads.md).
 
 ## Problem Statement

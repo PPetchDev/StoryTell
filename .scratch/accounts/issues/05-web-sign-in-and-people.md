@@ -1,7 +1,7 @@
 # Web: Supabase sign-in screen, People page, Owner-only Settings
 
 Type: task
-Status: ready-for-human
+Status: done (closed on the user's word 2026-12-23)
 Blocked by: 03, 04
 Part of: [Spec: Accounts](../spec.md)
 
@@ -20,3 +20,7 @@ Part of: [Spec: Accounts](../spec.md)
 ## Left for a person
 
 Google sign-in end to end needs a real Supabase project and Google OAuth client, and the iPhone PWA check needs the phone. Everything else is done and covered by `apps/web/e2e/accounts.spec.ts`.
+
+## Comments
+
+**2026-12-23:** the user says they have tried this ("ส่วนของลองเล่นฉันลองหมดแล้ว"); no details were given, so the box above stays as it was.

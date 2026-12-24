@@ -22,3 +22,5 @@ Steps (an agent may prepare a Story and read the results with the user, but the 
 - [ ] A verdict on the floor: keep 0.45, or the value to set instead. Changing it is a one-constant follow-up ticket.
 - [ ] A verdict on the model: keep `bge-m3`, or switch to `qwen/qwen3-embedding-8b` on DeepInfra (a follow-up ticket: change the table entry, re-add Documents).
 - [ ] No played text or Document text is pasted into the repository, only short descriptions.
+
+**2026-12-23:** the user says they have tried this ("ส่วนของลองเล่นฉันลองหมดแล้ว"). Live has no Document, no passage and no `document_embedding` usage record. Asked the user; open until they answer.

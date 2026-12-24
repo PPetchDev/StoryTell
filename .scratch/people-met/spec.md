@@ -1,6 +1,6 @@
 # Spec: People met
 
-Status: built, QA PASS 2026-12-19 (Hana: typecheck, API 3123 passed, e2e 566 passed). Not committed, not deployed; going live needs the owner order and a production migration. Backlog 08.
+Status: done, on live (2f2b8f2, migration PeopleMet1764740000000; checked on the server 2026-12-23). QA PASS 2026-12-19.
 Builds on: [Spec: Items](../story-items/spec.md) (a detail record per Chat, the Judge extracts and the code decides, a sheet from the Scene strip, the user's own record has no Message), [Spec: Story quality](../story-quality/spec.md) (Established facts; a field the Judge returns is named in the system message's reply shape), [Spec: Prompt cache](../prompt-cache/spec.md) (what changes goes in the closing user message), [Backlog 08](../backlog/issues/08-people-met.md).
 
 ## Problem Statement

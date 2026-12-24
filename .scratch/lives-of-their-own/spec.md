@@ -1,6 +1,6 @@
 # Spec: Lives of their own (quiet, visitors, and Bonds that add up)
 
-Status: built, Hana PASS 2026-12-22; not committed, not on live
+Status: done, on live since 2026-12-22 (271940c; the Diary fix 7bfd0a5). Story 7 is Quiet.
 Builds on: [Meanwhile](../meanwhile/spec.md), [Character minds](../character-minds/spec.md) (Goals), [Bond axes](../bond-axes/spec.md), [Style controls](../style-controls/spec.md) (Pacing), [Loose ends](../loose-ends/), [Growing cards](../growing-cards/spec.md)
 
 Asked 2026-12-22. The user: "ตัวละครอื่นๆ ไม่มีชีวิตประจำวันเป็นของตัวเองเลย เอาแต่ตามฉัน ฉันแทบไม่ได้อยู่คนเดียวเลย" (the other Characters have no daily life of their own, they only follow me, I am hardly ever alone). Settled with the user in three rounds the same day.

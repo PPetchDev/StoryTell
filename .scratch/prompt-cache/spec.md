@@ -1,5 +1,7 @@
 # Prompt cache
 
+Status: done, on live (ccf1209); status line added 2026-12-23 from the commit history.
+
 Built 2026-11-17. The user, looking at OpenRouter: "มันไม่ค่อยติด cachhit เลยเนอะ" (it hardly hits the cache).
 
 ## What was wrong

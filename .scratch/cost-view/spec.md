@@ -1,5 +1,7 @@
 # Cost view
 
+Status: done, on live (d5eccfb); status line added 2026-12-23 from the commit history.
+
 Built 2026-11-18. The user often runs out of credit and can't see where it goes: the Usage page sums the month by pool and by kind, but not what one reply cost, which model or host the money went to, or what a Snapshot will cost before it is drawn.
 
 ## What was there
