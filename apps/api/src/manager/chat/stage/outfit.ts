@@ -172,15 +172,17 @@ const families = (words: Record<string, string>): Map<string, string[]> => {
 };
 /** Garments of one kind. */
 const KINDS = families({
-    dress: 'dresses gown gowns ballgown ballgowns frock frocks sundress',
-    coat: 'coats overcoat greatcoat raincoat',
+    dress: 'dresses gown gowns ballgown ballgowns frock frocks sundress kirtle kirtles',
+    coat: 'coats overcoat greatcoat raincoat tailcoat tailcoats',
     shirt: 'shirts blouse blouses',
-    skirt: 'skirts',
+    skirt: 'skirts overskirt overskirts underskirt underskirts',
     trousers: 'pants breeches slacks',
     robe: 'robes',
     tunic: 'tunics',
     cloak: 'cloaks cape capes capelet capelets mantle mantles',
     armour: 'armor',
+    sweater: 'sweaters jumper jumpers',
+    overalls: 'dungarees',
 });
 /** Colours by their shades, with some that only an Appearance says. */
 const COLOURS = families({
@@ -194,7 +196,7 @@ const COLOURS = families({
     brown: 'bronze copper tan beige rust russet ochre chestnut chocolate cocoa coffee mahogany tawny khaki camel fawn sand sandy',
     green: 'teal emerald turquoise olive jade forest aquamarine aqua mint sage moss',
     blue: 'teal sapphire navy turquoise indigo azure midnight aquamarine aqua sky cobalt cerulean cyan',
-    purple: 'plum violet lavender lilac indigo wine burgundy amethyst mauve aubergine magenta',
+    purple: 'plum violet lavender lilac indigo wine burgundy amethyst mauve aubergine magenta mulberry',
 });
 const CLOTHS = families({
     wool: 'woollen woolen flannel tweed felt cashmere',
@@ -208,6 +210,11 @@ const CLOTHS = families({
     metal: 'steel iron plate',
     oilskin: '',
 });
+/** Told apart only between two pictures: on a card and in a note, a length counts for nothing. */
+const LENGTHS = families({
+    long: 'full-length floor-length ankle-length ballgown',
+    short: 'knee-length sundress',
+});
 /** Says nothing of what it looks like, unless a colour or a material does. */
 const ANY_LOOK = /^(?:uniform|suit|livery|vestments|habit)$/;
 
@@ -215,9 +222,9 @@ const kindOf = (garment: string): string => KINDS.get(garment)?.[0] ?? garment;
 /** The colours, or the cloths, that words name. Of "cherry red" only the red counts. */
 const named = (words: readonly string[], among: ReadonlyMap<string, string[]>): string[][] => words.flatMap((word, n) => (among.has(word) && !among.has(words[n + 1] ?? '') ? [among.get(word)!] : []));
 const allIn = (some: readonly string[][], others: readonly string[][]): boolean => some.every((one) => others.some((other) => other.some((family) => one.includes(family))));
-/** Two garments alike in colour, or in cloth: one that names none agrees with any. */
+/** Two garments alike in colour, in cloth and in length: one that names none agrees with any. */
 const agree = (one: Part, other: Part): boolean =>
-    [COLOURS, CLOTHS].every((among) => {
+    [COLOURS, CLOTHS, LENGTHS].every((among) => {
         const [a, b] = [named(one.like, among), named(other.like, among)];
         return a.length === 0 || b.length === 0 || (allIn(a, b) && allIn(b, a));
     });
@@ -233,7 +240,7 @@ const COLOUR_OF_BODY = new RegExp(String.raw`(?:\b(?:${WORDS.m.split(' ').join('
  */
 function usualClothes(appearance: string): string[][] {
     const wordsIn = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    const garment = (text: string) => wordsIn(text).some((word) => /[FULO]/.test(LETTER.get(word) ?? ''));
+    const garment = (text: string) => wordsIn(text).some((word) => KINDS.has(word) || /[FULO]/.test(LETTER.get(word) ?? ''));
     const pieces: string[][] = [];
     for (const sentence of appearance.split(/(?<=[.!?])\s+/)) {
         if (looksOnly(sentence) !== '' && !garment(sentence)) continue;
@@ -258,15 +265,20 @@ export function outfitToDraw(note: string, appearance: string): OutfitToDraw {
     /** Every word's families: a card may say a shade in more words than one. */
     const has = (pieces: readonly string[][], among: ReadonlyMap<string, string[]>) => pieces.flat().flatMap((word) => (among.has(word) ? [among.get(word)!] : []));
     /**
-     * The card's own: a garment of its kind, in no colour or cloth the card's clothes do not have.
+     * The card's own: a garment of its kind, in no colour the card's clothes do not have. A blouse
+     * and a skirt are called a dress too. The Judge adds a cloth of its own accord, so a cloth tells
+     * only where no colour is named and the card says another one of that garment.
      * An outer layer's colour is its own where the card says one: brown boots make no brown cloak.
      */
     const own = ({ letter, garment, like }: Part): boolean => {
         const [colours, cloths] = [named(like, COLOURS), named(like, CLOTHS)];
-        const same = card.filter((piece) => piece.some((word) => kindOf(word) === kindOf(garment)));
+        const ofKind = (kind: string) => card.filter((piece) => piece.some((word) => kindOf(word) === kind));
+        const its = ofKind(kindOf(garment));
+        const same = its.length === 0 && kindOf(garment) === 'dress' ? ofKind('skirt') : its;
         if (same.length === 0) return ANY_LOOK.test(garment) && colours.length + cloths.length === 0;
         const layers = letter === 'O' ? has(same, COLOURS) : [];
-        return allIn(colours, layers.length > 0 ? layers : has(card, COLOURS)) && allIn(cloths, has(card, CLOTHS));
+        if (colours.length > 0) return allIn(colours, layers.length > 0 ? layers : has(card, COLOURS));
+        return has(same, CLOTHS).length === 0 || allIn(cloths, has(card, CLOTHS));
     };
     if (!said.parts.filter(({ letter }) => /[FUL]/.test(letter)).every(own)) return coversBody(said.parts) ? { kind: 'whole', worn: textOf(said.parts) } : { kind: 'usual' };
     // Nothing else is named under it, or only their own clothes: those stay as they are.
@@ -284,12 +296,15 @@ const OVER_KEY = 'over their own clothes: ';
 
 /**
  * The key to draw or show an outfit by: one already drawn in the Chat when this is the same in other
- * words, else its own. The same: the same kinds of garments, alike in colour and cloth, and two
- * thirds of the words. So "a red wool dress" never shows the blue one, nor leathers a cloak.
+ * words, else its own. The same: the same kinds of garments, alike in colour, cloth and length,
+ * and two thirds of the words. So "a red wool dress" never shows the blue one, nor one drawn when no
+ * colour was named, nor leathers a cloak.
  */
 export function outfitKey(outfit: { kind: 'whole' | 'over'; worn: string }, drawn: readonly string[]): string {
     const words = garmentWords(outfit.worn);
     const mine = understood(outfit.worn)?.parts ?? [];
+    /** Clothes whose colour is named, against a picture drawn without one. */
+    const newColour = (part: Part, other: Part) => /[FULO]/.test(part.letter) && named(part.like, COLOURS).length > 0 && named(other.like, COLOURS).length === 0;
     const alike = (some: readonly Part[], others: readonly Part[]): boolean =>
         some.every((part) => {
             const same = others.filter(({ garment }) => kindOf(garment) === kindOf(part.garment));
@@ -299,6 +314,7 @@ export function outfitKey(outfit: { kind: 'whole' | 'over'; worn: string }, draw
         if (key.startsWith(OVER_KEY) !== (outfit.kind === 'over')) continue;
         const its = understood(outfit.kind === 'over' ? key.slice(OVER_KEY.length) : key)?.parts ?? [];
         if (!alike(mine, its) || !alike(its, mine)) continue;
+        if (mine.some((part) => its.some((other) => kindOf(other.garment) === kindOf(part.garment) && newColour(part, other)))) continue;
         const others = garmentWords(textOf(its));
         const shared = [...words].filter((word) => others.has(word)).length;
         const all = new Set([...words, ...others]).size;

@@ -1,6 +1,6 @@
 # 09 Which outfits are drawn
 
-Status: released as it is on the user's word (2026-12-24); the gap of the third QA is still open
+Status: resolved (Hana PASS, released on the user's word 2026-12-24)
 Blocked by: none
 
 The first round on live drew nine pictures and only two were right. What the Judge notes is often not a whole outfit, and the stage took every note for one:
@@ -76,3 +76,9 @@ Left, 10 of 101 new made-up notes: their own clothes under a garment name the ca
 - "dress" for a card with a blouse, a bodice and a skirt; overskirt and underskirt are a skirt, a tailcoat is a coat, a jumper a sweater, dungarees are overalls, a kirtle a dress; mulberry is a purple.
 - A long and a short dress of one colour share a picture.
 - Rin's word on the unclear ones: a material the card does not name counts for nothing when the colour agrees; the model adds cloth of its own accord. A picture of a note without a colour is not used for one that names a colour.
+
+### Hana, last gap (2026-12-24): PASS
+
+55 real notes: none drawn wrongly, 11 true outfits undrawn. The 10 examples of the third QA right on the real cards, 62 new notes and 31 pairs without a wrong picture. Full API suite exit 0 (3412 passed, 2 skipped).
+
+Small, for a later change: no test covers `KINDS.has(word)` in `usual look` reading (`outfit.ts:243`).

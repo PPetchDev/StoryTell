@@ -1,6 +1,6 @@
 # Spec: Living stage (blinking, weather, outfits ahead)
 
-Status: on live 2026-12-24 (d486a5f), one Chat; 09 open
+Status: resolved, on live 2026-12-24 (in one Chat)
 Builds on: [Dressed stage](../dressed-stage/spec.md), [Places ahead](../places-ahead/spec.md), [Stage pictures](../stage-pictures/spec.md), [Per-task routes](../task-model-routes/spec.md). Backlog 01, 02, 03.
 
 Settled with the user in two rounds, 2026-12-23. They read as text most of the time and use the novel view now and then.

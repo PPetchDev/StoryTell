@@ -118,13 +118,26 @@ describe('Which outfits are drawn', () => {
         ['She wears a midnight-blue and silver ball gown.', ['midnight-blue ballgown', 'blue and silver ballgown', 'dark blue gown', 'navy gown with silver embroidery']],
         ['He wears a long black coat over a grey shirt and dark trousers.', ['black overcoat, grey shirt, dark trousers', 'black greatcoat']],
         ['She wears a white blouse and a pleated black skirt.', ['white shirt, black skirt', 'cream blouse, long black skirt', 'school uniform']],
+        // Under a garment name the card does not use.
+        ['She wears a cream blouse, a brown bodice and a long golden skirt.', ['dress, apron', 'festival dress', 'gold dress, white apron']],
+        ['She wears a white blouse under an orange overskirt.', ['white blouse, orange skirt']],
+        ['She wears a cobalt tailcoat with brass buttons and a white underskirt.', ['blue velvet coat, white skirt', 'blue coat with gold buttons']],
+        ['He wears blue overalls.', ['blue dungarees']],
+        ['He wears a green sweater and grey trousers.', ['green jumper, grey trousers']],
+        ['She wears a brown dress.', ['brown kirtle']],
+        ['She wears a mulberry gown.', ['purple gown']],
+        // A cloth the card does not name.
+        ['She wears a red gown.', ['red velvet gown', 'silk gown']],
     ])('takes their own clothes in other words for their own: %s', (appearance, notes) => {
         for (const note of notes) expect([note, gives(note, appearance)]).toEqual([note, 'usual']);
     });
 
     it.each([
         ['a colour the clothes do not have', 'blue velvet gown', 'She wears a red velvet gown.', 'whole: blue velvet gown'],
-        ['a cloth they do not have', 'a red wool gown', 'She wears a red velvet gown.', 'whole: a red wool gown'],
+        ['a cloth they do not have, in their colour', 'a red wool gown', 'She wears a red velvet gown.', 'usual'],
+        ['a cloth they do not have, with no colour', 'a wool gown', 'She wears a red velvet gown.', 'whole: a wool gown'],
+        ['a dress in another colour than the skirt and blouse', 'a blue dress', 'She wears a white blouse and a black skirt.', 'whole: a blue dress'],
+        ['a dress where the card has no skirt', 'a black dress', 'He wears a white shirt and black trousers.', 'whole: a black dress'],
         ['the colour of the hair', 'a long black gown', 'Tall, black hair, wears a red velvet gown.', 'whole: a long black gown'],
         ['the colour of the eyes', 'a green gown', 'Green eyes. She wears a red gown.', 'whole: a green gown'],
         ['the colour of the boots, on a cloak', 'a brown cloak', 'She wears a red gown, a cream capelet and gloves, brown boots.', 'over: a brown cloak'],
@@ -138,12 +151,21 @@ describe('Which outfits are drawn', () => {
         expect(gives(note, appearance)).toBe(expected);
     });
 
-    it('draws outfits of different colours or cloths apart, and one that names none with any', () => {
+    it('draws outfits of different colours, cloths or lengths apart; one that names no colour takes any picture, but gives its own to none that does', () => {
         const key = (worn: string, drawn: string) => outfitKey({ kind: 'whole', worn }, [drawn]);
         const blue = 'long blue wool dress, boots';
         expect(key('long red wool dress, boots', blue)).toBe('long red wool dress, boots');
         expect(key('long blue silk dress, boots', blue)).toBe('long blue silk dress, boots');
         for (const worn of ['long navy wool dress, boots', 'long wool dress, boots']) expect([worn, key(worn, blue)]).toEqual([worn, blue]);
+        for (const [worn, drawn] of [
+            ['short blue silk dress, boots', 'long blue silk dress, boots'],
+            ['pale blue long silk sundress', 'pale blue long silk ballgown'],
+            ['pale blue short silk sundress', 'pale blue long silk ballgown'],
+            ['long blue wool dress, boots', 'long wool dress, boots'],
+            ['long red wool dress, boots', 'long wool dress, boots'],
+        ]) {
+            expect(key(worn, drawn)).toBe(worn);
+        }
         expect(key('red gown, white hat, grey gloves, boots', 'red gown, black hat, grey gloves, boots')).toBe('red gown, white hat, grey gloves, boots');
         expect(outfitKey({ kind: 'over', worn: 'long red wool cloak' }, ['over their own clothes: long blue wool cloak'])).toBe('over their own clothes: long red wool cloak');
     });
