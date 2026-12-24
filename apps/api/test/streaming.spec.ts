@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { AddressInfo } from 'node:net';
+import { DataSource } from 'typeorm';
 
+import { LiveTurns } from '../src/api/chat/live-turns.js';
 import { FetchLike } from '../src/service/model-gateway/real/http.js';
 import { TEST_KEYS } from './harness/gateway-under-test.js';
 import { eventStream, fixture, streamFixture } from './harness/recorded-fetch.js';
@@ -51,24 +53,43 @@ const REPLY = `Rain lashes the glass.
 
 She slides the logbook across the table.`;
 
+/** Takes about 5 s to write out, so a Stop that arrives late on a busy machine still lands inside it. A stopped reply ends at once. */
+const UNTIL_STOPPED = { text: REPLY, pieceSize: 4, pieceDelayMs: 200 };
+
 describe('Streaming replies', () => {
     let t: TestApp;
     let origin: string;
 
     beforeAll(async () => {
-        t = await startTestApp();
+        // A send waits longer than usual for a held background call, so a late Stop still finds it waiting.
+        t = await startTestApp({ backgroundWaitMs: 5_000 });
         const server = t.app.getHttpServer();
         await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
         origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     });
 
-    afterEach(() => {
-        t.gateway.reset();
+    afterEach(async () => {
+        try {
+            await backgroundSettled();
+        } finally {
+            t.gateway.reset();
+        }
     });
 
     afterAll(async () => {
         await t.close();
     });
+
+    /** Waits out every judge and Memory extraction a test left running: a late one would take the next test's scripted reply. */
+    async function backgroundSettled(): Promise<void> {
+        const deadline = Date.now() + 10_000;
+        for (;;) {
+            const pending = await t.app.get(DataSource).query(`SELECT "id" FROM "message" WHERE 'pending' IN ("judge_status", "memory_status")`);
+            if (pending.length === 0) return;
+            if (Date.now() > deadline) throw new Error('The background calls never settled');
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+    }
 
     async function playableChat(): Promise<{ storyId: number; chatId: number; miraId: number }> {
         const created = await t.http.post('/api/stories').send({ title: 'The Lighthouse' }).expect(201);
@@ -293,6 +314,15 @@ describe('Streaming replies', () => {
             }
         }
 
+        /** Polls until `ready` holds. */
+        async function until(what: string, ready: () => boolean): Promise<void> {
+            const deadline = Date.now() + 5_000;
+            while (!ready()) {
+                if (Date.now() > deadline) throw new Error(`Never happened: ${what}`);
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+        }
+
         /** Retries `send` while the stopped turn still holds the lock, then answers it. */
         async function onceUnlocked<T extends { status: number; json?: any }>(send: () => Promise<T>): Promise<T> {
             const deadline = Date.now() + 5_000;
@@ -306,7 +336,7 @@ describe('Streaming replies', () => {
 
         it('stores nothing new, keeps the User Message awaiting Retry, and the next turn goes through', async () => {
             const { storyId, chatId } = await playableChat();
-            t.gateway.scriptText('turn', { text: REPLY, pieceSize: 4, pieceDelayMs: 30 });
+            t.gateway.scriptText('turn', UNTIL_STOPPED);
 
             const { events } = await streamTurn('POST', `/api/stories/${storyId}/chats/${chatId}/messages`, { text: 'Evening.' }, (event, stop) => {
                 if (event.event === 'parts') stop();
@@ -353,11 +383,13 @@ describe('Streaming replies', () => {
                     headers: { Accept: 'text/event-stream', 'Content-Type': 'application/json', 'X-Turn-Id': turnId },
                     body: JSON.stringify({ text: 'Evening.' }),
                 }).then((response) => response.text());
+                const turn = () => t.app.get(LiveTurns).find(turnId, chatId);
+                await until('the send reached the API', () => turn() !== undefined);
                 await new Promise((resolve) => setTimeout(resolve, 200));
                 // Stopped while the gate waits: the Stop's answer waits for the turn, so it is not awaited before the judge is let go.
                 const stopped = fetch(`${origin}/api/stories/${storyId}/chats/${chatId}/turns/${turnId}/stop`, { method: 'POST' });
                 // The judge settles after the Stop, inside the send's wait: the gate then passes.
-                await new Promise((resolve) => setTimeout(resolve, 200));
+                await until('the Stop reached the turn', () => turn()!.stop.signal.aborted);
                 releaseJudge();
                 expect((await stopped).status).toBe(204);
                 expect(await sent).toContain('event: stopped');
@@ -378,7 +410,7 @@ describe('Streaming replies', () => {
             const continued = await streamTurn('POST', `/api/stories/${storyId}/chats/${chatId}/continue`);
             const reply = (continued.events[continued.events.length - 1].data as Chat).messages[1];
 
-            t.gateway.scriptText('turn', { text: REPLY, pieceSize: 4, pieceDelayMs: 30 });
+            t.gateway.scriptText('turn', UNTIL_STOPPED);
             scriptBackground();
             await onceUnlocked(() =>
                 streamTurn('POST', `/api/stories/${storyId}/chats/${chatId}/messages/${reply.id}/regenerate`, undefined, (event, stop) => {

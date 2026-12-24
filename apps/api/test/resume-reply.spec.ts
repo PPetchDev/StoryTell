@@ -274,7 +274,8 @@ describe('Resuming a reply', () => {
     describe('Stop', () => {
         it('stops a turn whose request already closed: nothing stored, Retry, and a resume hears it was stopped', async () => {
             const { base } = await playableChat();
-            t.gateway.scriptText('turn', SLOW);
+            // About 5 s of reply, so a Stop that arrives late on a busy machine still lands inside it.
+            t.gateway.scriptText('turn', { ...SLOW, pieceDelayMs: 200 });
             const turnId = randomUUID();
             await read('POST', `${base}/messages`, { turnId, body: { text: 'Evening.' }, until: firstParts });
 

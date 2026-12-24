@@ -1,0 +1,42 @@
+# Typecheck and the API tests, from a fresh clone, on every push to main and every pull request.
+#
+# This repo is public. Keep this file free of secrets, deploy steps and paid model calls: the tests
+# fake the Model Gateway and start their own PostgreSQL, so they need no .env and no .data.
+#
+# Not here on purpose: the e2e suite (npm run test:e2e). It needs a Playwright browser, the built API
+# and a running Next.js, and shares one API, so its tests run one at a time. QA runs it on the PC
+# when a change touches apps/web.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # No `if:` on this job: a skipped job counts as passed.
+  check:
+    # Runs on the host as a normal user, not in a `container:`, because PostgreSQL refuses to run as root.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+        env:
+          # On Linux onnxruntime-node otherwise downloads its CUDA (GPU) files, which nothing here uses.
+          ONNXRUNTIME_NODE_INSTALL: skip
+
+      - run: npm run typecheck
+
+      - run: npm run test:api
