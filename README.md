@@ -2,6 +2,8 @@
 
 **Roleplay with AI-played Characters, inside Stories you write.**
 
+[![check](https://github.com/PPetchDev/StoryTell/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/PPetchDev/StoryTell/actions/workflows/check.yml)
+
 A private web app, installed as a PWA on the phone and the desktop. You write a Story (its
 Setting, your Role, the Characters and how they feel about each other), then play it as a Chat:
 you say and do things, and the Narrator and the Characters answer. Behind each reply the app keeps
@@ -13,8 +15,8 @@ remember) so the Characters stay true to it.
 | **Stack** | NestJS API (TypeORM, PostgreSQL) and a Next.js PWA, in one npm workspace |
 | **Live** | An Oracle Cloud VM (Ubuntu, Caddy, systemd), since 2026-11-13 |
 | **Sign-in** | The Owner by password; Members by Google or email through Supabase |
-| **Models** | Text on NanoGPT's subscription or OpenRouter; pictures, dictation and read aloud on Venice |
-| **Tests** | Vitest against the real API, Playwright in the browser; both fake only the Model Gateway |
+| **Models** | Text along a chain of hosts (NanoGPT, OpenRouter, Venice, Kyrune); each picture task on Venice, NanoGPT, Alibaba or ModelScope; dictation on Venice; read aloud and cut-outs on the app's own models where installed, else Venice |
+| **Tests** | Vitest against the real API, Playwright in the browser; both fake only the Model Gateway. GitHub runs the typecheck and the API tests on every push to `main` |
 
 Words like Story, Chat, Bond and Condition mean one thing each: see [CONTEXT.md](CONTEXT.md).
 What the app set out to be: [the MVP spec](.scratch/storytell-mvp/spec.md).
@@ -25,13 +27,15 @@ What the app set out to be: [the MVP spec](.scratch/storytell-mvp/spec.md).
 - [How it fits together](#how-it-fits-together)
 - [Configuration](#configuration)
 - [The AI side](#the-ai-side): [Model Gateway](#model-gateway) ·
-  [Around each reply](#around-each-reply) · [Story drafting](#story-drafting) ·
+  [Around each reply](#around-each-reply) · [Lives of their own](#lives-of-their-own) ·
+  [The dressed stage](#the-dressed-stage) · [Story drafting](#story-drafting) ·
   [Story assistant](#story-assistant) · [Settings and usage](#settings-and-usage)
+- [Map and Rooms](#map-and-rooms)
 - [Migrations](#migrations)
 - [Live on the Oracle VM](#live-on-the-oracle-vm): [Deploying](#deploying-a-commit) ·
   [Backups](#backups) · [Restoring](#restoring) · [What the Regenerates say](#what-the-regenerates-say)
 - [Where your text and images go](#where-your-text-and-images-go)
-- [Tests](#tests)
+- [Tests](#tests): [On GitHub](#on-github)
 - [The PWA](#the-pwa)
 - [Running live on the home PC](#running-live-on-the-home-pc) (the setup the VM replaced)
 
@@ -65,7 +69,9 @@ flowchart LR
     api --> files[("Image and<br/>speech folders")]
     api --> gateway["Model Gateway"]
     gateway --> text["Text hosts<br/>(the TEXT_HOSTS chain)"]
-    gateway --> venice["Venice<br/>pictures, dictation, read aloud"]
+    gateway --> pictures["Picture hosts<br/>(one per task, from Settings)"]
+    gateway --> venice["Venice<br/>dictation, read aloud"]
+    gateway --> own["The app's own models<br/>cut-outs, read aloud, embeddings"]
 ```
 
 The browser only talks to the Next.js server, which proxies `/api/*` to the API. That keeps one
@@ -120,7 +126,21 @@ default) loads all of it from a file at startup.
 | `KYRUNE_API_KEY` | when `TEXT_HOSTS` names `kyrune` | Kyrune key: play models on its plan, with no Zero Data Retention. Kyrune serves play models only, so `TEXT_HOSTS` must name another host too (.scratch/kyrune-provider/spec.md) |
 | `OPENROUTER_API_KEY` | for `real` | OpenRouter key: text calls sent there, and the text credit balance |
 | `VENICE_API_KEY` (or `VENICE_INFERENCE_KEY`) | for `real` | Venice inference key: Snapshots, Reference images, Expressions, Dictation and Read aloud |
-| `VENICE_ADMIN_KEY` | no | Venice Admin key, only to read the image credit balance. Without it the Usage view shows image spend but no remaining credit. |
+| `VENICE_ADMIN_KEY` | no | Venice Admin key, only to read the image credit balance. Without it the balance is read with the inference key. |
+
+**Picture hosts, embeddings and the app's own models** (all optional)
+
+| Variable | Meaning |
+|---|---|
+| `ALIBABA_API_KEY` | An Alibaba Token Plan key: offers Qwen Image 3 Pro and Wan 2.7 Image for pictures (`.scratch/alibaba-snapshots/spec.md`) |
+| `ALIBABA_BASE_URL` | Default `https://token-plan.ap-southeast-1.maas.aliyuncs.com` |
+| `MODELSCOPE_API_TOKEN` | A ModelScope token: offers its free daily quota for pictures (`.scratch/task-model-routes/spec.md`) |
+| `MODELSCOPE_BASE_URL` | Default `https://api-inference.modelscope.ai/v1` |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Embeddings go to bge-m3 on Cloudflare Workers AI first. Set both or neither: one alone refuses to start. |
+| `CUTOUT_MODEL` | The background remover's file. Default `models/isnet-anime.onnx` beside the image folder; missing: Venice removes backgrounds, except for outfits drawn on a free host. |
+| `ENLARGE_MODEL` | Enlarges a small picture before a soft cut-out. Default `models/AnimeSharpV2_MoSR_Soft_x2.onnx` beside the image folder; missing is fine. |
+| `EMBED_MODEL_DIR` | bge-m3 on this computer, the last resort for embeddings. Default `models/bge-m3` beside the image folder; missing is fine. |
+| `SPEECH_MODEL_DIR` | Kokoro on this computer, for English read aloud. Default `models/kokoro` beside the image folder; missing: Venice reads. |
 
 **Sign-in and accounts**
 
@@ -141,6 +161,8 @@ default) loads all of it from a file at startup.
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | for reply alerts | The Web Push key pair, as `npx web-push generate-vapid-keys` (run in `apps/api`) prints it (`.scratch/push-alerts/spec.md`). Unset: Settings shows no Alerts card and nothing is sent. Only one of them, or a malformed key, refuses to start. A new pair invalidates every device's alerts until each turns them on again. |
 | `VAPID_SUBJECT` | no | The contact the push services see, `mailto:` or `https:`, e.g. the site's URL. Default `https://storytell.invalid`. |
 | `REACH_OUT_TICK_MS` | no | How often the Reach-out scheduler looks for Chats whose Characters should message first (`.scratch/reach-outs/spec.md`). Default `300000` (five minutes); `0` turns it off. |
+| `BACKGROUND_WAIT_MS` | no | How long a send waits for the last reply's background calls, in milliseconds. Default `8000`. |
+| `BACKGROUND_RETRY_MS` | no | The wait before a failed background call is tried again, in milliseconds. Default `20000`. |
 
 **The frontend** reads `API_ORIGIN` (where to proxy `/api`, needed at both `next build` and
 `next start`) and `INSTANCE_LABEL` (added to the app name, so an installed dev PWA reads
@@ -156,16 +178,32 @@ from the kind and Settings, and writes one `usage_record` row per answered call.
 
 | Kind | Model | Host | Request settings |
 |---|---|---|---|
-| **Play-model calls:** turn, story_draft, field_rewrite, story_assistant, suggested_replies, write_for_me, diary_entry, book_chapter, speech_repair, character_thought, scene_note, reply_check, reply_rewrite | play model from Settings: GLM-5.3 (default), DeepSeek V4 Pro, GLM-5.3 Flash Uncensored (NanoGPT only), Kyrune Mini 1.0 or Euryale 70B v2.3 (Kyrune only, with smaller prompt budgets) | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
-| **Background calls:** every other text kind (judge, memory_extraction, snapshot_prompt, the summaries, meanwhile, reach_out, …) | DeepSeek V4 Flash | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `reasoning: {enabled: false}`, `response_format: json_object` when asked |
-| snapshot_image | Snapshot model from Settings: `seedream-v4-edit` (default, $0.05), `seedream-v5-pro-edit` ($0.06, +$0.00345 per reference image past the first) or `qwen-edit-uncensored` ($0.04) | Venice `POST /image/multi-edit` | up to 3 reference images, `aspect_ratio: "2:3"`, `safe_mode: false` |
-| reference_image | `qwen-image-3` ($0.04 at 1K or 2K) | Venice `POST /image/generate` | `aspect_ratio: "2:3"`, `resolution: "2K"`, `safe_mode: false` |
+| **Play-model calls:** turn, story_draft, field_rewrite, story_assistant, suggested_replies, write_for_me, diary_entry, book_chapter, speech_repair, character_thought, scene_note, reply_check, reply_rewrite | play model from Settings: GLM-5.3 (default), DeepSeek V4 Pro, GLM-5.3 Flash Uncensored or Muse Spark 1.3 Contributor (NanoGPT only), Kyrune Mini 1.0 or Euryale 70B v2.3 (Kyrune only, with smaller prompt budgets), or any model on NanoGPT's subscription list with room for a turn (40,000 tokens of context) | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `provider.only` + `allow_fallbacks: false`, with stop strings; GLM `reasoning: {effort: "minimal"}`; V4 Pro `reasoning: {enabled: false}` |
+| **Background calls:** every other text kind (judge, memory_extraction, snapshot_prompt, the summaries, meanwhile, bond_stretch, reach_out, …) | DeepSeek V4 Flash | the `TEXT_HOSTS` chain; on OpenRouter, DeepInfra | `reasoning: {enabled: false}`, `response_format: json_object` when asked |
+| scene_decision (has a Scene's move-on condition happened?) | pplx-decider-v1.2, then jev-1.14 | NanoGPT | Zero Data Retention |
+| **Picture tasks:** snapshot_image, expression_image, place_picture, outfit_sprite, wardrobe_reference | the provider and model each task has in Settings. Default: `seedream-v4-edit` on Venice ($0.05), but Qwen Image 3 Pro on the Alibaba plan for the Wardrobe | Venice, NanoGPT, Alibaba or ModelScope | on Venice `POST /image/multi-edit` with up to 3 reference images, or `POST /image/generate` with the text model (`seedream-v4`) when there is none; `safe_mode: false` |
+| reference_image | `seedream-v5-pro` ($0.11 at 2K) | Venice `POST /image/generate` | `aspect_ratio: "2:3"`, `resolution: "2K"`, `safe_mode: false` |
+| image_cutout | the app's own `isnet-anime`, free; when its file is missing, Venice, or a free soft remover for outfits drawn on a free host | this computer | |
+| embeddings (Documents, Memories) | `bge-m3` | Cloudflare when its keys are set, then the `TEXT_HOSTS` chain, then this computer | |
+| read_aloud, voice_preview | Kokoro; Qwen3 for a dub | this computer for English voices whose file is there, else Venice | |
 | dictation | `whisper-large-v3` ($0.0001 per audio second, list price; Venice pool) | Venice `POST /audio/transcriptions` | multipart `file`, `model: openai/whisper-large-v3`, `language` (`th` or `en`), `response_format: json` |
 
-- **Hosts.** The gateway never switches model. Text goes along the chain of hosts `TEXT_HOSTS`
-  sets. A host out of credit is passed over for a while and the call goes to the next; a busy
-  NanoGPT or Kyrune moves the call on once. Kyrune serves GLM-5.3, GLM-5.3 Flash Uncensored, Kyrune Mini 1.0 and Euryale 70B v2.3 only:
-  other play models go there as their stand-in or pass it over, and background calls never go there.
+- **Hosts.** Text goes along the chain of hosts `TEXT_HOSTS` sets. A host out of credit is passed
+  over for a while and the call goes to the next; a busy NanoGPT or Kyrune moves the call on once.
+  Kyrune serves GLM-5.3, GLM-5.3 Flash Uncensored, Kyrune Mini 1.0 and Euryale 70B v2.3 only: other
+  play models go there as their stand-in or pass it over, and background calls never go there.
+- **When the model changes.** The model stays the same along the chain, except that:
+  - a host that does not serve it uses a stand-in, and the `free` host answers with its own model;
+  - a DeepSeek V4 Pro that stays busy hands that one call to GLM-5.3;
+  - a call that needs JSON goes to GLM-5.3 when a model from NanoGPT's list does not keep to JSON.
+- **Picture routes.** Each task's choice is a provider and a model (`image-routes.ts`). NanoGPT, the
+  Alibaba plan and ModelScope count as $0 in Usage: a subscription, plan Credits and a free daily
+  quota.
+  - A task left empty is drawn like Snapshots. With Snapshots on Alibaba, an empty Expression, Place
+    or outfit task is drawn on Venice.
+  - A Snapshot or Expression that fails on one of these hosts is drawn on Venice instead, at Venice's
+    price, unless ModelScope's quota is used up. Place pictures, outfit sprites and the Wardrobe
+    never move to a paid host.
 - **Retries.** A 429 or 503 is retried up to 3 times on the same host with backoff (`Retry-After`
   honoured); anything else fails with a typed error.
 - **Errors.** OpenRouter 402 or "would exceed your available credits" → out of text credit;
@@ -175,7 +213,7 @@ from the kind and Settings, and writes one `usage_record` row per answered call.
   price. Image prompt limits are read from Venice's `GET /models` (1500 characters for
   `qwen-edit-uncensored`) and a longer prompt is cut to fit.
 - **Remaining credit.** OpenRouter from `GET /credits` (falling back to `GET /key`), Venice from
-  `GET /billing/balance` only when `VENICE_ADMIN_KEY` is set.
+  `GET /billing/balance` when `VENICE_ADMIN_KEY` is set, else from `GET /api_keys/rate_limits`.
 - **Contract tests.** `apps/api/test/gateway/` runs the real gateway against recorded, synthetic
   responses in `apps/api/test/fixtures/`.
 
@@ -221,12 +259,42 @@ cannot run"), at most 120 characters, one per person, the user included.
   (`PUT /api/stories/:storyId/chats/:chatId/conditions` with `{ characterId | null, text }`). An
   Again or an edit of a later reply never takes that away.
 
+**People met and Loose ends.** The Judge also keeps the named people the story made up outside the
+cast, and the promises, plans and open questions that belong to no Bond. The Narrator reads the
+people and the open loose ends every turn, and the user edits both in sheets opened from the Scene
+strip ([people](.scratch/people-met/spec.md), [loose ends](.scratch/open-threads/spec.md)).
+
+### Lives of their own
+
+Characters have days that are not about the user
+([.scratch/lives-of-their-own/spec.md](.scratch/lives-of-their-own/spec.md)):
+
+- **In every Story:** a Character keeps an aim of their own, may be busy when invited, and what the
+  absent ones are doing reaches the scene as talk, never a Secret.
+- **Company**, a Story style control: **Natural** (the default) or **Quiet**, where an ordinary day
+  brings at most two others to a scene and a Character sent away stays away.
+- **Bond stretch** (`bond_stretch`): Bonds also grow slowly, looked at after a day of the story or
+  30 replies. The model is asked three times and a change needs two votes.
+
+### The dressed stage
+
+A Chat setting, off by default, for the Visual novel view: the Place is drawn behind the Characters, in the
+rain, snow, fog, storm or eclipse the story has there, and each Character in the Outfit they have on.
+
+- Outfits the Chat has noted are drawn ahead of need.
+- One Chat draws at most 20 pictures a day, Places and outfits together, and spends at most $1 a day
+  on Venice.
+- An Expression can carry two small see-through patches, eyes and mouth: the Character then blinks,
+  and the lips move while a line appears or is read aloud. The editor has no control for them yet.
+
+Specs: [dressed stage](.scratch/dressed-stage/spec.md), [living stage](.scratch/living-stage/spec.md).
+
 ### Story drafting
 
 `POST /api/stories/draft` with `{ idea }` makes one `story_draft` call to the play model in JSON
 mode and saves the answer as a whole Story, playable when the model filled every required field.
 
-- `apps/api/src/manager/story-drafting/draft-schema.ts` checks the shape first (1–6 Characters,
+- `apps/api/src/manager/story-drafting/draft-schema.ts` checks the shape first (1–12 Characters,
   Style values in their sets, StartingBonds by Character name, at most one per direction). A draft
   that fails answers `502.005.002` and leaves nothing behind; unreadable output answers
   `502.005.001`.
@@ -245,7 +313,7 @@ answered change set straight to the Story through the authoring rules: field set
 Characters, Scenes and StartingBonds, removals.
 
 - `apps/api/src/manager/story-assistant/change-set-schema.ts` validates the whole set first
-  (unknown names, bad fields, Style values, the 6-Character limit, Bond rules), so an unusable
+  (unknown names, bad fields, Style values, the 12-Character limit, Bond rules), so an unusable
   answer saves nothing (`502.005.005` or `502.005.006`).
 - A set that removes a Character or Scene is answered as `pending`, unapplied, unless the request
   confirmed removals. The client confirms through `POST /api/stories/:id/assistant/apply` with the
@@ -256,13 +324,30 @@ Characters, Scenes and StartingBonds, removals.
 
 ### Settings and usage
 
-`GET/PUT /api/settings` holds the one Settings row: play model, Snapshot model, and per pool the
+`GET/PUT /api/settings` holds the one Settings row: play model, the provider and model of
+each picture task, and per pool the
 low-credit threshold (percent, default 20) and the credit cap it is a percent of (default $22
 text, $8 image, the spec's split of the $30 cap).
 
 `GET /api/usage` returns this month's spend per pool from the usage records, the remaining credit
 read from the providers, and whether each pool is low. The frontend shows a banner on every page
 while a pool is low, and a Drift warning on the Settings page when the play model is changed.
+
+## Map and Rooms
+
+A Story's Places can be laid out on a **Map**, opened from a Chat or from the Story. It shows where
+the Chat is now and who is there.
+
+- **The author** puts each Place on the Map and gives it a Floor (wood, stone, grass or rug), and
+  paints the Terrain between them: grass, water and road on a grid of 20 x 25 cells. Water and road
+  may not touch.
+- **A Room** is a Place drawn as one isometric room of 15 x 18 tiles, with furniture and doors. It
+  opens in a Chat only for a Place the Chat is at or has been to, and the user walks around in it.
+- **Walking changes only what the user sees.** The story alone moves the Place, and nothing about a
+  Room reaches the Narrator.
+
+The Terrain pictures are pinned by hash: `next dev` and `next build` run
+`apps/web/scripts/verify-terrain-assets.mjs` first and stop when a file does not match.
 
 ## Migrations
 
@@ -463,7 +548,9 @@ at the moment it is replaced; the reply itself is dropped when the next Message 
 
 What each host's own policy page said on 2026-11-04. Through OpenRouter, each text model is pinned
 to one host (`provider.only`, no fallbacks), so only the hosts below see a request sent there.
-NanoGPT, which text can go to through `TEXT_HOSTS` since then, is not in this table yet.
+Hosts added since then are not in this table yet: NanoGPT and
+Kyrune (text), NanoGPT, Alibaba and ModelScope (pictures) and Cloudflare (embeddings). Nor is
+`seedream-v5-pro`, which now draws the Reference images on Venice.
 
 | Host | What | Prompts and outputs | Training |
 |---|---|---|---|
@@ -480,12 +567,24 @@ NanoGPT, which text can go to through `TEXT_HOSTS` since then, is not in this ta
 
 ## Tests
 
-There are two test seams (spec: Testing Decisions). Both fake only the **Model Gateway**.
+There are two test seams (spec: Testing Decisions). Both fake only the **Model Gateway**. A few unit
+tests cover the web app's own logic, such as the Map and the Rooms.
 
 | | Command | What runs |
 |---|---|---|
 | API tests (Vitest) | `npm run test:api` | the real NestJS app over HTTP, a throwaway PostgreSQL per run |
 | Browser tests (Playwright) | `npm run test:e2e` | the built API and Next.js in Chrome |
+| Web unit tests (Vitest) | `npm run test:unit -w apps/web` | functions of the web app, with no browser or API |
+| Types | `npm run typecheck` | both apps |
+
+### On GitHub
+
+[check.yml](.github/workflows/check.yml) runs `npm ci`, the typecheck and the API tests on Linux, on
+every push to `main` and every pull request. It uses no secrets, deploys nothing and calls no paid
+model. The browser tests and the web unit tests are not in it: run them here when a change touches
+`apps/web`.
+
+A red run warns but does not stop a push. `main` itself can't be deleted or force-pushed.
 
 ### API tests (Vitest)
 
