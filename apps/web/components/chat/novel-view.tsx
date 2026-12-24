@@ -1,6 +1,6 @@
 'use client';
 
-import { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent, ReactNode, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRoleCutout, useYourFace } from '@/components/chat/persona-pictures';
 
 import { useCastCharacter, useCastLookup, useCharacterProfile } from '@/components/chat/character-profile';
@@ -16,6 +16,8 @@ import { snapshotAlt } from '@/components/snapshot/snapshot-viewer';
 import { Cast, characterColour } from '@/lib/character-colour';
 import { ChatStage, isOpening, Message, MessagePart } from '@/lib/chat';
 import { linePicture, outfitPicture, stageSrc } from '@/lib/expressions';
+import { BLINK_MS, hasFramePatch, MOUTH_STEP_MS, nextBlinkGap, patchBoxStyle, talkDuration } from '@/lib/stage-frames';
+import type { ExpressionFrames, ExpressionFramesBox } from '@/lib/stage-frames';
 import { referenceImageUrl } from '@/lib/story';
 import { stageAt } from '@/lib/stage';
 import { firstStepOf, isLive, novelSteps, NovelStep, openingStep, readingStep, stepIndex } from '@/lib/novel-steps';
@@ -245,6 +247,16 @@ export function NovelView(props: NovelViewProps) {
     const player = useReadAloud();
     const reading = player && player.messageId !== null && player.item && (player.state === 'loading' || player.state === 'playing' || player.state === 'paused');
     const readingAt = reading ? readingStep(steps, player.messageId!, player.item!.partIndex, player.item!.paragraph) : -1;
+    // Once Read aloud has touched a line, only it moves that line's lips (never the line's own talk).
+    const [aloudLines, setAloudLines] = useState<ReadonlySet<string>>(() => new Set());
+    const markAloud = (lineKey: string) => {
+        setAloudLines((current) => (current.has(lineKey) ? current : new Set(current).add(lineKey)));
+    };
+    const readingKey = readingAt >= 0 ? (steps[readingAt]?.key ?? null) : null;
+    useEffect(() => {
+        if (!readingKey) return;
+        setAloudLines((current) => (current.has(readingKey) ? current : new Set(current).add(readingKey)));
+    }, [readingKey]);
     useEffect(() => {
         if (readingAt >= 0) go(readingAt);
         // Each new item moves the view once; stepping by hand meanwhile is the user's.
@@ -425,6 +437,8 @@ export function NovelView(props: NovelViewProps) {
                                     step={step}
                                     cast={props.cast}
                                     sprites={moment.sprites(step.characterId)}
+                                    aloudPlaying={readingAt === index && player?.state === 'playing'}
+                                    aloudTouched={aloudLines.has(step.key) || readingAt === index}
                                 />
                             )}
                         </div>
@@ -457,6 +471,7 @@ export function NovelView(props: NovelViewProps) {
                                                 newestAi={withRow ? newestAi! : null}
                                                 isLast={newestAi === last}
                                                 blocked={blocked}
+                                                onReadAloud={markAloud}
                                                 onAgain={props.onAgain}
                                                 onVersion={props.onVersion}
                                                 onSnapshot={props.onSnapshot}
@@ -475,6 +490,141 @@ export function NovelView(props: NovelViewProps) {
     );
 }
 
+const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function useReducedMotion(): boolean {
+    return useSyncExternalStore(
+        (onChange) => {
+            const query = window.matchMedia(MOTION_QUERY);
+            query.addEventListener('change', onChange);
+            return () => query.removeEventListener('change', onChange);
+        },
+        () => window.matchMedia(MOTION_QUERY).matches,
+        () => false,
+    );
+}
+
+function usePageVisible(): boolean {
+    return useSyncExternalStore(
+        (onChange) => {
+            document.addEventListener('visibilitychange', onChange);
+            return () => document.removeEventListener('visibilitychange', onChange);
+        },
+        () => document.visibilityState === 'visible',
+        () => true,
+    );
+}
+
+/**
+ * The blink and lip timing of one cut-out on the stage (.scratch/living-stage/spec.md). Always at rest
+ * with reduced motion or in a hidden tab; a patch that has not loaded is hidden by StagePatch itself.
+ */
+function useStageFrames(
+    frames: ExpressionFrames | null,
+    talkText: string | undefined,
+    aloudPlaying: boolean,
+    aloudTouched: boolean,
+) {
+    const reduced = useReducedMotion();
+    const visible = usePageVisible();
+    const canMove = !reduced && visible;
+    const eyesPath = frames?.eyesPath || null;
+    const mouthPath = frames?.mouthPath || null;
+    const [eyesOn, setEyesOn] = useState(false);
+    const [lineTalking, setLineTalking] = useState(false);
+    const [mouthOn, setMouthOn] = useState(false);
+    const lineStarted = useRef<number | null>(null);
+
+    // Closed eyes for 130 ms every 3 to 6 seconds, at uneven times.
+    useEffect(() => {
+        setEyesOn(false);
+        if (!eyesPath || !canMove) return;
+        let alive = true;
+        let hide: ReturnType<typeof setTimeout> | undefined;
+        let next: ReturnType<typeof setTimeout> | undefined;
+        const schedule = () => {
+            next = setTimeout(() => {
+                if (!alive) return;
+                setEyesOn(true);
+                hide = setTimeout(() => {
+                    if (!alive) return;
+                    setEyesOn(false);
+                    schedule();
+                }, BLINK_MS);
+            }, nextBlinkGap());
+        };
+        schedule();
+        return () => {
+            alive = false;
+            clearTimeout(next);
+            clearTimeout(hide);
+        };
+    }, [eyesPath, canMove]);
+
+    // The lips move as the line appears, for a time that follows its length (at most 4 seconds).
+    useEffect(() => {
+        if (lineStarted.current === null) lineStarted.current = performance.now();
+        const duration = talkDuration(talkText ?? '');
+        if (!mouthPath || duration <= 0) {
+            setLineTalking(false);
+            return;
+        }
+        const remaining = lineStarted.current + duration - performance.now();
+        if (!canMove || remaining <= 0) {
+            setLineTalking(false);
+            return;
+        }
+        setLineTalking(true);
+        const timeout = setTimeout(() => setLineTalking(false), remaining);
+        return () => clearTimeout(timeout);
+    }, [mouthPath, talkText, canMove]);
+
+    // While speaking, the other mouth alternates with the picture's own every 120 ms. Read aloud
+    // alone decides once it has touched this line: Pause or Stop stills the lips at once, Resume moves them.
+    const speaking = Boolean(mouthPath) && canMove && (aloudTouched ? aloudPlaying : lineTalking);
+    useEffect(() => {
+        setMouthOn(false);
+        if (!speaking) return;
+        let on = false;
+        const tick = setInterval(() => {
+            on = !on;
+            setMouthOn(on);
+        }, MOUTH_STEP_MS);
+        return () => clearInterval(tick);
+    }, [speaking]);
+
+    return { eyesOn, mouthOn };
+}
+
+/** One see-through patch over the cut-out: hidden until its picture has loaded, and while it is at rest. */
+function StagePatch({ kind, src, box, shown }: { kind: 'eyes' | 'mouth'; src: string; box: ExpressionFramesBox; shown: boolean }) {
+    const [loaded, setLoaded] = useState(false);
+    const image = useRef<HTMLImageElement>(null);
+    useEffect(() => {
+        setLoaded(false);
+        const current = image.current;
+        if (current?.complete && current.naturalWidth > 0) setLoaded(true);
+    }, [src]);
+    const visible = loaded && shown;
+    return (
+        // eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder
+        <img
+            ref={image}
+            className={`pointer-events-none absolute max-w-none object-fill select-none ${visible ? 'visible' : 'invisible'}`}
+            style={patchBoxStyle(box)}
+            src={referenceImageUrl(src)}
+            alt=""
+            aria-hidden="true"
+            draggable={false}
+            data-stage-patch={kind}
+            data-loaded={loaded ? 'true' : 'false'}
+            data-shown={visible ? 'true' : 'false'}
+            onLoad={() => setLoaded(true)}
+            onError={() => setLoaded(false)}
+        />
+    );
+}
+
 /**
  * A cut-out on the stage (.scratch/stage-pictures/spec.md): the figure alone, standing on the Backdrop.
  * On a wide stage it is drawn 128% as tall as the stage, its top at the stage's top, so the stage's
@@ -482,46 +632,105 @@ export function NovelView(props: NovelViewProps) {
  * is tall and narrow, it is drawn as wide as the stage and stands on the stage's foot, behind the
  * box, so it never floats over a short line (2026-11-22). Its size is worked out from the picture's
  * own shape, known once it has loaded (2 by 3 until then).
+ *
+ * The whole figure (the cut-out and any living-stage patches) is one sized box, so a patch sits in
+ * the same place at every stage size and moves with the figure's entrance, breath and hop.
  */
-function StageFigure({ src, alt, ...data }: { src: string; alt: string } & Record<`data-${string}`, string>) {
+function StageFigure({
+    src,
+    alt,
+    frames = null,
+    talkText,
+    aloudPlaying = false,
+    aloudTouched = false,
+    ...data
+}: {
+    src: string;
+    alt: string;
+    frames?: ExpressionFrames | null;
+    talkText?: string;
+    aloudPlaying?: boolean;
+    aloudTouched?: boolean;
+} & Record<`data-${string}`, string>) {
     const [shape, setShape] = useState(1.5);
+    const usable = hasFramePatch(frames) ? frames : null;
+    const eyesPath = usable?.eyesPath || null;
+    const mouthPath = usable?.mouthPath || null;
+    const { eyesOn, mouthOn } = useStageFrames(usable, talkText, aloudPlaying, aloudTouched);
+    const emotion = data['data-emotion'];
     return (
         <div className="absolute inset-0 flex flex-col items-center overflow-hidden" style={{ containerType: 'size' }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder */}
-            <img
-                // `mt-auto` stands a figure shorter than the stage on its foot; one taller keeps its top at the stage's top.
-                className="stage-figure mt-auto block w-auto max-w-none shrink-0 select-none"
-                style={{ height: `min(128cqh, ${shape} * 100cqw)` }}
-                src={src}
-                alt={alt}
-                data-stage-picture=""
-                draggable={false}
-                onLoad={(event) => {
-                    const { naturalWidth, naturalHeight } = event.currentTarget;
-                    if (naturalWidth > 0 && naturalHeight > 0) setShape(naturalHeight / naturalWidth);
-                }}
-                ref={(image) => {
-                    // A picture already loaded from the cache fires no load event.
-                    if (image?.complete && image.naturalWidth > 0) setShape(image.naturalHeight / image.naturalWidth);
-                }}
-                {...data}
-            />
+            <span
+                className="stage-figure relative mt-auto block max-w-none shrink-0 select-none"
+                style={{ height: `min(128cqh, ${shape} * 100cqw)`, aspectRatio: `1 / ${shape}` }}
+                {...(emotion ? { 'data-emotion': emotion } : {})}
+            >
+                {/* eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder */}
+                <img
+                    // The box stands a figure shorter than the stage on its foot; one taller keeps its top at the stage's top.
+                    className="block h-full w-full max-w-none select-none"
+                    src={src}
+                    alt={alt}
+                    data-stage-picture=""
+                    draggable={false}
+                    onLoad={(event) => {
+                        const { naturalWidth, naturalHeight } = event.currentTarget;
+                        if (naturalWidth > 0 && naturalHeight > 0) setShape(naturalHeight / naturalWidth);
+                    }}
+                    ref={(image) => {
+                        // A picture already loaded from the cache fires no load event.
+                        if (image?.complete && image.naturalWidth > 0) setShape(image.naturalHeight / image.naturalWidth);
+                    }}
+                    {...data}
+                />
+                {usable && eyesPath && (
+                    <StagePatch key={eyesPath} kind="eyes" src={eyesPath} box={usable.box} shown={eyesOn} />
+                )}
+                {usable && mouthPath && (
+                    <StagePatch key={mouthPath} kind="mouth" src={mouthPath} box={usable.box} shown={mouthOn} />
+                )}
+            </span>
         </div>
     );
 }
 
 /** The large picture of a speech step: the whole Expression or Reference image, else a large initial on their colour. */
-function SpeakerPicture({ step, cast, sprites }: { step: Extract<NovelStep, { kind: 'speech' }>; cast: Cast; sprites?: ChatStage['outfits'][number]['sprites'] }) {
+function SpeakerPicture({
+    step,
+    cast,
+    sprites,
+    aloudPlaying,
+    aloudTouched,
+}: {
+    step: Extract<NovelStep, { kind: 'speech' }>;
+    cast: Cast;
+    sprites?: ChatStage['outfits'][number]['sprites'];
+    aloudPlaying: boolean;
+    aloudTouched: boolean;
+}) {
     const character = useCastCharacter(step.characterId);
     // The outfit the Chat has them in, when the stage is dressed; else their Expressions.
-    const { whole, cutout } = outfitPicture(sprites, step.emotion) ?? linePicture(character, step.emotion);
+    const line = linePicture(character, step.emotion);
+    const outfit = outfitPicture(sprites, step.emotion);
+    const { whole, cutout } = outfit ?? line;
     const colour = characterColour(step.characterId, cast);
     // A speaker who is no Character of the Story (a stranger, a name the model got wrong) has no
     // picture and no colour of their own: the place stays, with nothing standing in front of it.
     // The block with an initial showed as a blank slab behind the box (live, 2026-11-23).
     if (step.characterId === null && !whole) return null;
     if (whole && cutout) {
-        return <StageFigure src={stageSrc(whole, true)} alt={step.speakerName} data-stage-cutout="" data-emotion={step.emotion ?? 'neutral'} />;
+        return (
+            <StageFigure
+                src={stageSrc(whole, true)}
+                alt={step.speakerName}
+                frames={outfit ? null : line.frames}
+                talkText={step.text}
+                aloudPlaying={aloudPlaying}
+                aloudTouched={aloudTouched}
+                data-stage-cutout=""
+                data-emotion={step.emotion ?? 'neutral'}
+            />
+        );
     }
     // Held to the stage's top, as a cut-out is: on a phone the stage is taller than the picture is
     // wide, and at the bottom the box covered the face (2026-11-22).
@@ -608,6 +817,7 @@ interface StepToolsProps {
     /** The newest AI Message is the newest Message: ↺ Again and versions are on offer. */
     isLast: boolean;
     blocked: boolean;
+    onReadAloud(lineKey: string): void;
     onAgain(messageId: number): void;
     onVersion(messageId: number, version: number): void;
     onSnapshot(): void;
@@ -619,7 +829,7 @@ interface StepToolsProps {
  * ▶ Read aloud, Edit in thread); on any other step of a stored AI Message, ▶ Read aloud from it. While
  * that Message is read, its Pause and Stop instead of ▶.
  */
-function StepTools({ step, withRow, newestAi, isLast, blocked, onAgain, onVersion, onSnapshot, onEditInThread }: StepToolsProps) {
+function StepTools({ step, withRow, newestAi, isLast, blocked, onReadAloud, onAgain, onVersion, onSnapshot, onEditInThread }: StepToolsProps) {
     const player = useReadAloud();
     // The row fades at an end that hides more tools: cut off with no sign, Read aloud and Edit were lost (docs/ui-audit-2026-11-21.md, M1).
     const toolRow = useRef<HTMLDivElement>(null);
@@ -639,6 +849,7 @@ function StepTools({ step, withRow, newestAi, isLast, blocked, onAgain, onVersio
                     aria-label="Read aloud"
                     title="Read aloud"
                     onClick={() => {
+                        onReadAloud(step.key);
                         // From the item of the step on show (its part, and for narration its paragraph).
                         const from = (items: SpeechItem[]) =>
                             items.findIndex(

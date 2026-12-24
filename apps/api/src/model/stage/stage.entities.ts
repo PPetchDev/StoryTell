@@ -5,6 +5,20 @@ import type { PlaceRoom } from './room-layout.js';
 /** How a place is lit (.scratch/dressed-stage/spec.md): the Chat's time of day, in three. */
 export type StageLight = 'day' | 'evening' | 'night';
 
+/** The weather a place is drawn in (.scratch/living-stage/spec.md); any other sky is `clear`. */
+export const STAGE_WEATHERS = ['rain', 'snow', 'fog', 'storm', 'eclipse'] as const;
+export type StageWeather = (typeof STAGE_WEATHERS)[number];
+
+/** What the Judge answers of a place's weather: one it is drawn in, or `clear`. */
+export const PLACE_WEATHERS = ['clear', ...STAGE_WEATHERS] as const;
+export type PlaceWeather = (typeof PLACE_WEATHERS)[number];
+
+/** How a place should look now: its weather, and whether it is indoors, where only the light and the windows show it. */
+export interface PlaceLook {
+    weather: PlaceWeather;
+    indoors: boolean;
+}
+
 export type StageDrawingStatus = 'drawing' | 'ready' | 'failed';
 
 /** What a Place's room is floored with on the Map (Map, step 2a): one of four sets every Story shares. */
@@ -14,9 +28,13 @@ export type PlaceFloor = (typeof PLACE_FLOORS)[number];
 /** A Place's x and y on the Map run from 0 to 100, across and down its 4:5 canvas. */
 export const MAP_MAX = 100;
 
-/** A place drawn with no one in it, for one Story, place and light; its Chats share it. */
+/**
+ * A place drawn with no one in it, for one Story, place, light and look; its Chats share it. The
+ * clear one is the place itself, indoors or not (`indoors` is then false). One in a weather is
+ * edited from the clear one in its light and goes when that one is replaced.
+ */
 @Entity('place_picture')
-@Unique('uq_place_picture', ['storyId', 'placeKey', 'light'])
+@Unique('uq_place_picture', ['storyId', 'placeKey', 'light', 'weather', 'indoors'])
 export class PlacePictureEntity {
     @PrimaryGeneratedColumn()
     id: number;
@@ -30,6 +48,12 @@ export class PlacePictureEntity {
 
     @Column({ type: 'text' })
     light: StageLight;
+
+    @Column({ type: 'text', default: 'clear' })
+    weather: PlaceWeather;
+
+    @Column({ type: 'boolean', default: false })
+    indoors: boolean;
 
     @Column({ type: 'text' })
     status: StageDrawingStatus;

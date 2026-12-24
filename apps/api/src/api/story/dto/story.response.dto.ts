@@ -8,7 +8,7 @@ import { DOCUMENT_SOURCES, DocumentSummary } from '../../../model/document/entit
 import type { DocumentSource } from '../../../model/document/entities/document.entity.js';
 import { FACE_EMOTIONS } from '../../../model/story/emotion.js';
 import type { FaceEmotion } from '../../../model/story/emotion.js';
-import { ExpressionResponse } from '../../../model/story/entities/character-expression.entity.js';
+import type { ExpressionFrames, ExpressionFramesBox, ExpressionResponse } from '../../../model/story/entities/character-expression.entity.js';
 import { CharacterResponse, PortraitCrop } from '../../../model/story/entities/character.entity.js';
 import { RoleResponse, RoleSection, RoleStat } from '../../../model/story/entities/role.entity.js';
 import { SavedReplyDTO } from '../../saved-reply/dto/saved-reply.response.dto.js';
@@ -228,6 +228,39 @@ export class PortraitCropDTO implements PortraitCrop {
     size: number;
 }
 
+export class ExpressionFramesBoxDTO implements ExpressionFramesBox {
+    @ApiProperty({ description: "Left edge of both patches, as a fraction of the cut-out's width." })
+    x: number;
+
+    @ApiProperty({ description: "Top edge of both patches, as a fraction of the cut-out's height." })
+    y: number;
+
+    @ApiProperty({ description: "Width of both patches, as a fraction of the cut-out's width." })
+    w: number;
+
+    @ApiProperty({ description: "Height of both patches, as a fraction of the cut-out's height." })
+    h: number;
+}
+
+export class ExpressionFramesDTO implements ExpressionFrames {
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        description: 'The blink patch (closed eyes), a see-through PNG or WebP, relative to the image folder; null when the Expression needs no blink patch.',
+    })
+    eyesPath: string | null;
+
+    @ApiProperty({
+        type: String,
+        nullable: true,
+        description: "The other mouth patch (open when the picture's is shut, shut when it is open), a see-through PNG or WebP, relative to the image folder; null when the Expression needs no mouth patch.",
+    })
+    mouthPath: string | null;
+
+    @ApiProperty({ type: ExpressionFramesBoxDTO, description: 'The box both patches fill, in fractions of the cut-out.' })
+    box: ExpressionFramesBox;
+}
+
 export class ExpressionDTO implements ExpressionResponse {
     @ApiProperty({ enum: FACE_EMOTIONS, description: 'The emotion it shows. "neutral" never has one: the Portrait is the neutral face.' })
     emotion: FaceEmotion;
@@ -243,6 +276,9 @@ export class ExpressionDTO implements ExpressionResponse {
 
     @ApiProperty({ type: String, nullable: true, description: 'The picture with its background taken away, a PNG for the Visual novel stage; null until cut out (.scratch/stage-pictures/spec.md).' })
     cutoutPath: string | null;
+
+    @ApiProperty({ type: ExpressionFramesDTO, nullable: true, description: 'Blink and lip patches laid over the cut-out (.scratch/living-stage/spec.md); null until uploaded.' })
+    frames: ExpressionFrames | null;
 }
 
 export class CharacterDTO implements CharacterResponse {

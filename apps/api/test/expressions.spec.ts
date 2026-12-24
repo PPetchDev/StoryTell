@@ -5,9 +5,17 @@ import sharp from 'sharp';
 
 import { ProviderOutageError } from '../src/errors/model-gateway.errors.js';
 import { EXPRESSION_LOOKS } from '../src/manager/expression/prompt.js';
+import { writeCard } from '../src/manager/character-card/card-writer.js';
+import { createDataSource } from '../src/store/db/data-source.js';
 import { TEST_KEYS } from './harness/gateway-under-test.js';
 import { recordedFetch } from './harness/recorded-fetch.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
+
+interface ExpressionFrames {
+    eyesPath: string | null;
+    mouthPath: string | null;
+    box: { x: number; y: number; w: number; h: number };
+}
 
 interface Expression {
     emotion: string;
@@ -15,6 +23,7 @@ interface Expression {
     crop: { x: number; y: number; size: number } | null;
     outdated: boolean;
     cutoutPath?: string | null;
+    frames?: ExpressionFrames | null;
 }
 
 interface Character {
@@ -125,7 +134,7 @@ describe('Expressions on a Character', () => {
             const { body } = await upload(story, 'joy', png('mira-happy')).expect(200);
 
             const mira = (body as Story).characters[0];
-            expect(mira.expressions).toEqual([{ emotion: 'joy', imagePath: expect.stringMatching(EXPRESSION_PATH), crop: null, outdated: false, cutoutPath: null }]);
+            expect(mira.expressions).toEqual([{ emotion: 'joy', imagePath: expect.stringMatching(EXPRESSION_PATH), crop: null, outdated: false, cutoutPath: null, frames: null }]);
             expect(mira.expressions[0].imagePath).toContain(`story-${story.id}/character-${mira.id}-joy-`);
             expect((body as Story).characters[1].expressions).toEqual([]);
             expect(await filesUnder(t.imageDir)).toEqual([mira.expressions[0].imagePath]);
@@ -417,7 +426,7 @@ describe('Expressions on a Character', () => {
 
             const mira = (body as Story).characters[0];
             expect(mira.expressions).toEqual([
-                { emotion: 'joy', imagePath: expect.stringMatching(EXPRESSION_PATH), crop: null, outdated: false, cutoutPath: expect.stringMatching(/-joy-[0-9a-f]+-cutout\.png$/) },
+                { emotion: 'joy', imagePath: expect.stringMatching(EXPRESSION_PATH), crop: null, outdated: false, cutoutPath: expect.stringMatching(/-joy-[0-9a-f]+-cutout\.png$/), frames: null },
             ]);
             expect(mira.referenceCutoutPath).toMatch(/^reference-images\/story-\d+\/character-\d+-cutout-[0-9a-f]+\.png$/);
             expect(await readFile(path.join(t.imageDir, mira.expressions[0].imagePath))).toEqual(png('mira-happy'));
@@ -594,6 +603,320 @@ describe('Expressions on a Character', () => {
             const { body } = await t.http.post(`/api/stories/${story.id}/duplicate`).expect(201);
 
             expect((body as Story).characters[0].expressions.map((expression) => expression.emotion)).toEqual(['fear']);
+        });
+    });
+
+    // .scratch/living-stage/spec.md, "Frames"
+    describe('frames', () => {
+        const BOX = { x: 0.25, y: 0.1, w: 0.5, h: 0.2 };
+        const framesPath = (story: Story, emotion: string, characterIndex = 0) => `${expressionPath(story, emotion, characterIndex)}/frames`;
+
+        function putFrames(story: Story, emotion: string, opts: { eyes?: Buffer; mouth?: Buffer; box?: unknown; characterIndex?: number }) {
+            let request = t.http.put(framesPath(story, emotion, opts.characterIndex ?? 0));
+            if (opts.eyes) request = request.attach('eyes', opts.eyes, 'eyes.png');
+            if (opts.mouth) request = request.attach('mouth', opts.mouth, 'mouth.webp');
+            if (opts.box !== undefined) request = request.field('box', typeof opts.box === 'string' ? opts.box : JSON.stringify(opts.box));
+            return request;
+        }
+
+        async function withFrames(emotion = 'joy'): Promise<{ story: Story; expression: Expression }> {
+            const created = await createStory();
+            await upload(created, emotion, png('base')).expect(200);
+            await t.http.put(`${expressionPath(created, emotion)}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            const eyes = await picture('png', true);
+            const mouth = await picture('webp', true);
+            const { body } = await putFrames(created, emotion, { eyes, mouth, box: BOX }).expect(200);
+            const story = body as Story;
+            return { story, expression: story.characters[0].expressions[0] };
+        }
+
+        it('keeps see-through eyes and mouth patches with their box, replaces them, and deletes them on DELETE', async () => {
+            const created = await createStory();
+            await upload(created, 'joy', png('mira')).expect(200);
+            await t.http.put(`${expressionPath(created, 'joy')}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            const eyes = await picture('png', true);
+            const mouth = await picture('webp', true);
+
+            const { body } = await putFrames(created, 'joy', { eyes, mouth, box: BOX }).expect(200);
+            const joy = (body as Story).characters[0].expressions[0];
+            expect(joy.frames).toEqual({
+                eyesPath: expect.stringMatching(/-joy-[0-9a-f]+-frames-eyes\.png$/),
+                mouthPath: expect.stringMatching(/-joy-[0-9a-f]+-frames-mouth\.webp$/),
+                box: BOX,
+            });
+            expect(await readFile(path.join(t.imageDir, joy.frames!.eyesPath!))).toEqual(eyes);
+            expect(await readFile(path.join(t.imageDir, joy.frames!.mouthPath!))).toEqual(mouth);
+            expect((await t.http.get(`/api/images/${joy.frames!.eyesPath}`).expect(200)).headers['content-type']).toBe('image/png');
+            expect((await t.http.get(`/api/images/${joy.frames!.mouthPath}`).expect(200)).headers['content-type']).toBe('image/webp');
+            expect((await getStory(created.id)).characters[0].expressions[0].frames).toEqual(joy.frames);
+            expect(t.gateway.imageCalls()).toEqual([]);
+            expect(await filesUnder(t.imageDir)).toEqual([joy.imagePath, joy.cutoutPath!, joy.frames!.eyesPath, joy.frames!.mouthPath].sort());
+
+            // Replacing the frames deletes the old patches; the picture and cut-out stay.
+            const eyes2 = await picture('webp', true);
+            const mouth2 = await picture('png', true);
+            const replaced = ((await putFrames(created, 'joy', { eyes: eyes2, mouth: mouth2, box: { x: 0, y: 0, w: 1, h: 1 } }).expect(200)).body as Story).characters[0].expressions[0];
+            expect(replaced.frames).toEqual({
+                eyesPath: expect.stringMatching(/-frames-eyes\.webp$/),
+                mouthPath: expect.stringMatching(/-frames-mouth\.png$/),
+                box: { x: 0, y: 0, w: 1, h: 1 },
+            });
+            expect(await filesUnder(t.imageDir)).toEqual([joy.imagePath, joy.cutoutPath!, replaced.frames!.eyesPath, replaced.frames!.mouthPath].sort());
+
+            // DELETE takes the frames and their files; doing it again changes nothing.
+            const cleared = ((await t.http.delete(framesPath(created, 'joy')).expect(200)).body as Story).characters[0].expressions[0];
+            expect(cleared.frames).toBeNull();
+            expect(await filesUnder(t.imageDir)).toEqual([joy.imagePath, joy.cutoutPath!].sort());
+            expect(((await t.http.delete(framesPath(created, 'joy')).expect(200)).body as Story).characters[0].expressions[0].frames).toBeNull();
+            expect((await t.http.delete(framesPath(created, 'anger')).expect(404)).body.error.code).toBe('404.003.022');
+        });
+
+        it('accepts either patch alone and stores the missing one as null', async () => {
+            const created = await createStory();
+            await upload(created, 'joy', png('mira')).expect(200);
+            await t.http.put(`${expressionPath(created, 'joy')}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            const eyes = await picture('png', true);
+            const mouth = await picture('webp', true);
+
+            // A mouth patch alone: closed eyes need no blink patch (Scarlett's joy).
+            const onlyMouth = ((await putFrames(created, 'joy', { mouth, box: BOX }).expect(200)).body as Story).characters[0].expressions[0];
+            expect(onlyMouth.frames).toEqual({
+                eyesPath: null,
+                mouthPath: expect.stringMatching(/-joy-[0-9a-f]+-frames-mouth\.webp$/),
+                box: BOX,
+            });
+            expect(onlyMouth.frames!.eyesPath).toBeNull();
+            expect(await readFile(path.join(t.imageDir, onlyMouth.frames!.mouthPath!))).toEqual(mouth);
+            expect((await t.http.get(`/api/images/${onlyMouth.frames!.mouthPath}`).expect(200)).headers['content-type']).toBe('image/webp');
+            expect((await getStory(created.id)).characters[0].expressions[0].frames).toEqual(onlyMouth.frames);
+            expect(t.gateway.imageCalls()).toEqual([]);
+            expect(await filesUnder(t.imageDir)).toEqual([onlyMouth.imagePath, onlyMouth.cutoutPath!, onlyMouth.frames!.mouthPath!].sort());
+
+            // Replacing it with an eyes patch alone deletes the old mouth file; the picture and cut-out stay.
+            const onlyEyes = ((await putFrames(created, 'joy', { eyes, box: { x: 0, y: 0, w: 1, h: 1 } }).expect(200)).body as Story).characters[0].expressions[0];
+            expect(onlyEyes.frames).toEqual({
+                eyesPath: expect.stringMatching(/-joy-[0-9a-f]+-frames-eyes\.png$/),
+                mouthPath: null,
+                box: { x: 0, y: 0, w: 1, h: 1 },
+            });
+            expect(onlyEyes.frames!.mouthPath).toBeNull();
+            expect(await readFile(path.join(t.imageDir, onlyEyes.frames!.eyesPath!))).toEqual(eyes);
+            expect(await filesUnder(t.imageDir)).toEqual([onlyEyes.imagePath, onlyEyes.cutoutPath!, onlyEyes.frames!.eyesPath!].sort());
+            expect(await filesUnder(t.imageDir)).not.toContain(onlyMouth.frames!.mouthPath!);
+
+            // Back to a mouth patch alone: the eyes file goes, and DELETE removes the remaining patch.
+            const backToMouth = ((await putFrames(created, 'joy', { mouth, box: BOX }).expect(200)).body as Story).characters[0].expressions[0];
+            expect(backToMouth.frames!.eyesPath).toBeNull();
+            expect(backToMouth.frames!.mouthPath).not.toBe(onlyMouth.frames!.mouthPath);
+            expect(await filesUnder(t.imageDir)).not.toContain(onlyEyes.frames!.eyesPath!);
+            const cleared = ((await t.http.delete(framesPath(created, 'joy')).expect(200)).body as Story).characters[0].expressions[0];
+            expect(cleared.frames).toBeNull();
+            expect(await filesUnder(t.imageDir)).toEqual([onlyEyes.imagePath, onlyEyes.cutoutPath!].sort());
+        });
+
+        it('refuses frames without an Expression, a cut-out, any patch, see-through pictures or a valid box, writing nothing', async () => {
+            const story = await createStory();
+            const eyes = await picture('png', true);
+            const mouth = await picture('webp', true);
+
+            const noExpression = await putFrames(story, 'joy', { eyes, mouth, box: BOX }).expect(404);
+            expect(noExpression.body.error.code).toBe('404.003.022');
+
+            await upload(story, 'joy', png('base')).expect(200);
+            const noCutout = await putFrames(story, 'joy', { eyes, mouth, box: BOX }).expect(409);
+            expect(noCutout.body.error.code).toBe('409.003.176');
+
+            await t.http.put(`${expressionPath(story, 'joy')}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            const before = await filesUnder(t.imageDir);
+
+            // Only neither patch is refused; either alone is accepted.
+            for (const opts of [{ box: BOX }, {}]) {
+                const missing = await putFrames(story, 'joy', opts).expect(400);
+                expect(missing.body.error.code).toBe('400.002.020');
+            }
+            for (const bad of [await picture('jpeg', false), await picture('png', false), await picture('webp', false)]) {
+                const badEyes = await putFrames(story, 'joy', { eyes: bad, mouth, box: BOX }).expect(415);
+                expect(badEyes.body.error.code).toBe('415.002.014');
+                const badMouth = await putFrames(story, 'joy', { eyes, mouth: bad, box: BOX }).expect(415);
+                expect(badMouth.body.error.code).toBe('415.002.014');
+                expect((await putFrames(story, 'joy', { eyes: bad, box: BOX }).expect(415)).body.error.code).toBe('415.002.014');
+                expect((await putFrames(story, 'joy', { mouth: bad, box: BOX }).expect(415)).body.error.code).toBe('415.002.014');
+            }
+            expect((await putFrames(story, 'joy', { eyes: Buffer.from('GIF89a nope'), mouth, box: BOX }).expect(415)).body.error.code).toBe('415.002.009');
+            expect((await putFrames(story, 'joy', { eyes, mouth: Buffer.from('GIF89a nope'), box: BOX }).expect(415)).body.error.code).toBe('415.002.009');
+            expect((await putFrames(story, 'joy', { eyes: Buffer.from('GIF89a nope'), box: BOX }).expect(415)).body.error.code).toBe('415.002.009');
+            expect((await putFrames(story, 'joy', { mouth: Buffer.from('GIF89a nope'), box: BOX }).expect(415)).body.error.code).toBe('415.002.009');
+
+            const badBoxes: Array<string | undefined> = [
+                undefined,
+                'not json',
+                '[]',
+                '{}',
+                JSON.stringify({ x: 0, y: 0, w: 1 }),
+                JSON.stringify({ ...BOX, x: 'a' }),
+                JSON.stringify({ ...BOX, x: -0.1 }),
+                JSON.stringify({ ...BOX, w: 0 }),
+                JSON.stringify({ ...BOX, x: 0.8, w: 0.3 }),
+                JSON.stringify({ ...BOX, y: 0.9, h: 0.2 }),
+            ];
+            for (const box of badBoxes) {
+                const bad = await putFrames(story, 'joy', { eyes, mouth, box }).expect(422);
+                expect(bad.body.error.code).toBe('422.002.021');
+                expect((await putFrames(story, 'joy', { eyes, box }).expect(422)).body.error.code).toBe('422.002.021');
+            }
+            const tooLarge = await putFrames(story, 'joy', { eyes: Buffer.concat([png('big'), Buffer.alloc(15 * 1024 * 1024)]), mouth, box: BOX }).expect(413);
+            expect(tooLarge.body.error.code).toBe('413.002.010');
+
+            expect(await filesUnder(t.imageDir)).toEqual(before);
+            expect((await getStory(story.id)).characters[0].expressions[0].frames).toBeNull();
+            await putFrames(story, 'neutral', { eyes, mouth, box: BOX }).expect(400);
+            await t.http.delete(framesPath(story, 'neutral')).expect(400);
+        });
+
+        it('a new or redrawn Expression drops its frames and their files', async () => {
+            const { story, expression } = await withFrames();
+            const oldFrames = expression.frames!;
+            const oldImage = expression.imagePath;
+            const oldCutout = expression.cutoutPath!;
+
+            await upload(story, 'joy', png('new-face')).expect(200);
+            const uploaded = (await getStory(story.id)).characters[0].expressions[0];
+            expect(uploaded.frames).toBeNull();
+            expect(await filesUnder(t.imageDir)).toEqual([uploaded.imagePath]);
+            expect(await filesUnder(t.imageDir)).not.toContain(oldFrames.eyesPath);
+            expect(await filesUnder(t.imageDir)).not.toContain(oldCutout);
+            expect(await filesUnder(t.imageDir)).not.toContain(oldImage);
+
+            const { story: second, expression: secondExpression } = await withFrames();
+            await pickReferenceImage(second.id, second.characters[0].id, 'mira');
+            t.gateway.scriptImage('expression_image', {});
+            const redrawn = ((await t.http.post(`${expressionPath(second, 'joy')}/draw`).expect(201)).body as Story).characters[0].expressions[0];
+            expect(redrawn.frames).toBeNull();
+            expect(await filesUnder(t.imageDir)).not.toContain(secondExpression.frames!.eyesPath);
+            expect(await filesUnder(t.imageDir)).not.toContain(secondExpression.frames!.mouthPath);
+            expect(await filesUnder(t.imageDir)).not.toContain(secondExpression.cutoutPath!);
+        });
+
+        it('a new cut-out, uploaded or drawn, drops its frames and their files', async () => {
+            const { story, expression } = await withFrames();
+            const oldFrames = expression.frames!;
+            const oldCutout = expression.cutoutPath!;
+
+            const replaced = ((await t.http.put(`${expressionPath(story, 'joy')}/cutout`).attach('image', await picture('webp', true), 'cut.webp').expect(200)).body as Story).characters[0].expressions[0];
+            expect(replaced.frames).toBeNull();
+            expect(replaced.cutoutPath).not.toBe(oldCutout);
+            expect(await filesUnder(t.imageDir)).toEqual([replaced.imagePath, replaced.cutoutPath!].sort());
+            expect(await filesUnder(t.imageDir)).not.toContain(oldFrames.eyesPath);
+
+            const eyes = await picture('png', true);
+            const mouth = await picture('webp', true);
+            await putFrames(story, 'joy', { eyes, mouth, box: BOX }).expect(200);
+            t.gateway.scriptImage('image_cutout', { image: { bytes: await picture('png', true), mimeType: 'image/png' } });
+            const recut = ((await t.http.post(`${expressionPath(story, 'joy')}/cutout?with=venice`).expect(201)).body as Story).characters[0].expressions[0];
+            expect(recut.frames).toBeNull();
+            expect(recut.cutoutPath).not.toBe(replaced.cutoutPath);
+            expect(await filesUnder(t.imageDir)).toEqual([recut.imagePath, recut.cutoutPath!].sort());
+        });
+
+        it('removing the Expression or its Character deletes its frames and their files', async () => {
+            const { story } = await withFrames();
+            await t.http.delete(expressionPath(story, 'joy')).expect(200);
+            expect(await filesUnder(t.imageDir)).toEqual([]);
+
+            const second = await withFrames();
+            await t.http.delete(`/api/stories/${second.story.id}/characters/${second.story.characters[0].id}`).expect(200);
+            expect(await filesUnder(t.imageDir)).toEqual([]);
+
+            // A single mouth patch goes too.
+            const single = await createStory();
+            await upload(single, 'joy', png('base')).expect(200);
+            await t.http.put(`${expressionPath(single, 'joy')}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            await putFrames(single, 'joy', { mouth: await picture('webp', true), box: BOX }).expect(200);
+            await t.http.delete(expressionPath(single, 'joy')).expect(200);
+            expect(await filesUnder(t.imageDir)).toEqual([]);
+        });
+
+        it('Duplicate Story copies the frames to files of its own, and a Character card leaves them out', async () => {
+            const { story, expression } = await withFrames();
+            const { body } = await t.http.post(`/api/stories/${story.id}/duplicate`).expect(201);
+            const copy = body as Story;
+            const copied = copy.characters[0].expressions[0];
+            expect(copied.frames).toEqual({
+                eyesPath: expect.stringMatching(new RegExp(`^expressions/story-${copy.id}/character-${copy.characters[0].id}-joy-[0-9a-f]+-frames-eyes\\.png$`)),
+                mouthPath: expect.stringMatching(new RegExp(`^expressions/story-${copy.id}/character-${copy.characters[0].id}-joy-[0-9a-f]+-frames-mouth\\.webp$`)),
+                box: BOX,
+            });
+            expect(copied.frames!.eyesPath).not.toBe(expression.frames!.eyesPath);
+            expect(await readFile(path.join(t.imageDir, copied.frames!.eyesPath!))).toEqual(await readFile(path.join(t.imageDir, expression.frames!.eyesPath!)));
+            expect(await readFile(path.join(t.imageDir, copied.frames!.mouthPath!))).toEqual(await readFile(path.join(t.imageDir, expression.frames!.mouthPath!)));
+
+            const card = JSON.stringify(writeCard(copy as never, copy.characters[0] as never));
+            expect(card).not.toContain(copied.frames!.eyesPath);
+            expect(card).not.toContain(copied.frames!.mouthPath);
+            expect(card).not.toContain('frames');
+
+            // Deleting the source keeps the copy's files, frames included.
+            await t.http.delete(`/api/stories/${story.id}`).expect(204);
+            expect(await filesUnder(t.imageDir)).toEqual([copied.imagePath, copied.cutoutPath!, copied.frames!.eyesPath!, copied.frames!.mouthPath!].sort());
+        });
+
+        it('duplicates single-patch frames with the missing path still null, and deletes only the patch it has', async () => {
+            const created = await createStory();
+            await upload(created, 'joy', png('base')).expect(200);
+            await t.http.put(`${expressionPath(created, 'joy')}/cutout`).attach('image', await picture('png', true), 'cut.png').expect(200);
+            const mouth = await picture('webp', true);
+            const story = (await putFrames(created, 'joy', { mouth, box: BOX }).expect(200)).body as Story;
+            const source = story.characters[0].expressions[0];
+            expect(source.frames).toEqual({ eyesPath: null, mouthPath: expect.stringMatching(/-frames-mouth\.webp$/), box: BOX });
+
+            const { body } = await t.http.post(`/api/stories/${story.id}/duplicate`).expect(201);
+            const copy = body as Story;
+            const copied = copy.characters[0].expressions[0];
+            expect(copied.frames).toEqual({
+                eyesPath: null,
+                mouthPath: expect.stringMatching(new RegExp(`^expressions/story-${copy.id}/character-${copy.characters[0].id}-joy-[0-9a-f]+-frames-mouth\\.webp$`)),
+                box: BOX,
+            });
+            expect(copied.frames!.eyesPath).toBeNull();
+            expect(copied.frames!.mouthPath).not.toBe(source.frames!.mouthPath);
+            expect(await readFile(path.join(t.imageDir, copied.frames!.mouthPath!))).toEqual(mouth);
+            const card = JSON.stringify(writeCard(copy as never, copy.characters[0] as never));
+            expect(card).not.toContain(copied.frames!.mouthPath);
+            expect(card).not.toContain('frames');
+
+            // Deleting the source keeps the copy's one patch; deleting the copy removes it.
+            await t.http.delete(`/api/stories/${story.id}`).expect(204);
+            expect(await filesUnder(t.imageDir)).toEqual([copied.imagePath, copied.cutoutPath!, copied.frames!.mouthPath!].sort());
+            await t.http.delete(`/api/stories/${copy.id}`).expect(204);
+            expect(await filesUnder(t.imageDir)).toEqual([]);
+        });
+
+        it('adds the frames column and undoes cleanly', async () => {
+            const dataSource = createDataSource(t.databaseUrl);
+            await dataSource.initialize();
+            try {
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                const gone = new pg.Client({ connectionString: t.databaseUrl });
+                await gone.connect();
+                try {
+                    expect((await gone.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'character_expression' AND column_name = 'frames'`)).rows).toEqual([]);
+                } finally {
+                    await gone.end();
+                }
+                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['ExpressionFrames1764800000000', 'StageWeather1764810000000']);
+                const back = new pg.Client({ connectionString: t.databaseUrl });
+                await back.connect();
+                try {
+                    expect((await back.query(`SELECT data_type, is_nullable FROM information_schema.columns WHERE table_name = 'character_expression' AND column_name = 'frames'`)).rows).toEqual([
+                        { data_type: 'jsonb', is_nullable: 'YES' },
+                    ]);
+                } finally {
+                    await back.end();
+                }
+            } finally {
+                await dataSource.destroy();
+            }
         });
     });
 });

@@ -169,7 +169,7 @@ test('with reduced motion the figure stands still', async ({ page, request }) =>
     await root.getByRole('button', { name: 'Next', exact: true }).click();
     const figure = root.locator('[data-stage-cutout]');
     await expect(figure).toBeVisible();
-    expect(await figure.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+    expect(await figure.evaluate((element) => getComputedStyle(element.closest('.stage-figure')!).animationName)).toBe('none');
 });
 
 test('the editor lists the intimate feelings under their own heading; an upload offers Cut out, which cuts it', async ({ page, request }) => {

@@ -64,7 +64,11 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
     await page.getByRole('button', { name: 'Chat menu' }).click();
     const dress = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Dress the stage/ });
     await expect(dress).toHaveAttribute('aria-checked', 'false');
-    await expect(dress).toContainText('up to $1 a day');
+    await expect(dress).toContainText('Draws places, weather and outfits · up to 20 pictures a day');
+    // Read whole on a small phone: the limit is the end of the line.
+    await page.setViewportSize({ width: 320, height: 740 });
+    expect(await dress.getByText('up to 20 pictures a day').evaluate((line) => line.scrollWidth <= line.clientWidth && line.scrollHeight <= line.clientHeight)).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
     await dress.click();
     await expect(dress).toHaveAttribute('aria-checked', 'true');
     expect((await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).dressStage).toBe(true);

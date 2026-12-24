@@ -24,6 +24,12 @@ export class NoEmbeddingCreditError extends ProviderOutageError {}
  */
 export class ProviderBusyError extends ProviderOutageError {}
 
+/**
+ * NanoGPT has no subscription pictures left today. An outage, so an Expression or a Snapshot goes on
+ * to its fallback; the dressed stage reads it as a used-up quota and stops asking for now.
+ */
+export class NoPicturesLeftTodayError extends ProviderOutageError {}
+
 /** The model refused, or the host stopped the output for content reasons. */
 export class ModelRefusalError extends ModelGatewayError {
     constructor(message = 'The model refused to write this.') {

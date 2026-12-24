@@ -13,10 +13,11 @@ import {
     Post,
     Put,
     UploadedFile,
+    UploadedFiles,
     UseFilters,
     UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiCreatedResponse, ApiOkResponse, ApiParam, ApiQuery, ApiTags } from '@nestjs/swagger';
 
 import { ImageTooLargeError, NoImageFileError } from '../../errors/image.errors.js';
@@ -28,7 +29,7 @@ import type { CutoutMaker } from '../../service/model-gateway/model-gateway.js';
 import type { ExpressionEmotion } from '../../model/story/emotion.js';
 import { PortraitCropRequestBodyDTO } from '../reference-image/dto/portrait-crop.request.dto.js';
 import { StoryResponseBodyDTO } from '../story/dto/story.response.dto.js';
-import { UploadExpressionRequestBodyDTO } from './dto/expression.request.dto.js';
+import { SetExpressionFramesRequestBodyDTO, UploadExpressionRequestBodyDTO } from './dto/expression.request.dto.js';
 
 const Id = (name: string) => Param(name, ParseIntPipe);
 
@@ -136,13 +137,52 @@ export class ExpressionApiController {
     }
 
     @Delete()
-    @ApiOkResponse({ type: StoryResponseBodyDTO, description: 'The Expression and its file are gone; the emotion shows the Portrait.' })
+    @ApiOkResponse({ type: StoryResponseBodyDTO, description: 'The Expression and its files are gone; the emotion shows the Portrait.' })
     remove(
         @Id('storyId') storyId: number,
         @Id('characterId') characterId: number,
         @Emotion() emotion: ExpressionEmotion,
     ): Promise<StoryResponseBodyDTO> {
         return this.expressions.remove(storyId, characterId, emotion);
+    }
+
+    @Put('frames')
+    @UseFilters(UploadTooLargeFilter)
+    @UseInterceptors(
+        FileFieldsInterceptor(
+            [
+                { name: 'eyes', maxCount: 1 },
+                { name: 'mouth', maxCount: 1 },
+            ],
+            { limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 2 } },
+        ),
+    )
+    @ApiConsumes('multipart/form-data')
+    @ApiBody({ type: SetExpressionFramesRequestBodyDTO })
+    @ApiOkResponse({
+        type: StoryResponseBodyDTO,
+        description:
+            "Keeps the see-through eyes and/or mouth patches as the Expression's frames, with their box in fractions of its cut-out, replacing any there; free. " +
+            'Needs the cut-out (409.003.176) and at least one of `eyes` or `mouth` (400.002.020); each must be a see-through PNG or WebP (415.002.014).',
+    })
+    uploadFrames(
+        @Id('storyId') storyId: number,
+        @Id('characterId') characterId: number,
+        @Emotion() emotion: ExpressionEmotion,
+        @UploadedFiles() files: { eyes?: UploadedImage[]; mouth?: UploadedImage[] } | undefined,
+        @Body('box') box: string | undefined,
+    ): Promise<StoryResponseBodyDTO> {
+        return this.expressions.uploadFrames(storyId, characterId, emotion, files?.eyes?.[0]?.buffer, files?.mouth?.[0]?.buffer, box);
+    }
+
+    @Delete('frames')
+    @ApiOkResponse({ type: StoryResponseBodyDTO, description: 'The frames and their files are gone; the Expression and its cut-out stay.' })
+    clearFrames(
+        @Id('storyId') storyId: number,
+        @Id('characterId') characterId: number,
+        @Emotion() emotion: ExpressionEmotion,
+    ): Promise<StoryResponseBodyDTO> {
+        return this.expressions.clearFrames(storyId, characterId, emotion);
     }
 
     @Put('crop')

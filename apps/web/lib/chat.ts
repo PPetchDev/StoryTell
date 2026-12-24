@@ -683,6 +683,8 @@ export const chatApi = {
     setAutoDiary: (storyId: number, chatId: number, autoDiary: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { autoDiary }),
     /** Dresses the stage as the story goes, or stops (.scratch/dressed-stage/spec.md). */
     setDressStage: (storyId: number, chatId: number, dressStage: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { dressStage }),
+    /** Only the dressed stage, to follow its drawings without the whole Chat (.scratch/living-stage/issues/08-light-watching.md). */
+    stage: (storyId: number, chatId: number, signal?: AbortSignal) => apiFetch<{ stage: ChatStage | null }>(`/stories/${storyId}/chats/${chatId}/stage`, { signal }),
     /** Sets the Author's note, read from the next turn on; an empty text clears it. */
     setAuthorsNote: (storyId: number, chatId: number, text: string) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/authors-note`, { text }),

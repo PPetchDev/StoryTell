@@ -28,6 +28,8 @@ export const DETAIL_MAX: Record<DetailKind, number> = {
     [DetailKind.Pressing]: 190,
     // A Condition keeps its own limit (conditions.ts); this entry only completes the record.
     [DetailKind.Condition]: 120,
+    // How the place looks is one of a few words (look.ts); this only bounds a record, which is JSON.
+    [DetailKind.Look]: 60,
 };
 
 /** A recorded change, oldest first in a list. */

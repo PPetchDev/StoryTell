@@ -98,8 +98,8 @@ export class PlaceApiController {
     @ApiCreatedResponse({
         type: PlacesResponseBodyDTO,
         description:
-            'Draws it in that light now, replacing any picture there: one `place_picture` call. Refused before any call with the Venice pool used up (402.001.004), ' +
-            'evening or night with no day picture (409.003.163), or while it draws (409.003.162).',
+            'Draws it in that light now, replacing any picture there: one `place_picture` call. Refused before any call where Places are drawn on Venice and its pool is used up (402.001.004), ' +
+            'evening or night with no day picture (409.003.163), or while it draws (409.003.162). Drawn on a host that costs nothing, a failure there is the error (429.001.007 with ModelScope\'s free quota used up): no paid host draws it instead.',
     })
     draw(@Id('storyId') storyId: number, @Id('placeId') placeId: number, @Body() body: DrawPlaceRequestBodyDTO): Promise<PlacesResponseBodyDTO> {
         return this.places.draw(storyId, placeId, body.light);

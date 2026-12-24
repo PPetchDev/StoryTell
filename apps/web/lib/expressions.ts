@@ -1,4 +1,5 @@
 import { type PortraitCrop, referenceImageUrl } from './story';
+import { hasFramePatch, type ExpressionFrames } from './stage-frames';
 
 // Mirrors apps/api's model/story/emotion.ts and ExpressionDTO (.scratch/expressions/spec.md, "The emotions").
 
@@ -123,6 +124,8 @@ export interface Expression {
     outdated: boolean;
     /** The picture with its background taken away, for the Visual novel stage; null until cut out. */
     cutoutPath: string | null;
+    /** Blink and lip patches over the cut-out (.scratch/living-stage/spec.md); null or left out without. */
+    frames?: ExpressionFrames | null;
 }
 
 /** What a Character's line pictures are made from: a Character as the Story answers it, or anything shaped like one. */
@@ -147,6 +150,8 @@ export interface LinePicture {
     whole: string | null;
     /** True when `whole` is a cut-out: the figure alone, to stand on the stage's Backdrop. */
     cutout: boolean;
+    /** The frames to lay over the cut-out, when the Expression it shows has them (.scratch/living-stage/spec.md). */
+    frames?: ExpressionFrames;
 }
 
 /**
@@ -162,7 +167,15 @@ export function linePicture(character: PictureSource | null | undefined, emotion
     if (expression) {
         const src = referenceImageUrl(expression.imagePath);
         const round: RoundPicture = { kind: 'expression', src, crop: expression.crop ?? character.portraitCrop };
-        return expression.cutoutPath ? { round, whole: referenceImageUrl(expression.cutoutPath), cutout: true } : { round, whole: src, cutout: false };
+        if (expression.cutoutPath) {
+            return {
+                round,
+                whole: referenceImageUrl(expression.cutoutPath),
+                cutout: true,
+                ...(hasFramePatch(expression.frames) ? { frames: expression.frames } : {}),
+            };
+        }
+        return { round, whole: src, cutout: false };
     }
     if (character.referenceImagePath) {
         const src = referenceImageUrl(character.referenceImagePath);

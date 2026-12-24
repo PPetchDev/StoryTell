@@ -378,7 +378,7 @@ Drawing a Character's Expressions one after another on the server, the ones with
 _Avoid_: Batch generation, bulk draw
 
 **Dressed stage**:
-A Chat whose novel view follows the story: the place it is in drawn with no one in it behind the stage, and each Character drawn in the outfit the story has them in, for the feelings their lines show. Off until the user turns it on; it draws only what is needed, at most a dollar's worth a day.
+A Chat whose novel view follows the story: the place it is in drawn with no one in it behind the stage, in the rain, snow, fog, storm or eclipse the story has there, and each Character drawn in the outfit the story has them in, for the feelings their lines show. Off until the user turns it on; it draws what the newest reply needs first, then the other outfits the story has shown, at most 20 pictures a day and, on a paid host, a dollar's worth.
 _Avoid_: Dynamic backgrounds, auto-sprites
 
 **Cut-out**:

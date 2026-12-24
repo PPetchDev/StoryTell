@@ -508,7 +508,9 @@ describe('Company and quiet: the API and migration', () => {
             } finally {
                 await client.end();
             }
-            // MessageRevision, QuietMessage then StoryCompany come down; the rest stays.
+            // StageWeather, ExpressionFrames, MessageRevision, QuietMessage then StoryCompany come down; the rest stays.
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
@@ -518,6 +520,7 @@ describe('Company and quiet: the API and migration', () => {
                 expect((await gone.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'story' AND column_name = 'company'`)).rows).toEqual([]);
                 expect((await gone.query(`SELECT 1 FROM pg_type WHERE typname = 'story_company_enum'`)).rows).toEqual([]);
                 expect((await gone.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'message' AND column_name IN ('alone_wish', 'present_character_ids', 'state_revision')`)).rows).toEqual([]);
+                expect((await gone.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'character_expression' AND column_name = 'frames'`)).rows).toEqual([]);
             } finally {
                 await gone.end();
             }
@@ -525,6 +528,8 @@ describe('Company and quiet: the API and migration', () => {
                 'StoryCompany1764770000000',
                 'QuietMessage1764780000000',
                 'MessageRevision1764790000000',
+                'ExpressionFrames1764800000000',
+                'StageWeather1764810000000',
             ]);
             expect((await t.http.get(`/api/stories/${story.id}`).expect(200)).body.style.company).toBe('natural');
         } finally {

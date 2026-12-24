@@ -103,3 +103,62 @@ test('an intimate line without its own picture shows the nearest everyday one; a
     expect(linePicture(NARA, 'afterglow').round).toMatchObject({ kind: 'portrait' });
     expect(linePicture(NARA, 'joy').round).toMatchObject({ kind: 'portrait' });
 });
+
+// .scratch/living-stage/spec.md, "Frames": either patch may be missing, never both; they belong to the cut-out.
+const FRAMED: PictureSource = {
+    referenceImagePath: 'reference-images/story-1/character-4-a.png',
+    portraitCrop: PORTRAIT_CROP,
+    expressions: [
+        {
+            emotion: 'joy',
+            imagePath: 'expressions/story-1/character-4-joy.png',
+            crop: null,
+            outdated: false,
+            cutoutPath: 'expressions/story-1/character-4-joy-cutout.png',
+            frames: { eyesPath: null, mouthPath: 'expressions/story-1/character-4-joy-mouth.webp', box: { x: 0.4, y: 0.1, w: 0.2, h: 0.13 } },
+        },
+        {
+            emotion: 'smug',
+            imagePath: 'expressions/story-1/character-4-smug.png',
+            crop: null,
+            outdated: false,
+            cutoutPath: 'expressions/story-1/character-4-smug-cutout.png',
+            frames: { eyesPath: 'expressions/story-1/character-4-smug-eyes.webp', mouthPath: 'expressions/story-1/character-4-smug-mouth.webp', box: { x: 0.4, y: 0.1, w: 0.2, h: 0.13 } },
+        },
+        {
+            emotion: 'annoyed',
+            imagePath: 'expressions/story-1/character-4-annoyed.png',
+            crop: null,
+            outdated: false,
+            cutoutPath: null,
+            frames: { eyesPath: 'expressions/story-1/character-4-annoyed-eyes.webp', mouthPath: null, box: { x: 0.4, y: 0.1, w: 0.2, h: 0.13 } },
+        },
+        {
+            emotion: 'determined',
+            imagePath: 'expressions/story-1/character-4-determined.png',
+            crop: null,
+            outdated: false,
+            cutoutPath: 'expressions/story-1/character-4-determined-cutout.png',
+            frames: { eyesPath: null, mouthPath: null, box: { x: 0.4, y: 0.1, w: 0.2, h: 0.13 } },
+        },
+    ],
+};
+
+test('frames come with a cut-out Expression that has a patch, and are left out otherwise', () => {
+    expect(linePicture(FRAMED, 'joy')).toMatchObject({
+        cutout: true,
+        frames: { eyesPath: null, mouthPath: 'expressions/story-1/character-4-joy-mouth.webp' },
+    });
+    expect(linePicture(FRAMED, 'smug')).toMatchObject({
+        cutout: true,
+        frames: {
+            eyesPath: 'expressions/story-1/character-4-smug-eyes.webp',
+            mouthPath: 'expressions/story-1/character-4-smug-mouth.webp',
+            box: { x: 0.4, y: 0.1, w: 0.2, h: 0.13 },
+        },
+    });
+    // A whole picture is not a cut-out, and a frame set with neither patch is no frames at all.
+    expect(linePicture(FRAMED, 'annoyed')).not.toHaveProperty('frames');
+    expect(linePicture(FRAMED, 'determined')).not.toHaveProperty('frames');
+    expect(linePicture(FRAMED, 'neutral')).not.toHaveProperty('frames');
+});

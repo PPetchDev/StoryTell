@@ -1,4 +1,4 @@
-import { ImageRouteRefusedError } from '../../src/errors/image.errors.js';
+import { ImageProviderNotSetUpError, ImageRouteRefusedError } from '../../src/errors/image.errors.js';
 import { ModelScopeQuotaUsedUpError, ProviderOutageError, UnparseableOutputError } from '../../src/errors/model-gateway.errors.js';
 import { FAKE_PNG } from '../../src/service/model-gateway/fake-model-gateway.js';
 import {
@@ -184,16 +184,35 @@ describe('Image routes to ModelScope through the real gateway', () => {
     });
 
     it('gives a text-only ModelScope model a call with a picture to the Venice default, and draws without one there', async () => {
-        const routes = { imageRoutes: { place: { provider: 'modelscope' as const, model: 'Trapdaar/ClearAnime_MossSft' } } };
+        const mossSft = { provider: 'modelscope' as const, model: 'Trapdaar/ClearAnime_MossSft' };
+        const routes = { imageRoutes: { place: mossSft, snapshot: mossSft } };
 
         const withPicture = recordedFetch(veniceDraws);
-        const picked = await gatewayUnderTest(withPicture.fetch, { settings: routes, modelScopeKey: TEST_KEYS.modelScope }).gateway.generateImage({ kind: 'place_picture', prompt: 'A hall.', referenceImages: [FAKE_PNG] });
+        const picked = await gatewayUnderTest(withPicture.fetch, { settings: routes, modelScopeKey: TEST_KEYS.modelScope }).gateway.generateImage({ kind: 'snapshot_image', prompt: 'A hall.', referenceImages: [FAKE_PNG] });
         expect(picked.model).toBe('seedream-v4-edit');
         expect(withPicture.requests.some((request) => request.url.startsWith(MODELSCOPE_BASE_URL))).toBe(false);
 
         const textOnly = recordedFetch([started, succeeded, picture]);
         const drawn = await gatewayUnderTest(textOnly.fetch, { settings: routes, modelScopeKey: TEST_KEYS.modelScope }).gateway.generateImage({ kind: 'place_picture', prompt: 'A hall.' });
         expect(drawn.model).toBe('Trapdaar/ClearAnime_MossSft');
+    });
+
+    // .scratch/living-stage/spec.md, "Money": no paid host in a free one's place.
+    it.each(['place_picture', 'outfit_sprite'] as const)('never draws a %s on Venice instead: a failure, a text-only model and a missing token are errors, with no paid call', async (kind) => {
+        const slot = kind === 'place_picture' ? 'place' : 'outfit_sprite';
+        const routed = (model: string) => ({ imageRoutes: { [slot]: { provider: 'modelscope' as const, model } } });
+        const draw = async (net: ReturnType<typeof recordedFetch>, model: string, modelScopeKey?: string) => {
+            const { gateway, records } = gatewayUnderTest(net.fetch, { settings: routed(model), modelScopeKey });
+            const error = await gateway.generateImage({ kind, prompt: 'x', referenceImages: [FAKE_PNG] }).catch((e: unknown) => e);
+            expect(net.requests.filter((request) => !request.url.startsWith(MODELSCOPE_BASE_URL))).toEqual([]);
+            expect(records).toEqual([]);
+            return error;
+        };
+
+        expect(await draw(recordedFetch([started, { json: { task_status: 'FAILED' } }]), 'Qwen/Qwen-Image-2.1', TEST_KEYS.modelScope)).toBeInstanceOf(ProviderOutageError);
+        expect(await draw(recordedFetch([quotaUsedUp]), 'Qwen/Qwen-Image-2.1', TEST_KEYS.modelScope)).toBeInstanceOf(ModelScopeQuotaUsedUpError);
+        expect(await draw(recordedFetch([]), 'Trapdaar/ClearAnime_MossSft', TEST_KEYS.modelScope)).toBeInstanceOf(ImageRouteRefusedError);
+        expect(await draw(recordedFetch([]), 'Qwen/Qwen-Image-2.1')).toBeInstanceOf(ImageProviderNotSetUpError);
     });
 
     it('draws on the Venice default when no ModelScope token is set, except Wardrobe, which is refused before any call', async () => {

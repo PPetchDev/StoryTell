@@ -64,6 +64,7 @@ import {
     Tense,
 } from '../../model/story/entities/story.entity.js';
 import { CoverColumns, ExpressionColumns, StoryModelService } from '../../model/story/story.service.js';
+import type { ExpressionFrames } from '../../model/story/entities/character-expression.entity.js';
 import { YourFaceModelService } from '../../model/your-face/your-face.service.js';
 import { ImageData } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
@@ -429,6 +430,24 @@ export class StoryManagerService {
                     const cutout = expression.cutoutPath
                         ? await copyFile(expression.cutoutPath, () => `expressions/story-${copyId}/character-${id}-${expression.emotion}-${token}-cutout.png`)
                         : null;
+                    // Its blink and lip frames (.scratch/living-stage/spec.md): each patch to a file of the copy's own.
+                    let frames: ExpressionFrames | null = null;
+                    if (expression.frames) {
+                        const eyesPath = expression.frames.eyesPath
+                            ? await copyFile(
+                                  expression.frames.eyesPath,
+                                  (ext) => `expressions/story-${copyId}/character-${id}-${expression.emotion}-${token}-frames-eyes.${ext}`,
+                              )
+                            : null;
+                        const mouthPath = expression.frames.mouthPath
+                            ? await copyFile(
+                                  expression.frames.mouthPath,
+                                  (ext) => `expressions/story-${copyId}/character-${id}-${expression.emotion}-${token}-frames-mouth.${ext}`,
+                              )
+                            : null;
+                        // Either patch may be missing, never both: keep whichever copied, and no frames if none did.
+                        if (eyesPath || mouthPath) frames = { eyesPath, mouthPath, box: { ...expression.frames.box } };
+                    }
                     expressions.push({
                         characterId: id,
                         emotion: expression.emotion,
@@ -436,6 +455,7 @@ export class StoryManagerService {
                         crop: expression.crop ? { ...expression.crop } : null,
                         drawnFrom: current ? (images.get(id)?.path ?? expression.drawnFrom) : expression.drawnFrom,
                         cutoutPath: cutout,
+                        frames,
                     });
                 }
             }
@@ -911,6 +931,10 @@ export class StoryManagerService {
         for (const expression of character.expressions) {
             await this.removeFile(expression.imagePath);
             if (expression.cutoutPath) await this.removeFile(expression.cutoutPath);
+            if (expression.frames) {
+                if (expression.frames.eyesPath) await this.removeFile(expression.frames.eyesPath);
+                if (expression.frames.mouthPath) await this.removeFile(expression.frames.mouthPath);
+            }
         }
         // .scratch/outfit-references/spec.md: a Wardrobe's picture goes with its Character and Story.
         for (const wardrobe of character.wardrobes ?? []) {

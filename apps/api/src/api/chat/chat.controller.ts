@@ -29,6 +29,7 @@ import {
     BranchResponseBodyDTO,
     ChatDashboardResponseBodyDTO,
     ChatResponseBodyDTO,
+    ChatStageResponseBodyDTO,
     EditMessageResponseBodyDTO,
     ListChatsResponseBodyDTO,
 } from './dto/chat.response.dto.js';
@@ -87,6 +88,13 @@ export class ChatApiController {
     @ApiOkResponse({ type: ChatResponseBodyDTO })
     get(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatResponseBodyDTO> {
         return this.chatManager.getChat(storyId, chatId);
+    }
+
+    /** What the Chat's stage shows now, without its Messages: for a page that watches it being drawn. */
+    @Get(':chatId/stage')
+    @ApiOkResponse({ type: ChatStageResponseBodyDTO })
+    async stage(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatStageResponseBodyDTO> {
+        return { stage: await this.chatManager.stage(storyId, chatId) };
     }
 
     @Patch(':chatId')

@@ -3,7 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 
 import type { PlaceRoom } from './room-layout.js';
-import { OutfitSpriteEntity, PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
+import { OutfitSpriteEntity, PlaceFloor, PlaceLook, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
 
 /** One Place's new spot and floor on the Map; undefined leaves that field as it is, null clears it. */
 export interface PlaceArrangement {
@@ -19,6 +19,12 @@ export const STAGE_RETRY_AFTER_MS = 30 * 60_000;
 /** The call kinds a dressed stage spends on, counted against its daily cap. */
 export const STAGE_CALL_KINDS = ['place_picture', 'outfit_sprite', 'image_cutout'] as const;
 
+/** Those of them that draw a picture, counted against its daily number of pictures; a cut-out is not one. */
+export const STAGE_PICTURE_KINDS = ['place_picture', 'outfit_sprite'] as const;
+
+/** The place itself, in no weather: the one every other is edited from, and the only stand-in. */
+const CLEAR: PlaceLook = { weather: 'clear', indoors: false };
+
 /** Place pictures and outfit sprites (.scratch/dressed-stage/spec.md). */
 @Injectable()
 export class StageModelService {
@@ -30,31 +36,66 @@ export class StageModelService {
     ) {}
 
     /**
-     * Takes the drawing of a place in a light: a new row marked drawing, or a failed one old enough
-     * to try again. Null when it is drawn, being drawn, or failed lately.
+     * Takes the drawing of a place in a light, clear or in a look: a new row marked drawing, or a
+     * failed one old enough to try again. Null when it is drawn, being drawn, or failed lately.
      */
-    async claimPlace(storyId: number, placeKey: string, light: StageLight, now = new Date()): Promise<number | null> {
+    async claimPlace(storyId: number, placeKey: string, light: StageLight, look: PlaceLook = CLEAR, now = new Date()): Promise<number | null> {
         const inserted = await this.dataSource.query(
-            `INSERT INTO "place_picture" ("story_id", "place_key", "light", "status") VALUES ($1, $2, $3, 'drawing')
-             ON CONFLICT ("story_id", "place_key", "light") DO UPDATE SET "status" = 'drawing', "created_at" = now()
-             WHERE "place_picture"."status" = 'failed' AND "place_picture"."created_at" < $4
+            `INSERT INTO "place_picture" ("story_id", "place_key", "light", "weather", "indoors", "status") VALUES ($1, $2, $3, $4, $5, 'drawing')
+             ON CONFLICT ("story_id", "place_key", "light", "weather", "indoors") DO UPDATE SET "status" = 'drawing', "created_at" = now()
+             WHERE "place_picture"."status" = 'failed' AND "place_picture"."created_at" < $6
              RETURNING "id"`,
-            [storyId, placeKey, light, new Date(now.getTime() - STAGE_RETRY_AFTER_MS)],
+            [storyId, placeKey, light, look.weather, look.indoors, new Date(now.getTime() - STAGE_RETRY_AFTER_MS)],
         );
         return (inserted as { id: number }[])[0]?.id ?? null;
     }
 
-    /** The place's drawn pictures, in any light. */
+    /** The place's drawn clear pictures, in any light: never one in a weather, which is no base and no stand-in. */
     readyPlaces(storyId: number, placeKey: string): Promise<PlacePictureEntity[]> {
-        return this.places.find({ where: { storyId, placeKey, status: 'ready' }, order: { id: 'ASC' } });
+        return this.places.find({ where: { storyId, placeKey, weather: 'clear', status: 'ready' }, order: { id: 'ASC' } });
     }
 
-    async readyPlace(storyId: number, placeKey: string, light: StageLight): Promise<string | null> {
-        return (await this.places.findOneBy({ storyId, placeKey, light, status: 'ready' }))?.imagePath ?? null;
+    /** The place's drawn picture in a light, clear unless a look is given. */
+    async readyPlace(storyId: number, placeKey: string, light: StageLight, look: PlaceLook = CLEAR): Promise<string | null> {
+        return (await this.places.findOneBy({ storyId, placeKey, light, ...look, status: 'ready' }))?.imagePath ?? null;
     }
 
-    async finishPlace(id: number, imagePath: string): Promise<void> {
-        await this.places.update({ id }, { status: 'ready', imagePath });
+    /**
+     * A clear picture is there now, drawn or uploaded. The weather pictures in its light were edited
+     * from the one before it, so they go with it: answers their files, for deleting. `kept` is false
+     * when the row went meanwhile (its Place was removed), and the picture belongs to nothing.
+     */
+    finishPlace(id: number, imagePath: string): Promise<{ kept: boolean; dropped: string[] }> {
+        return this.dataSource.transaction(async (manager) => {
+            const [rows]: [{ story_id: number; place_key: string; light: StageLight }[], number] = await manager.query(
+                `UPDATE "place_picture" SET "status" = 'ready', "image_path" = $2 WHERE "id" = $1 RETURNING "story_id", "place_key", "light"`,
+                [id, imagePath],
+            );
+            if (rows.length === 0) return { kept: false, dropped: [] };
+            const [dropped]: [{ image_path: string | null }[], number] = await manager.query(
+                `DELETE FROM "place_picture" WHERE "story_id" = $1 AND "place_key" = $2 AND "light" = $3 AND "weather" <> 'clear' RETURNING "image_path"`,
+                [rows[0].story_id, rows[0].place_key, rows[0].light],
+            );
+            return { kept: true, dropped: dropped.map((row) => row.image_path).filter((file): file is string => file !== null) };
+        });
+    }
+
+    /**
+     * A weather picture is there now, if the clear one it was edited from still is. False when that
+     * one was replaced or removed while this was drawn: the row is gone, and the file belongs to nothing.
+     */
+    async finishWeather(id: number, imagePath: string, editedFrom: string): Promise<boolean> {
+        const [rows]: [{ id: number }[], number] = await this.dataSource.query(
+            `UPDATE "place_picture" p SET "status" = 'ready', "image_path" = $2
+             WHERE p."id" = $1 AND EXISTS (
+                 SELECT 1 FROM "place_picture" c WHERE c."story_id" = p."story_id" AND c."place_key" = p."place_key" AND c."light" = p."light"
+                 AND c."weather" = 'clear' AND c."image_path" = $3)
+             RETURNING p."id"`,
+            [id, imagePath, editedFrom],
+        );
+        if (rows.length > 0) return true;
+        await this.places.delete({ id });
+        return false;
     }
 
     async failPlace(id: number): Promise<void> {
@@ -114,6 +155,15 @@ export class StageModelService {
             [chatId, [...STAGE_CALL_KINDS], new Date(now.getTime() - 24 * 60 * 60_000)],
         );
         return Number(rows[0]?.usd ?? 0);
+    }
+
+    /** How many pictures the Chat's dressed stage drew in the last day; one a host refused was never drawn, so it is not counted. */
+    async drawnToday(chatId: number, now = new Date()): Promise<number> {
+        const rows: { drawn: string }[] = await this.dataSource.query(
+            `SELECT count(*) AS "drawn" FROM "usage_record" WHERE "chat_id" = $1 AND "kind" = ANY($2) AND "created_at" > $3`,
+            [chatId, [...STAGE_PICTURE_KINDS], new Date(now.getTime() - 24 * 60 * 60_000)],
+        );
+        return Number(rows[0]?.drawn ?? 0);
     }
 
     /** The files of a Chat's sprites, for deleting with it. */
@@ -182,19 +232,19 @@ export class StageModelService {
         await this.storyPlaces.delete({ id });
     }
 
-    /** Every place picture of a Story, drawn ahead or in play, in any status. */
+    /** Every clear place picture of a Story, drawn ahead or in play, in any status: what the Story editor and the Map show. */
     picturesOf(storyId: number): Promise<PlacePictureEntity[]> {
-        return this.places.find({ where: { storyId }, order: { id: 'ASC' } });
+        return this.places.find({ where: { storyId, weather: 'clear' }, order: { id: 'ASC' } });
     }
 
     /**
-     * Takes a picture of a place to draw now, drawn before or not: marked drawing, with the file it
+     * Takes a clear picture of a place to draw now, drawn before or not: marked drawing, with the file it
      * replaces. Null while it is being drawn already.
      */
     async claimPlaceDrawing(storyId: number, placeKey: string, light: StageLight): Promise<{ id: number; replaces: string | null } | null> {
         const rows: { id: number; image_path: string | null }[] = await this.dataSource.query(
             `INSERT INTO "place_picture" ("story_id", "place_key", "light", "status") VALUES ($1, $2, $3, 'drawing')
-             ON CONFLICT ("story_id", "place_key", "light") DO UPDATE SET "status" = 'drawing', "created_at" = now()
+             ON CONFLICT ("story_id", "place_key", "light", "weather", "indoors") DO UPDATE SET "status" = 'drawing', "created_at" = now()
              WHERE "place_picture"."status" <> 'drawing'
              RETURNING "id", "image_path"`,
             [storyId, placeKey, light],
@@ -208,7 +258,7 @@ export class StageModelService {
         else await this.places.update({ id }, { status: 'ready', imagePath: kept });
     }
 
-    /** Removes a place's pictures in every light; answers their files, for deleting. */
+    /** Removes a place's pictures in every light and weather; answers their files, for deleting. */
     async removePlacePictures(storyId: number, placeKey: string): Promise<string[]> {
         const rows = await this.places.findBy({ storyId, placeKey });
         await this.places.delete({ storyId, placeKey });

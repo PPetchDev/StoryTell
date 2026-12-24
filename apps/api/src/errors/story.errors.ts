@@ -178,6 +178,13 @@ export class ExpressionNotFoundError extends AppError {
     }
 }
 
+/** Frames need the Expression's cut-out to sit on (.scratch/living-stage/spec.md). */
+export class NoCutoutForFramesError extends AppError {
+    constructor() {
+        super('409.003.176', 'Cut out the Expression first: frames are laid over its cut-out.');
+    }
+}
+
 /**
  * A Scene's Bond gates that name a Character outside the cast, point a Character at itself, ask for
  * a level outside the axis's range, or set one Bond's axis twice (.scratch/bond-axes/spec.md, "API").

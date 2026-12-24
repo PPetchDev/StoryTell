@@ -63,6 +63,7 @@ export class IdentityExpressionEntity {
             crop: this.crop ? { x: this.crop.x, y: this.crop.y, size: this.crop.size } : null,
             outdated: this.drawnFrom !== null && this.drawnFrom !== picturePath,
             cutoutPath: this.cutoutPath ?? null,
+            frames: null,
         };
     }
 }

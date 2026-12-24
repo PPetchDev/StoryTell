@@ -1,4 +1,5 @@
 import { FaceEmotion } from '../../model/story/emotion.js';
+import { looksOnly } from '../story/appearance.js';
 
 /**
  * How each emotion shows: the face, then one clear gesture of the arms and hands
@@ -48,5 +49,24 @@ export function expressionPrompt(character: { name: string; appearance: string }
             'Plain flat background in the same colour. No text, no watermark, no other people.',
         // The Role and a Persona have no Appearance (.scratch/your-faces/spec.md): their picture alone shows it.
         ...(character.appearance.trim() ? [`Appearance to keep: ${character.appearance.trim()}`] : []),
+    ].join('\n');
+}
+
+/**
+ * The prompt for a feeling in a drawn outfit (.scratch/living-stage/spec.md): the plain outfit
+ * drawing is edited, keeping the outfit exactly as shown in it. Only the person's part of the
+ * Appearance is sent, so the Character's usual clothes do not pull the drawing back to them.
+ */
+export function outfitExpressionPrompt(character: { name: string; appearance: string }, emotion: FaceEmotion): string {
+    const name = character.name.trim();
+    const who = name === '' ? 'this adult character' : `${name}, an adult`;
+    const looks = looksOnly(character.appearance);
+    return [
+        `Edit this picture of ${who}. Keep the same person, face shape, hair, body, every feature of the character, the outfit exactly as shown in the picture, art style and full-body framing. ` +
+            'Do not change, remove or add any clothing. ' +
+            'Keep the figure standing upright in a natural, relaxed, well-balanced pose, with the legs and feet as in the picture. ' +
+            `Change only the facial expression and the arms and hands, to show: ${EXPRESSION_LOOKS[emotion]}. Natural, anatomically correct hands. ` +
+            'Plain flat background in the same colour. No text, no watermark, no other people.',
+        ...(looks ? [`Appearance to keep: ${looks}`] : []),
     ].join('\n');
 }

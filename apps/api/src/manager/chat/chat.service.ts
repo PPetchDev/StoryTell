@@ -1601,6 +1601,18 @@ export class ChatManagerService {
     }
 
     /**
+     * The Chat's `stage` alone, as `getChat` answers it, for a page that watches it being drawn
+     * (.scratch/living-stage/issues/08-light-watching.md). Reads no Message. Throws as `getChat` does.
+     */
+    async stage(storyId: number, chatId: number): Promise<ChatStage | null> {
+        const story = await this.loadStory(storyId);
+        const chat = await this.chatModel.findOne(chatId);
+        if (!chat || chat.storyId !== storyId) throw new ChatNotFoundError();
+        const records = await this.ledger.detailChangesOf(chat.id);
+        return chatStage(this.stageModel, story, chat, currentDetails(records), records, this.stageManager.dressing(chat.id));
+    }
+
+    /**
      * The Chat's own settings: its title (whitespace only keeps the current one), Read replies
      * aloud, and whether the Judge may suggest an Ending. Each is written only when sent.
      */
@@ -2959,7 +2971,7 @@ export class ChatManagerService {
             hideUnmet: chat.hideUnmet,
             metCharacterIds: metCharacterIds(story, chat),
             dressStage: chat.dressStage,
-            stage: await chatStage(this.stageModel, story, chat, details, detailChanges),
+            stage: await chatStage(this.stageModel, story, chat, details, detailChanges, this.stageManager.dressing(chat.id)),
             diaryWriting: this.diaryRuns.has(chat.id),
             diaryLatest: story.characters.flatMap((character) => {
                 const entryId = newestEntry.get(character.id);

@@ -50,6 +50,7 @@ import { Memory, memoryApi, renderUser } from '@/lib/memory';
 import { setSceneStripHidden, useSceneStripHidden } from '@/lib/scene-strip';
 import { inThreadOrder, Snapshot, snapshotApi } from '@/lib/snapshot';
 import { useReplyCosts } from '@/lib/reply-cost';
+import { useStageWatch } from '@/lib/stage-watch';
 import { RoleStat, Scene, Story } from '@/lib/story';
 
 import { announce } from '@/components/announcer';
@@ -320,8 +321,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
 
     // While the last reply's background calls run, re-read the Chat until they settle.
     useEffect(() => {
-        // So does a dressed stage still drawing (.scratch/dressed-stage/spec.md).
-        if (!backgroundPending(chat) && !((chat.stage?.drawing ?? 0) > 0)) return;
+        if (!backgroundPending(chat)) return;
         const timer = setTimeout(() => {
             apiFetch<Chat>(`/stories/${chat.storyId}/chats/${chat.id}`).then(setChat, (caught: unknown) => {
                 if (caught instanceof ApiUnreachableError) reportUnreachable();
@@ -329,6 +329,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         }, BACKGROUND_POLL_MS);
         return () => clearTimeout(timer);
     }, [chat, reportUnreachable]);
+    // After them, a dressed stage still drawing (.scratch/dressed-stage/spec.md) is followed on its own.
+    useStageWatch(chat, setChat);
 
     // A Character's profile shows what they are wearing now in this Chat (.scratch/info-box/spec.md).
     useProfileOutfits(chat.outfits);

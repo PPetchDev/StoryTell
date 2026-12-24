@@ -351,14 +351,14 @@ export class ChatStageDTO {
     @ApiProperty({
         type: String,
         nullable: true,
-        description: 'The place the Chat is in, drawn with no one in it, in its light (or another until that is drawn); null for none yet.',
+        description: 'The place the Chat is in, drawn with no one in it, in its light and weather (or clear, or in another light, until that is drawn); null for none yet.',
     })
     placePicturePath: string | null;
 
     @ApiProperty({ type: [StageOutfitDTO], description: 'Each Character in an outfit drawn for this Chat, with its drawn emotions.' })
     outfits: StageOutfitDTO[];
 
-    @ApiProperty({ description: 'The place at each change, oldest first, by the Message that made it, with its picture or null.' })
+    @ApiProperty({ description: 'The place at each change of it or its weather, oldest first, one per Message that made one, with its picture then, or null.' })
     places: { messageId: number | null; imagePath: string | null }[];
 
     @ApiProperty({
@@ -366,8 +366,14 @@ export class ChatStageDTO {
     })
     outfitChanges: { messageId: number | null; characterId: number; usual: boolean; sprites: StageSpriteDTO[] }[];
 
-    @ApiProperty({ description: 'How many drawings are under way.' })
+    @ApiProperty({ description: 'How many drawings are under way: at least 1 while the stage is still being drawn, also between two pictures; 0 once it is done, or with the switch off.' })
     drawing: number;
+}
+
+/** The Chat's stage alone, to watch it being drawn (.scratch/living-stage/issues/08-light-watching.md). */
+export class ChatStageResponseBodyDTO {
+    @ApiProperty({ type: ChatStageDTO, nullable: true, description: 'The same `stage` the Chat answers.' })
+    stage: ChatStageDTO | null;
 }
 
 /** What one Character is wearing now in the Chat (.scratch/info-box/spec.md). */

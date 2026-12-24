@@ -84,7 +84,7 @@ import { ImageCatalogue } from './image-catalogue.js';
 import { ImagePlan, planImage, quoteOf, veniceDefaultPlan } from './image-plan.js';
 import { MODELSCOPE_HOST, ModelScopeImageClient } from './modelscope-client.js';
 import { NanoGptImageClient } from './nanogpt-image-client.js';
-import { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote, ImageRoutes } from '../image-routes.js';
+import { ImagePlanSettings, ImageProviderId, ImageProviderOffer, ImageQuote, ImageRoutes, slotOfKind, SLOTS_NEVER_PAID_INSTEAD } from '../image-routes.js';
 import { ModelScopeQuotaUsedUpError } from '../../../errors/model-gateway.errors.js';
 import { NANOGPT_PLAY_SAMPLERS, NANOGPT_PLAY_STAND_IN, NanoGptPlayList, NanoGptPlayModel, PlayProviderId } from '../play-providers.js';
 import { NanoGptPlayCatalogue } from './nanogpt-play-catalogue.js';
@@ -778,13 +778,15 @@ export class RealModelGateway extends ModelGateway {
         const plan = await planImage(request.kind, referenceCount, settings, { available: (p) => this.imageProviderAvailable(p), catalogue: this.catalogue });
         if (plan.provider === 'venice') return this.drawOnVenice(request, plan);
 
-        // A Wardrobe picture has no Venice default: a failure is the error, in words.
-        const wardrobe = request.kind === 'wardrobe_reference';
+        // A Wardrobe picture has no Venice default, and what the dressed stage draws on a host that costs
+        // nothing is never drawn on a paid one (.scratch/living-stage/spec.md): a failure is the error, in words.
+        const slot = slotOfKind(request.kind);
+        const staysHere = slot === 'wardrobe' || (slot !== undefined && SLOTS_NEVER_PAID_INSTEAD.includes(slot));
         let image: ImageData;
         try {
             image = await this.drawOffVenice(request, plan);
         } catch (error) {
-            if (wardrobe || error instanceof ModelScopeQuotaUsedUpError) throw error;
+            if (staysHere || error instanceof ModelScopeQuotaUsedUpError) throw error;
             const fallback = veniceDefaultPlan(request.kind, referenceCount, settings);
             this.logger.warn(
                 `${request.kind}: ${plan.model} on ${plan.provider} could not draw it, so ${fallback.provider === 'venice' ? fallback.spec.id : ''} on Venice draws it instead (${(error as Error).message}).`,

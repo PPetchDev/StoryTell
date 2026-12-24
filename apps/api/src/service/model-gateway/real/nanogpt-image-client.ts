@@ -1,4 +1,4 @@
-import { ProviderOutageError, UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
+import { NoPicturesLeftTodayError, ProviderOutageError, UnparseableOutputError } from '../../../errors/model-gateway.errors.js';
 import { ImageData } from '../model-gateway.js';
 import { defaultSleep, FetchLike, isRetryable, MAX_RETRIES, NetworkError, readJson, retryDelayMs, sendRequest, SleepFn } from './http.js';
 
@@ -148,8 +148,8 @@ export class NanoGptImageClient {
     private toError(status: number, json: Record<string, any> | undefined): Error {
         // The key is never echoed: a 401 or 403 says only that it was refused.
         if (status === 401 || status === 403) return new ProviderOutageError(`NanoGPT refused the key (HTTP ${status}).`);
-        // Overage is off, so a 402 means today's included pictures are used up; Venice draws instead.
-        if (status === 402) return new ProviderOutageError('NanoGPT: no subscription pictures are left today (HTTP 402).');
+        // Overage is off, so a 402 means today's included pictures are used up; the gateway decides who draws instead.
+        if (status === 402) return new NoPicturesLeftTodayError('NanoGPT: no subscription pictures are left today (HTTP 402).');
         const raw = json?.error?.message ?? json?.message ?? json?.error;
         const message = typeof raw === 'string' ? raw.split(this.apiKey).join('[key]').slice(0, 300) : '';
         return new ProviderOutageError(`NanoGPT: HTTP ${status}${message ? ` ${message}` : ''}`);

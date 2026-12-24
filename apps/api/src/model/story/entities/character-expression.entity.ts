@@ -4,6 +4,25 @@ import type { Relation } from 'typeorm';
 import type { ExpressionEmotion, FaceEmotion } from '../emotion.js';
 import type { CharacterEntity, PortraitCrop } from './character.entity.js';
 
+/** Where the two see-through patches sit on an Expression's cut-out, in fractions of its width and height. */
+export interface ExpressionFramesBox {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+
+/**
+ * The frames of an Expression (.scratch/living-stage/spec.md): see-through patches laid over its
+ * cut-out. Either patch may be missing, never both; `mouth` is the other mouth, shown in turn with
+ * the picture's own.
+ */
+export interface ExpressionFrames {
+    eyesPath: string | null;
+    mouthPath: string | null;
+    box: ExpressionFramesBox;
+}
+
 /** An Expression as a Character answers it (.scratch/expressions/spec.md, "Storage"). */
 export interface ExpressionResponse {
     emotion: FaceEmotion;
@@ -15,6 +34,8 @@ export interface ExpressionResponse {
     outdated: boolean;
     /** The picture with its background taken away, a PNG for the Visual novel stage; null until cut out (.scratch/stage-pictures/spec.md). */
     cutoutPath: string | null;
+    /** Blink and lip patches over the cut-out (.scratch/living-stage/spec.md); null until uploaded, and dropped with a new Expression or cut-out. */
+    frames: ExpressionFrames | null;
 }
 
 /**
@@ -52,6 +73,10 @@ export class CharacterExpressionEntity {
     @Column({ name: 'cutout_path', type: 'text', nullable: true })
     cutoutPath: string | null;
 
+    /** Blink and lip patches over the cut-out (.scratch/living-stage/spec.md); null until uploaded. */
+    @Column({ type: 'jsonb', nullable: true })
+    frames: ExpressionFrames | null;
+
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;
 
@@ -63,6 +88,13 @@ export class CharacterExpressionEntity {
             crop: this.crop ? { x: this.crop.x, y: this.crop.y, size: this.crop.size } : null,
             outdated: this.drawnFrom !== null && this.drawnFrom !== referenceImagePath,
             cutoutPath: this.cutoutPath ?? null,
+            frames: this.frames
+                ? {
+                      eyesPath: this.frames.eyesPath ?? null,
+                      mouthPath: this.frames.mouthPath ?? null,
+                      box: { x: this.frames.box.x, y: this.frames.box.y, w: this.frames.box.w, h: this.frames.box.h },
+                  }
+                : null,
         };
     }
 }

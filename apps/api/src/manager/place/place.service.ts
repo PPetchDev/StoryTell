@@ -7,9 +7,11 @@ import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
 import { roomProblems } from '../../model/stage/room-layout.js';
 import type { PlaceRoom } from '../../model/stage/room-layout.js';
 import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
+import { SettingsModelService } from '../../model/settings/settings.service.js';
 import { StageModelService } from '../../model/stage/stage.service.js';
 import type { PlaceArrangement } from '../../model/stage/stage.service.js';
 import { ModelGateway } from '../../service/model-gateway/model-gateway.js';
+import { drawsOnVenice, venicePoolUsedUp } from '../../service/model-gateway/venice-pool.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
 import { placePrompt, relightPrompt, stageKey } from '../chat/stage/stage.service.js';
 import { StoryManagerService } from '../story/story.service.js';
@@ -71,6 +73,7 @@ export class PlaceManagerService {
         private readonly stage: StageModelService,
         private readonly imageStore: ImageStoreService,
         private readonly gateway: ModelGateway,
+        private readonly settings: SettingsModelService,
     ) {}
 
     async list(storyId: number): Promise<PlacesView> {
@@ -187,14 +190,16 @@ export class PlaceManagerService {
 
     /**
      * Draws the Place in a light now, replacing any picture there: day from its name and looks with
-     * the Story's Setting, evening and night as edits of the day picture. Refused before any call
-     * with the Venice pool used up, with no day picture for another light, or while it draws.
+     * the Story's Setting, evening and night as edits of the day picture. Its weather pictures in that
+     * light go with the picture it replaces. Refused before any call where Places are drawn on Venice
+     * and its pool is used up, with no day picture for another light, or while it draws. Drawn on a
+     * host that costs nothing, a failure is the error: no paid host draws it instead (.scratch/living-stage/spec.md).
      */
     async draw(storyId: number, placeId: number, light: StageLight): Promise<PlacesView> {
         const story = await this.storyManager.getStory(storyId);
         const place = await this.found(storyId, placeId);
-        const remaining = (await this.gateway.remainingCredit()).image.remainingUsd;
-        if (remaining !== null && remaining <= 0) throw new OutOfCreditError('image');
+        const paid = await drawsOnVenice(this.gateway, 'place_picture', light === 'day' ? 0 : 1, await this.settings.get());
+        if (paid && (await venicePoolUsedUp(this.gateway))) throw new OutOfCreditError('image');
         const day = light === 'day' ? null : await this.stage.readyPlace(storyId, place.placeKey, 'day');
         if (light !== 'day' && day === null) throw new NoDayPlacePictureError();
         const claim = await this.stage.claimPlaceDrawing(storyId, place.placeKey, light);
@@ -212,8 +217,8 @@ export class PlaceManagerService {
             const ext = ImageStoreService.extensionFor(result.image.mimeType) ?? 'jpg';
             const imagePath = `stage/story-${storyId}/place-${randomBytes(6).toString('hex')}.${ext}`;
             await this.imageStore.write(imagePath, result.image.bytes);
-            await this.stage.finishPlace(claim.id, imagePath);
-            if (claim.replaces && claim.replaces !== imagePath) await this.removeFiles([claim.replaces]);
+            const { kept, dropped } = await this.stage.finishPlace(claim.id, imagePath);
+            await this.removeFiles([...(claim.replaces ? [claim.replaces] : []), ...(kept ? dropped : [imagePath])]);
             this.logger.log(`Story ${storyId}: drew the Place "${place.placeKey}" (${light}) ahead`);
         } catch (error) {
             await this.stage.undoPlaceDrawing(claim.id, claim.replaces);
@@ -224,8 +229,8 @@ export class PlaceManagerService {
 
     /**
      * Stores an uploaded picture as the Place in a light, replacing any there. Any light can be
-     * uploaded, with or without a day picture; the type is read from the bytes. Refused while
-     * that light is being drawn.
+     * uploaded, with or without a day picture; the type is read from the bytes. The weather pictures
+     * in that light go with the one it replaces. Refused while that light is being drawn.
      */
     async upload(storyId: number, placeId: number, light: StageLight, bytes: Buffer): Promise<PlacesView> {
         await this.storyManager.getStory(storyId);
@@ -235,15 +240,16 @@ export class PlaceManagerService {
         const claim = await this.stage.claimPlaceDrawing(storyId, place.placeKey, light);
         if (claim === null) throw new PlaceBeingDrawnError();
         const imagePath = `stage/story-${storyId}/place-${randomBytes(6).toString('hex')}.${ImageStoreService.extensionFor(mimeType)!}`;
+        let finished: { kept: boolean; dropped: string[] };
         try {
             await this.imageStore.write(imagePath, bytes);
-            await this.stage.finishPlace(claim.id, imagePath);
+            finished = await this.stage.finishPlace(claim.id, imagePath);
         } catch (error) {
             await this.stage.undoPlaceDrawing(claim.id, claim.replaces);
             await this.removeFiles([imagePath]);
             throw error;
         }
-        if (claim.replaces && claim.replaces !== imagePath) await this.removeFiles([claim.replaces]);
+        await this.removeFiles([...(claim.replaces ? [claim.replaces] : []), ...(finished.kept ? finished.dropped : [imagePath])]);
         this.logger.log(`Story ${storyId}: took an uploaded picture of the Place "${place.placeKey}" (${light})`);
         return this.view(storyId);
     }

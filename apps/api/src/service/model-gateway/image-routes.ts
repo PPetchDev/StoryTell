@@ -28,6 +28,12 @@ export type ImageRoutes = { snapshot: ImageRoute } & Record<Exclude<ImageSlot, '
 /** The slots whose every call carries a picture to edit from, so only a model that takes one may be chosen there. */
 export const SLOTS_NEEDING_REFERENCE: readonly ImageSlot[] = ['expression', 'outfit_sprite', 'wardrobe'];
 
+/**
+ * The slots the dressed stage draws by on its own, unasked (.scratch/living-stage/spec.md, "Money"):
+ * routed to a host that costs nothing, they are never drawn on a paid one instead.
+ */
+export const SLOTS_NEVER_PAID_INSTEAD: readonly ImageSlot[] = ['place', 'outfit_sprite'];
+
 /** The slot each call kind is drawn by. The Reference image and the cut-out are not slots: they stay fixed. */
 const SLOT_OF_KIND: Partial<Record<ImageCallKind, ImageSlot>> = {
     snapshot_image: 'snapshot',

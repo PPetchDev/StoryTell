@@ -1,10 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
-import { NotSeeThroughError, UnsupportedImageError } from '../../errors/image.errors.js';
+import { InvalidFramesBoxError, MissingFramesImagesError, NotSeeThroughError, UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
-import { CharacterNotFoundError, ExpressionNotFoundError, NoReferenceImageToDrawError } from '../../errors/story.errors.js';
+import { CharacterNotFoundError, ExpressionNotFoundError, NoCutoutForFramesError, NoReferenceImageToDrawError } from '../../errors/story.errors.js';
 import { ExpressionEmotion } from '../../model/story/emotion.js';
+import { ExpressionFrames, ExpressionFramesBox } from '../../model/story/entities/character-expression.entity.js';
 import { CharacterResponse, PortraitCrop } from '../../model/story/entities/character.entity.js';
 import { StoryModelService } from '../../model/story/story.service.js';
 import { CutoutMaker, ImageData, ModelGateway } from '../../service/model-gateway/model-gateway.js';
@@ -15,6 +16,36 @@ import { expressionPrompt } from './prompt.js';
 /** Where an Expression's file goes: a fresh token per write, so a browser never shows a replaced picture from its cache. */
 export function expressionImagePath(storyId: number, characterId: number, emotion: ExpressionEmotion, extension: string): string {
     return `expressions/story-${storyId}/character-${characterId}-${emotion}-${randomBytes(6).toString('hex')}.${extension}`;
+}
+
+/** Where one of an Expression's frames patches goes: its own fresh token, like the picture and cut-out. */
+export function expressionFramesPath(
+    storyId: number,
+    characterId: number,
+    emotion: ExpressionEmotion,
+    kind: 'eyes' | 'mouth',
+    extension: 'png' | 'webp',
+): string {
+    return `expressions/story-${storyId}/character-${characterId}-${emotion}-${randomBytes(6).toString('hex')}-frames-${kind}.${extension}`;
+}
+
+/** Reads and checks the multipart `box` JSON: fractions of the cut-out, both patches filling it inside the cut-out. */
+export function parseFramesBox(raw: string | undefined): ExpressionFramesBox {
+    if (typeof raw !== 'string' || raw.trim() === '') throw new InvalidFramesBoxError();
+    let value: unknown;
+    try {
+        value = JSON.parse(raw);
+    } catch {
+        throw new InvalidFramesBoxError();
+    }
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new InvalidFramesBoxError();
+    const { x, y, w, h } = value as Record<string, unknown>;
+    if (![x, y, w, h].every((number) => typeof number === 'number' && Number.isFinite(number))) throw new InvalidFramesBoxError();
+    const box = { x: x as number, y: y as number, w: w as number, h: h as number };
+    if (box.x < 0 || box.y < 0 || box.w <= 0 || box.h <= 0 || box.x + box.w > 1 + 1e-9 || box.y + box.h > 1 + 1e-9) {
+        throw new InvalidFramesBoxError();
+    }
+    return box;
 }
 
 /**
@@ -97,7 +128,10 @@ export class ExpressionManagerService {
             const previous = await this.storyModel.setExpressionCutout(characterId, emotion, imagePath, cutoutPath);
             // Redrawn or removed meanwhile: this cut-out belongs to no Expression.
             if (previous === false) await this.removeFile(cutoutPath);
-            else if (previous) await this.removeFile(previous);
+            else {
+                if (previous.cutoutPath) await this.removeFile(previous.cutoutPath);
+                if (previous.frames) await this.removeFramesFiles(previous.frames);
+            }
         } catch (error) {
             if (cutoutPath) await this.removeFile(cutoutPath);
             this.logger.warn(`Story ${storyId}, Character ${characterId}: no cut-out for ${emotion} (${error instanceof Error ? error.message : error})`);
@@ -152,7 +186,7 @@ export class ExpressionManagerService {
         if (!extension) throw new NotSeeThroughError();
         const cutoutPath = expressionImagePath(storyId, characterId, emotion, extension).replace(/\.(png|webp)$/, '-cutout.$1');
         await this.imageStore.write(cutoutPath, bytes);
-        let previous: string | null | false;
+        let previous: { cutoutPath: string | null; frames: ExpressionFrames | null } | false;
         try {
             previous = await this.storyModel.setExpressionCutout(characterId, emotion, expression.imagePath, cutoutPath);
         } catch (error) {
@@ -164,7 +198,68 @@ export class ExpressionManagerService {
             await this.removeFile(cutoutPath);
             throw new ExpressionNotFoundError();
         }
-        if (previous) await this.removeFile(previous);
+        if (previous.cutoutPath) await this.removeFile(previous.cutoutPath);
+        if (previous.frames) await this.removeFramesFiles(previous.frames);
+        return this.saved(storyId);
+    }
+
+    /**
+     * Keeps uploaded see-through eyes and/or mouth patches as the Expression's frames (.scratch/living-stage/spec.md),
+     * with their box in fractions of its cut-out. Either patch may be missing, never both. Needs the Expression's
+     * cut-out; replaces any frames there and deletes their files. No model call.
+     */
+    async uploadFrames(
+        storyId: number,
+        characterId: number,
+        emotion: ExpressionEmotion,
+        eyes: Buffer | undefined,
+        mouth: Buffer | undefined,
+        boxRaw: string | undefined,
+    ): Promise<StoryDetail> {
+        const character = await this.findCharacter(storyId, characterId);
+        const expression = character.expressions.find((one) => one.emotion === emotion);
+        if (!expression) throw new ExpressionNotFoundError();
+        if (!expression.cutoutPath) throw new NoCutoutForFramesError();
+        if (!eyes && !mouth) throw new MissingFramesImagesError();
+        const box = parseFramesBox(boxRaw);
+        const validate = async (bytes: Buffer): Promise<'png' | 'webp'> => {
+            if (!ImageStoreService.sniffMimeType(bytes)) throw new UnsupportedImageError();
+            const extension = await ImageStoreService.seeThroughExtension(bytes);
+            if (!extension) throw new NotSeeThroughError();
+            return extension;
+        };
+        const eyesExtension = eyes ? await validate(eyes) : null;
+        const mouthExtension = mouth ? await validate(mouth) : null;
+        const eyesPath = eyes && eyesExtension ? expressionFramesPath(storyId, characterId, emotion, 'eyes', eyesExtension) : null;
+        const mouthPath = mouth && mouthExtension ? expressionFramesPath(storyId, characterId, emotion, 'mouth', mouthExtension) : null;
+        const written: string[] = [];
+        try {
+            if (eyesPath && eyes) {
+                await this.imageStore.write(eyesPath, eyes);
+                written.push(eyesPath);
+            }
+            if (mouthPath && mouth) {
+                await this.imageStore.write(mouthPath, mouth);
+                written.push(mouthPath);
+            }
+            const frames: ExpressionFrames = { eyesPath, mouthPath, box };
+            const previous = await this.storyModel.setExpressionFrames(characterId, emotion, expression.cutoutPath, frames);
+            // Redrawn, re-cut, or removed meanwhile: these frames belong to no cut-out.
+            if (previous === false) throw new ExpressionNotFoundError();
+            if (previous) await this.removeFramesFiles(previous);
+        } catch (error) {
+            for (const path of written) await this.removeFile(path);
+            throw error;
+        }
+        return this.saved(storyId);
+    }
+
+    /** Deletes the Expression's frames and their files; the cut-out and picture stay. */
+    async clearFrames(storyId: number, characterId: number, emotion: ExpressionEmotion): Promise<StoryDetail> {
+        await this.findCharacter(storyId, characterId);
+        const previous = await this.storyModel.clearExpressionFrames(characterId, emotion);
+        if (previous === false) throw new ExpressionNotFoundError();
+        if (previous) await this.removeFramesFiles(previous);
         return this.saved(storyId);
     }
 
@@ -175,13 +270,14 @@ export class ExpressionManagerService {
         return this.saved(storyId);
     }
 
-    /** Deletes the Expression and its file; its emotion shows the Portrait again. */
+    /** Deletes the Expression and its files; its emotion shows the Portrait again. */
     async remove(storyId: number, characterId: number, emotion: ExpressionEmotion): Promise<StoryDetail> {
         await this.findCharacter(storyId, characterId);
         const removed = await this.storyModel.removeExpression(characterId, emotion);
         if (removed === null) throw new ExpressionNotFoundError();
         await this.removeFile(removed.imagePath);
         if (removed.cutoutPath) await this.removeFile(removed.cutoutPath);
+        if (removed.frames) await this.removeFramesFiles(removed.frames);
         return this.saved(storyId);
     }
 
@@ -209,7 +305,14 @@ export class ExpressionManagerService {
         }
         if (previous && previous.imagePath !== imagePath) await this.removeFile(previous.imagePath);
         if (previous?.cutoutPath) await this.removeFile(previous.cutoutPath);
+        if (previous?.frames) await this.removeFramesFiles(previous.frames);
         return imagePath;
+    }
+
+    /** Deletes whichever frame patches an Expression had. */
+    private async removeFramesFiles(frames: ExpressionFrames): Promise<void> {
+        if (frames.eyesPath) await this.removeFile(frames.eyesPath);
+        if (frames.mouthPath) await this.removeFile(frames.mouthPath);
     }
 
     private async imageCreditOut(): Promise<boolean> {

@@ -1,4 +1,4 @@
-import { ProviderOutageError, UnparseableOutputError } from '../../src/errors/model-gateway.errors.js';
+import { NoPicturesLeftTodayError, ProviderOutageError, UnparseableOutputError } from '../../src/errors/model-gateway.errors.js';
 import { FAKE_PNG } from '../../src/service/model-gateway/fake-model-gateway.js';
 import { ImageCatalogue } from '../../src/service/model-gateway/real/image-catalogue.js';
 import { NANOGPT_IMAGE_MODELS_URL, NANOGPT_IMAGE_URL, NanoGptImageClient } from '../../src/service/model-gateway/real/nanogpt-image-client.js';
@@ -133,12 +133,24 @@ describe('Image routes to NanoGPT through the real gateway', () => {
 
     it('falls back once to the Venice default when NanoGPT has no pictures left today, recording Venice', async () => {
         const net = recordedFetch([subscriptionList, { status: 402, json: { error: { message: 'Insufficient balance' } } }, ...veniceDraws]);
-        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: placeOnNanoGpt, nanoGptImages: true });
+        const expressionOnNanoGpt = { imageRoutes: { expression: placeOnNanoGpt.imageRoutes.place } };
+        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: expressionOnNanoGpt, nanoGptImages: true });
 
-        const result = await gateway.generateImage({ kind: 'place_picture', prompt: 'A hall.', referenceImages: [FAKE_PNG] });
+        const result = await gateway.generateImage({ kind: 'expression_image', prompt: 'Smiling.', referenceImages: [FAKE_PNG] });
 
         expect(result.model).toBe('seedream-v4-edit');
         expect(records.map((record) => [record.model, record.host])).toEqual([['seedream-v4-edit', 'venice']]);
+    });
+
+    it('never draws a Place picture on Venice instead: no pictures left today is the error (.scratch/living-stage/spec.md)', async () => {
+        const net = recordedFetch([subscriptionList, { status: 402, json: { error: { message: 'Insufficient balance' } } }]);
+        const { gateway, records } = gatewayUnderTest(net.fetch, { settings: placeOnNanoGpt, nanoGptImages: true });
+
+        const error = await gateway.generateImage({ kind: 'place_picture', prompt: 'A hall.', referenceImages: [FAKE_PNG] }).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(NoPicturesLeftTodayError);
+        expect(net.requests).toHaveLength(2);
+        expect(records).toEqual([]);
     });
 
     it('offers the listed models, or the fixed list marked listFailed when the list cannot be read', async () => {

@@ -51,6 +51,11 @@ export enum DetailKind {
      * (.scratch/scene-state/spec.md); an empty value clears it.
      */
     Condition = 'condition',
+    /**
+     * How the place the Chat is in should look now (.scratch/living-stage/spec.md), as JSON
+     * `{weather, indoors}`; asked only in a Chat that dresses the stage. Never shown as text.
+     */
+    Look = 'look',
 }
 
 /**

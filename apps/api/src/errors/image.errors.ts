@@ -109,6 +109,20 @@ export class OwnCutoutUnavailableError extends AppError {
     }
 }
 
+/** Frames uploaded without any patch (.scratch/living-stage/spec.md): either eyes or mouth may be missing, never both. */
+export class MissingFramesImagesError extends AppError {
+    constructor() {
+        super('400.002.020', 'Send at least one of the `eyes` or `mouth` pictures in the multipart form.');
+    }
+}
+
+/** A frames box that is not `{ x, y, w, h }` in fractions of the cut-out, inside it (.scratch/living-stage/spec.md). */
+export class InvalidFramesBoxError extends AppError {
+    constructor() {
+        super('422.002.021', 'The frames box must be { x, y, w, h } in fractions of the cut-out, inside it.');
+    }
+}
+
 /** The soft cut-out was asked for a picture whose background is not one flat, tinted colour (.scratch/soft-cutout/spec.md). */
 export class SoftCutoutUnsuitableError extends AppError {
     constructor() {

@@ -25,6 +25,7 @@ import { applyFacts, factsState, judgeFactsSection } from '../details/facts.js';
 import { applyPressing, judgePressingSection } from '../details/pressing.js';
 import { applyNow, currentNowNotes, judgeNowSection } from '../details/now-notes.js';
 import { applyConditions, currentConditions, judgeConditionsSection, readJudgedConditionsFrom, withConditionsJudge } from '../details/conditions.js';
+import { applyLook, currentLook, judgeLookSection, readJudgedLookFrom, withLookJudge } from '../details/look.js';
 import { applyItems, itemsState, judgeItemsSection, readJudgedItemsFrom, withItemsJudge } from '../details/items.js';
 import { applyPeople, judgePeopleSection, peopleState, readJudgedPeopleFrom, withPeopleJudge } from '../details/people.js';
 import { applyLoose, judgeLooseSection, looseEndsState, currentLooseEnds, readJudgedLooseFrom, withLooseJudge } from '../details/loose-ends.js';
@@ -195,6 +196,8 @@ export class JudgeManagerService {
             const ageOfPlace = placeAge(detailsBefore, chat.messages.slice(0, index + 1).map((written) => written.id));
             const detailsCast = story.characters.map((character) => ({ id: character.id, name: character.name }));
             const placeNames = await this.stage.placeNames(story.id);
+            // How the place looked before this reply (.scratch/living-stage/spec.md), read the same way; only the dressed stage asks.
+            const look = currentLook(detailsBefore);
             // The Chat's Established facts before this reply (.scratch/story-quality/spec.md), read the same way.
             // With the topics the user deleted, which stay deleted (.scratch/facts-panel/spec.md).
             const factsBefore = factsState(state.detailChanges.filter((change) => change.messageId !== message.id));
@@ -249,7 +252,7 @@ export class JudgeManagerService {
             // Items go on before the made-up events (.scratch/story-items/spec.md): their shape on every call, their section last but for a new event's.
             // The people met go on after the Items (.scratch/people-met/spec.md): their shape on every call, their section after the Items' and before the Conditions'.
             // The loose ends go on after the people met (.scratch/open-threads/spec.md): their shape on every call, their section after the People met's and before the Conditions'.
-            const prompt = withAiEvents(withConditionsJudge(withLooseJudge(withPeopleJudge(withItemsJudge(buildJudgePrompt({
+            const asked = withConditionsJudge(withLooseJudge(withPeopleJudge(withItemsJudge(buildJudgePrompt({
                 cast: story.characters.map((character) => ({
                     name: character.name,
                     personality: character.personality,
@@ -297,7 +300,9 @@ export class JudgeManagerService {
                 ...(secretsShape ? { secretsShape, secretsSection: judgeSecretsSection(secrets.offered) } : {}),
                 ...(askFace ? { userFace: true } : {}),
                 ...(story.company === Company.Quiet ? { quietStory: true } : {}),
-            }), judgeItemsSection(items)), judgePeopleSection(people)), judgeLooseSection(loose)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id))), aiEvents);
+            }), judgeItemsSection(items)), judgePeopleSection(people)), judgeLooseSection(loose)), judgeConditionsSection(conditions, detailsCast, identityName, chat.messages.slice(0, index + 1).map((written) => written.id)));
+            // Asked only where the stage is dressed, so every other Chat's prompt is byte for byte as it was.
+            const prompt = withAiEvents(chat.dressStage ? withLookJudge(asked, judgeLookSection(look)) : asked, aiEvents);
 
             // .scratch/scene-decisions/spec.md: whether the Scene's condition has happened is asked of a
             // decision model, alongside the Judge, reading what the Judge reads; never in free play, in a
@@ -400,6 +405,7 @@ export class JudgeManagerService {
             );
             // The Judge extracts the Condition changes; the code decides what is taken (.scratch/scene-state/spec.md).
             const conditioned = applyConditions({ current: conditions, cast: detailsCast, sittingOut, identityName }, readJudgedConditionsFrom(result.text));
+            const looked = chat.dressStage ? applyLook(look, readJudgedLookFrom(result.text)) : [];
             for (const reason of [...applied.rejected, ...stepped.rejected, ...detailed.rejected, ...noted.rejected, ...ended.rejected, ...facted.rejected, ...pressed.rejected, ...itemed.rejected, ...peopled.rejected, ...loosened.rejected, ...conditioned.rejected]) {
                 this.logger.log(`Chat ${chat.id}, Message ${message.id}: judge item dropped: ${reason}`);
             }
@@ -425,10 +431,11 @@ export class JudgeManagerService {
                           ),
                       }
                     : {};
-            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}), ...quietChanges });
-            if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
+            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes, ...looked], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}), ...quietChanges });
             // The place, light, outfits and line emotions are settled: dress the stage (.scratch/dressed-stage/spec.md).
+            // At once: the Message now reads as judged, and a page looking in between would take the stage for done.
             this.stage.dress(story.id, chat.id);
+            if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
             return { ok: true };
         } catch (error) {
             const reason = error instanceof AppError ? error.message : `Unexpected error: ${String(error)}`;

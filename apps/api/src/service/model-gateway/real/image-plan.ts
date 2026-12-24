@@ -10,6 +10,7 @@ import {
     NANOGPT_FIXED_OFFERS,
     routesOf,
     slotOfKind,
+    SLOTS_NEVER_PAID_INSTEAD,
 } from '../image-routes.js';
 import { ImageCallKind, SNAPSHOT_MODELS, SnapshotModel, SnapshotSize } from '../model-gateway.js';
 import { ImageCatalogue } from './image-catalogue.js';
@@ -58,14 +59,15 @@ function notSetUp(provider: ImageProviderId): Error {
  * Where a picture of `kind` with `referenceCount` pictures to edit from is drawn now
  * (.scratch/task-model-routes/spec.md): its slot's route, or the Venice default where that route
  * cannot draw it (no key here, a text-only model given pictures, a Venice model no longer listed).
- * Wardrobe has no Venice default: there it is an error in words.
+ * Wardrobe has no Venice default, and neither has a Place picture or an outfit routed to a host that
+ * costs nothing (.scratch/living-stage/spec.md, "Money"): there it is an error in words.
  */
 export async function planImage(kind: ImageCallKind, referenceCount: number, settings: ImagePlanSettings, ctx: ImagePlanContext): Promise<ImagePlan> {
     const slot = slotOfKind(kind);
     if (!slot) return veniceDefaultPlan(kind, referenceCount, settings);
     const route: ImageRoute = effectiveRoute(routesOf(settings.imageRoutes, settings.imageModel), slot, settings.imageModel);
     const cannot = (why: () => Error): ImagePlan => {
-        if (slot === 'wardrobe') throw why();
+        if (slot === 'wardrobe' || (route.provider !== 'venice' && SLOTS_NEVER_PAID_INSTEAD.includes(slot))) throw why();
         return veniceDefaultPlan(kind, referenceCount, settings);
     };
     const tooMany = (name: string, max: number) => () =>

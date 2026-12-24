@@ -7,7 +7,7 @@ import { ReplaceRuleEntity } from '../replace-rule/entities/replace-rule.entity.
 import { SavedReplyEntity } from '../saved-reply/entities/saved-reply.entity.js';
 import { ExpressionEmotion } from './emotion.js';
 import { ReferenceCutoutEntity } from './entities/reference-cutout.entity.js';
-import { CharacterExpressionEntity } from './entities/character-expression.entity.js';
+import { CharacterExpressionEntity, ExpressionFrames } from './entities/character-expression.entity.js';
 import { CharacterSecretEntity } from './entities/character-secret.entity.js';
 import { CharacterWardrobeEntity } from './entities/character-wardrobe.entity.js';
 import { CharacterEntity, PortraitCrop } from './entities/character.entity.js';
@@ -56,6 +56,8 @@ export interface ExpressionColumns {
     drawnFrom: string | null;
     /** Its cut-out (.scratch/stage-pictures/spec.md); left out or null for none. */
     cutoutPath?: string | null;
+    /** Its blink and lip frames over the cut-out (.scratch/living-stage/spec.md); null or left out for none. */
+    frames?: ExpressionFrames | null;
 }
 
 /** A Story's Cover columns: at most one of the three pointers set, and where to look. */
@@ -367,7 +369,7 @@ export class StoryModelService {
      * either way). `crop: 'keep'` keeps the replaced row's square (a drawing again). Answers the
      * replaced row's columns, so the caller can delete its file; null when there was none.
      */
-    async putExpression(columns: Omit<ExpressionColumns, 'crop'> & { crop: PortraitCrop | null | 'keep' }): Promise<ExpressionColumns | null> {
+    async putExpression(columns: Omit<ExpressionColumns, 'crop' | 'frames'> & { crop: PortraitCrop | null | 'keep' }): Promise<ExpressionColumns | null> {
         return this.dataSource.transaction(async (manager) => {
             const previous = await manager.findOne(CharacterExpressionEntity, {
                 where: { characterId: columns.characterId, emotion: columns.emotion },
@@ -375,16 +377,26 @@ export class StoryModelService {
             });
             if (previous) await manager.delete(CharacterExpressionEntity, { id: previous.id });
             const crop = columns.crop === 'keep' ? (previous?.crop ?? null) : columns.crop;
-            await manager.insert(CharacterExpressionEntity, { ...columns, crop, cutoutPath: columns.cutoutPath ?? null });
+            await manager.insert(CharacterExpressionEntity, { ...columns, crop, cutoutPath: columns.cutoutPath ?? null, frames: null });
             return previous
-                ? { characterId: previous.characterId, emotion: previous.emotion, imagePath: previous.imagePath, crop: previous.crop, drawnFrom: previous.drawnFrom, cutoutPath: previous.cutoutPath }
+                ? {
+                      characterId: previous.characterId,
+                      emotion: previous.emotion,
+                      imagePath: previous.imagePath,
+                      crop: previous.crop,
+                      drawnFrom: previous.drawnFrom,
+                      cutoutPath: previous.cutoutPath,
+                      frames: previous.frames ?? null,
+                  }
                 : null;
         });
     }
 
     /** Copies Expressions onto other Characters (Duplicate Story), each with its file already written. */
     async insertExpressions(rows: ExpressionColumns[]): Promise<void> {
-        if (rows.length > 0) await this.expressions.insert(rows.map((row) => ({ ...row, cutoutPath: row.cutoutPath ?? null })));
+        if (rows.length > 0) {
+            await this.expressions.insert(rows.map((row) => ({ ...row, cutoutPath: row.cutoutPath ?? null, frames: row.frames ?? null })));
+        }
     }
 
     /** Sets or clears its own square; answers whether the Expression was there. */
@@ -393,25 +405,63 @@ export class StoryModelService {
         return (result.affected ?? 0) > 0;
     }
 
-    /** Deletes the row; answers its file paths (the picture, and its cut-out if any), or null when there was none. */
-    async removeExpression(characterId: number, emotion: ExpressionEmotion): Promise<{ imagePath: string; cutoutPath: string | null } | null> {
+    /** Deletes the row; answers its file paths (the picture, cut-out and frames if any), or null when there was none. */
+    async removeExpression(
+        characterId: number,
+        emotion: ExpressionEmotion,
+    ): Promise<{ imagePath: string; cutoutPath: string | null; frames: ExpressionFrames | null } | null> {
         const expression = await this.expressions.findOneBy({ characterId, emotion });
         if (!expression) return null;
         await this.expressions.delete({ id: expression.id });
-        return { imagePath: expression.imagePath, cutoutPath: expression.cutoutPath };
+        return { imagePath: expression.imagePath, cutoutPath: expression.cutoutPath, frames: expression.frames ?? null };
     }
 
     /**
      * Sets the cut-out of the Expression showing `imagePath` (.scratch/stage-pictures/spec.md). Answers
-     * the cut-out it replaced (or null), or false when that picture is no longer the Expression, so
-     * a cut-out that finishes after a redraw or a removal is not kept.
+     * the cut-out and frames it replaced (or nulls), or false when that picture is no longer the
+     * Expression, so a cut-out that finishes after a redraw or a removal is not kept. A new cut-out
+     * drops the frames that sat on the old one (.scratch/living-stage/spec.md).
      */
-    async setExpressionCutout(characterId: number, emotion: ExpressionEmotion, imagePath: string, cutoutPath: string): Promise<string | null | false> {
+    async setExpressionCutout(
+        characterId: number,
+        emotion: ExpressionEmotion,
+        imagePath: string,
+        cutoutPath: string,
+    ): Promise<{ cutoutPath: string | null; frames: ExpressionFrames | null } | false> {
         return this.dataSource.transaction(async (manager) => {
             const expression = await manager.findOne(CharacterExpressionEntity, { where: { characterId, emotion, imagePath }, lock: { mode: 'pessimistic_write' } });
             if (!expression) return false;
-            await manager.update(CharacterExpressionEntity, { id: expression.id }, { cutoutPath });
-            return expression.cutoutPath;
+            await manager.update(CharacterExpressionEntity, { id: expression.id }, { cutoutPath, frames: null });
+            return { cutoutPath: expression.cutoutPath ?? null, frames: expression.frames ?? null };
+        });
+    }
+
+    /**
+     * Sets the frames of the Expression still showing `cutoutPath`; false when that cut-out is no
+     * longer the Expression's. Answers the frames it replaced, or null when there were none.
+     */
+    async setExpressionFrames(
+        characterId: number,
+        emotion: ExpressionEmotion,
+        cutoutPath: string,
+        frames: ExpressionFrames,
+    ): Promise<ExpressionFrames | null | false> {
+        return this.dataSource.transaction(async (manager) => {
+            const expression = await manager.findOne(CharacterExpressionEntity, { where: { characterId, emotion, cutoutPath }, lock: { mode: 'pessimistic_write' } });
+            if (!expression) return false;
+            await manager.update(CharacterExpressionEntity, { id: expression.id }, { frames });
+            return expression.frames ?? null;
+        });
+    }
+
+    /** Clears the Expression's frames; answers the frames removed (or null), or false when the Expression is gone. */
+    async clearExpressionFrames(characterId: number, emotion: ExpressionEmotion): Promise<ExpressionFrames | null | false> {
+        return this.dataSource.transaction(async (manager) => {
+            const expression = await manager.findOne(CharacterExpressionEntity, { where: { characterId, emotion }, lock: { mode: 'pessimistic_write' } });
+            if (!expression) return false;
+            if (!expression.frames) return null;
+            await manager.update(CharacterExpressionEntity, { id: expression.id }, { frames: null });
+            return expression.frames;
         });
     }
 

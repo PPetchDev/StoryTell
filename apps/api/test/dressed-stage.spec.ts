@@ -3,7 +3,7 @@ import path from 'node:path';
 import { DataSource } from 'typeorm';
 
 import { ProviderOutageError } from '../src/errors/model-gateway.errors.js';
-import { isUsualOutfit, lightOf, outfitPrompt, placePrompt, relightPrompt, sameOutfitKey, StageManagerService, stageKey, wornOnly } from '../src/manager/chat/stage/stage.service.js';
+import { coversBody, isUsualOutfit, lightOf, outfitPrompt, placePrompt, relightPrompt, sameOutfitKey, StageManagerService, stageKey, STAGE_WEATHERS, weatherPrompt, wornOnly } from '../src/manager/chat/stage/stage.service.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
 // .scratch/dressed-stage/spec.md: places and outfits drawn as the Chat reaches them.
@@ -60,13 +60,50 @@ describe('The dressed stage: the prompts', () => {
         expect(isUsualOutfit('a silk robe', nara)).toBe(false);
         const morra = 'Long sweeping horns hung with copper rings. Wears a crescent-stamped mantle of undyed wool with a white fur collar.';
         expect(isUsualOutfit('mantle, copper rings on horns', morra)).toBe(true);
+        const scarlett =
+            "A confident woman. She wears an elegant witch's gown in warm cherry red and soft black-brown, long black-brown opera gloves with ruffled cuffs, and a huge wide-brimmed pointed cherry-red witch's hat with a gold band.";
+        expect(isUsualOutfit('cherry red dress, hat, gloves (ruined)', scarlett)).toBe(true);
+        expect(isUsualOutfit('a silk robe', scarlett)).toBe(false);
     });
 
-    it('keeps only what is worn: never what is held, a pose or a place', () => {
+    it('keeps only what is worn: never what is held, a weapon or prop, a pose or a place', () => {
         expect(wornOnly('clay jugs in hand, saucer in one hand')).toBe('');
         expect(wornOnly('mantle, copper rings on horns, clay cup in hands')).toBe('mantle, copper rings on horns');
         expect(wornOnly('linen, tail swaying, standing by the cart')).toBe('linen');
         expect(wornOnly('light linen shift, copper bracelet, hair down')).toBe('light linen shift, copper bracelet, hair down');
+        expect(wornOnly('riding leathers, cloak, boots, sword at hip')).toBe('riding leathers, cloak, boots');
+        expect(wornOnly('brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain, leather ledger under arm')).toBe(
+            'brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain',
+        );
+        expect(wornOnly('cherry red dress, hat, wand, gloves (ruined)')).toBe('cherry red dress, hat, gloves (ruined)');
+    });
+
+    it('edits an outdoor place with round one\'s prompt, and an indoor place with only the room\'s light and what the windows show', () => {
+        expect(STAGE_WEATHERS).toEqual(['rain', 'snow', 'fog', 'storm', 'eclipse']);
+        const outdoorWords = {
+            rain: 'steady rain: heavy grey rain clouds, visible falling rain streaks, wet glistening surfaces and puddles reflecting the light',
+            snow: 'gently falling snow: an overcast winter sky, soft snowflakes in the air, snow settled on roofs, ground and branches',
+            fog: 'thick fog: pale grey mist drifting through the scene, the distance softly veiled, dim diffuse light',
+            storm: 'a thunderstorm: dark towering storm clouds, a flash of lightning, heavy wind-driven rain and wind-blown branches',
+            eclipse: 'a solar eclipse: the moon covering the sun with a bright ring of light, an eerie twilight glow over the landscape, stars faintly visible',
+        };
+        for (const weather of STAGE_WEATHERS) {
+            expect(weatherPrompt(weather, false)).toBe(
+                `Edit this picture. Keep the same place, layout, objects, camera and art style exactly. Change only the weather and sky, to ${outdoorWords[weather]}. No people, no text, no watermark.`,
+            );
+            const indoor = weatherPrompt(weather, true);
+            expect(indoor).toContain('Keep the same place, layout, objects, camera and art style exactly');
+            expect(indoor).toContain('Change only the light in the room and what the windows and open doors show');
+            expect(indoor).toContain('No people, no text, no watermark');
+            expect(indoor).not.toMatch(/puddles|lightning|snowflakes|snow settled|mist drifting|storm clouds|eclipse|ring of light|sunbeams|direct sunlight|dry and clear/i);
+        }
+        expect(weatherPrompt('rain', true)).toContain('A dull grey day outside, soft even dim light across the room, the lamps brighter, grey rain behind wet panes.');
+        expect(weatherPrompt('snow', true)).toContain('Cool white light in the room, white branches and roofs outside the windows.');
+        expect(weatherPrompt('fog', true)).toContain('Flat pale light in the room, the panes white and blank.');
+        expect(weatherPrompt('storm', true)).toContain('Near dark outside, blue-white light at the windows, the lamps strong and lighting the room.');
+        expect(weatherPrompt('eclipse', true)).toContain('Deep dusk outside, the room lit by its candles.');
+        expect(weatherPrompt('eclipse', true)).not.toContain('eclipse');
+        expect(weatherPrompt('eclipse', true)).not.toContain('ring');
     });
 
     it('takes an outfit said in other words as the one already drawn, and a new one as new', () => {
@@ -77,12 +114,43 @@ describe('The dressed stage: the prompts', () => {
         expect(sameOutfitKey('Light Linen Shift', [])).toBe('light linen shift');
     });
 
-    it('dresses the same adult in the outfit, keeping the pose, and leaves the card\'s clothing out', () => {
-        const prompt = outfitPrompt({ name: 'Nara', appearance: 'Tall, in a linen dress.' }, 'a silk robe');
+    it('dresses the same adult in the outfit, replacing everything worn and keeping only the person from the Appearance', () => {
+        const appearance =
+            'Tall, warm brown skin, long straight dark hair with blunt bangs. She wears a linen dress with a white fur collar and copper bangles. A slim sword in a brown leather scabbard hangs at her hip. Signature prop: a clay jug in her hand.';
+        const prompt = outfitPrompt({ name: 'Nara', appearance }, 'a silk robe');
         expect(prompt).toContain('Nara, an adult');
-        expect(prompt).toContain('Change only the clothing, to: a silk robe');
+        expect(prompt).toContain('Replace everything worn in the picture, all old clothes and accessories, with this outfit only: a silk robe');
+        expect(prompt).toContain('Do not keep any object, weapon or book from the old picture');
         expect(prompt).toContain('pose, full-body framing');
-        expect(prompt).toContain('leave out any clothing it describes');
+        expect(prompt).not.toContain('The outfit does not cover the body');
+        expect(prompt).not.toContain('plain, simple, modest clothes');
+        expect(prompt).toContain('Appearance to keep: Tall, warm brown skin, long straight dark hair with blunt bangs.');
+        expect(prompt).not.toContain('linen dress');
+        expect(prompt).not.toContain('copper bangles');
+        expect(prompt).not.toContain('sword');
+        expect(prompt).not.toContain('clay jug');
+
+        const allClothes = outfitPrompt({ name: 'Nara', appearance: 'She wears a linen dress.' }, 'a silk robe');
+        expect(allClothes).not.toContain('Appearance to keep');
+        expect(allClothes).not.toContain('linen dress');
+    });
+
+    it('adds plain clothes only when nothing the outfit names covers the body', () => {
+        expect(coversBody('brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain')).toBe(false);
+        expect(coversBody('boots')).toBe(false);
+        expect(coversBody('riding leathers, cloak, boots')).toBe(true);
+        expect(coversBody('cherry red dress, hat, gloves (ruined)')).toBe(true);
+        expect(coversBody('a silk robe')).toBe(true);
+        expect(coversBody('a long gown')).toBe(true);
+
+        const plain = 'The outfit does not cover the body by itself: add plain, simple, modest clothes in colours that match the outfit, such as a plain shirt or tunic with trousers or a skirt, or a plain dress, so they are fully and modestly dressed.';
+        expect(outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, 'brown travelling cloak, cream boots')).toContain(plain);
+        expect(outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, 'boots')).toContain(plain);
+        for (const outfit of ['cherry red dress, hat, gloves (ruined)', 'riding leathers, cloak, boots', 'a long gown', 'a silk robe']) {
+            const prompt = outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, outfit);
+            expect(prompt).not.toContain(plain);
+            expect(prompt).not.toContain('does not cover the body');
+        }
     });
 });
 
@@ -220,11 +288,11 @@ describe('The dressed stage (HTTP)', () => {
         expect(naraId).toBeGreaterThan(0);
     });
 
-    it('draws only who speaks in the newest reply, and nothing more once the switch is off, even mid-run', async () => {
+    it('draws nothing for a Character with no Reference image, and nothing more once the switch is off, even mid-run', async () => {
         const { storyId } = await createStory();
         const chatId = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
         await t.http.patch(`/api/stories/${storyId}/chats/${chatId}`).send({ dressStage: true }).expect(200);
-        // A Kai who stands there in a coat but says nothing is not drawn.
+        // A Kai in a coat has no Reference image to be drawn from.
         await t.http.post(`/api/stories/${storyId}/characters`).send({ name: 'Kai', appearance: 'Wiry.', personality: 'Quiet.', voice: 'Short.' }).expect(201);
         // The place takes a while; the switch goes off meanwhile.
         t.gateway.scriptImage('place_picture', { image: { bytes: jpeg('tent'), mimeType: 'image/jpeg' }, delayMs: 400 });

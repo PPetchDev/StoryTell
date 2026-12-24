@@ -288,12 +288,12 @@ function WhosInForm({
     );
 }
 
-/** One row of the ⋯ menu: a bold label with a quiet line under it. */
-function MenuText({ label, sub, danger = false }: { label: string; sub: string; danger?: boolean }) {
+/** One row of the ⋯ menu: a bold label with a quiet line under it, cut to one line unless `whole`. */
+function MenuText({ label, sub, danger = false, whole = false }: { label: string; sub: string; danger?: boolean; whole?: boolean }) {
     return (
         <>
             <span className="font-semibold">{label}</span>
-            <span className={`${ITEM_SUB} ${danger ? 'text-danger' : 'text-muted'}`}>{sub}</span>
+            <span className={`${ITEM_SUB} ${whole ? 'whitespace-normal' : ''} ${danger ? 'text-danger' : 'text-muted'}`}>{sub}</span>
         </>
     );
 }
@@ -919,7 +919,8 @@ export function ChatTopBar({
                                     onClick={() => onSetDressStage(!(chat.dressStage ?? false))}
                                 >
                                     <span className="flex min-w-0 flex-1 flex-col items-start">
-                                        <MenuText label="Dress the stage" sub="Draws places and outfits as they change · up to $1 a day" />
+                                        {/* Whole on a phone too: the day's limit is at its end. */}
+                                        <MenuText whole label="Dress the stage" sub="Draws places, weather and outfits · up to 20 pictures a day" />
                                     </span>
                                     <span aria-hidden="true" className={SWITCH_TRACK}>
                                         <span className={SWITCH_KNOB} />
