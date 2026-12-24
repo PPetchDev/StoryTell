@@ -405,7 +405,8 @@ describe('Sitting out: the API', () => {
         await setSittingOut(storyId, chat.id, [miraId]).expect(200);
         // Streamed as written: the Reply check, on by default, shows only the checked reply.
         await t.http.patch(`/api/stories/${storyId}/chats/${chat.id}`).send({ checkReplies: false }).expect(200);
-        t.gateway.scriptText('turn', { text: MIRA_REPLY, pieceSize: 3, pieceDelayMs: 2 });
+        // Parts go out at most every 100 ms, so the reply takes about a second: several events whatever the timers of the OS.
+        t.gateway.scriptText('turn', { text: MIRA_REPLY, pieceSize: 3, pieceDelayMs: 40 });
         t.gateway.scriptText('judge', NO_CHANGE);
         t.gateway.scriptText('memory_extraction', NO_OPS);
 
