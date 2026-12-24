@@ -158,3 +158,55 @@ test('signing out leaves no Unsent text on the device (.scratch/keep-a-half-writ
         await page.request.delete(`/api/stories/${storyId}`);
     }
 });
+
+test('signing out leaves no words of a lost Send, though another tab holds them with more typed under', async ({ page }) => {
+    const signIn = async () => {
+        await page.goto('/settings');
+        await page.getByRole('button', { name: 'Owner password' }).click();
+        await page.getByLabel('Owner password').fill(OWNER_PASSWORD);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
+    };
+    await signIn();
+    const storyId = (await (await page.request.post('/api/stories', { data: { title: 'The Lighthouse' } })).json()).id as number;
+    try {
+        await page.request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse, 1890s.', opening: 'The lamp went out.\n\n@Mira: Boots off.' } });
+        await page.request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
+        await page.request.post(`/api/stories/${storyId}/characters`, {
+            data: { name: 'Mira', appearance: 'Tall.', personality: 'Guarded.', voice: 'Short sentences.' },
+        });
+        const chatId = (await (await page.request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
+        const composer = page.getByRole('form', { name: 'Composer' });
+        const box = composer.getByRole('textbox', { name: 'Write as Ash' });
+
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        await page.route('**/api/stories/*/chats/*/messages', (route) => route.abort('connectionrefused'));
+        await page.route('**/api/stories/*/chats/*/turns/**', (route) => route.abort('connectionrefused'));
+        await box.fill('A theory about Mira');
+        await composer.getByRole('button', { name: 'Send' }).click();
+        await expect(box).toHaveValue('');
+        await page.reload();
+        await expect(box).toHaveValue('A theory about Mira');
+
+        const other = await page.context().newPage();
+        await other.goto(`/stories/${storyId}/chats/${chatId}`);
+        const otherBox = other.getByRole('form', { name: 'Composer' }).getByRole('textbox', { name: 'Write as Ash' });
+        await expect(otherBox).toHaveValue('A theory about Mira');
+        await otherBox.fill('A theory about Mira\n\nprivate words under it');
+
+        await page.goto('/settings');
+        await page.getByRole('region', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
+        await expect(page.getByRole('heading', { name: 'Sign in', level: 1 })).toBeVisible();
+        await signIn();
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        await expect(box).toBeVisible();
+        // Time for a late write from the other tab to be read back, if there is one.
+        await page.waitForTimeout(1_000);
+        await page.reload();
+        await expect(box).toHaveValue('');
+        // Nothing in either store of this tab: words left there would not always show in the composer.
+        expect(await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter((key) => key.startsWith('storytell:unsent:')))).toEqual([]);
+    } finally {
+        await page.request.delete(`/api/stories/${storyId}`);
+    }
+});

@@ -295,7 +295,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     }, [initial.id]);
 
     // The composer's text is kept on this device as the Chat's Unsent text; a Branch's handed-off text wins.
-    useUnsentText(initial.id, draft, setDraft);
+    const unsentText = useUnsentText(initial.id, draft, setDraft, chat.messages);
 
     // Where the user stopped reading (.scratch/pick-up-where-you-stopped/spec.md): what came after it, read
     // once on opening, opens both views and heads it with "N new replies" in the thread until a turn runs.
@@ -511,10 +511,14 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      * Runs a turn as a stream, with the writing indicator up: each `parts` event shows the
      * reply so far. A failed or stopped turn drops the reply at once and re-reads the Chat,
      * since the User Message may have been stored before the turn failed: it then shows with
-     * Retry. A failure shows its error; a Stop does not. `unsent` is called when the User
-     * Message wasn't stored, so its text isn't lost.
+     * Retry. A failure shows its error; a Stop does not. A Send's `unsent` is called when its own
+     * User Message (`arrived`) isn't there, so its text isn't lost, and when nobody knows, the API being
+     * out of reach: useUnsentText takes the text away again if the Message shows after all.
      */
-    const runTurn = async (turn: (stream: TurnStream) => Promise<Chat>, unsent?: () => void) => {
+    const runTurn = async (
+        turn: (stream: TurnStream) => Promise<Chat>,
+        send?: { arrived(stored: Message[]): boolean; unsent(): void },
+    ) => {
         const stop = new AbortController();
         stopRef.current = stop;
         setWriting(true);
@@ -541,26 +545,28 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             cancelAnimationFrame(frame);
             setReplySoFar(null);
             if (caught instanceof ApiUnreachableError) {
-                unsent?.();
+                // First: the can't-connect screen takes this one away.
+                send?.unsent();
                 reportUnreachable();
                 return;
             }
             if (!(caught instanceof StreamStoppedError)) {
                 setError(caught instanceof ApiError || caught instanceof StreamBrokenError ? caught.message : 'The turn failed.');
             }
-            // A stream that broke off had begun, so the API had stored the User Message by then.
-            // A turn the API no longer knows (.scratch/resume-reply/spec.md) may or may not have been.
-            const stored = caught instanceof StreamBrokenError && !(caught instanceof TurnLostError);
             try {
                 const reread = await apiFetch<Chat>(`/stories/${chat.storyId}/chats/${chat.id}`);
                 setChat(reread);
-                // A broken or lost turn the API wrote to the end after all left its reply: nothing failed, and nothing is unsent.
-                const answered = !reread.awaitingReply && reread.messages.length > chat.messages.length;
+                // The Chat may have grown in another tab, so a Send looks for its own Message.
+                const stored = send ? send.arrived(reread.messages) : reread.messages.length > chat.messages.length;
+                // A broken or lost turn the API wrote to the end after all left its reply: nothing failed.
+                const answered = !reread.awaitingReply && stored;
                 if (answered && caught instanceof StreamBrokenError) setError(null);
-                if (!reread.awaitingReply && !answered) unsent?.();
+                if (!stored) send?.unsent();
             } catch (rereadFailed) {
-                // The error above already tells the user; a reload shows the rest.
-                if (!stored) unsent?.();
+                // The error above already tells the user; a reload shows the rest. A stream that broke off
+                // had begun, so the API had stored the User Message by then; a turn it no longer knows
+                // (.scratch/resume-reply/spec.md) may or may not have been.
+                if (!(caught instanceof StreamBrokenError) || caught instanceof TurnLostError) send?.unsent();
                 if (rereadFailed instanceof ApiUnreachableError) reportUnreachable();
             }
         } finally {
@@ -615,6 +621,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             setError('Your Replace rules left nothing to send.');
             return;
         }
+        const kept = unsentText.sending(typed, text);
         setDraft('');
         readAll();
         // A send stops Watch: the API stops it before the send runs (.scratch/watch-mode/spec.md), so here it is only let go.
@@ -631,11 +638,14 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         setPending({ text, identityName: chat.identityName, personaId: chat.personaId, roll: rolled, face: faced });
         void runTurn(
             (stream) => chatApi.send(chat.storyId, chat.id, text, stream, { nudge, cue, roll: rolled, rollStat: rolledStat?.name ?? null, face: faced }),
-            () => {
-                setDraft((current) => (current === '' ? typed : current));
-                if (rolled) setRoll(true);
-                if (rolled) setRollStat(rolledStat);
-                if (faced) setFace(faced);
+            {
+                arrived: kept.arrived,
+                unsent: () => {
+                    kept.putBack();
+                    if (rolled) setRoll(true);
+                    if (rolled) setRollStat(rolledStat);
+                    if (faced) setFace(faced);
+                },
             },
         );
     };
