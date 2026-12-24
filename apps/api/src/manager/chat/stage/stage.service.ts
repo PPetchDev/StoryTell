@@ -21,9 +21,10 @@ import { ImageStoreService } from '../../../store/image/image-store.service.js';
 import { outfitExpressionPrompt } from '../../expression/prompt.js';
 import { currentDetails } from '../details/details.js';
 import { currentLook, readLook } from '../details/look.js';
-import { garmentWords, looksOnly } from '../../story/appearance.js';
+import { looksOnly } from '../../story/appearance.js';
+import { outfitKey, outfitToDraw, stageKey } from './outfit.js';
 
-export { STAGE_WEATHERS };
+export { STAGE_WEATHERS, stageKey };
 export type { StageWeather };
 
 /** What one Chat's dressed stage may spend in a day, in USD (.scratch/dressed-stage/spec.md): asked where a host is paid. */
@@ -37,61 +38,6 @@ export function lightOf(timeOfDay: TimeOfDay | null): StageLight {
     if (timeOfDay === 'evening') return 'evening';
     if (timeOfDay === 'night') return 'night';
     return 'day';
-}
-
-/** A place or an outfit as a key: lowercased, its spaces tidied, so the same words find the same picture. */
-export function stageKey(text: string): string {
-    return text.toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 200);
-}
-
-/**
- * A piece of an outfit the Judge wrote that is not worn: held, carried, a weapon or prop, a pose
- * or a place. A wand, a sword or a ledger is not clothing: it would only become a stray prop.
- */
-const HELD_THINGS = /\b(wands?|swords?|blades?|daggers?|ledgers?|lances?|spears?|staves?|staffs?|brooms?|books?|scrolls?|cups?|mugs?|jugs?|bowls?|plates?|baskets?|lanterns?|torches?|keys?)\b/i;
-const NOT_WORN = /\b(in (?:her |his |their |one |both )?hands?|under (?:her |his |their |one |both )?arms?|holding|holds|carrying|carries|clutching|standing|sitting|kneeling|lying|swaying|catching|by the|at the|at (?:her |his |their |one |both )?(?:hip|hips|side|waist)|near the|beside)\b/i;
-
-/**
- * The worn part of an outfit as the Judge wrote it (.scratch/dressed-stage/spec.md, "Fixes after
- * the live test"): its comma-separated pieces without what is held or done ("clay jugs in hand",
- * "tail swaying", "sword at hip", "wand", "leather ledger under arm"). Empty when nothing is worn.
- */
-export function wornOnly(outfit: string): string {
-    return outfit
-        .split(/[,;]/)
-        .map((piece) => piece.trim())
-        .filter((piece) => piece !== '' && !NOT_WORN.test(piece) && !HELD_THINGS.test(piece))
-        .join(', ');
-}
-
-/**
- * Whether an outfit is the Character's usual one, the clothes their card describes
- * (.scratch/dressed-stage/spec.md, "The usual outfit"): three in four of its garment words are in
- * their Appearance. Then the stage shows their Expressions, with nothing drawn, so a Character back
- * in their own clothes looks as the author made them, and the reader never has to switch anything.
- */
-export function isUsualOutfit(outfit: string, appearance: string): boolean {
-    const words = garmentWords(outfit);
-    if (words.size === 0) return true;
-    const card = garmentWords(appearance);
-    const known = [...words].filter((word) => card.has(word) || card.has(word.replace(/s$/, '')) || card.has(`${word}s`)).length;
-    return known / words.size >= 3 / 4;
-}
-
-/**
- * The outfit key to draw or show for a Character's outfit: an outfit already drawn in the Chat when
- * this one is the same in other words (its garment words two-thirds alike), else its own key. So
- * "ties loose at throat" and "ties done at throat" share one drawing.
- */
-export function sameOutfitKey(outfit: string, drawn: readonly string[]): string {
-    const words = garmentWords(outfit);
-    for (const key of drawn) {
-        const other = garmentWords(key);
-        const shared = [...words].filter((word) => other.has(word)).length;
-        const all = new Set([...words, ...other]).size;
-        if (all > 0 && shared / all >= 2 / 3) return key;
-    }
-    return stageKey(outfit);
 }
 
 const LIGHT_WORDS: Record<StageLight, string> = {
@@ -154,46 +100,48 @@ export function relightPrompt(light: StageLight): string {
     );
 }
 
-/** Garments that cover the body by themselves: a dress, a robe or a gown covers it; a cloak alone or boots alone does not. */
-const BODY_COVERING = new Set([
-    'dress', 'dresses', 'gown', 'gowns', 'robe', 'robes', 'coat', 'coats', 'tunic', 'tunics', 'shirt', 'shirts', 'blouse', 'blouses',
-    'top', 'tops', 'bodice', 'bodices', 'armour', 'armor', 'breastplate', 'leathers', 'suit', 'suits', 'uniform', 'uniforms',
-    'jumpsuit', 'jumpsuits', 'overalls', 'smock', 'smocks', 'kirtle', 'kirtles', 'frock', 'frocks',
-]);
-
-/** Whether the outfit names something that covers the body, so no plain clothes need to be added under it. */
-export function coversBody(outfit: string): boolean {
-    return [...garmentWords(outfit)].some((word) => BODY_COVERING.has(word) || BODY_COVERING.has(word.replace(/s$/, '')));
-}
-
 /**
  * A Character in another outfit, edited from their Reference image: the same adult person, pose and
  * framing. Everything worn in the picture is replaced and nothing held is kept; the Appearance keeps
- * only the person (its clothing sentences are dropped). Plain modest clothes are added only when
- * nothing the outfit names covers the body (a cloak alone, boots alone).
+ * only the person (its clothing sentences are dropped). Only for a whole outfit: anything less is
+ * not drawn, or is drawn over their own clothes (`overClothesPrompt`).
  */
 export function outfitPrompt(character: { name: string; appearance: string }, outfit: string): string {
     const name = character.name.trim();
     const who = name === '' ? 'this adult character' : `${name}, an adult`;
     const looks = looksOnly(character.appearance);
-    const plainClothes = coversBody(outfit)
-        ? ''
-        : 'The outfit does not cover the body by itself: add plain, simple, modest clothes in colours that match the outfit, such as a plain shirt or tunic with trousers or a skirt, or a plain dress, so they are fully and modestly dressed. ';
     return [
         `Edit this picture of ${who}. Keep the same person, face, hair, body, every feature of the character, pose, full-body framing and art style. ` +
             `Replace everything worn in the picture, all old clothes and accessories, with this outfit only: ${outfit.trim()}. ` +
             'Do not keep any object, weapon or book from the old picture. ' +
-            plainClothes +
             'Plain flat background in the same colour. No text, no watermark, no other people.',
         ...(looks ? [`Appearance to keep: ${looks}`] : []),
     ].join('\n');
 }
 
-/** The Character to draw in this outfit and what of it is worn; null with no Reference image, nothing worn, or their usual clothes, which their Expressions show. */
-function drawable(story: StoryEntity, characterId: number, outfit: string): { character: CharacterEntity; worn: string } | null {
+/**
+ * A Character with something over their own clothes (a cloak, a shawl), edited from their Reference
+ * image: everything worn there stays as it is and in sight, since that picture alone shows it right.
+ */
+export function overClothesPrompt(character: { name: string; appearance: string }, layer: string): string {
+    const name = character.name.trim();
+    const who = name === '' ? 'this adult character' : `${name}, an adult`;
+    const looks = looksOnly(character.appearance);
+    return [
+        `Edit this picture of ${who}. Keep the same person, face, hair, body, every feature of the character, pose, full-body framing and art style. ` +
+            'Keep all the clothes and accessories worn in the picture exactly as they are, with the same colours and details. ' +
+            `Add only this, worn over them: ${layer.trim()}. It hangs open at the front, so their own clothes stay clearly visible under it. ` +
+            'Do not add anything else. Plain flat background in the same colour. No text, no watermark, no other people.',
+        ...(looks ? [`Appearance to keep: ${looks}`] : []),
+    ].join('\n');
+}
+
+/** The Character to draw and how, of an outfit as noted; null with no Reference image, or where their Expressions show (`outfitToDraw`). */
+function drawable(story: StoryEntity, characterId: number, note: string): { character: CharacterEntity; outfit: { kind: 'whole' | 'over'; worn: string } } | null {
     const character = story.characters.find((one) => one.id === characterId);
-    const worn = wornOnly(outfit);
-    return !character?.referenceImagePath || worn === '' || isUsualOutfit(worn, character.appearance) ? null : { character, worn };
+    if (!character?.referenceImagePath) return null;
+    const outfit = outfitToDraw(note, character.appearance);
+    return outfit.kind === 'whole' || outfit.kind === 'over' ? { character, outfit } : null;
 }
 
 /** Whether the host said today's free pictures are used up: asking it for the next one would only be refused again. */
@@ -292,10 +240,10 @@ export class StageManagerService implements OnApplicationBootstrap {
         for (const { characterId, outfit } of speakers) {
             const dressed = drawable(story, characterId, outfit);
             if (!dressed) continue;
-            const { character, worn } = dressed;
-            const key = sameOutfitKey(worn, await this.stage.outfitKeys(chat.id, characterId));
+            const { character } = dressed;
+            const key = outfitKey(dressed.outfit, await this.stage.outfitKeys(chat.id, characterId));
             tried.set(characterId, key);
-            if (!(await this.drawOutfit(story, chat, character, worn, key))) return;
+            if (!(await this.drawOutfit(story, chat, character, dressed.outfit, key))) return;
             const emotions = new Set(
                 (newest?.parts ?? [])
                     .filter((part) => part.characterId === characterId && part.emotion && isExpressionEmotion(part.emotion))
@@ -327,11 +275,11 @@ export class StageManagerService implements OnApplicationBootstrap {
             if (!dressed) continue;
             if (!known.has(characterId)) known.set(characterId, [...(tried.has(characterId) ? [tried.get(characterId)!] : []), ...(await this.stage.outfitKeys(chat.id, characterId))]);
             const keys = known.get(characterId)!;
-            const key = sameOutfitKey(dressed.worn, keys);
+            const key = outfitKey(dressed.outfit, keys);
             if (keys.includes(key)) continue;
             keys.push(key);
             if (newer()) return;
-            if (!(await this.drawOutfit(story, chat, dressed.character, dressed.worn, key))) return;
+            if (!(await this.drawOutfit(story, chat, dressed.character, dressed.outfit, key))) return;
         }
     }
 
@@ -412,12 +360,13 @@ export class StageManagerService implements OnApplicationBootstrap {
     }
 
     /** Draws the Character in the outfit, cut out, if not drawn yet. False when the round ends here. */
-    private async drawOutfit(story: StoryEntity, chat: ChatEntity, character: CharacterEntity, outfit: string, key: string): Promise<boolean> {
+    private async drawOutfit(story: StoryEntity, chat: ChatEntity, character: CharacterEntity, outfit: { kind: 'whole' | 'over'; worn: string }, key: string): Promise<boolean> {
         if ((await this.stage.readySprites(chat.id, character.id, key)).some((sprite) => sprite.emotion === 'neutral')) return true;
         if (!(await this.mayDraw(chat.id, 'outfit_sprite', 1))) return false;
         const id = await this.stage.claimSprite(chat.id, character.id, key, 'neutral');
         if (id === null) return true;
-        return this.drawSprite(story, chat, character, id, key, 'neutral', outfitPrompt(character, outfit), character.referenceImagePath!);
+        const prompt = outfit.kind === 'over' ? overClothesPrompt(character, outfit.worn) : outfitPrompt(character, outfit.worn);
+        return this.drawSprite(story, chat, character, id, key, 'neutral', prompt, character.referenceImagePath!);
     }
 
     /** Draws an emotion in the outfit, from its plain drawing, if not drawn yet. False when the round ends here. */
@@ -556,9 +505,9 @@ export async function chatStage(
     const outfits: ChatStage['outfits'] = [];
     const appearance = new Map(story.characters.map((character) => [character.id, character.appearance]));
     for (const { characterId, outfit } of dressed ? details.outfits : []) {
-        const worn = wornOnly(outfit);
-        if (worn === '' || isUsualOutfit(worn, appearance.get(characterId) ?? '')) continue;
-        const sprites: OutfitSpriteEntity[] = await stage.readySprites(chat.id, characterId, sameOutfitKey(worn, await stage.outfitKeys(chat.id, characterId)));
+        const toDraw = outfitToDraw(outfit, appearance.get(characterId) ?? '');
+        if (toDraw.kind === 'unsaid' || toDraw.kind === 'usual') continue;
+        const sprites: OutfitSpriteEntity[] = await stage.readySprites(chat.id, characterId, outfitKey(toDraw, await stage.outfitKeys(chat.id, characterId)));
         if (!sprites.some((sprite) => sprite.emotion === 'neutral')) continue;
         outfits.push({
             characterId,
@@ -589,19 +538,18 @@ export async function chatStage(
             look = next ?? look;
             if (changed) await placeNow(record.messageId);
         } else if (dressed && record.kind === DetailKind.Outfit && record.characterId !== null) {
-            const worn = wornOnly(record.value);
+            const toDraw = outfitToDraw(record.value, appearance.get(record.characterId) ?? '');
             // Held things and poses alone say nothing about clothes: the outfit before stands.
-            if (worn === '') continue;
-            const usual = isUsualOutfit(worn, appearance.get(record.characterId) ?? '');
+            if (toDraw.kind === 'unsaid') continue;
             let sprites: StageSpriteView[] = [];
-            if (!usual) {
+            if (toDraw.kind !== 'usual') {
                 if (!keys.has(record.characterId)) keys.set(record.characterId, await stage.outfitKeys(chat.id, record.characterId));
-                const rows = await stage.readySprites(chat.id, record.characterId, sameOutfitKey(worn, keys.get(record.characterId)!));
+                const rows = await stage.readySprites(chat.id, record.characterId, outfitKey(toDraw, keys.get(record.characterId)!));
                 if (rows.some((row) => row.emotion === 'neutral')) {
                     sprites = rows.filter((row) => row.imagePath).map((row) => ({ emotion: row.emotion, imagePath: row.imagePath!, cutOut: row.cutOut }));
                 }
             }
-            outfitChanges.push({ messageId: record.messageId, characterId: record.characterId, usual, sprites });
+            outfitChanges.push({ messageId: record.messageId, characterId: record.characterId, usual: toDraw.kind === 'usual', sprites });
         }
     }
     if (!dressed) {

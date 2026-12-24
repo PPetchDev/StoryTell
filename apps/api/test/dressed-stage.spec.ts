@@ -3,7 +3,8 @@ import path from 'node:path';
 import { DataSource } from 'typeorm';
 
 import { ProviderOutageError } from '../src/errors/model-gateway.errors.js';
-import { coversBody, isUsualOutfit, lightOf, outfitPrompt, placePrompt, relightPrompt, sameOutfitKey, StageManagerService, stageKey, STAGE_WEATHERS, weatherPrompt, wornOnly } from '../src/manager/chat/stage/stage.service.js';
+import { outfitKey, outfitToDraw } from '../src/manager/chat/stage/outfit.js';
+import { lightOf, outfitPrompt, placePrompt, relightPrompt, StageManagerService, stageKey, STAGE_WEATHERS, weatherPrompt } from '../src/manager/chat/stage/stage.service.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
 // .scratch/dressed-stage/spec.md: places and outfits drawn as the Chat reaches them.
@@ -53,29 +54,28 @@ describe('The dressed stage: the prompts', () => {
 
     it('knows a Character\x27s usual clothes from their Appearance, and anything else as another outfit', () => {
         const nara = 'Tall, warm brown skin, long straight dark hair with blunt bangs, two rounded bovine ears. Wears tribal linen with a white fur collar, copper bangles and beaded hair cuffs. Wear leather shoe.';
-        expect(isUsualOutfit('linen', nara)).toBe(true);
-        expect(isUsualOutfit('linen, hair down', nara)).toBe(true);
-        expect(isUsualOutfit('tribal linen, white fur collar, copper bangles', nara)).toBe(true);
-        expect(isUsualOutfit('light linen shift, ties done at throat, copper bracelet, hair down', nara)).toBe(false);
-        expect(isUsualOutfit('a silk robe', nara)).toBe(false);
+        expect(outfitToDraw('linen', nara).kind).toBe('usual');
+        expect(outfitToDraw('linen, hair down', nara).kind).toBe('usual');
+        expect(outfitToDraw('tribal linen, white fur collar, copper bangles', nara).kind).toBe('usual');
+        expect(outfitToDraw('light linen shift, ties done at throat, copper bracelet, hair down', nara).kind).toBe('whole');
+        expect(outfitToDraw('a silk robe', nara).kind).toBe('whole');
         const morra = 'Long sweeping horns hung with copper rings. Wears a crescent-stamped mantle of undyed wool with a white fur collar.';
-        expect(isUsualOutfit('mantle, copper rings on horns', morra)).toBe(true);
+        expect(outfitToDraw('mantle, copper rings on horns', morra).kind).toBe('usual');
         const scarlett =
             "A confident woman. She wears an elegant witch's gown in warm cherry red and soft black-brown, long black-brown opera gloves with ruffled cuffs, and a huge wide-brimmed pointed cherry-red witch's hat with a gold band.";
-        expect(isUsualOutfit('cherry red dress, hat, gloves (ruined)', scarlett)).toBe(true);
-        expect(isUsualOutfit('a silk robe', scarlett)).toBe(false);
+        expect(outfitToDraw('cherry red dress, hat, gloves (ruined)', scarlett).kind).toBe('usual');
+        expect(outfitToDraw('a silk robe', scarlett).kind).toBe('whole');
     });
 
-    it('keeps only what is worn: never what is held, a weapon or prop, a pose or a place', () => {
-        expect(wornOnly('clay jugs in hand, saucer in one hand')).toBe('');
-        expect(wornOnly('mantle, copper rings on horns, clay cup in hands')).toBe('mantle, copper rings on horns');
-        expect(wornOnly('linen, tail swaying, standing by the cart')).toBe('linen');
-        expect(wornOnly('light linen shift, copper bracelet, hair down')).toBe('light linen shift, copper bracelet, hair down');
-        expect(wornOnly('riding leathers, cloak, boots, sword at hip')).toBe('riding leathers, cloak, boots');
-        expect(wornOnly('brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain, leather ledger under arm')).toBe(
-            'brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain',
-        );
-        expect(wornOnly('cherry red dress, hat, wand, gloves (ruined)')).toBe('cherry red dress, hat, gloves (ruined)');
+    it('keeps only what is worn: never what is held, or a weapon or prop', () => {
+        const none = { kind: 'usual' };
+        expect(outfitToDraw('clay jugs in hand, saucer in one hand', '')).toEqual({ kind: 'unsaid' });
+        expect(outfitToDraw('mantle, copper rings on horns, clay cup in hands', '')).toEqual({ kind: 'over', worn: 'mantle' });
+        expect(outfitToDraw('linen, tail swaying, standing by the cart', '')).toEqual(none);
+        expect(outfitToDraw('light linen shift, copper bracelet, hair down', '')).toEqual({ kind: 'whole', worn: 'light linen shift, copper bracelet' });
+        expect(outfitToDraw('riding leathers, cloak, boots, sword at hip', '')).toEqual({ kind: 'whole', worn: 'riding leathers, cloak, boots' });
+        expect(outfitToDraw('brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain, leather ledger under arm', '')).toEqual({ kind: 'over', worn: 'brown travelling cloak' });
+        expect(outfitToDraw('cherry red dress, hat, wand, gloves (ruined)', '')).toEqual({ kind: 'whole', worn: 'cherry red dress, hat, gloves' });
     });
 
     it('edits an outdoor place with round one\'s prompt, and an indoor place with only the room\'s light and what the windows show', () => {
@@ -108,10 +108,10 @@ describe('The dressed stage: the prompts', () => {
 
     it('takes an outfit said in other words as the one already drawn, and a new one as new', () => {
         const drawn = ['light linen shift, ties done at throat, copper bracelet, hair down'];
-        expect(sameOutfitKey('light linen shift, ties loose at throat, copper bracelet, hair down', drawn)).toBe(drawn[0]);
-        expect(sameOutfitKey('light linen shift, ties at throat being fastened, copper bracelet, hair down', drawn)).toBe(drawn[0]);
-        expect(sameOutfitKey('a silk robe, barefoot', drawn)).toBe('a silk robe, barefoot');
-        expect(sameOutfitKey('Light Linen Shift', [])).toBe('light linen shift');
+        const key = (worn: string, keys: string[]) => outfitKey({ kind: 'whole', worn }, keys);
+        expect(key('light linen shift, copper bracelet', drawn)).toBe(drawn[0]);
+        expect(key('a silk robe', drawn)).toBe('a silk robe');
+        expect(key('Light Linen Shift', [])).toBe('light linen shift');
     });
 
     it('dresses the same adult in the outfit, replacing everything worn and keeping only the person from the Appearance', () => {
@@ -122,8 +122,7 @@ describe('The dressed stage: the prompts', () => {
         expect(prompt).toContain('Replace everything worn in the picture, all old clothes and accessories, with this outfit only: a silk robe');
         expect(prompt).toContain('Do not keep any object, weapon or book from the old picture');
         expect(prompt).toContain('pose, full-body framing');
-        expect(prompt).not.toContain('The outfit does not cover the body');
-        expect(prompt).not.toContain('plain, simple, modest clothes');
+        expect(prompt).not.toMatch(/cover the body|modest/);
         expect(prompt).toContain('Appearance to keep: Tall, warm brown skin, long straight dark hair with blunt bangs.');
         expect(prompt).not.toContain('linen dress');
         expect(prompt).not.toContain('copper bangles');
@@ -133,24 +132,6 @@ describe('The dressed stage: the prompts', () => {
         const allClothes = outfitPrompt({ name: 'Nara', appearance: 'She wears a linen dress.' }, 'a silk robe');
         expect(allClothes).not.toContain('Appearance to keep');
         expect(allClothes).not.toContain('linen dress');
-    });
-
-    it('adds plain clothes only when nothing the outfit names covers the body', () => {
-        expect(coversBody('brown travelling cloak, cream boots, round gold-rimmed glasses, gold seal on chain')).toBe(false);
-        expect(coversBody('boots')).toBe(false);
-        expect(coversBody('riding leathers, cloak, boots')).toBe(true);
-        expect(coversBody('cherry red dress, hat, gloves (ruined)')).toBe(true);
-        expect(coversBody('a silk robe')).toBe(true);
-        expect(coversBody('a long gown')).toBe(true);
-
-        const plain = 'The outfit does not cover the body by itself: add plain, simple, modest clothes in colours that match the outfit, such as a plain shirt or tunic with trousers or a skirt, or a plain dress, so they are fully and modestly dressed.';
-        expect(outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, 'brown travelling cloak, cream boots')).toContain(plain);
-        expect(outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, 'boots')).toContain(plain);
-        for (const outfit of ['cherry red dress, hat, gloves (ruined)', 'riding leathers, cloak, boots', 'a long gown', 'a silk robe']) {
-            const prompt = outfitPrompt({ name: 'Nara', appearance: 'Tall.' }, outfit);
-            expect(prompt).not.toContain(plain);
-            expect(prompt).not.toContain('does not cover the body');
-        }
     });
 });
 

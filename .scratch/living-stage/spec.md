@@ -1,6 +1,6 @@
 # Spec: Living stage (blinking, weather, outfits ahead)
 
-Status: built, Hana PASS 2026-12-24; not on live yet
+Status: on live 2026-12-24 (d486a5f), one Chat; 09 open
 Builds on: [Dressed stage](../dressed-stage/spec.md), [Places ahead](../places-ahead/spec.md), [Stage pictures](../stage-pictures/spec.md), [Per-task routes](../task-model-routes/spec.md). Backlog 01, 02, 03.
 
 Settled with the user in two rounds, 2026-12-23. They read as text most of the time and use the novel view now and then.
@@ -36,4 +36,4 @@ Settled with the user in two rounds, 2026-12-23. They read as text most of the t
 
 ## Tickets
 
-01 trial on ModelScope · 02 frames on an Expression (API) · 03 weather · 04 outfits ahead · 05 blinking on the stage (web) · 06 Scarlett's frames · 07 QA · 08 watching the drawings (found in 07)
+01 trial on ModelScope · 02 frames on an Expression (API) · 03 weather · 04 outfits ahead · 05 blinking on the stage (web) · 06 Scarlett's frames · 07 QA · 08 watching the drawings (found in 07) · 09 which outfits are drawn (found on live)

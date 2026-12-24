@@ -54,7 +54,8 @@ describe('Outfits drawn ahead', () => {
             .map((call) => {
                 if (call.kind === 'place_picture') return /weather and sky/.test(call.prompt) ? 'weather' : 'place';
                 const who = call.referenceImages![0].bytes.subarray(4).toString();
-                return /with this outfit only: (.+?)\. Do not keep/.exec(call.prompt)?.[1]?.replace(/^/, `${who}: `) ?? 'feeling';
+                const what = /with this outfit only: (.+?)\. Do not keep/.exec(call.prompt)?.[1] ?? /worn (over them: .+?)\. It hangs/.exec(call.prompt)?.[1];
+                return what ? `${who}: ${what}` : 'feeling';
             });
 
     /** Records `count` pictures of the Chat's stage as drawn, `hoursAgo`. */
@@ -95,7 +96,7 @@ describe('Outfits drawn ahead', () => {
 
         await dress(storyId, chatId);
 
-        expect(drawn()).toEqual(['place', 'weather', 'Nara: a silk robe', 'feeling', 'Kai: a grey uniform', 'Vell: an oilskin coat', 'Nara: a wool gown', 'Kai: a leather tunic']);
+        expect(drawn()).toEqual(['place', 'weather', 'Nara: a silk robe', 'feeling', 'Kai: a grey uniform', 'Vell: over them: an oilskin coat', 'Nara: a wool gown', 'Kai: a leather tunic']);
         // Plain drawings alone, each once: nothing is left to draw.
         await dress(storyId, chatId);
         expect(drawn()).toHaveLength(8);
@@ -116,14 +117,14 @@ describe('Outfits drawn ahead', () => {
         // The first wording fails, and the older one of the same clothes is not asked for in its place.
         t.gateway.scriptImage('outfit_sprite', new ProviderOutageError('down'));
         await dress(storyId, chatId);
-        expect(drawn()).toEqual(['Kai: grey wool uniform, brass buttons, muddy boots']);
+        expect(drawn()).toEqual(['Kai: grey wool uniform, brass buttons, boots']);
         await dress(storyId, chatId);
         // Failed lately, it waits for its half hour; the older wording is its own drawing meanwhile only once that has passed.
         await db.query(`UPDATE "outfit_sprite" SET "created_at" = now() - interval '31 minutes' WHERE "chat_id" = $1`, [chatId]);
         t.gateway.reset();
         script(1);
         await dress(storyId, chatId);
-        expect(drawn()).toEqual(['Kai: grey wool uniform, brass buttons, muddy boots']);
+        expect(drawn()).toEqual(['Kai: grey wool uniform, brass buttons, boots']);
         await dress(storyId, chatId);
         expect(drawn()).toHaveLength(1);
     });
