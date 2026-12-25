@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { book, doorItem } from './harness/door';
+
 // Search and Bookmarks (.scratch/chat-search/spec.md) on the user's phone: 360px wide, with touch.
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
 
@@ -65,7 +67,7 @@ async function cleanUp(request: APIRequestContext, played: Played): Promise<void
 }
 
 async function openFind(page: Page): Promise<Locator> {
-    await page.getByRole('button', { name: 'Search this Chat' }).tap();
+    await (await doorItem(page, 'Find in this Chat')).tap();
     const sheet = page.getByRole('dialog', { name: 'Find in this Chat' });
     await expect(sheet).toBeVisible();
     return sheet;
@@ -199,7 +201,7 @@ for (const width of [360, 320]) {
         await request.put(`/api/stories/${played.storyId}/chats/${played.chatId}/messages/${played.messageIds[0]}/bookmark`);
         try {
             await page.goto(`/stories/${played.storyId}/chats/${played.chatId}`);
-            const header = page.locator('header').filter({ has: page.getByRole('button', { name: 'Search this Chat' }) });
+            const header = page.locator('header').filter({ has: book(page) });
             await expectNoOverflow(page, header, width);
             // Every button in the top bar is a full 44px target.
             for (const button of await header.getByRole('button').all()) {

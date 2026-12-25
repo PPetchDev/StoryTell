@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test';
 
+import { barLine, openNow } from './harness/door';
 import { openCard } from './harness/editor';
 
 // Bond gates (.scratch/bond-axes/issues/04-bond-gates.md), set and read on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-test('the Scene editor adds a Bond gate by its word, which makes the Scene playable, and the Scene strip says what it waits for', async ({
+test('the Scene editor adds a Bond gate by its word, which makes the Scene playable, and "Now" says what it waits for', async ({
     page,
     request,
 }) => {
@@ -57,19 +58,19 @@ test('the Scene editor adds a Bond gate by its word, which makes the Scene playa
         const story = await (await request.get(`/api/stories/${storyId}`)).json();
         expect(story.scenes[0].gates).toEqual([{ fromCharacterId: story.characters[0].id, toCharacterId: null, axis: 'trust', atLeast: 2 }]);
 
-        // In play, the Scene strip says what the Scene waits for, in words.
+        // In play, "Now", in What has happened, says what the Scene waits for, in words.
         const chat = await request.post(`/api/stories/${storyId}/chats`);
         expect(chat.ok()).toBe(true);
         const chatId = (await chat.json()).id as number;
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /Scene: Arrival/ });
-        // On a phone the closed strip keeps only the Scene (brief 2026-12-08-chat, S1): what it waits for is in the opened detail.
-        await strip.tap();
-        await expect(strip).toHaveAttribute('aria-expanded', 'true');
-        await expect(strip).toContainText('Waiting for: Nara toward you, Trust at least trusts');
-        await expect(strip).not.toContainText(/\d/);
+        // The bar keeps only the Scene; what it waits for is in "Now" (brief 2026-12-24-app-rework-step-2-door, part 3).
+        await expect(barLine(page)).toHaveText('Arrival');
+        const now = await openNow(page);
+        await expect(now).toContainText('Arrival');
+        await expect(now).toContainText('Waiting for: Nara toward you, Trust at least trusts');
+        await expect(now).not.toContainText(/\d/);
         // Read whole on a phone: it wraps onto its own line instead of being cut off with "…".
-        const waiting = strip.getByText(/^Waiting for:/);
+        const waiting = now.getByText(/^Waiting for:/);
         await expect(waiting).toBeVisible();
         expect(await waiting.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
         const box = (await waiting.boundingBox())!;

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { closeDoor, doorItem } from './harness/door';
+
 // Diary (.scratch/diary/spec.md), on a phone: a Character's profile asks them for an entry about the
 // story so far, keeps it, offers the next one only once the story has gone on, and loses an entry
 // with the reply it told of.
@@ -122,7 +124,7 @@ test("a Character's profile holds their Diary: an entry on request, the next one
     }
 });
 
-test('the Characters write by themselves at the Epilogue: a toast says so and opens the profile; the Chat menu turns it off', async ({ page, request }) => {
+test('the Characters write by themselves at the Epilogue: a toast says so and opens the profile; What runs by itself turns it off', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await request.delete('/api/testing/fake-gateway');
     try {
@@ -135,15 +137,15 @@ test('the Characters write by themselves at the Epilogue: a toast says so and op
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Mind the oil.');
 
-        // The menu's switch is on by default.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const keep = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Characters keep diaries/ });
+        // The switch is on by default.
+        const keep = await doorItem(page, 'Characters keep diaries');
         await expect(keep).toHaveAttribute('aria-checked', 'true');
 
         // The Epilogue is a milestone: Mira writes by herself, and a toast says so.
         await scriptTurn(request, 'The light never went out again.');
         await scriptEntry(request, 'It is over. The lamp still burns.');
-        await page.getByRole('button', { name: /^End the story/ }).tap();
+        await closeDoor(page);
+        await (await doorItem(page, 'End the story')).tap();
         await page.getByRole('alertdialog', { name: /^End the story here\?/ }).getByRole('button', { name: 'Write the epilogue' }).tap();
         await expect(page.getByRole('article', { name: 'Epilogue' })).toContainText('never went out');
         const toast = page.locator('[data-diary-toast]');
@@ -155,7 +157,7 @@ test('the Characters write by themselves at the Epilogue: a toast says so and op
         await page.keyboard.press('Escape');
 
         // Off: it is the Chat's own setting.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
+        await doorItem(page, 'Characters keep diaries');
         await keep.tap();
         await expect(keep).toHaveAttribute('aria-checked', 'false');
         expect((await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).autoDiary).toBe(false);

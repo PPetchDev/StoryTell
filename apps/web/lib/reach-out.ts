@@ -12,7 +12,7 @@ export const REACH_OUT_CHOICES: ReadonlyArray<{ hours: ReachOutHours; label: str
     { hours: 24, label: 'After 24 hours' },
 ];
 
-/** The Chat menu's sub line: "Off" or "After 12 hours away". */
+/** The row's line: "Off" or "After 12 hours away". */
 export function reachOutSummary(hours: ReachOutHours | undefined): string {
     if (hours === undefined) return 'When you have been away a while';
     return hours === null ? 'Off' : `After ${hours} hours away`;

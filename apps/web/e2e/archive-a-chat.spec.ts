@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, doorRow, openDoorPage } from './harness/door';
+
 // Archive a Chat (.scratch/archive-a-chat/spec.md), on the user's 360px phone, with touch.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -87,12 +89,11 @@ test.describe('Archive a Chat', () => {
         await expect(page.getByRole('list', { name: 'Chats' })).toHaveCount(0);
     });
 
-    test('archives from the Chat menu, says so in a band on one row, and Unarchive brings it back', async ({ page, request }) => {
+    test('archives from This Chat, says so in a band on one row, and Unarchive brings it back', async ({ page, request }) => {
         const { storyId, first } = await storyWithTwoChats(request);
         await page.goto(`/stories/${storyId}/chats/${first}`);
 
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Archive/ }).tap();
+        await (await doorItem(page, 'Archive')).tap();
 
         const band = page.getByRole('group', { name: 'Archived Chat' });
         await expect(band).toBeVisible();
@@ -100,10 +101,11 @@ test.describe('Archive a Chat', () => {
         expect((await band.boundingBox())!.height).toBeLessThanOrEqual(48);
         await noSidewaysScroll(page);
         expect((await (await request.get(`/api/stories/${storyId}/chats`)).json()).archivedCount).toBe(1);
-        // The menu no longer offers Archive.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await expect(page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Archive/ })).toHaveCount(0);
-        await page.keyboard.press('Escape');
+        // "This Chat" no longer offers Archive.
+        const thisChat = await openDoorPage(page, 'This Chat');
+        await expect(doorRow(thisChat, 'Reset Chat')).toBeVisible();
+        await expect(doorRow(thisChat, 'Archive')).toHaveCount(0);
+        await closeDoor(page);
 
         await band.getByRole('button', { name: 'Unarchive' }).tap();
         await expect(band).toHaveCount(0);

@@ -1,10 +1,9 @@
 'use client';
 
-import { Ref, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { announce } from '@/components/announcer';
 import { ICON_BUTTON, SEND_BUTTON } from '@/components/chat/chat-classes';
-import { MicGlyph } from '@/components/chat/chat-glyphs';
 import { useConnection } from '@/components/connection';
 import { CloseIcon } from '@/components/icons';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
@@ -278,9 +277,6 @@ export function useDictation(storyId: number, chatId: number, draft: string, onD
         setPhase({ kind: 'idle', note: null });
     };
 
-    /** 🎤 tapped while it can't be used: why, in the panel, where a tap and a screen reader both find it (audit M26). */
-    const explain = (reason: string) => setPhase((current) => (current.kind === 'idle' ? { kind: 'idle', note: reason } : current));
-
     // The two-minute finish is near: said once, as well as shown (audit L16).
     const warned = elapsedMs >= WARN_FROM_MS;
     useEffect(() => {
@@ -304,7 +300,6 @@ export function useDictation(storyId: number, chatId: number, draft: string, onD
         cancel: () => finish('cancel'),
         retry: () => void transcribe(),
         discard,
-        explain,
     };
 }
 
@@ -324,48 +319,11 @@ export function dictationNote(dictation: Dictation): string | null {
     return null;
 }
 
-const MIC = 'bare-button grid size-11 shrink-0 place-items-center rounded-full press focus-ring';
-
-/**
- * 🎤 in the box row, between the box and the send slot. When it can't be used it stays focusable
- * (aria-disabled), says why to screen readers, and a tap shows why in the panel (audit M26).
- */
-export function DictateButton({ dictation, disabledReason, ref }: { dictation: Dictation; disabledReason: string | null; ref?: Ref<HTMLButtonElement> }) {
-    const reasonId = useId();
-    const unavailable = disabledReason !== null || dictation.active;
-    const look = dictation.transcribing ? 'cursor-progress bg-accent-soft text-accent' : unavailable ? 'cursor-not-allowed text-faint' : 'cursor-pointer text-muted';
-    return (
-        <>
-            <button
-                ref={ref}
-                type="button"
-                className={`${MIC} ${look}`}
-                aria-label="Dictate"
-                title={disabledReason ?? 'Dictate: speak instead of typing. Paid from the picture and voice credit.'}
-                aria-busy={dictation.transcribing}
-                aria-disabled={unavailable}
-                aria-describedby={disabledReason ? reasonId : undefined}
-                onClick={() => {
-                    if (disabledReason !== null && !dictation.active) dictation.explain(`${disabledReason}.`);
-                    if (!unavailable) dictation.start();
-                }}
-            >
-                <MicGlyph />
-            </button>
-            {disabledReason && (
-                <span id={reasonId} hidden>
-                    {disabledReason}
-                </span>
-            )}
-        </>
-    );
-}
-
 /** Past this, Cancel asks before it throws the recording away (audit L13). */
 const ASK_BEFORE_CANCEL_MS = 10_000;
 
 /**
- * The box row while recording: ✕ Cancel, the red dot and time, the language switch, ✓ Done.
+ * The composer's row while recording, `+` included: ✕ Cancel, the red dot and time, the language switch, ✓ Done.
  * Focus starts on Done (audit H9). Near the two-minute finish the time says how much is left in
  * words as well as colour (L16); a long recording asks before Cancel throws it away (L13).
  */

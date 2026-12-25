@@ -126,6 +126,9 @@ export class StorySummaryDTO implements StoryListItem {
     @ApiProperty({ description: "The Setting's first sentence, cut to about 120 characters; empty when there is none." })
     hook: string;
 
+    @ApiProperty({ description: 'Its Introduction, as on the whole Story; empty when there is none.' })
+    introduction: string;
+
     @ApiProperty({ description: 'Whether a new Chat asks Opening questions first (.scratch/opening-questions/spec.md).' })
     asksOpeningQuestions: boolean;
 }
@@ -287,6 +290,12 @@ export class CharacterDTO implements CharacterResponse {
 
     @ApiProperty()
     name: string;
+
+    @ApiProperty({ description: 'Who they are, in a line for the player on the Story page (.scratch/app-rework/spec.md); empty when there is none.' })
+    introduction: string;
+
+    @ApiProperty({ description: "Their name on the Story page, where the card's own gives something away (.scratch/app-rework/issues/06-introduced-as.md); empty means `name`." })
+    introducedAs: string;
 
     @ApiProperty()
     appearance: string;
@@ -560,6 +569,9 @@ export class StoryResponseBodyDTO implements StoryDetail {
 
     @ApiProperty()
     title: string;
+
+    @ApiProperty({ description: 'What it is about, for the player on the Story page (.scratch/app-rework/spec.md); empty when there is none.' })
+    introduction: string;
 
     @ApiProperty()
     setting: string;

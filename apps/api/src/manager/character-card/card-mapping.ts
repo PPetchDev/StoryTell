@@ -1,5 +1,8 @@
+import { maxLength } from 'class-validator';
+
 import { InvalidGreetingError } from '../../errors/character-card.errors.js';
 import { LORE_GROUP_MAX, LORE_TIMED_MAX, LoreSecondaryMode, LoreTriggers } from '../../model/story/entities/lore-entry.entity.js';
+import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX } from '../../model/story/entities/character.entity.js';
 import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
 import { cleanPatterns, compileLorePattern } from '../chat/lore/lore-pattern.js';
 import type { OpeningQuestion } from '../../model/story/entities/story.entity.js';
@@ -49,6 +52,10 @@ export interface CardStoryPlan {
 /** Storytell's own block in `data.extensions.storytell`, as the card writer makes it. */
 export interface StorytellBlock {
     character: {
+        /** Empty when the card has none (.scratch/app-rework/spec.md). */
+        introduction: string;
+        /** Empty when the card has none (.scratch/app-rework/issues/06-introduced-as.md). */
+        introducedAs: string;
         appearance: string;
         personality: string;
         voice: string;
@@ -100,6 +107,8 @@ export function storytellBlock(card: CardData): StorytellBlock | null {
     const style = isObject(block.style) ? block.style : {};
     return {
         character: {
+            introduction: str(character.introduction),
+            introducedAs: str(character.introducedAs),
             appearance: str(character.appearance),
             personality: str(character.personality),
             voice: str(character.voice),
@@ -133,6 +142,17 @@ export function storytellBlock(card: CardData): StorytellBlock | null {
             backdrop: style.backdrop,
         },
     };
+}
+
+/** The start of `text` that saving accepts at `max`: counted as `@MaxLength` counts, and never ending inside an emoji or a letter with its marks. */
+function cutAsSaved(text: string, max: number): string {
+    if (maxLength(text, max)) return text;
+    let kept = '';
+    for (const { segment } of new Intl.Segmenter().segment(text)) {
+        if (!maxLength(kept + segment, max)) break;
+        kept += segment;
+    }
+    return kept;
 }
 
 /** The card's greetings in the order the import numbers them: `first_mes`, then the alternates. */
@@ -200,12 +220,27 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
 
     /** Macros replaced, `\n` line endings, trimmed. */
     const clean = (value: string) => replaceMacros(value.replace(/\r\n?/g, '\n'), names).trim();
+    const cut = (label: string, max = TEXT_MAX) => cuts.push(`${label} was cut to ${max.toLocaleString('en-US')} characters.`);
     /** Cleaned and cut at the editor's limit; a cut is listed. */
     const field = (label: string, value: string) => {
         const cleaned = clean(value);
         if (cleaned.length <= TEXT_MAX) return cleaned;
-        cuts.push(label);
+        cut(label);
         return cleaned.slice(0, TEXT_MAX);
+    };
+    /** The same for the Introduction, short enough that how an emoji counts matters. */
+    const introduction = (value: string) => {
+        const cleaned = clean(value);
+        const kept = cutAsSaved(cleaned, CHARACTER_INTRODUCTION_MAX);
+        if (kept !== cleaned) cut('Introduction', CHARACTER_INTRODUCTION_MAX);
+        return kept;
+    };
+    /** Introduced as: a name like the card's own, so no macros in it. */
+    const introducedAs = (value: string) => {
+        const name = value.trim();
+        const kept = cutAsSaved(name, INTRODUCED_AS_MAX);
+        if (kept !== name) cut('Introduced as', INTRODUCED_AS_MAX);
+        return kept.trim();
     };
 
     const block = storytellBlock(card);
@@ -264,7 +299,7 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
             .map((part) => withoutOwnLabel(part, characterName))
             .map((part, index) => {
                 if (part.length <= TEXT_MAX) return part;
-                cuts.push(`Example line ${index + 1}`);
+                cut(`Example line ${index + 1}`);
                 return part.slice(0, TEXT_MAX);
             });
     }
@@ -276,6 +311,8 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
     const character: CardStoryPlan['character'] = block
         ? {
               name: characterName,
+              introduction: introduction(block.character.introduction),
+              introducedAs: introducedAs(block.character.introducedAs),
               appearance: field('Appearance', block.character.appearance),
               personality: field('Personality', block.character.personality),
               voice: field('Voice', block.character.voice),
@@ -287,6 +324,8 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
           }
         : {
               name: characterName,
+              introduction: '',
+              introducedAs: '',
               appearance: '',
               personality: field('Personality', card.personality),
               voice: '',
@@ -330,7 +369,7 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
     if (droppedExamples > 0) notes.push(`${plural(droppedExamples, 'example message')} past the ${MAX_EXAMPLE_LINES} Example lines.`);
     leftOut.unshift(...notes);
     leftOut.push(...looksOut);
-    for (const label of cuts) leftOut.push(`${label} was cut to ${TEXT_MAX.toLocaleString('en-US')} characters.`);
+    leftOut.push(...cuts);
 
     return { story, role, character, lore, openingQuestions, leftOut };
 }

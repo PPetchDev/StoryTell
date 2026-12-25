@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { messageAction, useWay } from './harness/composer';
+
 // The composer and the action row are used on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -49,19 +51,22 @@ test('only the newest reply shows its actions; an older Message shows Edit when 
         const replies = page.getByRole('article', { name: 'AI reply' });
         await expect(replies).toHaveCount(2);
 
-        // The newest reply carries its action row; nothing else offers Edit.
+        // The newest reply carries its action row, with Edit behind its ⋯; nothing else offers Edit.
         const actions = page.getByRole('group', { name: 'Message actions' });
         await expect(actions).toHaveCount(1);
         await expect(replies.last().getByRole('group', { name: 'Message actions' })).toBeVisible();
-        await expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
         await expect(actions.getByRole('button', { name: 'Snapshot' })).toBeVisible();
+        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+        await messageAction(actions, 'Edit');
         await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(1);
+        await page.keyboard.press('Escape');
+        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
         // A tap on an older Message shows its Edit; a second tap hides it.
         const first = page.getByRole('article', { name: 'Ash said' }).first();
         await first.tap();
         await expect(first.getByRole('button', { name: 'Edit' })).toBeVisible();
-        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(2);
+        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(1);
         await first.tap();
         await expect(first.getByRole('button', { name: 'Edit' })).toHaveCount(0);
 
@@ -72,8 +77,8 @@ test('only the newest reply shows its actions; an older Message shows Edit when 
         await opening.tap();
         await expect(first.getByRole('button', { name: 'Edit' })).toHaveCount(0);
         await expect(opening.getByRole('button', { name: 'Edit' })).toBeVisible();
-        await page.getByRole('form', { name: 'Composer' }).tap();
-        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(1);
+        await page.getByRole('form', { name: 'Composer' }).getByRole('textbox').tap();
+        await expect(thread.getByRole('button', { name: 'Edit' })).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
@@ -124,8 +129,8 @@ test('the composer is one row that grows, Enter on the phone is a new line, and 
         // It grows to about five lines, then scrolls.
         await box.fill(Array.from({ length: 12 }, (_, n) => `Line ${n + 1}`).join('\n'));
         const tall = (await box.boundingBox())!.height;
-        expect(tall).toBeGreaterThan(oneRow * 3);
-        expect(tall).toBeLessThan(oneRow * 4);
+        // Five lines of 22px, and what one row has round its one line.
+        expect((tall - (oneRow - 22)) / 22).toBeCloseTo(5, 1);
         expect(await box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
         await box.fill('Where is\nthe lamp room?');
 
@@ -182,18 +187,19 @@ test('* opens an action pair at the caret, wraps a selection, and the sent line 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const box = page.getByRole('textbox', { name: 'Write as Ash' });
-        const action = page.getByRole('button', { name: 'Action: write what you do' });
 
         // Nothing selected: an empty pair, with the caret inside it.
         await box.fill('');
-        await action.click();
+        await useWay(page, 'Mark as an action');
+        await expect(box).toBeFocused();
         await box.pressSequentially('nods');
         await expect(box).toHaveValue('*nods*');
 
         // A selection: wrapped, with the caret after it.
         await box.fill('I sit down. Thanks.');
         await box.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, 11));
-        await action.click();
+        await useWay(page, 'Mark as an action');
+        await expect(box).toBeFocused();
         await expect(box).toHaveValue('*I sit down.* Thanks.');
 
         await page.getByRole('button', { name: 'Send' }).click();

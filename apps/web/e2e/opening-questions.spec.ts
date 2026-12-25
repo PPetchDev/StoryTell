@@ -144,13 +144,13 @@ test('at 320px the form fits, and Skip uses every default', async ({ page, reque
     }
 });
 
-test("Home's New Chat goes to the questions; a Story that asks none starts its Chat at once, as before", async ({ page, request }) => {
+test("Start the Story goes to the questions; a Story that asks none starts its Chat at once, as before", async ({ page, request }) => {
     const asking = await playableStory(request, { questions: QUESTIONS, title: 'Saltwind Questions' });
     const plain = await playableStory(request, { opening: 'Rain hammers the glass as {name} climbs.', title: 'Saltwind Plain' });
     try {
         await page.goto('/');
-        await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /Saltwind Questions/ }).tap();
-        await page.getByRole('dialog', { name: 'Saltwind Questions' }).getByRole('button', { name: 'New Chat' }).tap();
+        await page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /Saltwind Questions/ }).tap();
+        await page.getByRole('button', { name: 'Start the Story' }).tap();
         await expect(page).toHaveURL(`/stories/${asking}/new-chat`);
 
         await page.goto(`/stories/${plain}/chats`);

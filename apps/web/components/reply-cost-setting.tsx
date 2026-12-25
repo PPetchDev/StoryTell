@@ -4,7 +4,7 @@ import { useId } from 'react';
 
 import { setShowReplyCost, useShowReplyCost } from '@/lib/reply-cost';
 
-/** A real switch, as the Chat menu's (audit M5): a track and a knob. */
+/** A real switch, as the door's (audit M5): a track and a knob. */
 const SWITCH_TRACK =
     'relative h-6 w-10 shrink-0 rounded-full border border-field-line bg-quiet-fill group-aria-checked:border-accent-fill group-aria-checked:bg-accent-fill motion-safe:transition-colors motion-safe:duration-base';
 const SWITCH_KNOB =

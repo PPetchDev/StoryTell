@@ -1,3 +1,4 @@
+import { closeDoor, doorItem, openDoorPage } from './harness/door';
 import { openSettingsCard, openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
@@ -302,7 +303,8 @@ test.describe('reading a Message aloud', () => {
         await expect(actions.getByRole('group', { name: 'Reply versions' })).toBeVisible();
         await expectNoOverflow(page, actions);
         await expectAction(actions, 'Read aloud');
-        await page.getByRole('heading', { name: 'Chat 1', exact: true }).tap();
+        // Away from the open menu; the title is a button now (brief 2026-12-24-app-rework-step-2-door, part 1).
+        await page.locator('footer').tap({ position: { x: 2, y: 2 } });
 
         const opening = page.getByRole('article', { name: 'Opening' });
         await opening.tap();
@@ -333,48 +335,40 @@ test.describe('Read replies aloud', () => {
     }
 
     async function setSwitch(page: Page, on: boolean): Promise<void> {
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
-        const toggle = menu.getByRole('switch', { name: /Read replies aloud/ });
+        const toggle = await doorItem(page, 'Read replies aloud');
         await expect(toggle).toHaveAccessibleName(/New replies play by themselves/);
         if ((await toggle.getAttribute('aria-checked')) !== String(on)) await toggle.tap();
         await expect(toggle).toHaveAttribute('aria-checked', String(on));
-        await page.keyboard.press('Escape');
-        await expect(menu).toHaveCount(0);
+        await closeDoor(page);
     }
 
     test('with it on, a send plays the new reply once it settles, and opening the Chat again plays nothing', async ({ page, request }) => {
         const { storyId, chatId } = await createChat(request);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        // The switch is the last of the menu's settings, after Show the Chat tour (brief 2026-12-08-chat, 9); then Watch (.scratch/watch-mode/spec.md), End the story (.scratch/endings/spec.md), Archive and Reset.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const rows = page.getByRole('dialog', { name: 'Chat menu' }).locator('button, a');
-        const labels = await rows.evaluateAll((items) => items.map((item) => item.textContent ?? ''));
-        const at = labels.findIndex((label) => label.startsWith('Read replies aloud'));
-        expect(labels[at - 1]).toMatch(/^Show the Chat tour/);
-        expect(
-            labels.slice(at + 1).map((label) => label.replace(/^(Suggest an ending|Characters keep diaries|Characters think for themselves|Check each reply|Show the whole cast|Characters live their own lives|Characters message first|Dress the stage|Watch the story|End the story|Archive|Reset Chat).*$/, '$1')),
-        ).toEqual([
-            'Suggest an ending',
+        // The switch is the last under "Reading", before the Notebook; Archive and Reset close the page (brief 2026-12-24-app-rework-step-2-door, part 5).
+        const rowsOf = async (name: 'Steer the story' | 'This Chat' | 'What runs by itself') => {
+            const sheet = await openDoorPage(page, name);
+            const names = await sheet.locator('[data-door-row] > span > span:first-child').allInnerTexts();
+            await closeDoor(page);
+            return names.filter((label) => label !== '');
+        };
+        expect(await rowsOf('This Chat')).toEqual(['Read replies aloud', 'Notebook', 'Rename', 'What runs by itself', 'Download as text', 'Show the Chat tour', 'Archive', 'Reset Chat']);
+        expect(await rowsOf('What runs by itself')).toEqual([
             'Characters keep diaries',
             'Characters think for themselves',
-            // .scratch/characters-think-first/spec.md
-            'Check each reply',
-            // .scratch/hide-characters-not-met/spec.md
-            'Show the whole cast',
             // .scratch/meanwhile/spec.md
             'Characters live their own lives',
             // .scratch/reach-outs/spec.md
             'Characters message first',
+            // .scratch/characters-think-first/spec.md
+            'Check each reply',
+            'Suggest an ending',
+            // .scratch/hide-characters-not-met/spec.md
+            'Show the whole cast',
             // .scratch/dressed-stage/spec.md
             'Dress the stage',
-            'Watch the story',
-            'End the story',
-            // .scratch/archive-a-chat/spec.md
-            'Archive',
-            'Reset Chat',
         ]);
-        await page.keyboard.press('Escape');
+        expect(await rowsOf('Steer the story')).toEqual(['Cue the Narrator', "Author's note", "Who's in this Chat", 'Watch the story', 'End the story']);
 
         await setSwitch(page, true);
         expect((await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).autoRead).toBe(true);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Folding cards that remember, Character pictures with an initial for those without, and the
 // desktop layout (spec: .scratch/desktop-and-folds/spec.md).
 
@@ -71,11 +73,7 @@ async function createStory(request: APIRequestContext): Promise<Fixture> {
 }
 
 async function openMemory(page: Page): Promise<Locator> {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page
-        .getByRole('dialog', { name: 'Chat menu' })
-        .getByRole('button', { name: /^Memory/ })
-        .click();
+    await (await doorItem(page, 'Memory')).click();
     const drawer = page
         .getByRole('complementary', { name: 'Memory' })
         .or(page.getByRole('dialog', { name: 'Memory' }));

@@ -6,9 +6,9 @@ import { ApiError } from '@/lib/api';
 import { REACH_OUT_CHOICES, reachOutApi, ReachOutHours } from '@/lib/reach-out';
 
 /**
- * "Characters message first" in place of the Chat menu's rows (.scratch/reach-outs/spec.md): Off,
+ * "Characters message first", as a page of the door (.scratch/reach-outs/spec.md): Off,
  * or after 6, 12 or 24 hours away, as radio buttons. Each choice saves at once; the sheet stays
- * open, and its Done goes back to the menu.
+ * open, and its Done goes back to What runs by itself.
  */
 export function ReachOutForm({
     storyId,
@@ -45,8 +45,7 @@ export function ReachOutForm({
 
     return (
         <div className="grid gap-3 px-1 pb-1">
-            <h2 className="m-0 text-lg">Characters message first</h2>
-            <p id={hintId} className="-mt-1 mb-0 text-md text-muted">
+            <p id={hintId} className="m-0 text-md text-muted">
                 When you have been away from this Chat that long, the Character closest to you sends you a short message of their own, once, and your phone shows it if
                 alerts are on. Never from 22:00 to 08:00.
             </p>

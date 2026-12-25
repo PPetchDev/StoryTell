@@ -9,7 +9,6 @@ import { BookmarksProvider, useChatBookmarks } from '@/components/chat/bookmarks
 import { SecretRevealsProvider } from '@/components/chat/secret-reveals';
 import { useOpenProfile, useProfileChat, useProfileGoals, useProfileLately, useProfileNow, useProfileOutfits, useProfileSecrets, useProfileUnmet } from '@/components/chat/character-profile';
 import { diaryEntrySeen, markDiaryEntrySeen } from '@/lib/diary-seen';
-import { CharacterRow } from '@/components/chat/character-row';
 import { ChatComposer } from '@/components/chat/chat-composer';
 import { ChatThread, OpenAt, PendingLine } from '@/components/chat/chat-thread';
 import { ChatTopBar } from '@/components/chat/chat-top-bar';
@@ -26,7 +25,6 @@ import { ConditionsSheet } from '@/components/chat/conditions-sheet';
 import { MemoryDrawer } from '@/components/chat/memory-drawer';
 import { NovelRequest, NovelView } from '@/components/chat/novel-view';
 import { PersonaPictures } from '@/components/chat/persona-pictures';
-import { SceneStrip } from '@/components/chat/scene-strip';
 import { ChaptersSheet } from '@/components/chat/chapters-sheet';
 import { LoreSuggestionsSheet } from '@/components/chat/lore-suggestions-sheet';
 import { RecapCard } from '@/components/chat/recap-card';
@@ -47,7 +45,6 @@ import { setChatTourSeen, useChatTourSeen } from '@/lib/chat-tour';
 import { setChatView, useChatView } from '@/lib/chat-view';
 import { backgroundPending, Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, rollbackNotice, RollStat, shownCast, signedStat, TurnStream } from '@/lib/chat';
 import { Memory, memoryApi, renderUser } from '@/lib/memory';
-import { setSceneStripHidden, useSceneStripHidden } from '@/lib/scene-strip';
 import { inThreadOrder, Snapshot, snapshotApi } from '@/lib/snapshot';
 import { useReplyCosts } from '@/lib/reply-cost';
 import { useStageWatch } from '@/lib/stage-watch';
@@ -58,6 +55,7 @@ import { COLUMN } from '@/components/chat/chat-classes';
 import { applyReplaceRules, onMineRules } from '@/lib/replace-rules';
 import { useUnsentText } from '@/lib/unsent-text';
 import { bringBackCue, BroughtCue, BroughtLine } from '@/lib/bring-back';
+import { keepChatPlace, readChatPlace } from '@/lib/chat-return';
 import { NewReplies, newRepliesSince, readReadingPlace, saveReadingPlace } from '@/lib/reading-place';
 import { ReadAloudProvider, useReadAloudPlayer } from './read-aloud';
 import { ShownTextProvider } from './shown-text';
@@ -99,8 +97,9 @@ function replyAnnouncement(message: Message | undefined): string | null {
  * children keep their size through `.page > *` in globals.css: a `:has()` rule reaching them
  * restyled the whole thread on every change (audit M32).
  */
-const SCREEN = [
-    'flex min-h-0 flex-1 flex-col',
+export const SCREEN = [
+    // Its whole 48rem on a desktop: centred by its margins in a flex column, it was only as wide as its longest line.
+    'flex min-h-0 flex-1 flex-col lg:w-full',
     // Pinned to the window's four edges, not `h-dvh` (2026-11-18, on the user's Android phone): after the
     // keyboard closed, the page kept its keyboard-time height and stayed scrolled, so the top bar was
     // gone and half the screen lay empty under the composer. A fixed page can't be scrolled, and its
@@ -134,11 +133,11 @@ interface ChatScreenProps {
     portraits: Portraits;
     /** The Story's Characters in cast order, for "Who's in this Chat"; empty if the Story can't be read. */
     characters: readonly { id: number; name: string }[];
-    /** The Story's Scenes, for the goals in the Scene strip; empty if the Story can't be read. */
+    /** The Story's Scenes, for the current one's goal and the Chapters; empty if the Story can't be read. */
     scenes: Scene[];
     /** The Story's Backdrop choice and Cover; null if the Story can't be read, which shows no Backdrop. */
     looks: Pick<Story, 'backdrop' | 'cover'> | null;
-    /** The Role's Stats (.scratch/judge-rolls/spec.md), for the Scene strip; empty without, or if the Story can't be read. */
+    /** The Role's Stats (.scratch/judge-rolls/spec.md), for "This Chat"; empty without, or if the Story can't be read. */
     stats?: readonly RoleStat[];
 }
 
@@ -205,20 +204,20 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         setBroughtCue(null);
         focusBroughtFrom();
     };
-    // The Facts panel (.scratch/facts-panel/spec.md), opened from the Scene strip.
+    // The Facts panel (.scratch/facts-panel/spec.md), opened from "What has happened", as the four after it.
     const [factsSheet, setFactsSheet] = useState(false);
-    // The Items sheet (.scratch/story-items/spec.md), opened from the Scene strip too.
+    // The Items sheet (.scratch/story-items/spec.md).
     const [itemsSheet, setItemsSheet] = useState(false);
-    // The People met sheet (.scratch/people-met/spec.md), opened from the Scene strip too.
+    // The People met sheet (.scratch/people-met/spec.md).
     const [peopleSheet, setPeopleSheet] = useState(false);
-    // The Loose ends sheet (.scratch/open-threads/spec.md), opened from the Scene strip too.
+    // The Loose ends sheet (.scratch/open-threads/spec.md).
     const [looseEndsSheet, setLooseEndsSheet] = useState(false);
     const [conditionsSheet, setConditionsSheet] = useState(false);
     /** The Chapters sheet, with Move on (.scratch/scene-chapters/spec.md). */
     const [chaptersOpen, setChaptersOpen] = useState(false);
     /** Lore from this Chat (.scratch/lore-from-chat/spec.md): its sheet asks as it opens. */
     const [loreSuggestionsOpen, setLoreSuggestionsOpen] = useState(false);
-    /** Counts the asks for "Previously on…" from the Chat menu (.scratch/previously-on/spec.md). */
+    /** Counts the asks for "Previously on…" from "What has happened" (.scratch/previously-on/spec.md). */
     const [recapRequest, setRecapRequest] = useState(0);
     /**
      * The Roll armed for the next Message (CONTEXT.md, "Roll"): sent with the next send only, where
@@ -229,8 +228,6 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [face, setFace] = useState<FaceEmotion | null>(null);
     /** The Stat of the Roll offer taken (.scratch/judge-rolls/spec.md), sent with the armed Roll; null when it was armed by hand. */
     const [rollStat, setRollStat] = useState<RollStat | null>(null);
-    /** Each tap on the Character row's "Who's here" opens the sheet in the top bar. */
-    const [whoRequest, setWhoRequest] = useState(0);
     const [editing, setEditing] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [rollback, setRollback] = useState<string | null>(null);
@@ -254,8 +251,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const novel = useChatView() === 'novel';
     /**
      * The Chat tour (brief 2026-12-08-chat, section 9): once per device, by itself only on a Chat with
-     * no User Message yet, never in the novel view or while a reply is written. The Chat menu's
-     * "Show the Chat tour" opens it again at any time.
+     * no User Message yet, never in the novel view or while a reply is written. "Show the Chat tour",
+     * in "This Chat", opens it again at any time.
      */
     const chatTourSeen = useChatTourSeen();
     const [tourAsked, setTourAsked] = useState(false);
@@ -266,12 +263,28 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [writeOpen, setWriteOpen] = useState(false);
     const [novelRequest, setNovelRequest] = useState<NovelRequest | null>(null);
     const askNovel = (kind: NovelRequest['kind']) => setNovelRequest((current) => ({ kind, nonce: (current?.nonce ?? 0) + 1 }));
-    const novelAtRef = useRef<number | null>(null);
-    const onNovelPosition = useCallback((messageId: number | null) => {
-        novelAtRef.current = messageId;
+    const novelAtRef = useRef<{ messageId: number | null; step: string | null }>({ messageId: null, step: null });
+    const onNovelPosition = useCallback((messageId: number | null, step: string | null) => {
+        novelAtRef.current = { messageId, step };
     }, []);
+    /** Back from the Map, the pictures or another page a row of the door led to: the Chat opens where it was left, once. */
+    const [cameBack] = useState(() => (window.location.hash ? null : readChatPlace(initial.id, initial.messages.at(-1)?.id ?? null)));
+    useEffect(() => keepChatPlace(initial.id, null), [initial.id]);
+    const keepPlace = () => {
+        const newestId = chat.messages.at(-1)?.id;
+        if (newestId === undefined) return;
+        const { messageId, step } = novelAtRef.current;
+        if (novel) return keepChatPlace(chat.id, messageId === null || step === null ? null : { messageId, step, newestId });
+        const thread = document.querySelector<HTMLElement>('[data-thread]');
+        if (!thread) return;
+        const top = thread.getBoundingClientRect().top;
+        const first = [...thread.querySelectorAll<HTMLElement>('article[data-message-id]')].find((article) => article.getBoundingClientRect().bottom > top);
+        const atEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 2;
+        // At its end it opens there by itself.
+        keepChatPlace(chat.id, atEnd || !first ? null : { messageId: Number(first.dataset.messageId), offset: top - first.getBoundingClientRect().top, newestId });
+    };
     /** To the thread, opening at a Message: the one on show in the view, or a Memory's jump link's (outlined). */
-    const [threadAt, setThreadAt] = useState<OpenAt | null>(null);
+    const [threadAt, setThreadAt] = useState<OpenAt | null>(cameBack?.offset === undefined ? null : { messageId: cameBack.messageId, offset: cameBack.offset });
     const showThreadAt = (messageId: number | null, mark = false) => {
         setThreadAt(messageId === null ? null : { messageId, mark });
         setChatView('thread');
@@ -441,8 +454,6 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             const active = document.activeElement;
             if (!active || active === document.body) target()?.focus({ preventScroll: true });
         });
-    const menuButtonRef = useRef<HTMLButtonElement>(null);
-    const novelToggleRef = useRef<HTMLButtonElement>(null);
 
     const blocked = !chat.playable || chat.textCreditOut;
     /** The reply ↺ Again would write again now: the newest Message, when a model wrote it. The Cue sheet offers it. */
@@ -453,8 +464,6 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     useEffect(() => {
         if (nudge !== null && chat.sittingOut.includes(nudge)) setNudge(null);
     }, [nudge, chat.sittingOut]);
-
-    const stripHidden = useSceneStripHidden();
 
     const openMemory = (memoryId: number | null = null) => {
         setDrawer((current) => ({ open: true, focus: memoryId, version: current.version }));
@@ -610,15 +619,18 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      * thread while the reply is written. If the API never stored it, the draft goes back in
      * the composer. The Chat's On my Messages Replace rules run first, and their result is what
      * is sent, shown and stored (.scratch/saved-replies-and-replace-rules/spec.md: "Where my-side
-     * rules run"); a result with nothing left sends nothing and keeps the draft.
+     * rules run"); a result with nothing left sends nothing and keeps the draft. `chosen` is a Suggested
+     * reply sent by its arrow: the same as that text in the composer and Send.
      */
-    const send = () => {
+    const send = (chosen?: string) => {
+        const typed = chosen ?? draft;
         // A write in flight (Reset, a swap, an edit) holds the send too (audit M28).
-        if (draft.trim() === '' || writing || busy || blocked) return;
-        const typed = draft;
+        // The turn under way, not only `writing`: a second tap can land before the screen has drawn the first.
+        if (typed.trim() === '' || stopRef.current || writing || busy || blocked) return;
         const text = applyReplaceRules(typed, onMineRules(chat.replaceRules));
         if (text.trim() === '') {
             setError('Your Replace rules left nothing to send.');
+            setDraft(typed);
             return;
         }
         const kept = unsentText.sending(typed, text);
@@ -663,6 +675,11 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
           : chat.awaitingReply
             ? 'The epilogue waits: your last message has no reply yet.'
             : null;
+    // Why a row of the door is off, in words (brief 2026-12-24-app-rework-step-2-door, part 4).
+    const lastingWhy = writing ? 'Wait for the current write to finish' : watching ? 'Watch is running' : editing !== null ? 'Save or cancel your edit first' : null;
+    const nowWhy = lastingWhy ?? (busy ? 'Wait for the current write to finish' : null);
+    const blockedWhy = !chat.playable ? 'The Story has empty fields' : chat.textCreditOut ? 'Text credit is used up' : null;
+    const turnWhyNot = blockedWhy ?? nowWhy ?? (chat.awaitingReply ? 'Your last message has no reply yet' : null);
     /** The story's Epilogue (.scratch/endings/spec.md): a turn with no User Message, streamed like any reply. */
     const writeEpilogue = () => {
         if (!canEndStory) return;
@@ -794,18 +811,36 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             <ChatTopBar
                 chat={chat}
                 cast={cast}
+                everyone={characters}
                 characters={metCharacters}
                 unmet={unmet}
                 portraits={portraits}
+                scenes={scenes}
+                stats={stats}
                 error={error}
-                busy={writing || busy || watching || editing !== null}
-                stripHidden={stripHidden}
-                onShowStrip={() => setSceneStripHidden(false)}
-                onOpenChapters={scenes.length > 0 ? () => setChaptersOpen(true) : undefined}
+                busy={nowWhy !== null}
+                busyWhy={lastingWhy}
+                snapshotCount={snaps.state.snapshots.length}
+                bookmarkCount={bookmarks.loaded ? bookmarks.list.length : null}
+                onKeepPlace={keepPlace}
+                onOpenProfile={(characterId) => openProfile?.(characterId)}
+                onOpenFind={() => setFind((current) => ({ ...current, open: true }))}
                 onOpenRecap={() => setRecapRequest((count) => count + 1)}
-                onOpenLoreSuggestions={chat.messages.length > 1 ? () => setLoreSuggestionsOpen(true) : undefined}
-                onSwapIdentity={swapIdentity}
+                onOpenChapters={scenes.length > 0 ? () => setChaptersOpen(true) : undefined}
+                onOpenRecord={(record) => {
+                    const open = { loose: setLooseEndsSheet, people: setPeopleSheet, items: setItemsSheet, facts: setFactsSheet, conditions: setConditionsSheet };
+                    open[record](true);
+                }}
                 onOpenMemory={() => openMemory()}
+                onOpenLoreSuggestions={chat.messages.length > 1 ? () => setLoreSuggestionsOpen(true) : undefined}
+                cue={cue}
+                onOpenCue={() => setCueSheet(true)}
+                cueWhyNot={blockedWhy ?? (editing === null ? nowWhy : null)}
+                onWatch={() => setWatchSheet(true)}
+                watchWhyNot={canWatch ? null : (turnWhyNot ?? 'Play the Sudden event out first')}
+                onEndStory={writeEpilogue}
+                endWhyNot={canEndStory && editing === null ? null : (turnWhyNot ?? 'The newest reply is the epilogue')}
+                onSwapIdentity={swapIdentity}
                 onRename={(title) =>
                     void runWrite(() => chatApi.rename(chat.storyId, chat.id, title))
                 }
@@ -824,60 +859,19 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 onSetSittingOut={(characterIds) =>
                     void runWrite(() => chatApi.setSittingOut(chat.storyId, chat.id, characterIds))
                 }
-                onEndStory={writeEpilogue}
-                canEndStory={canEndStory}
-                onWatch={() => setWatchSheet(true)}
-                canWatch={canWatch}
                 onArchive={() => void runWrite(() => chatApi.archive(chat.storyId, chat.id))}
                 onReset={() => {
                     player.stop();
                     askNovel('opening');
                     void runWrite(async () => refreshMemory(await chatApi.reset(chat.storyId, chat.id)));
                 }}
-                whoRequest={whoRequest}
                 novel={novel}
-                onToggleNovel={() => {
-                    if (!novel) return setChatView('novel');
-                    showThreadAt(novelAtRef.current);
-                    refocus(() => novelToggleRef.current);
-                }}
-                menuButtonRef={menuButtonRef}
-                novelToggleRef={novelToggleRef}
-                onOpenFind={() => setFind((current) => ({ ...current, open: true }))}
+                onSetNovel={(on) => (on ? setChatView('novel') : showThreadAt(novelAtRef.current.messageId))}
                 onShowTour={() => {
                     setChatTourSeen(false);
                     setTourAsked(true);
                 }}
             />
-            {/* The novel view keeps the screen for the story; the Chat menu still opens the Chapters. */}
-            {!stripHidden && !novel && (
-                <SceneStrip
-                    current={chat.currentScene}
-                    timeOfDay={chat.timeOfDay}
-                    place={chat.place}
-                    weather={chat.weather}
-                    outfits={chat.outfits}
-                    conditions={chat.conditions}
-                    onOpenConditions={() => setConditionsSheet(true)}
-                    stats={stats}
-                    scenes={scenes}
-                    characters={characters}
-                    factCount={chat.facts?.length ?? 0}
-                    onOpenFacts={() => setFactsSheet(true)}
-                    itemCount={(chat.items ?? []).filter((item) => item.end === null).length}
-                    onOpenItems={() => setItemsSheet(true)}
-                    peopleCount={(chat.people ?? []).length}
-                    onOpenPeople={() => setPeopleSheet(true)}
-                    openLooseCount={(chat.looseEnds ?? []).filter((end) => end.state === 'open').length}
-                    onOpenLoose={() => setLooseEndsSheet(true)}
-                    onOpenChapters={scenes.length > 0 ? () => setChaptersOpen(true) : undefined}
-                    onHide={() => {
-                        setSceneStripHidden(true);
-                        // The ⋯ menu is where it comes back from.
-                        refocus(() => menuButtonRef.current);
-                    }}
-                />
-            )}
             {/* An Epilogue stands outside a Sudden event (docs/ui-audit-2026-11-16.md M6): right after one, only the Ending shows. */}
             {chat.suddenEvent && !newestIsEpilogue && <SuddenEventBanner event={chat.suddenEvent} />}
             {/* .scratch/ai-events/spec.md: an event the story made up waits for the user's answer where the banner goes. */}
@@ -989,6 +983,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     stage={chat.stage ?? null}
                     onWrite={writeOpen ? undefined : () => setWriteOpen(true)}
                     openAtMessage={novelOpensAt}
+                    openAtStep={cameBack?.step ?? null}
                     onRead={markRead}
                 />
             ) : (
@@ -1017,6 +1012,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 thaiReadings={thaiReadings}
                 openAt={threadAt}
                 costs={replyCosts}
+                stage={chat.stage ?? null}
                 newReplies={newReplies}
                 onRead={markRead}
             />
@@ -1037,10 +1033,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 snapshotError={snaps.error}
                 failedSnapshots={failedJobs.length}
                 onDraft={setDraft}
-                onSend={(...args: Parameters<typeof send>) => {
+                onSend={(text) => {
                     // Sent: back to reading the reply.
                     if (novel) setWriteOpen(false);
-                    return send(...args);
+                    return send(text);
                 }}
                 onContinue={continueStory}
                 onStop={stopTurn}
@@ -1097,19 +1093,19 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 compact={novel}
                 tucked={novel && !writeOpen}
                 onTuck={() => setWriteOpen(false)}
-                characterRow={(writingForMe) => (
-                    <CharacterRow
-                        characters={metCharacters}
-                        unmet={unmet}
-                        cast={cast}
-                        portraits={portraits}
-                        sittingOut={chat.sittingOut}
-                        nudge={nudge}
-                        disabled={writing || busy || writingForMe}
-                        onNudge={setNudge}
-                        onWhosHere={() => setWhoRequest((count) => count + 1)}
-                    />
-                )}
+                speakers={{
+                    characters: metCharacters,
+                    unmet,
+                    cast,
+                    portraits,
+                    sittingOut: chat.sittingOut,
+                    nudge,
+                    onNudge: (characterId) => {
+                        setNudge(characterId);
+                        const name = metCharacters.find((character) => character.id === (characterId ?? nudge))?.name;
+                        if (name) announce(characterId === null ? `${name} is no longer asked to speak next.` : `${name} is asked to speak in the next reply. Free.`);
+                    },
+                }}
             />
 
             {loreSuggestionsOpen && <LoreSuggestionsSheet storyId={chat.storyId} chatId={chat.id} onClose={() => setLoreSuggestionsOpen(false)} />}
@@ -1294,7 +1290,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
              * The room right of the Chat on a wide screen: the Memory drawer while open, else the
              * Dashboard at a glance. Last in the page, so Tab reaches it after the composer.
              */}
-            {!drawer.open && <ChatGlance chat={chat} cast={cast} portraits={portraits} />}
+            {!drawer.open && <ChatGlance chat={chat} cast={cast} portraits={portraits} onKeepPlace={keepPlace} />}
             {touring && (
                 <ChatTour
                     onClose={() => {

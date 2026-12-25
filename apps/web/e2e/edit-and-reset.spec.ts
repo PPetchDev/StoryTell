@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -84,8 +86,7 @@ test('edits an earlier User Message, sees the later Messages gone and a new repl
         await expect(page.getByText('Where is the lamp room?')).toHaveCount(0);
 
         // Reset clears everything but the Opening and keeps the title.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Reset/ }).click();
+        await (await doorItem(page, 'Reset Chat')).click();
         await page.getByRole('alertdialog', { name: /start this Chat over/ }).getByRole('button', { name: 'Reset' }).click();
         await expect(said).toHaveCount(0);
         await expect(replies).toHaveCount(0);

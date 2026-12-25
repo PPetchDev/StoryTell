@@ -1,5 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
+import { openStoryMenu } from './harness/home';
+
 import { openCard } from './harness/editor';
 
 async function expectSaved(page: Page) {
@@ -122,12 +124,12 @@ test('writes a Story by hand, sees it become playable, and the edits survive a r
     ).toHaveValue('wary');
     await expect(page.getByRole('region', { name: 'Playable status' })).toContainText('Playable');
 
-    // Home shows its card without the Draft badge, and the card's sheet opens the editor.
+    // Home shows its card without the Draft badge, and its page opens the editor.
     await page.goto('/');
-    const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse/ });
+    const card = page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /The Lighthouse/ });
     await expect(card).not.toContainText('Draft');
     await card.click();
-    await page.getByRole('dialog', { name: 'The Lighthouse' }).getByRole('link', { name: 'Edit Story' }).click();
+    await (await openStoryMenu(page)).getByRole('link', { name: 'Edit Story' }).click();
     await expect(page).toHaveURL(storyUrl);
 
     // Delete after confirming, so the suite leaves the database as it found it.

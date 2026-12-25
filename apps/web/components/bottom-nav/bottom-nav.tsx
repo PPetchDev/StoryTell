@@ -82,14 +82,17 @@ const CHAT_DASHBOARD = /^\/stories\/[^/]+\/chats\/[^/]+\/dashboard\/?$/;
 /** A Chat's Book (.scratch/chat-novel/spec.md) is read like its Chat: the whole screen, its way back at its top. */
 const CHAT_BOOK = /^\/stories\/[^/]+\/chats\/[^/]+\/book\/?$/;
 
-/** Whether the phone's bottom bar is left off `pathname`: the Chat screen, its Dashboard and its Book. */
+/** The Story page (CONTEXT.md): its own buttons stand where the bar would. */
+export const STORY_PAGE = /^\/stories\/[^/]+\/about\/?$/;
+
+/** Whether the phone's bottom bar is left off `pathname`: the Chat screen, its Dashboard and its Book, and the Story page. */
 export function hidesBottomNav(pathname: string): boolean {
-    return CHAT_SCREEN.test(pathname) || CHAT_DASHBOARD.test(pathname) || CHAT_BOOK.test(pathname);
+    return CHAT_SCREEN.test(pathname) || CHAT_DASHBOARD.test(pathname) || CHAT_BOOK.test(pathname) || STORY_PAGE.test(pathname);
 }
 
 /** A Story's own Gallery counts as Play, like the Gallery. */
 const STORY_GALLERY = /^\/stories\/[^/]+\/gallery\/?$/;
-const STORY_PLAY = /^\/stories\/[^/]+\/(chats|new-chat)(\/|$)/;
+const STORY_PLAY = /^\/stories\/[^/]+\/(about|chats|new-chat)(\/|$)/;
 /** The Story editor itself: /stories/1, any tab (the tab is a query). */
 const STORY_EDITOR = /^\/stories\/[^/]+\/?$/;
 
@@ -116,6 +119,8 @@ export function BottomNav() {
     return (
         <>
             {!onChat && <div className="h-[calc(3.5rem+1px+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
+            {/* The Story page's own foot, which says how high it is (story-foot.tsx). */}
+            {STORY_PAGE.test(pathname) && <div className="h-(--page-foot) lg:hidden" aria-hidden="true" />}
             <nav className={onChat ? `${NAV} max-lg:hidden` : NAV} aria-label="Main">
                 <div className="mx-auto flex max-w-[40rem] lg:max-w-none lg:flex-col lg:gap-1.5">
                     {LINKS.map((link) => (

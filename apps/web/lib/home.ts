@@ -47,7 +47,7 @@ export function coverBackground(story: Pick<StorySummary, 'id' | 'coverImagePath
 /**
  * A card's Cover (audit H34): a WebP thumbnail of the chosen picture, at its focus point, laid over
  * the Story's gradient, so the card has its colours at once and keeps them if the picture fails.
- * 320px wide, 640 on a dense screen; `large` (the Story sheet's banner) takes 640 always.
+ * 320px wide, 640 on a dense screen; `large` takes 640 always.
  */
 export function coverThumbBackground(story: Pick<StorySummary, 'id' | 'coverImagePath' | 'coverFocus'>, large = false): string {
     const gradient = coverGradient(story.id);
@@ -83,11 +83,11 @@ export type ContinuableStory = StorySummary & {
 };
 
 function continuable(story: StorySummary): story is ContinuableStory {
-    // A Draft's sheet offers no play, so the row doesn't either.
+    // A Draft's Story page offers no play, so Home doesn't either.
     return story.playable && story.latestChat !== null && story.lastPlayedAt !== null;
 }
 
-/** The playable Story whose Chat was played most recently, for the "Continue where you left off" row. */
+/** The playable Story whose Chat was played most recently, for Home's large Continue. */
 export function newestPlayed(stories: StorySummary[]): ContinuableStory | null {
     let newest: ContinuableStory | null = null;
     for (const story of stories) {
@@ -113,7 +113,7 @@ export function editHref(story: { id: number; missing: Array<{ field: string }> 
     return first ? `/stories/${story.id}?${FILL_IN_PARAM}=${encodeURIComponent(first.field)}` : `/stories/${story.id}`;
 }
 
-/** What a Draft's sheet says instead of the play buttons: "3 things to fill in before you can play." */
+/** What Make says of a Draft: "3 things to fill in before you can play." */
 export function stillToFillIn(count: number): string {
     return `${count} ${count === 1 ? 'thing' : 'things'} to fill in before you can play.`;
 }

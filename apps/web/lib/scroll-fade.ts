@@ -39,3 +39,26 @@ export function useScrollFade(ref: RefObject<HTMLElement | null>): ScrollFade {
     });
     return fade;
 }
+
+/** The foot of a list that scrolls up and down fades while there is more below it: a card that ends just at the edge looked like the last one. */
+const FADE_BELOW = '[mask-image:linear-gradient(to_bottom,#000_calc(100%-1.75rem),transparent)]';
+
+/** The class for the scrolling list `ref`: its foot faded while more waits below, else none. */
+export function useFadeBelow(ref: RefObject<HTMLElement | null>): string {
+    const [more, setMore] = useState(false);
+    useEffect(() => {
+        const el = ref.current;
+        if (!el) return;
+        const read = () => setMore(el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+        read();
+        el.addEventListener('scroll', read, { passive: true });
+        const resized = new ResizeObserver(read);
+        resized.observe(el);
+        for (const child of el.children) resized.observe(child);
+        return () => {
+            el.removeEventListener('scroll', read);
+            resized.disconnect();
+        };
+    });
+    return more ? FADE_BELOW : '';
+}

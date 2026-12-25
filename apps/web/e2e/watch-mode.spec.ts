@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Watch mode (.scratch/watch-mode/spec.md), on a phone: the story plays on by itself for a few
 // replies, run by the API, with progress and Stop over the composer.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -33,10 +35,9 @@ async function scriptReplies(request: APIRequestContext, count: number, slow = f
     await request.post(`${FAKE}/text`, { data: { kind: 'memory_extraction', replies: numbers.map(() => NO_OPS) } });
 }
 
-/** Opens ⋯ and the Watch sheet. */
+/** Opens the door and the Watch sheet. */
 async function openWatch(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    await page.getByRole('button', { name: /Watch the story/ }).tap();
+    await (await doorItem(page, 'Watch the story')).tap();
     const sheet = page.getByRole('dialog', { name: 'Watch the story' });
     await expect(sheet).toBeVisible();
     return sheet;
@@ -45,7 +46,7 @@ async function openWatch(page: Page) {
 const noSidewaysScroll = async (page: Page, width: number) =>
     expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-test('Watch 3 from the Chat menu: the cost first, then three replies with the count, and how it ended', async ({ page, request }) => {
+test('Watch 3 from Steer the story: the cost first, then three replies with the count, and how it ended', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await request.delete(FAKE);
     await scriptReplies(request, 3);

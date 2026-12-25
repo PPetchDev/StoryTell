@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Meanwhile (.scratch/meanwhile/spec.md), on a phone: what a Character away from the moment did,
-// behind a tap under the reply it came after, under "Lately" on their profile, and the Chat menu's switch.
+// behind a tap under the reply it came after, under "Lately" on their profile, and its switch in What runs by itself.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const NO_OPS = '{"operations":[]}';
@@ -42,7 +44,7 @@ async function send(request: APIRequestContext, storyId: number, chatId: number,
         .toBe(true);
 }
 
-test('what a Character did away from the moment shows on a tap and on their profile, and the Chat menu turns it off', async ({ page, request }) => {
+test('what a Character did away from the moment shows on a tap and on their profile, and What runs by itself turns it off', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await request.delete('/api/testing/fake-gateway');
     const replies = [{ text: '@Kai: I owe the harbour master. I am off.', model: 'glm-5.3' }, ...[2, 3, 4, 5, 6].map((n) => ({ text: `@Mira: Step ${n}.`, model: 'glm-5.3' }))];
@@ -83,8 +85,7 @@ test('what a Character did away from the moment shows on a tap and on their prof
         await page.keyboard.press('Escape');
 
         // The switch, on by default, off on a tap.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const live = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Characters live their own lives/ });
+        const live = await doorItem(page, 'Characters live their own lives');
         await expect(live).toHaveAttribute('aria-checked', 'true');
         await live.tap();
         await expect(live).toHaveAttribute('aria-checked', 'false');

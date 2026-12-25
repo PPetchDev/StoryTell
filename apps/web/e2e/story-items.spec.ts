@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, openDoorPage } from './harness/door';
+
 // Items (.scratch/story-items/spec.md), on the user's 360px phone: the things that matter in a
-// Chat, who has each and how it came to them, opened from the Scene strip. The user gives one to a
+// Chat, who has each and how it came to them, opened from What has happened. The user gives one to a
 // Character, adds one, marks one gone and deletes one; the next turn's prompt reads who has what.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -58,24 +60,22 @@ test('the Items sheet shows the Judge’s Item; the user gives it away, adds one
     await request.delete('/api/testing/fake-gateway');
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
         const composer = page.getByRole('form', { name: 'Composer' });
 
-        // Closed, the strip has no Items row; opened, it says there are none yet.
-        await expect(page.getByRole('button', { name: /^Items/ })).toHaveCount(0);
-        await strip.tap();
-        await expect(page.getByRole('button', { name: 'Items · none yet' })).toBeVisible();
-        await strip.tap();
+        // With none yet, its row is folded into "Nothing yet", and says so once unfolded.
+        await expect((await openDoorPage(page, 'What has happened')).locator('[data-door-empty]')).toContainText('items');
+        await closeDoor(page);
+        await expect(await doorItem(page, 'Items')).toContainText('None yet');
+        await closeDoor(page);
 
         await scriptTurn(request, '@Mira: Take the key. Don’t lose it.', judgement({ items: [{ item: KEY, holder: 'user', how: 'given by Mira', end: null }] }));
         await composer.getByRole('textbox', { name: 'Write as Ash' }).fill('I hold out my hand.');
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Take the key');
 
-        // Once the Judge settles, the strip counts the Item.
-        await strip.tap();
-        const openItems = page.getByRole('button', { name: 'Items · 1' });
-        await expect(openItems).toBeVisible({ timeout: 10_000 });
+        // Once the Judge settles, its row counts the Item.
+        const openItems = await doorItem(page, 'Items');
+        await expect(openItems).toHaveText(/^Items\s*1 held$/, { timeout: 10_000 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
         await openItems.tap();
         const sheet = page.getByRole('dialog', { name: 'Items' });
@@ -142,7 +142,8 @@ test('the Items sheet shows the Judge’s Item; the user gives it away, adds one
         await expect(sheet.getByRole('form', { name: `Edit ${LANTERN}` })).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Items · 1' })).toBeVisible();
+        await expect(await doorItem(page, 'Items')).toHaveText(/^Items\s*1 held$/);
+        await closeDoor(page);
         await scriptTurn(request, '@Mira: Mine again, then.');
         await composer.getByRole('button', { name: 'Continue' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Mine again');
@@ -151,7 +152,7 @@ test('the Items sheet shows the Judge’s Item; the user gives it away, adds one
         expect(trailing).toContain(`Gone, so no one has them: ${LANTERN} (lost, blown off the gallery)`);
 
         // Delete the gone one.
-        await page.getByRole('button', { name: 'Items · 1' }).tap();
+        await (await doorItem(page, 'Items')).tap();
         await sheet.getByRole('button', { name: `Edit ${LANTERN}` }).tap();
         await sheet.getByRole('button', { name: `Delete ${LANTERN}` }).tap();
         await expect(sheet.getByRole('list', { name: 'Gone items' })).toHaveCount(0);

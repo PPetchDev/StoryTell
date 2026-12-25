@@ -12,7 +12,7 @@ interface RecapCardProps {
     chatId: number;
     /** The Chat's newest Message: the card shows only a Recap written at it, and goes once another follows. */
     newestMessageId: number | null;
-    /** Counts the asks from the Chat menu's "Previously on…"; each new one shows the card. */
+    /** Counts the asks from "Previously on…" in "What has happened"; each new one shows the card. */
     openRequest: number;
 }
 
@@ -111,7 +111,7 @@ export function RecapCard({ storyId, chatId, newestMessageId, openRequest }: Rec
         };
     }, [storyId, chatId, write, quiet]);
 
-    // The Chat menu's "Previously on…": the one for the newest Message, or a new one.
+    // "Previously on…" in "What has happened": the one for the newest Message, or a new one.
     useEffect(() => {
         if (openRequest === 0) return;
         setOpen(true);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Used on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -118,8 +120,7 @@ test('the "Memory added" toast closes by itself after about 3 seconds, and the M
         expect(Date.now() - shownAt).toBeGreaterThan(2_000);
 
         // The Memory itself is kept.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         await expect(page.getByRole('dialog', { name: 'Memory' }).getByRole('listitem').filter({ hasText: 'Ash climbed the cliff path' })).toBeVisible();
     } finally {
         await request.delete(`/api/stories/${storyId}`);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Memory by meaning (.scratch/memory-by-meaning/issues/02-choose-memories-by-meaning.md) in the
 // Memory drawer, on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -42,8 +44,7 @@ async function play(request: APIRequestContext, storyId: number, chatId: number,
 }
 
 async function openMemory(page: Page): Promise<Locator> {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     const drawer = page.getByRole('dialog', { name: 'Memory' });
     await expect(drawer).toBeVisible();
     return drawer;

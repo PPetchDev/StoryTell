@@ -18,6 +18,7 @@ import { currentPlace, MAP_BADGES_SHOWN, MapView, MAP_PICTURE_WIDTH, metPictures
 import { Place, Places } from '@/lib/places';
 import { mapHref, roomHref, RoomsList, roomsPath } from '@/lib/room';
 import { LatestChat, Story, StorySummary, storyTitle } from '@/lib/story';
+import { storyPageHref } from '@/lib/story-page';
 
 // The Map (CONTEXT.md, "Map"; brief 2026-12-10-story-map-step-1): every Place of a Story on one page,
 // the Chat's current Place marked, the Characters in the story shown there. Look only.
@@ -66,8 +67,8 @@ function Frame({
     toggle?: ReactNode;
     children: ReactNode;
 }) {
-    // Back goes to where the Map was opened from: the Chat, or the Stories.
-    const back = chatId === null ? '/' : `/stories/${storyId}/chats/${chatId}`;
+    // Back goes to where the Map was opened from: the Chat, or the Story page.
+    const back = chatId === null ? storyPageHref(storyId) : `/stories/${storyId}/chats/${chatId}`;
     return (
         <main className="mx-auto w-full max-w-[45rem]">
             <header className="flex items-center gap-2 max-lg:-mx-2">
@@ -125,7 +126,7 @@ function MapFailed({ onRetry }: { onRetry(): void }) {
     );
 }
 
-/** The Map of a Story, opened from a Chat (`chatId`) or from the Story's sheet. */
+/** The Map of a Story, opened from a Chat (`chatId`) or from the Story page. */
 /** A thin halo in the surface colour keeps Place names readable on Grass and Road without a background box. */
 const LABEL_HALO = { textShadow: '0 0 2px var(--surface), 0 0 2px var(--surface), 0 1px 3px var(--surface), 0 0 6px var(--surface)' } as const;
 

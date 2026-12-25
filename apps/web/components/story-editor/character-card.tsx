@@ -6,13 +6,13 @@ import { announce } from '@/components/announcer';
 import { CloseIcon } from '@/components/icons';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Portrait } from '@/lib/character-colour';
-import { Character, characterRemovalWarning, CharacterSecretFields, Story, storyApi } from '@/lib/story';
+import { Character, CHARACTER_INTRODUCTION_MAX, characterRemovalWarning, CharacterSecretFields, INTRODUCED_AS_MAX, Story, storyApi } from '@/lib/story';
 import { VoiceList, dubVoiceLabel } from '@/lib/voices';
 import { ADD_CHARACTER_ID } from './editor-tabs';
 import { useFieldMarks } from './field-marks';
 import { ExportCardButton } from './export-card';
 import { Expressions } from './expressions';
-import { ChangedMark, ConfirmButton, FIELD_FLASH, FIELD_HINT, FIELD_INPUT, OrderButtons, TextField, Toolbar, WrappingLine } from './fields';
+import { ChangedMark, ConfirmButton, FIELD_FLASH, FIELD_HINT, FIELD_INPUT, INTRODUCTION_HINT, OrderButtons, TextField, Toolbar, WrappingLine } from './fields';
 import { cardToggle, FoldingCard, SUBSECTION, SUBSECTION_LEGEND } from './folding-card';
 import { Wardrobes } from './wardrobes';
 import { ReferenceImage } from './reference-image';
@@ -22,12 +22,12 @@ import { fieldDomId, FieldRewrites, rewritableField, rewriteKey } from './rewrit
 import { UndoNotice, useUndo } from './undo-notice';
 
 /**
- * On a desktop, eight rows: the Reference image down the left, the fields two by two, Expressions and
+ * On a desktop, nine rows: the Reference image down the left, the fields two by two, Expressions and
  * Example lines across both. Every row is explicit, so the image's column spans them all.
  */
-const CHARACTER_BODY = 'lg:grid lg:grid-cols-[13rem_repeat(2,minmax(0,1fr))] lg:grid-rows-[repeat(8,auto)] lg:items-start lg:gap-x-6 lg:gap-y-1';
+const CHARACTER_BODY = 'lg:grid lg:grid-cols-[13rem_repeat(2,minmax(0,1fr))] lg:grid-rows-[repeat(9,auto)] lg:items-start lg:gap-x-6 lg:gap-y-1';
 
-type TextKey = 'name' | 'appearance' | 'personality' | 'voice' | 'background' | 'secrets' | 'arcDirections';
+type TextKey = 'name' | 'introduction' | 'introducedAs' | 'appearance' | 'personality' | 'voice' | 'background' | 'secrets' | 'arcDirections';
 
 interface CharacterCardProps {
     storyId: number;
@@ -135,6 +135,23 @@ export function CharacterCard(props: CharacterCardProps) {
                 hint="What everyone calls them."
                 onChange={(v) => props.onText('name', v)}
                 {...ofCharacter('name')}
+            />
+            <TextField
+                label="Introduction"
+                value={character.introduction ?? ''}
+                wrap
+                maxLength={CHARACTER_INTRODUCTION_MAX}
+                hint={INTRODUCTION_HINT}
+                domId={fieldDomId({ target: 'character', id: character.id, field: 'introduction' })}
+                onChange={(v) => props.onText('introduction', v)}
+            />
+            <TextField
+                label="Introduced as"
+                value={character.introducedAs ?? ''}
+                maxLength={INTRODUCED_AS_MAX}
+                hint="The name on the Story page. Leave empty to use their Name."
+                domId={fieldDomId({ target: 'character', id: character.id, field: 'introducedAs' })}
+                onChange={(v) => props.onText('introducedAs', v)}
             />
             <TextField
                 label="Appearance"

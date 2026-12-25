@@ -129,6 +129,10 @@ export function writeCard(story: StoryResponse, character: Character): CardDefin
             storytell: {
                 version: 1,
                 character: {
+                    // For the player (.scratch/app-rework/spec.md): only here, where no other app reads it into a prompt, and only when there is one.
+                    ...(character.introduction ? { introduction: u(character.introduction) } : {}),
+                    // The same, and a name: as written, like the card's own.
+                    ...(character.introducedAs ? { introducedAs: character.introducedAs } : {}),
                     appearance: u(character.appearance),
                     personality: u(character.personality),
                     voice: u(character.voice),

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { barLine, closeDoor, doorItem, doorRow, openDoorPage, openNow } from './harness/door';
+
 // The Chat is played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -59,7 +61,7 @@ async function createChat(request: APIRequestContext, storyId: number) {
     return (await chat.json()).id as number;
 }
 
-test('the top bar is one thin row, and Reset through ⋯ asks first: Cancel keeps the Messages, Reset clears them', async ({
+test('the top bar is one thin row, and Reset in This Chat asks first: Cancel keeps the Messages, Reset clears them', async ({
     page,
     request,
 }) => {
@@ -81,9 +83,9 @@ test('the top bar is one thin row, and Reset through ⋯ asks first: Cancel keep
             .filter({ has: page.getByRole('heading', { name: 'Chat 1' }) });
         await expect(bar.getByRole('heading', { name: 'Chat 1' })).toBeVisible();
         await expect(bar).toContainText('as Ash');
-        await expect(bar.getByRole('link', { name: 'Back to Chats' })).toHaveAttribute(
+        await expect(bar.getByRole('link', { name: 'Back to the Story' })).toHaveAttribute(
             'href',
-            `/stories/${storyId}/chats`,
+            `/stories/${storyId}/about`,
         );
         const box = await bar.boundingBox();
         expect(box?.height).toBeLessThanOrEqual(56);
@@ -92,10 +94,8 @@ test('the top bar is one thin row, and Reset through ⋯ asks first: Cancel keep
         await expect(said).toHaveCount(1);
 
         // Cancel keeps every Message.
-        await bar.getByRole('button', { name: 'Chat menu' }).tap();
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
-        await menu.getByRole('button', { name: /Reset/ }).tap();
-        await expect(menu).toHaveCount(0);
+        await (await doorItem(page, 'Reset Chat')).tap();
+        await expect(page.locator('[data-door-page]')).toHaveCount(0);
         const confirm = page.getByRole('alertdialog', {
             name: 'Clear every Message and start this Chat over from the Opening?',
         });
@@ -106,8 +106,7 @@ test('the top bar is one thin row, and Reset through ⋯ asks first: Cancel keep
         await expect(said).toHaveCount(1);
 
         // Reset clears everything but the Opening and keeps the title.
-        await bar.getByRole('button', { name: 'Chat menu' }).tap();
-        await menu.getByRole('button', { name: /Reset/ }).tap();
+        await (await doorItem(page, 'Reset Chat')).tap();
         await confirm.getByRole('button', { name: 'Reset' }).tap();
         await expect(said).toHaveCount(0);
         await expect(page.getByRole('article', { name: 'AI reply' })).toHaveCount(0);
@@ -120,7 +119,7 @@ test('the top bar is one thin row, and Reset through ⋯ asks first: Cancel keep
     }
 });
 
-test('the Scene strip shows the Scene and its goal, moves on after a turn the judge moves on, and stays hidden after a reload', async ({
+test('the bar and "Now" show the Scene and its goal, move on after a turn the judge moves on, and no strip lies under the bar, whatever the device kept', async ({
     page,
     request,
 }) => {
@@ -140,61 +139,49 @@ test('the Scene strip shows the Scene and its goal, moves on after a turn the ju
     const chatId = await createChat(request, storyId);
 
     try {
+        // A device that hid the Scene strip, back when there was one, sees the same as any other.
+        await page.addInitScript(() => window.localStorage.setItem('storytell.sceneStrip', 'hidden'));
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
-        await expect(strip).toContainText('The stair');
-        await expect(strip).toContainText('Get past Mira to the lamp room.');
+        await expect(barLine(page)).toHaveText('The stair');
+        const before = await openNow(page);
+        await expect(before).toContainText('The stair');
+        await expect(before).toContainText('Get past Mira to the lamp room.');
+        await closeDoor(page);
 
-        // The judge moves the Chat on: once the turn settles, the strip shows the next Scene.
+        // The judge moves the Chat on: once the turn settles, both show the next Scene.
         await page.getByLabel('Write as Ash').fill('I ask to go up.');
         await page.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Fine. Go up.');
-        await expect(strip).toContainText('The lamp');
-        await expect(strip).toContainText('Light the lamp before the ship passes.');
+        await expect(barLine(page)).toHaveText('The lamp');
+        const now = await openNow(page);
+        await expect(now).toContainText('The lamp');
+        await expect(now).toContainText('Light the lamp before the ship passes.');
+        await closeDoor(page);
 
-        // A tap opens it to read whole, and its Hide Scene strip row hides it (brief 2026-12-08-chat, S3); it stays hidden on this device after a reload.
-        await strip.tap();
-        await page.getByRole('button', { name: /^Hide Scene strip/ }).tap();
-        await expect(strip).toHaveCount(0);
-        await page.reload();
-        await expect(page.getByRole('heading', { name: 'Chat 1' })).toBeVisible();
-        await expect(strip).toHaveCount(0);
-
-        // The ⋯ menu brings it back, and offers it only while it is hidden.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page
-            .getByRole('dialog', { name: 'Chat menu' })
-            .getByRole('button', { name: /Show Scene strip/ })
-            .tap();
-        await expect(strip).toContainText('The lamp');
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await expect(
-            page
-                .getByRole('dialog', { name: 'Chat menu' })
-                .getByRole('button', { name: /Show Scene strip/ }),
-        ).toHaveCount(0);
-        await page.keyboard.press('Escape');
-
-        // The X at the end of the closed strip hides it too, in one tap (the owner, 2026-12-08).
-        await page.getByRole('button', { name: 'Hide the Scene strip', exact: true }).tap();
-        await expect(strip).toHaveCount(0);
+        // The thread starts right under the bar.
+        const bar = (await page.locator('main > header').boundingBox())!;
+        const thread = (await page.getByRole('region', { name: 'Messages' }).boundingBox())!;
+        expect(thread.y - (bar.y + bar.height)).toBeLessThanOrEqual(1);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
 });
 
-test('the Scene strip reads "Free play" in a Story with no Scenes', async ({ page, request }) => {
+test('in a Story with no Scenes the bar says who is playing, and What has happened has no "Now"', async ({ page, request }) => {
     const storyId = await createStory(request);
     const chatId = await createChat(request, storyId);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await expect(page.getByRole('button', { name: /^Scene:/ })).toHaveText(/Free play/);
+        await expect(barLine(page)).toHaveText('as Ash');
+        const happened = await openDoorPage(page, 'What has happened');
+        await expect(doorRow(happened, 'Memory')).toBeVisible();
+        await expect(happened.locator('[data-door-now]')).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
 });
 
-test('Rename from the ⋯ menu changes the title in the top bar and keeps it after a reload', async ({
+test('Rename from This Chat changes the title in the top bar and keeps it after a reload', async ({
     page,
     request,
 }) => {
@@ -202,11 +189,7 @@ test('Rename from the ⋯ menu changes the title in the top bar and keeps it aft
     const chatId = await createChat(request, storyId);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page
-            .getByRole('dialog', { name: 'Chat menu' })
-            .getByRole('button', { name: /^Rename/ })
-            .tap();
+        await (await doorItem(page, 'Rename')).tap();
         const title = page
             .getByRole('dialog', { name: 'Rename Chat' })
             .getByRole('textbox', { name: 'Chat title' });

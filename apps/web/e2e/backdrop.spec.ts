@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // The Backdrop behind a Chat's Messages (.scratch/chat-looks/spec.md, "Backdrop"), on a phone:
 // 390px wide, with touch. The last test widens to a PC.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -93,7 +95,7 @@ test('the Chat backdrop on the Style tab: None by default; Cover shows the Cover
         expect(box).toEqual({ x: 0, y: 0, width: 390, height: 844 });
         // The dimming overlay of the page colour sits over the picture.
         const dim = await backdrop(page).evaluate((element) => getComputedStyle(element, '::after').backgroundColor);
-        expect(dim).toBe('rgba(22, 19, 31, 0.82)');
+        expect(dim).toBe('rgba(22, 19, 31, 0.83)');
         // The Messages are still on top: a tap reaches the thread, not the picture.
         await expect(page.getByRole('article', { name: 'Opening' }).getByText('Boots off, keeper.')).toBeVisible();
         const topmost = await page.evaluate(() => {
@@ -153,8 +155,7 @@ test('Newest Snapshot shows the Cover until a Snapshot is taken, then that Snaps
         await expect(picture(page)).toHaveCSS('object-position', '50% 50%');
 
         // Reset takes its Message away, so it is no longer where the story is: the Cover again.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Reset/ }).click();
+        await (await doorItem(page, 'Reset Chat')).click();
         await page.getByRole('alertdialog', { name: /start this Chat over/ }).getByRole('button', { name: 'Reset' }).click();
         await expect(thumb).toHaveCount(0);
         await expect(picture(page)).toHaveAttribute('src', `/api/images/${coverPath}`);
@@ -178,8 +179,7 @@ test.describe('on a PC', () => {
             const box = await backdrop(page).boundingBox();
             expect(box).toEqual({ x: rail!.width, y: 0, width: 1440 - rail!.width, height: 900 });
 
-            await page.getByRole('button', { name: 'Chat menu' }).click();
-            await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+            await (await doorItem(page, 'Memory')).click();
             const drawer = page.getByRole('complementary', { name: 'Memory' });
             await expect(drawer).toBeVisible();
             // An opaque colour: no alpha, so nothing of the picture shows through it.

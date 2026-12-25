@@ -1,5 +1,7 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
+import { askNext, chip, openMoreWays, plus, useWay } from './harness/composer';
+
 // The composer is used on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -24,7 +26,7 @@ async function expectNoSidewaysScroll(page: Page): Promise<void> {
     expect(widths.scroll).toBeLessThanOrEqual(widths.client);
 }
 
-test('the composer stacks the panel, the Character row and one reply box frame: the box and its send slot, the icon row under them', async ({ page, request }) => {
+test('the composer is one row: +, the box with ⚡ inside it, Continue; the panel stands above it', async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
@@ -46,61 +48,52 @@ test('the composer stacks the panel, the Character row and one reply box frame: 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
-        const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
         const text = composer.getByRole('textbox', { name: 'Write as Ash' });
-
-        // Brief 2026-12-08-chat, section 8: one frame; the box and the send slot across its top, every tool an icon in a row under them.
-        await expect(tools.getByRole('button', { name: 'Suggest replies' })).toBeVisible();
-        await expect(tools.getByRole('button', { name: 'Action: write what you do' })).toBeVisible();
-        await expect(tools.getByRole('textbox')).toHaveCount(0);
-        await expect(tools.getByRole('button', { name: 'Continue' })).toHaveCount(0);
-        const card = await box(composer.locator('[data-band="box"]'));
-        const toolRow = await box(tools);
-        const boxRow = await box(text);
-        expect(toolRow.y).toBeGreaterThanOrEqual(boxRow.y + boxRow.height - 1);
-        for (const inside of [toolRow, boxRow]) {
-            expect(inside.y).toBeGreaterThanOrEqual(card.y);
-            expect(inside.y + inside.height).toBeLessThanOrEqual(card.y + card.height + 0.5);
-        }
-
-        // The send slot is a pill with its word at the box's end (8.2); 🎲 and 🎤 are in the icon row, after the divider (8.1).
+        const suggest = composer.getByRole('button', { name: 'Suggest replies' });
         const send = composer.getByRole('button', { name: 'Continue' });
+
+        // One row (brief 2026-12-24-app-rework-step-1, section 1): everything on it is 44px, and nothing else stands in the composer.
+        await expect(composer.getByRole('button')).toHaveCount(3);
         await expect(send).toHaveText('Continue');
         await expect(send).toHaveAttribute('title', 'Let the story go on. Uses a little text credit.');
-        const sendBox = await box(send);
-        expect(sendBox.height).toBeGreaterThanOrEqual(44);
-        expect(sendBox.y + sendBox.height).toBeLessThanOrEqual(toolRow.y + 0.5);
-        expect(sendBox.x + sendBox.width).toBeGreaterThan(card.x + card.width - 12);
-        expect(boxRow.x + boxRow.width).toBeLessThanOrEqual(sendBox.x + 0.5);
-        const action = await box(tools.getByRole('button', { name: 'Action: write what you do' }));
-        const divider = await box(tools.locator('[data-divider]'));
-        const dice = await box(tools.getByRole('button', { name: 'Roll the dice for this message' }));
-        const dictate = await box(tools.getByRole('button', { name: 'Dictate' }));
-        expect(action.x + action.width).toBeLessThanOrEqual(divider.x);
-        expect(divider.x + divider.width).toBeLessThanOrEqual(dice.x);
-        expect(dice.x + dice.width).toBeLessThanOrEqual(dictate.x + 0.5);
-        // No words on the buttons; each says what it is in its aria-label and its title.
-        const named = await tools.getByRole('button').evaluateAll((buttons) =>
-            buttons.map((button) => ({ text: (button as HTMLElement).innerText.trim(), label: button.getAttribute('aria-label') ?? '', title: button.getAttribute('title') ?? '' })),
-        );
-        expect(named.length).toBeGreaterThanOrEqual(7);
-        for (const tool of named) {
-            expect(tool.text).toBe('');
-            expect(tool.label).not.toBe('');
-            expect(tool.title).not.toBe('');
+        const [more, boxRow, bolt, sendBox] = [await box(plus(page)), await box(text), await box(suggest), await box(send)];
+        for (const part of [more, boxRow, bolt, sendBox]) {
+            expect(part.height).toBe(44);
+            expect(part.y).toBe(boxRow.y);
         }
+        expect(more.x + more.width).toBeLessThanOrEqual(boxRow.x);
+        expect(bolt.x + bolt.width).toBeCloseTo(boxRow.x + boxRow.width, 0);
+        expect(boxRow.x + boxRow.width).toBeLessThanOrEqual(sendBox.x);
 
-        // A one-Character Story: the Character row is there but takes no height.
-        const characters = composer.locator('[data-band="characters"]');
-        await expect(characters).toBeHidden();
+        // Something written: ⚡ goes and the box is Send's.
+        await text.fill('Evening.');
+        await expect(suggest).toHaveCount(0);
+        await expect(composer.getByRole('button', { name: 'Send' })).toBeVisible();
+        await text.fill('');
 
-        // The panel sits above the frame, under its heading (8.1).
-        await tools.getByRole('button', { name: 'Suggest replies' }).tap();
+        // With one Character there is nobody to choose between.
+        const sheet = await openMoreWays(page);
+        await expect(sheet.getByRole('group', { name: 'Who speaks next' })).toHaveCount(0);
+        // Every row is 56px or more, and its name is the words on it.
+        for (const row of await sheet.getByRole('list', { name: 'Tools' }).getByRole('button').all()) {
+            expect((await box(row)).height).toBeGreaterThanOrEqual(56);
+            expect(await row.getAttribute('aria-label')).toBeNull();
+        }
+        await page.keyboard.press('Escape');
+
+        // The panel sits above the row, under its heading, with a way to close it once ⚡ is gone.
+        await suggest.tap();
         const cards = composer.getByRole('list', { name: 'Suggested replies' });
-        await expect(cards.getByRole('button')).toHaveCount(3);
+        await expect(cards.getByRole('listitem')).toHaveCount(3);
         await expect(composer.getByRole('heading', { name: 'Suggested replies' })).toBeVisible();
         const panel = await box(cards);
         expect(panel.y + panel.height).toBeLessThanOrEqual((await box(composer.locator('[data-band="box"]'))).y + 1);
+
+        await text.fill('Evening.');
+        await composer.getByRole('button', { name: 'Hide the Suggested replies' }).tap();
+        await expect(cards).toHaveCount(0);
+        await expect(text).toHaveValue('Evening.');
+        await text.fill('');
 
         // Nothing is wider than the phone, at 390px and at 320px.
         await expectNoSidewaysScroll(page);
@@ -114,11 +107,9 @@ test('the composer stacks the panel, the Character row and one reply box frame: 
     }
 });
 
-// A real phone, 360px wide, wrapped the fifth tool (Cue) onto a row of its own, which took 48px
-// from the Chat (2026-11-15). The icons are one row at every phone width, never wrapped: all in sight
-// from 390px; narrower, the row scrolls sideways with a fade, and at least the five tools and Roll show (brief 2026-12-08-chat, 8.1).
+// The composer took 171px of a 390px phone with nothing set (2026-12-24): it is one row, 66px at most, at every phone width.
 for (const width of [320, 360, 390, 412]) {
-    test(`the icon row stays one row, never wrapped, on a ${width}px phone`, async ({ page, request }) => {
+    test(`the composer is at most 66px high, one row, on a ${width}px phone`, async ({ page, request }) => {
         await page.setViewportSize({ width, height: 800 });
         const created = await request.post('/api/stories', { data: { title: 'The Herd', setting: 'A summer road.', opening: OPENING } });
         expect(created.ok()).toBe(true);
@@ -133,70 +124,51 @@ for (const width of [320, 360, 390, 412]) {
         try {
             await page.goto(`/stories/${storyId}/chats/${chatId}`);
             const composer = page.getByRole('form', { name: 'Composer' });
-            const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
-            await expect(tools.getByRole('button', { name: 'Dictate' })).toBeVisible();
-
-            // One row: every icon has the same top, and the row is one icon tall.
-            const places = await tools.getByRole('button').evaluateAll((items) =>
-                items.map((item) => {
-                    const rect = item.getBoundingClientRect();
-                    return { top: Math.round(rect.top), left: rect.left, right: rect.right, width: rect.width, height: rect.height };
-                }),
-            );
-            expect(places.length).toBeGreaterThanOrEqual(7);
-            expect(new Set(places.map((place) => place.top)).size).toBe(1);
-            expect((await box(tools)).height).toBeLessThanOrEqual(46);
-            const row = await box(tools);
-            const inSight = places.filter((place) => place.left >= row.x - 0.5 && place.right <= row.x + row.width + 0.5).length;
-            expect(inSight).toBeGreaterThanOrEqual(6);
-            if (width >= 390) {
-                expect(inSight).toBe(places.length);
-                await expect(tools).toHaveAttribute('data-fade', 'none');
-            } else if (inSight < places.length) {
-                await expect(tools).toHaveAttribute('data-fade', 'end');
+            const footer = page.locator('footer:has(form[aria-label="Composer"])');
+            const text = composer.getByRole('textbox', { name: 'Write as Petch' });
+            await expect(text).toBeVisible();
+            // Without the first-Chat hint, which stands above the row until the first Message.
+            await page.locator('[data-hint="first-chat"]').evaluate((hint) => ((hint as HTMLElement).style.display = 'none'));
+            const high = (await box(footer)).height;
+            console.log(`composer at ${width}px: ${high}px`);
+            expect(high).toBeLessThanOrEqual(66);
+            const parts = await Promise.all([plus(page), text, composer.getByRole('button', { name: 'Suggest replies' }), composer.getByRole('button', { name: 'Continue' })].map(box));
+            expect(new Set(parts.map((part) => Math.round(part.y))).size).toBe(1);
+            for (const part of parts) {
+                expect(part.height).toBeGreaterThanOrEqual(44);
+                expect(part.width).toBeGreaterThanOrEqual(44);
             }
-            for (const place of places) {
-                expect(place.height).toBeGreaterThanOrEqual(44);
-                expect(place.width).toBeGreaterThanOrEqual(44);
-            }
+            await expect(text).toHaveAttribute('placeholder', width < 360 ? 'Write…' : 'Write as Petch…');
             // The composer's band and the top bar run edge to edge (the user, 2026-11-20): inside the
             // page's sides the Backdrop showed beside them.
-            for (const band of [page.locator('footer:has(form[aria-label="Composer"])'), page.locator('header:has([aria-label="Chat menu"])')]) {
+            for (const band of [footer, page.locator('header:has([data-chat-door])')]) {
                 const edges = await box(band);
                 expect(edges.x).toBe(0);
                 expect(edges.width).toBe(width);
             }
 
-            // The Character row's portraits sit in the middle of their rings (the user, 2026-11-19: off-centre portraits),
-            // after the row's "Speak next:" label (brief 2026-12-08-chat, 8.4).
-            const chips = await composer
-                .getByRole('group', { name: 'Nudge a Character' })
+            // Who speaks next, behind +: 56px portraits with their names, in the cast's order.
+            const sheet = await openMoreWays(page);
+            const chips = await sheet
+                .getByRole('group', { name: 'Who speaks next' })
                 .getByRole('button', { name: /^(Mira|Dulcie|Tavri|Morra)$/ })
                 .evaluateAll((items) =>
                     items.map((item) => {
                         const rect = item.getBoundingClientRect();
                         const portrait = item.firstElementChild!.getBoundingClientRect();
-                        return {
-                            centre: rect.left + rect.width / 2,
-                            width: rect.width,
-                            height: rect.height,
-                            off: portrait.left + portrait.width / 2 - (rect.left + rect.width / 2),
-                            offDown: portrait.top + portrait.height / 2 - (rect.top + rect.height / 2),
-                        };
+                        return { centre: rect.left + rect.width / 2, portrait: portrait.width, off: portrait.left + portrait.width / 2 - (rect.left + rect.width / 2) };
                     }),
                 );
             expect(chips).toHaveLength(4);
-            for (const [column, chip] of chips.entries()) {
-                expect(chip.width).toBe(44);
-                expect(chip.height).toBe(44);
-                expect(Math.abs(chip.off)).toBeLessThanOrEqual(0.5);
-                expect(Math.abs(chip.offDown)).toBeLessThanOrEqual(0.5);
-                if (column > 0) expect(chip.centre).toBeGreaterThan(chips[column - 1].centre);
+            for (const [column, each] of chips.entries()) {
+                expect(each.portrait).toBe(56);
+                expect(Math.abs(each.off)).toBeLessThanOrEqual(0.5);
+                if (column > 0) expect(each.centre).toBeGreaterThan(chips[column - 1].centre);
             }
-            await expect(composer.locator('[data-band="characters"]')).toContainText('Speak next:');
+            await expectNoSidewaysScroll(page);
+            await page.keyboard.press('Escape');
 
             // The empty box is one line with its whole placeholder on it, and has no scrollbar.
-            const text = composer.getByRole('textbox', { name: 'Write as Petch' });
             expect((await box(text)).height).toBeLessThanOrEqual(46);
             expect(await text.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
             // It scrolls only once the text is taller than five lines.
@@ -205,21 +177,26 @@ for (const width of [320, 360, 390, 412]) {
             await text.fill('');
             expect(await text.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden');
 
-            // A Cue and a Roll set for the next turn share one row (docs/ui-audit-2026-11-16.md M2: a band each took 104px at 360px).
-            await composer.getByRole('button', { name: 'Cue the Narrator' }).tap();
-            const sheet = page.getByRole('dialog', { name: 'Cue the Narrator' });
-            await sheet.getByRole('textbox', { name: 'Cue' }).fill('Make Mira angrier, and bring the herd in before the rain comes.');
-            await sheet.getByRole('button', { name: 'Use for the next reply' }).tap();
-            await composer.getByRole('button', { name: 'Roll the dice for this message' }).tap();
+            // Everything set for the next message is one line of chips above the row, the newest in sight; the Cue is the one that gives way.
+            await useWay(page, 'Cue the Narrator');
+            const cueSheet = page.getByRole('dialog', { name: 'Cue the Narrator' });
+            await cueSheet.getByRole('textbox', { name: 'Cue' }).fill('Make Mira angrier, and bring the herd in before the rain comes.');
+            await cueSheet.getByRole('button', { name: 'Use for the next reply' }).tap();
+            await useWay(page, 'Roll the dice');
+            await useWay(page, 'Your face');
+            await page.getByRole('dialog', { name: 'Your face' }).getByRole('button', { name: 'Smug' }).tap();
+            await askNext(page, 'Tavri');
             const next = await box(composer.locator('[data-band="next"]'));
-            const cueBand = await box(composer.locator('[data-band="cue"]'));
-            const rollBand = await box(composer.locator('[data-band="roll"]'));
-            expect(next.height).toBeLessThanOrEqual(46);
-            expect(Math.round(cueBand.y)).toBe(Math.round(rollBand.y));
-            expect(rollBand.x + rollBand.width).toBeLessThanOrEqual(next.x + next.width + 0.5);
-            // The Roll keeps its words whole; the Cue is the one that gives way.
-            await expect(composer.locator('[data-band="roll"]')).toContainText(/Roll \d+\+/);
-            expect(cueBand.width).toBeGreaterThan(120);
+            expect(next.height).toBe(44);
+            const set = await Promise.all((['cue', 'roll', 'face', 'speaker'] as const).map((key) => box(chip(page, key))));
+            expect(set[0].width).toBeLessThanOrEqual(next.width * 0.6 + 0.5);
+            for (const [column, each] of set.entries()) if (column > 0) expect(each.x).toBeGreaterThan(set[column - 1].x);
+            for (const [key, words] of [['roll', /^\d+ or more$/], ['face', 'Smug'], ['speaker', 'Tavri next']] as const) {
+                await expect(chip(page, key)).toHaveText(words);
+                expect(await chip(page, key).evaluate((el) => [...el.querySelectorAll('span')].every((word) => word.scrollWidth <= word.clientWidth + 1 || word.clientWidth === 0))).toBe(true);
+            }
+            await expect.poll(async () => { const last = await box(chip(page, 'speaker')); return last.x + last.width; }).toBeLessThanOrEqual(next.x + next.width + 0.5);
+            await expect(composer.locator('[data-band="next"]')).toHaveAttribute('data-fade', 'start');
             await expectNoSidewaysScroll(page);
         } finally {
             await request.delete(`/api/stories/${storyId}`);

@@ -1,4 +1,6 @@
+import { doorItem } from './harness/door';
 import { openSettingsCard } from './harness/settings';
+import { messageAction } from './harness/composer';
 import { readFileSync } from 'node:fs';
 import { readFile as readFileAsync } from 'node:fs/promises';
 import path from 'node:path';
@@ -330,7 +332,7 @@ Rain hammers the glass.
 
             // Edit shows what is stored.
             await opening.tap();
-            await opening.getByRole('button', { name: 'Edit' }).tap();
+            await (await messageAction(opening, 'Edit')).tap();
             const box = page.getByRole('textbox', { name: 'Message text' });
             await expect(box).toHaveValue(/The lamp went out an hour ago\. A shiver ran down her spine\./);
             await expect(box).toHaveValue(/Rain hammers the glass\./);
@@ -380,9 +382,9 @@ Rain hammers the glass.
             const stored = (await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()) as { messages: Array<{ parts?: Array<{ text: string }> }> };
             expect(JSON.stringify(stored.messages.at(-1))).toContain('She opens the logbook.');
 
-            await page.getByRole('button', { name: 'Chat menu' }).tap();
+            const row = await doorItem(page, 'Download as text');
             const downloading = page.waitForEvent('download');
-            await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('link', { name: /Download as text/ }).tap();
+            await row.tap();
             const text = await readFileAsync(await (await downloading).path(), 'utf8');
             expect(text).toContain('Rain lashes the glass. She opens the diary.');
             expect(text).toContain('Mira: Sign the diary, keeper, and mind the oil on the stairs.');

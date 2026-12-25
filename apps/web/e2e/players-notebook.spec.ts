@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem } from './harness/door';
+
 // Player's notebook (.scratch/players-notebook/spec.md), on the user's 360px phone, with touch.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -28,21 +30,19 @@ async function createChat(request: APIRequestContext): Promise<{ storyId: number
 }
 
 const notebookItem = async (page: Page) => {
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    return page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Notebook/ });
+    return doorItem(page, 'Notebook');
 };
 
-test("the Notebook opens from the Chat menu beside the Author's note, saves itself, and says it has notes", async ({ page, request }) => {
+test("the Notebook opens from This Chat, under Playing as, saves itself, and says it has notes", async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
 
-    // Right after the Author's note, and empty to begin with.
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    const rows = await page.getByRole('dialog', { name: 'Chat menu' }).locator('button, a').evaluateAll((items) => items.map((item) => item.textContent ?? ''));
-    const at = rows.findIndex((label) => label.startsWith('Notebook'));
-    expect(rows[at - 1]).toMatch(/^Author's note/);
-    expect(rows[at]).toContain('Empty');
-    await page.keyboard.press('Escape');
+    // Under "You", after "Playing as" (brief 2026-12-24-app-rework-step-2-door, part 5), and empty to begin with.
+    const first = await notebookItem(page);
+    await expect(first).toContainText('Empty');
+    const swap = page.getByRole('dialog', { name: 'This Chat', exact: true }).getByRole('combobox', { name: /Playing as/ });
+    expect((await first.boundingBox())!.y).toBeGreaterThan((await swap.boundingBox())!.y);
+    await closeDoor(page);
 
     await (await notebookItem(page)).tap();
     const sheet = page.getByRole('dialog', { name: 'Notebook' });
@@ -56,7 +56,7 @@ test("the Notebook opens from the Chat menu beside the Author's note, saves itse
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
     // Closed straight away, it is saved all the same.
-    await page.keyboard.press('Escape');
+    await closeDoor(page);
     await expect(sheet).toHaveCount(0);
     await expect.poll(async () => (await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).notebook).toBe(NOTE);
 
@@ -89,7 +89,7 @@ test('past 8,000 characters nothing is cut: it says so and saves once the notes 
     await box.fill('x'.repeat(8_005));
     await expect(box).toHaveValue('x'.repeat(8_005));
     await expect(sheet.getByRole('alert')).toContainText('5 characters over the limit');
-    await page.keyboard.press('Escape');
+    await closeDoor(page);
     expect((await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).notebook).toBe('');
 
     await (await notebookItem(page)).tap();

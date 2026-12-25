@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { messageAction } from './harness/composer';
+
 // The Chat is read on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -199,7 +201,7 @@ test('saving an edit to the newest reply brings the end back into view', async (
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const reply = page.getByRole('article', { name: 'AI reply' });
-        await reply.getByRole('button', { name: 'Edit' }).click();
+        await (await messageAction(reply, 'Edit')).click();
         await page.getByRole('textbox', { name: 'Message text' }).fill('She points at the stairs.\n\nThe last step is missing.');
         // Read back up the Chat, then save without scrolling to the button.
         await page.getByRole('region', { name: 'Messages' }).evaluate((thread) => (thread.scrollTop = 0));

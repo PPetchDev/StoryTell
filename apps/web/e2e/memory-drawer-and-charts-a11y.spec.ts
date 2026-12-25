@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { book, doorItem } from './harness/door';
 import { openCard } from './harness/editor';
 
 // The Memory drawer as a dialog below 1024px, the Bond chart in words, the Memory graph's 44px
@@ -69,11 +70,7 @@ async function addMemory(
 }
 
 async function openMemoryFromMenu(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page
-        .getByRole('dialog', { name: 'Chat menu' })
-        .getByRole('button', { name: /^Memory/ })
-        .click();
+    await (await doorItem(page, 'Memory')).click();
 }
 
 /** Whether the element is inside something inert: out of reach of focus and taps. */
@@ -86,7 +83,7 @@ async function isInert(page: Page, name: string) {
 test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-    test('the Memory drawer is a dialog: focus moves in, Tab stays in it, the Chat behind is inert, and Escape closes it back to the menu button', async ({
+    test('the Memory drawer is a dialog: focus moves in, Tab stays in it, the Chat behind is inert, and Escape closes it back to the book in the bar', async ({
         page,
         request,
     }) => {
@@ -120,7 +117,7 @@ test.describe('on a phone', () => {
 
             await page.keyboard.press('Escape');
             await expect(drawer).toHaveCount(0);
-            await expect(page.getByRole('button', { name: 'Chat menu' })).toBeFocused();
+            await expect(book(page)).toBeFocused();
             expect(await isInert(page, 'Write as Ash')).toBe(false);
         } finally {
             await request.delete(`/api/stories/${storyId}`);

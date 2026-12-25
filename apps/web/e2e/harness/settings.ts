@@ -1,5 +1,7 @@
 import { Page } from '@playwright/test';
 
+import { tapsCount } from './second-tap';
+
 /**
  * Opens a Settings card on a phone, where its closed row shows a title and one summary line
  * (brief 2026-12-08-settings-usage, 4.4). From 1024px the card is always open and has no button.
@@ -24,6 +26,10 @@ export async function openUsageFolds(page: Page) {
 export async function openModelsRow(page: Page, row: string) {
     const card = await openSettingsCard(page, 'Models');
     const toggle = card.getByRole('button', { name: new RegExp(`^${row}( |$)`) }).first();
-    if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+    if ((await toggle.getAttribute('aria-expanded')) === 'false') {
+        // The card may just have opened under the last tap.
+        await tapsCount(page);
+        await toggle.click();
+    }
     return card;
 }

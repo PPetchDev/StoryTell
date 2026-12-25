@@ -30,3 +30,60 @@ export function stageAt(stage: ChatStage | null | undefined, messageIds: readonl
     }
     return { placePicturePath, sprites: (id) => (id === null ? undefined : dressed.get(id)) };
 }
+
+/** What the thread's banners need of one moment, as plain values a row can compare. */
+export interface BannerStage {
+    placePicturePath: string | null;
+    /** The drawn outfits worn then, by Character id; one in their usual clothes is left out. */
+    outfits: Readonly<Record<number, StageSprite[]>>;
+}
+
+/** The stage at every Message, and now (a reply being written). */
+export interface StageMoments {
+    at: ReadonlyMap<number, BannerStage>;
+    now: BannerStage;
+}
+
+/** Where changes made by no Message of the Chat are kept: before its first one. */
+const START = 0;
+
+function changesByMessage<T extends { messageId: number | null }>(changes: readonly T[], known: ReadonlySet<number>): Map<number, T[]> {
+    const map = new Map<number, T[]>();
+    for (const change of changes) {
+        const id = change.messageId !== null && known.has(change.messageId) ? change.messageId : START;
+        const list = map.get(id);
+        if (list) list.push(change);
+        else map.set(id, [change]);
+    }
+    return map;
+}
+
+/** `stageAt` for a whole Chat in one pass over its changes, so a long thread is not walked once per Message. */
+export function stageMoments(stage: ChatStage | null | undefined, messageIds: readonly number[]): StageMoments {
+    const at = new Map<number, BannerStage>();
+    let now: BannerStage = { placePicturePath: null, outfits: {} };
+    // Not dressed, or an older answer without the history: the same at every Message.
+    if (!stage?.places || !stage.outfitChanges) {
+        if (stage) now = { placePicturePath: stage.placePicturePath, outfits: Object.fromEntries(stage.outfits.map((outfit) => [outfit.characterId, outfit.sprites])) };
+        for (const id of messageIds) at.set(id, now);
+        return { at, now };
+    }
+    // A change by a Message no longer in the Chat (or by none) was there from the start, as in stageAt.
+    const known = new Set(messageIds);
+    const placesBy = changesByMessage(stage.places, known);
+    const outfitsBy = changesByMessage(stage.outfitChanges, known);
+    for (const id of [START, ...messageIds]) {
+        const places = placesBy.get(id);
+        const changes = outfitsBy.get(id);
+        if (places || changes) {
+            const outfits: Record<number, StageSprite[]> = { ...now.outfits };
+            for (const change of changes ?? []) {
+                if (change.usual || change.sprites.length === 0) delete outfits[change.characterId];
+                else outfits[change.characterId] = change.sprites;
+            }
+            now = { placePicturePath: places ? places[places.length - 1].imagePath : now.placePicturePath, outfits };
+        }
+        if (id !== START) at.set(id, now);
+    }
+    return { at, now };
+}

@@ -69,6 +69,7 @@
     --color-status-toggle-text: var(--status-toggle-text);
     --color-status-item-tint: var(--status-item-tint);
     --color-picture-chip: var(--picture-chip);
+    --color-name-plate: var(--name-plate);
     --color-on-picture-text: var(--on-picture-text);
     --color-on-picture-warning: var(--on-picture-warning);
     --color-scrim: var(--scrim);
@@ -139,12 +140,21 @@
     --text-3xl: 2rem;
     --text-3xl--line-height: 1.25;
 
+    /* The story's serif: the Book, and a speaker's name on their banner. No file is loaded; each device shows the first it has. */
+    --font-story: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif Thai', 'Noto Serif', serif;
+
     /* Motion: an exit is quicker than its entrance. Each keyframe is guarded by motion-reduce: at the use. */
     --animate-sheet-in: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1);
     --animate-sheet-out: sheet-out 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
     --animate-fade-in: fade-in 180ms ease-out;
     --animate-fade-out: fade-out 120ms ease-in forwards;
+    --animate-panel-in: panel-in 180ms cubic-bezier(0.2, 0, 0, 1);
+    --animate-panel-out: panel-out 120ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    --animate-page-in: fade-in 150ms ease-out;
     --animate-pulse-soft: pulse-soft 1.4s ease-in-out infinite;
+    /* One face over another on the Story page: the new one fades in, and the old one goes in its second half. */
+    --animate-face-in: fade-in 200ms linear;
+    --animate-face-out: face-out 200ms linear forwards;
 
     @keyframes sheet-in {
         from {
@@ -158,12 +168,33 @@
             opacity: 0;
         }
     }
+    /* The same for a panel at the right edge of a wide screen. */
+    @keyframes panel-in {
+        from {
+            transform: translateX(30%);
+            opacity: 0.4;
+        }
+    }
+    @keyframes panel-out {
+        to {
+            transform: translateX(100%);
+            opacity: 0;
+        }
+    }
     @keyframes fade-in {
         from {
             opacity: 0;
         }
     }
     @keyframes fade-out {
+        to {
+            opacity: 0;
+        }
+    }
+    @keyframes face-out {
+        50% {
+            opacity: 1;
+        }
         to {
             opacity: 0;
         }
@@ -235,6 +266,8 @@
     --status-item-tint: rgba(0, 0, 0, 0.2);
     /* A chip on the Cover banner, over the picture. */
     --picture-chip: rgba(22, 19, 31, 0.78);
+    /* The name plate on a banner in the thread: denser than a chip, so every Character colour reads on it over any picture. */
+    --name-plate: rgba(22, 19, 31, 0.86);
     /* Text on a picture's dark scrim: the scrim is the same in both themes, so these are too. */
     --on-picture-text: #ece8f6;
     --on-picture-warning: #ffc46b;
@@ -268,10 +301,10 @@
     --bond-neutral: var(--character-neutral);
     /*
      * Chat looks ticket 03: the page colour laid over a Backdrop picture, so lines on it stay readable.
-     * 0.82 is the least that keeps the muted text and every Character colour at 4.5:1 over a white
+     * 0.83 is the least that keeps the muted text and every Character colour at 4.5:1 over a white
      * picture (0.94 hid the picture, 2026-11-21).
      */
-    --backdrop-dim: rgba(22, 19, 31, 0.82);
+    --backdrop-dim: rgba(22, 19, 31, 0.83);
     /*
      * Audit L5: the Snapshot viewer's black stage and what sits on it, and the scrim under a badge on
      * a picture. Pictures keep their colours, so these are the same in both themes (no light values).
@@ -342,6 +375,7 @@
     --status-toggle-text: #6b4500;
     --status-item-tint: rgba(0, 0, 0, 0.05);
     --picture-chip: rgba(255, 255, 255, 0.88);
+    --name-plate: rgba(255, 255, 255, 0.92);
     --scrim: rgba(20, 14, 40, 0.4);
     --shadow-soft: rgb(30 20 60 / 0.12);
     --shadow: rgba(30, 20, 60, 0.18);
@@ -1080,30 +1114,15 @@
     }
 
     /*
-     * The composer, in every view (.scratch/novel-reading/spec.md): its tools and the Character row
-     * as icons only. Each keeps its name for screen readers (aria-label) and as a title.
-     */
-    .composer-icons [role='toolbar'] > button > span {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-    }
-
-    /*
      * A round, outlined icon button drawn smaller than its tap area (the user, 2026-11-19: smaller,
      * still plain to read): a 36px ring in a button that stays 44px to tap (audit H27, H28). The Visual
-     * novel view's box tools and arrows, the composer's tools and its Character row's portraits.
+     * novel view's box tools and arrows, and the icons under the newest reply.
      */
-    .icon-ring,
-    .composer-icons [role='toolbar'] > button {
+    .icon-ring {
         position: relative;
         isolation: isolate;
     }
-    .icon-ring::before,
-    .composer-icons [role='toolbar'] > button::before {
+    .icon-ring::before {
         content: '';
         position: absolute;
         inset: 0.25rem;
@@ -1112,23 +1131,11 @@
         border-radius: 9999px;
         background: var(--color-surface);
     }
-    .composer-icons [role='toolbar'] > button {
-        width: 2.75rem;
-        justify-content: center;
-        /* The ring shows the pressed and active looks, not the whole 44px. */
-        background-color: transparent !important;
-    }
-    .icon-ring[aria-pressed='true']::before,
-    .composer-icons [role='toolbar'] > button[aria-pressed='true']::before {
+    .icon-ring[aria-pressed='true']::before {
         border-color: var(--color-accent);
         background: var(--color-accent-soft);
     }
-    .icon-ring:disabled::before,
-    .composer-icons [role='toolbar'] > button:disabled::before {
+    .icon-ring:disabled::before {
         border-color: var(--color-line);
-    }
-    /* Dimmed as plainly as Continue is, ring and icon alike (brief 2026-12-08-chat, 8.1): a tool that waits never looks ready. */
-    .composer-icons [role='toolbar'] > button:disabled {
-        opacity: 0.4;
     }
 }

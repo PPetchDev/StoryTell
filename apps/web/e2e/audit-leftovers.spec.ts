@@ -1,3 +1,4 @@
+import { book, doorItem } from './harness/door';
 import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -79,7 +80,7 @@ test('M3: on the Chat screen the low-credit line is one band in the footer, neve
     try {
         await lowImageCredit(page, 1_500);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const menu = page.getByRole('button', { name: 'Chat menu' });
+        const menu = book(page);
         await expect(menu).toBeVisible();
         const opening = page.getByText('Boots off, keeper.');
         await expect(opening).toBeVisible();
@@ -141,8 +142,7 @@ test('H19: with more than 30 Memories, Graph opens as the list and says why, and
     try {
         await page.addInitScript(() => window.localStorage.setItem('storytell.memoryView', 'graph'));
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         const drawer = page.getByRole('dialog', { name: 'Memory' });
 
         await expect(drawer.getByText('31 Memories are too many to tap apart in the graph')).toBeVisible();
@@ -163,8 +163,7 @@ test('H19: with 30 Memories or fewer, Graph opens as the graph', async ({ page, 
     try {
         await page.addInitScript(() => window.localStorage.setItem('storytell.memoryView', 'graph'));
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         const drawer = page.getByRole('dialog', { name: 'Memory' });
         await expect(drawer.getByRole('radio', { name: 'Graph' })).toBeChecked();
         await expect(drawer.getByText('too many to tap apart')).toHaveCount(0);

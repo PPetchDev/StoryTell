@@ -47,9 +47,9 @@ interface EndingBannerProps {
 }
 
 /**
- * The Ending the Chat reached, under the Scene strip (.scratch/endings/spec.md): one row with its
+ * The Ending the Chat reached, under the top bar (.scratch/endings/spec.md): one row with its
  * name and a button that asks for the Epilogue. One the Judge suggested says so, and has "Not yet"
- * beside it, which takes it away and stops the suggestions in this Chat (the Chat menu turns them
+ * beside it, which takes it away and stops the suggestions in this Chat ("What runs by itself" turns them
  * back on). A tap on the name opens what brought the story there and what the buttons do; one
  * reached while playing starts open, and folds by itself when the next turn begins. Where the name
  * and the buttons don't fit one row (a suggested one, on a phone) the buttons take a row under it.
@@ -57,9 +57,9 @@ interface EndingBannerProps {
  * line. The Chat re-reads until each turn's background calls settle, so it shows a moment after
  * the reply that reached it.
  *
- * It was a block of 160px that stayed until the Epilogue was written, on top of the Scene strip
+ * It was a block of 160px that stayed until the Epilogue was written, on top of the Scene strip there was then
  * and a Sudden event (docs/ui-audit-2026-11-16.md H1): now it is a row, and on a short screen
- * (the keyboard up) it is not there at all. "End the story" in the Chat menu asks for the same Epilogue.
+ * (the keyboard up) it is not there at all. "End the story", in "Steer the story", asks for the same Epilogue.
  */
 export function EndingBanner({ ending, written, canWrite, whyNot, busy, fresh, onWrite, onDismiss }: EndingBannerProps) {
     const [open, setOpen] = useState(fresh);
@@ -129,7 +129,7 @@ export function EndingBanner({ ending, written, canWrite, whyNot, busy, fresh, o
                     {ending.reason !== '' && <p className="m-0 text-sm text-text [overflow-wrap:anywhere]">{ending.reason}</p>}
                     <p className="m-0 mt-1 text-xs text-muted">
                         {ending.suggested
-                            ? 'The story may have reached its end. “Not yet” stops these suggestions here; the Chat menu turns them back on. You can play on after the epilogue.'
+                            ? 'The story may have reached its end. “Not yet” stops these suggestions here; “What runs by itself”, in This Chat, turns them back on. You can play on after the epilogue.'
                             : 'The epilogue closes the story. You can still play on, with or without it.'}{' '}
                         {EPILOGUE_COST}
                     </p>

@@ -1,9 +1,10 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 import { createECDH } from 'node:crypto';
 
+import { closeDoor, doorItem } from './harness/door';
 import { startApi, stopApi } from './harness/api-server';
 
-// .scratch/reach-outs/spec.md: Characters message first. The Chat menu's choice, a scheduler tick
+// .scratch/reach-outs/spec.md: Characters message first. The choice in What runs by itself, a scheduler tick
 // on the testing route as if hours had passed, the Reach-out in the thread, and its alert recorded
 // by the fake push sender. On a phone, at 360 and 320 px.
 
@@ -76,7 +77,7 @@ test.describe('Characters message first', () => {
         await startApi();
     });
 
-    test('the Chat menu turns it on; away long enough, Mira messages first, in the thread and as an alert', async ({ page, request }) => {
+    test('What runs by itself turns it on; away long enough, Mira messages first, in the thread and as an alert', async ({ page, request }) => {
         const { storyId, chatId } = await playedChat(request);
         try {
             await request.delete('/api/testing/push');
@@ -86,9 +87,7 @@ test.describe('Characters message first', () => {
             await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Shut the door behind you.');
 
             // Off by default; the menu row says so and opens the choices.
-            await page.getByRole('button', { name: 'Chat menu' }).tap();
-            const menu = page.getByRole('dialog', { name: 'Chat menu' });
-            const row = menu.getByRole('button', { name: /Characters message first/ });
+            const row = await doorItem(page, 'Characters message first');
             await expect(row).toContainText('Off');
             await row.tap();
             const sheet = page.getByRole('dialog', { name: 'Characters message first' });
@@ -112,8 +111,9 @@ test.describe('Characters message first', () => {
             await expect(choices.getByRole('radio', { name: 'After 6 hours' })).toBeChecked();
             await expect.poll(async () => (await (await request.get(`/api/stories/${storyId}/chats/${chatId}/reach-out`)).json()).afterHours).toBe(6);
             await sheet.getByRole('button', { name: 'Done' }).tap();
-            await expect(page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /Characters message first/ })).toContainText('After 6 hours away');
-            await page.keyboard.press('Escape');
+            // Done goes back to the page it came from.
+            await expect(row).toContainText('After 6 hours away');
+            await closeDoor(page);
 
             // Seven hours on, by day: the scheduler's tick sends one.
             await request.post('/api/testing/fake-gateway/text', {

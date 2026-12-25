@@ -268,3 +268,44 @@ export const ChaptersIcon = icon(
         <path d="M12 6.5v13" />
     </>,
 );
+
+/** A plus: more ways to answer. */
+export const PlusIcon = icon('PlusIcon', <path d="M12 5v14M5 12h14" />);
+/** A loudspeaker: Read aloud. */
+export const SpeakerIcon = icon(
+    'SpeakerIcon',
+    <>
+        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" />
+        <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.3 6.5a8 8 0 0 1 0 11" />
+    </>,
+);
+/** Two people: who speaks next. */
+export const PeopleIcon = icon(
+    'PeopleIcon',
+    <>
+        <circle cx="9" cy="8" r="3.2" />
+        <path d="M3 19c.4-3.4 2.7-5.3 6-5.3s5.6 1.9 6 5.3M15.5 5.1a3.2 3.2 0 0 1 0 5.8M17.5 14.2c2 .7 3.2 2.3 3.5 4.8" />
+    </>,
+);
+/** A signpost: Steer the story. */
+export const SignpostIcon = icon('SignpostIcon', <path d="M12 3v18M12 5.5h5.5l2.5 2-2.5 2H12zM12 11.5H6.5l-2.5 2 2.5 2H12z" />);
+/** Two sliders: This Chat's own settings. */
+export const SlidersIcon = icon(
+    'SlidersIcon',
+    <>
+        <path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20" />
+        <circle cx="15" cy="8" r="2.5" />
+        <circle cx="9" cy="16" r="2.5" />
+    </>,
+);
+/** A page with lines: what has happened. */
+export const PageIcon = icon('PageIcon', <path d="M6 3.5h9l3 3v14H6zM9 10h6M9 13.5h6M9 17h4" />);
+/** A picture with a hill and a sun: the Gallery. */
+export const PictureIcon = icon(
+    'PictureIcon',
+    <>
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+        <circle cx="9" cy="10" r="1.6" />
+        <path d="m4 18 5-5 4 4 2.5-2.5L20 18" />
+    </>,
+);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // The Chat is played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -25,13 +27,12 @@ async function createChat(request: APIRequestContext) {
     return { storyId, chatId: (await chat.json()).id as number };
 }
 
-/** Opens ⋯ and answers the menu's Author's note row. */
+/** Opens the door and answers its Author's note row. */
 async function noteRow(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    return page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Author's note/ });
+    return doorItem(page, "Author's note");
 }
 
-test("an Author's note written from the Chat menu shows its first line there, survives a reload, and Clear makes it None", async ({
+test("an Author's note written from Steer the story shows its first line there, survives a reload, and Clear makes it None", async ({
     page,
     request,
 }) => {

@@ -276,6 +276,9 @@ describe('The place in its weather (HTTP)', () => {
         await client.connect();
         await dataSource.initialize();
         try {
+            // IntroducedAs and Introductions follow StageWeather, so they come down first.
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             const before = (await client.query(`SELECT * FROM "place_picture" WHERE "story_id" = $1`, [storyId])).rows;
             expect(before).toHaveLength(1);
@@ -284,7 +287,7 @@ describe('The place in its weather (HTTP)', () => {
             await expect(client.query(`INSERT INTO "detail_change" ("chat_id", "kind", "value") VALUES ($1, 'look', '{}')`, [chatId])).rejects.toThrow();
             await expect(client.query(`INSERT INTO "place_picture" ("story_id", "place_key", "light", "status") VALUES ($1, 'the camp', 'day', 'ready')`, [storyId])).rejects.toThrow();
 
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['StageWeather1764810000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['StageWeather1764810000000', 'Introductions1764820000000', 'IntroducedAs1764830000000']);
             expect((await client.query(`SELECT * FROM "place_picture" WHERE "story_id" = $1`, [storyId])).rows).toEqual([{ ...before[0], weather: 'clear', indoors: false }]);
             await expect(client.query(`INSERT INTO "place_picture" ("story_id", "place_key", "light", "weather", "status") VALUES ($1, 'x', 'day', 'sky', 'ready')`, [storyId])).rejects.toThrow();
             await expect(client.query(`INSERT INTO "place_picture" ("story_id", "place_key", "light", "indoors", "status") VALUES ($1, 'x', 'day', true, 'ready')`, [storyId])).rejects.toThrow();

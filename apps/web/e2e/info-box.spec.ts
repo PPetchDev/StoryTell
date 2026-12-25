@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { barLine, closeDoor, doorItem, openNow } from './harness/door';
+
 // Place, Weather and Outfits (.scratch/info-box/spec.md), on a phone: what the Judge reads from
-// each reply shows in the Scene strip, in a Character's profile, and in the next turn's prompt.
+// each reply shows in the bar and its door, in a Character's profile, and in the next turn's prompt.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
@@ -36,17 +38,14 @@ async function lastTurnTrailing(request: APIRequestContext): Promise<string> {
     return calls.filter((call) => call.request?.kind === 'turn').at(-1)!.request.messages!.at(-1)!.content;
 }
 
-test('the Scene strip shows the Place once the story has one; opened, the Weather and what each Character wears; the profile and the next prompt carry them', async ({ page, request }) => {
+test('the bar shows the Place once the story has one; the door, the Weather and what each Character wears; the profile and the next prompt carry them', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await request.delete('/api/testing/fake-gateway');
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
         const composer = page.getByRole('form', { name: 'Composer' });
-        // A new Chat knows none of them. On a phone the closed strip leaves the goal to the opened detail (brief 2026-12-08-chat, S1).
-        await expect(strip).toHaveAccessibleName(/^Scene: Arrival/);
-        await expect(strip).not.toHaveAccessibleName(/Goal:/);
-        await expect(strip.getByText(/^Place:/)).toHaveCount(0);
+        // A new Chat knows none of them: the bar names the Scene, and leaves the goal to "Now".
+        await expect(barLine(page)).toHaveText('Arrival');
 
         await scriptTurn(
             request,
@@ -57,19 +56,19 @@ test('the Scene strip shows the Place once the story has one; opened, the Weathe
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Mind the oil.');
 
-        // Closed: the Place, after the Scene; on a phone the goal waits for a tap with the Weather and the Outfits (S1).
-        await expect(strip).toHaveAccessibleName(/^Scene: Arrival Place: the lamp room/);
-        await expect(strip).not.toHaveAccessibleName(/Goal:/);
-        await expect(strip).not.toContainText('a rising storm');
-        await expect(strip.locator('[data-outfit]')).toHaveCount(0);
-        expect((await strip.boundingBox())!.width).toBeLessThanOrEqual(390);
+        // The bar: the Place, and nothing of the goal, the Weather or the Outfits.
+        await expect(barLine(page)).toHaveText('the lamp room');
+        expect((await barLine(page).boundingBox())!.width).toBeLessThanOrEqual(390);
 
-        await strip.tap();
-        await expect(strip).toHaveAttribute('aria-expanded', 'true');
-        await expect(strip).toHaveAccessibleName(/Place: the lamp room Weather: a rising storm Goal: /);
-        await expect(strip.locator('[data-outfit]')).toHaveText(/Mira\s*is wearing\s*an oilskin coat over her nightdress/);
+        // The Weather is with the Place in "Where you are"; the Scene, its goal and the Outfits are in "Now".
+        await expect(await doorItem(page, 'Where you are')).toContainText('The lamp room, a rising storm');
+        await closeDoor(page);
+        const now = await openNow(page);
+        await expect(now).toContainText('Scene: Arrival');
+        await expect(now).toContainText('Goal: ');
+        await expect(now.locator('[data-outfit]')).toHaveText(/Mira\s*is wearing\s*an oilskin coat over her nightdress/);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-        await strip.tap();
+        await closeDoor(page);
 
         // Her profile says what she is wearing now, above what she looks like.
         await page.getByRole('article', { name: 'AI reply' }).last().getByRole('button', { name: 'Profile of Mira' }).tap();
@@ -86,14 +85,14 @@ test('the Scene strip shows the Place once the story has one; opened, the Weathe
         expect(await lastTurnTrailing(request)).toContain(
             'Place: the lamp room. Weather: a rising storm. Where the newest replies show the story has since moved somewhere else or the weather has turned, follow the replies, not these. In the latest exchange: Mira. Wearing now: Mira, an oilskin coat over her nightdress.',
         );
-        await expect(strip).toHaveAccessibleName(/Place: the quay/);
+        await expect(barLine(page)).toHaveText('the quay');
 
         // Again takes the reply's change back.
         const reply = page.getByRole('article', { name: 'AI reply' }).last();
         await scriptTurn(request, '@Mira: Stay by the lamp.');
         await reply.getByRole('button', { name: 'Again' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Stay by the lamp.');
-        await expect(strip).toHaveAccessibleName(/Place: the lamp room/);
+        await expect(barLine(page)).toHaveText('the lamp room');
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

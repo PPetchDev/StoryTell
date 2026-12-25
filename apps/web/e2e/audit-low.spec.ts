@@ -35,12 +35,12 @@ test('Home: "Continue" is one short line on its button, and no New Story button 
     const { storyId } = await createChat(request);
     try {
         await page.goto('/');
-        const row = page.getByRole('link', { name: /Continue/ });
-        const label = row.getByText('Continue', { exact: true });
+        const last = page.getByRole('region', { name: 'Last played' });
+        const label = last.getByRole('link', { name: 'Continue', exact: true });
         await expect(label).toBeVisible();
         // One line: a button with an icon beside its word is no taller than a 44px button plus its padding.
         expect((await label.boundingBox())!.height).toBeLessThanOrEqual(48);
-        await expect(row.getByText('Last played', { exact: true })).toBeVisible();
+        await expect(last).toContainText(/played just now/i);
         // New Story lives on Make now; the Continue button is the only filled one.
         await expect(page.getByRole('button', { name: 'New Story' })).toHaveCount(0);
         await expect(label).toHaveClass(/button/);
@@ -85,7 +85,7 @@ test('the Story Gallery is titled "Gallery", the Story under it; the Dashboard h
         expect(await lines(heading)).toBe(1);
 
         await page.goto(`/stories/${storyId}/chats/${chatId}/dashboard`);
-        await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'How they feel', level: 1 })).toBeVisible();
         await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
         const back = page.getByRole('link', { name: /^Back to / });
         await expect(back).toBeVisible();

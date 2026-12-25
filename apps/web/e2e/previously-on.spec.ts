@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // "Previously on…" (.scratch/previously-on/spec.md), on a phone: 390px wide, with touch; then measured at 360 and 320.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -95,8 +97,7 @@ test('after six hours away the Chat opens on a recap, which fits the phone, stay
         await expect(card).toHaveCount(0);
 
         // From the menu, on demand: the same one again.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Previously on…/ }).tap();
+        await (await doorItem(page, 'Previously on…')).tap();
         await expect(card.getByText(RECAP)).toBeVisible();
         expect(await recapCalls(request)).toBe(1);
 
@@ -143,8 +144,7 @@ test('a failed recap shows a quiet Try again, which writes it; a Chat played a m
         const opening = (await (await request.post(`/api/stories/${fresh.storyId}/chats`)).json()).id as number;
         await page.goto(`/stories/${fresh.storyId}/chats/${opening}`);
         await expect(page.getByRole('article', { name: 'Opening' })).toContainText('Smoke curls from the fire.');
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Previously on…/ }).tap();
+        await (await doorItem(page, 'Previously on…')).tap();
         await expect(card.getByText('Nothing has happened yet: play a little first.')).toBeVisible();
         expect(await recapCalls(request)).toBe(2);
     } finally {

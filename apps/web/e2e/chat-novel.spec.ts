@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Turn a Chat into a novel (.scratch/chat-novel/spec.md), on a phone: 390px wide, with touch; then measured at 360 and 320.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -90,8 +92,7 @@ test('a Chat becomes a Book: priced, written, read chapter by chapter, edited, r
     const { storyId, chatId } = await createChat(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('link', { name: /^Book/ }).tap();
+        await (await doorItem(page, 'Book')).tap();
         await expect(page).toHaveURL(new RegExp(`/stories/${storyId}/chats/${chatId}/book$`));
 
         // Chapter 1, not written yet, with what writing it will cost.
@@ -189,9 +190,7 @@ test('a Book opens from the Chapters sheet, and says so when there are no Chapte
         const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
 
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        // On a phone, Chapters is a row of the opened Scene strip (brief 2026-12-08-chat, S3).
-        await page.locator('button[aria-expanded]').filter({ has: page.locator('[data-strip-line]') }).tap();
-        await page.getByRole('button', { name: /^Chapters/ }).tap();
+        await (await doorItem(page, 'Chapters')).tap();
         await page.getByRole('dialog', { name: 'Chapters' }).getByRole('link', { name: 'Read as a Book' }).tap();
         await expect(page).toHaveURL(new RegExp(`/book$`));
         await expect(page.getByText('This Chat has no Chapters yet.')).toBeVisible();

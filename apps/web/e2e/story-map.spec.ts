@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, Route, test } from '@playwright/test';
 
+import { book, doorItem } from './harness/door';
+import { openStoryMenu, openStoryPage } from './harness/home';
+
 // The Map, step 1 (brief 2026-12-10-story-map-step-1): a look at a Story's Places, on a phone at 360 and 320.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -75,28 +78,29 @@ async function fits(page: Page) {
     await page.setViewportSize({ width: 360, height: 780 });
 }
 
-test('the Chat top bar opens the Map: the current Place is marked, and the Characters in the story stand under it', async ({ page, request }) => {
+test('"Where you are" opens the Map from the Chat: the current Place is marked, and the Characters in the story stand under it', async ({ page, request }) => {
     const { storyId, chatId, ids } = await makeStory(request, PLACES, ['Mira', 'Jun', 'Ode']);
     await chatAt(page, 'The cellar', [ids.Ode]);
 
-    // The top bar keeps room for the title at 360 and 320 with the new door in it.
+    // The top bar keeps room for the title at 360 and 320, and its door is a whole target there.
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     const header = page.locator('header').first();
     const title = header.getByRole('heading', { level: 1 });
     await page.setViewportSize({ width: 360, height: 740 });
-    const door = header.getByRole('link', { name: 'Map', exact: true });
-    const box = (await door.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
+    const wholeDoor = async () => {
+        const box = (await book(page).boundingBox())!;
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+    };
+    await wholeDoor();
     expect((await title.boundingBox())!.width, 'the title at 360').toBeGreaterThanOrEqual(72);
-    // At 320 the title would be too narrow: the door is in the Chat menu only (brief fallback), and the title keeps its room.
     await page.setViewportSize({ width: 320, height: 740 });
-    await expect(door).toBeHidden();
+    await wholeDoor();
     expect((await title.boundingBox())!.width, 'the title at 320').toBeGreaterThanOrEqual(72);
     await page.setViewportSize({ width: 360, height: 740 });
     await page.setViewportSize({ width: 360, height: 780 });
 
-    await door.tap();
+    await (await doorItem(page, 'Where you are')).tap();
     await expect(page).toHaveURL(`/stories/${storyId}/map?chat=${chatId}`);
     await expect(page.getByRole('heading', { name: 'Map', level: 1 })).toBeVisible();
     await expect(page.getByText('Now at: The cellar')).toBeVisible();
@@ -184,13 +188,12 @@ test('the List view shows the same Places in order, and this device keeps the ch
     await expect(page.getByRole('button', { name: 'Map', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('from the Story sheet with a latest Chat, Map opens that Chat\'s Map', async ({ page, request }) => {
+test('from the Story page with a latest Chat, Map opens that Chat\'s Map', async ({ page, request }) => {
     const { storyId, chatId } = await makeStory(request, PLACES, ['Mira']);
     await chatAt(page, 'The cellar');
 
-    await page.goto('/');
-    await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lantern Keeper/ }).tap();
-    const sheet = page.getByRole('dialog', { name: 'The Lantern Keeper' });
+    await openStoryPage(page, 'The Lantern Keeper');
+    const sheet = await openStoryMenu(page);
     await expect(sheet.getByRole('link', { name: /^Map/ })).toContainText('Walk into the Places of your latest Chat.');
     await sheet.getByRole('link', { name: /^Map/ }).tap();
 
@@ -201,12 +204,11 @@ test('from the Story sheet with a latest Chat, Map opens that Chat\'s Map', asyn
     await fits(page);
 });
 
-test('opened from the Story sheet with no Chat at all: no tag, no badges, and a line says so', async ({ page, request }) => {
+test('opened from the Story page with no Chat at all: no tag, no badges, and a line says so', async ({ page, request }) => {
     const { storyId } = await makeStory(request, PLACES, ['Mira'], { chat: false });
 
-    await page.goto('/');
-    await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lantern Keeper/ }).tap();
-    const sheet = page.getByRole('dialog', { name: 'The Lantern Keeper' });
+    await openStoryPage(page, 'The Lantern Keeper');
+    const sheet = await openStoryMenu(page);
     await expect(sheet.getByRole('link', { name: /^Map/ })).toContainText('Look at the Places before you start a Chat.');
     await sheet.getByRole('link', { name: /^Map/ }).tap();
 
@@ -217,8 +219,9 @@ test('opened from the Story sheet with no Chat at all: no tag, no badges, and a 
     await expect(page.getByRole('list', { name: 'In the story here' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Places' }).getByRole('button')).toHaveCount(3);
     await fits(page);
+    // Back goes to the Story page it was opened from.
     await page.getByRole('link', { name: 'Back' }).tap();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL(`/stories/${storyId}/about`);
 });
 
 test('the Story\'s own Map, when a Chat exists, offers that Chat\'s Map: rooms open only there', async ({ page, request }) => {
@@ -283,7 +286,7 @@ test('the states: no Place yet, nobody here, a met Place, and a Story with no Pl
     await expect(page).toHaveURL(`/stories/${bare.storyId}`);
 });
 
-test('a Place with a picture shows it small and large; one without shows a flat disc; the Map is named in the Chat menu', async ({ page, request }) => {
+test('a Place with a picture shows it small and large; one without shows a flat disc; Where you are leads to the Map', async ({ page, request }) => {
     const { storyId, chatId } = await makeStory(request, PLACES, ['Mira']);
     await chatAt(page, 'The lamp room');
     await page.route(/\/api\/stories\/\d+\/places$/, async (route) => {
@@ -302,10 +305,9 @@ test('a Place with a picture shows it small and large; one without shows a flat 
     await expect(page.getByRole('dialog', { name: 'The lamp room' }).locator('img')).toHaveCount(1);
     await page.getByRole('dialog', { name: 'The lamp room' }).getByRole('button', { name: 'Close' }).tap();
 
-    // The second door, with its word, in the Chat menu.
+    // The way in from the Chat.
     await page.unroute(/\/api\/stories\/\d+\/places$/);
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('link', { name: /^Map/ }).tap();
+    await (await doorItem(page, 'Where you are')).tap();
     await expect(page).toHaveURL(`/stories/${storyId}/map?chat=${chatId}`);
 });

@@ -19,30 +19,50 @@ export const SEGMENT = [
 /** The radio itself: invisible over the whole segment, so the segment is what is tapped. */
 export const SEGMENT_INPUT = 'absolute inset-0 m-0 cursor-pointer opacity-0';
 
-/** Settings' text size choice (spec: stories 11–12). It applies at once and only on this device. */
-export function TextSizeSetting() {
+/** What a device setting says of itself where a Chat shows it too. */
+export const EVERY_CHAT = 'For every Chat on this device';
+
+/** The same choice as a row of a sheet: "This Chat" shows it a second way, without the card. */
+export const SETTING_ROW = 'grid justify-items-start gap-2 px-2 py-2.5';
+
+/** Settings' text size choice (spec: stories 11–12). It applies at once and only on this device. `inChat` shows it as a row of "This Chat". */
+export function TextSizeSetting({ inChat = false }: { inChat?: boolean }) {
     const size = useTextSize();
     const headingId = useId();
+    const choice = (
+        <div className={SEGMENTS} role="radiogroup" aria-labelledby={headingId}>
+            {TEXT_SIZES.map((option) => (
+                <label key={option.value} className={SEGMENT}>
+                    <input
+                        className={SEGMENT_INPUT}
+                        type="radio"
+                        name="text-size"
+                        value={option.value}
+                        aria-label={option.label}
+                        checked={size === option.value}
+                        onChange={() => setTextSize(option.value)}
+                    />
+                    <span aria-hidden="true">{option.value}</span>
+                </label>
+            ))}
+        </div>
+    );
+    if (inChat) {
+        return (
+            <div className={SETTING_ROW}>
+                <span className="flex flex-col">
+                    <span id={headingId} className="font-semibold">Text size</span>
+                    <span className="text-sm text-muted">{EVERY_CHAT}</span>
+                </span>
+                {choice}
+            </div>
+        );
+    }
     return (
         <section className="card">
             <h3 id={headingId} className="card-title">Text size</h3>
             <p className="muted">The size of the story in a Chat. It is kept on this device only.</p>
-            <div className={SEGMENTS} role="radiogroup" aria-labelledby={headingId}>
-                {TEXT_SIZES.map((option) => (
-                    <label key={option.value} className={SEGMENT}>
-                        <input
-                            className={SEGMENT_INPUT}
-                            type="radio"
-                            name="text-size"
-                            value={option.value}
-                            aria-label={option.label}
-                            checked={size === option.value}
-                            onChange={() => setTextSize(option.value)}
-                        />
-                        <span aria-hidden="true">{option.value}</span>
-                    </label>
-                ))}
-            </div>
+            {choice}
             <p className="mt-3 mb-0 text-(length:--story-size) leading-normal" style={{ '--story-size': STORY_TEXT_SIZE[size] } as CSSProperties}>
                 The lamp went out an hour ago, and the sea kept talking.
             </p>

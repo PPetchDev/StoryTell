@@ -3,7 +3,7 @@
 import { PointerEvent, ReactNode, RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
-import { CloseIcon } from '@/components/icons';
+import { ChevronLeftIcon, CloseIcon } from '@/components/icons';
 
 const noSubscription = () => () => {};
 
@@ -122,6 +122,9 @@ const ENTER_BACKDROP = 'motion-safe:animate-fade-in';
 const EXIT_BACKDROP = 'motion-safe:animate-fade-out';
 const ENTER_PANEL = 'motion-safe:animate-sheet-in';
 const EXIT_PANEL = 'motion-safe:animate-sheet-out';
+/** A `side` sheet comes from the right edge on a wide screen. */
+const ENTER_SIDE = 'lg:motion-safe:animate-panel-in';
+const EXIT_SIDE = 'lg:motion-safe:animate-panel-out';
 
 /**
  * Plays the exit on a still copy of the sheet, laid over the page for the moment it takes:
@@ -139,6 +142,7 @@ function playExit(root: HTMLElement | null) {
     if (ghost.classList.contains(ENTER_BACKDROP)) ghost.classList.replace(ENTER_BACKDROP, EXIT_BACKDROP);
     panel?.removeAttribute('role');
     panel?.classList.replace(ENTER_PANEL, EXIT_PANEL);
+    panel?.classList.replace(ENTER_SIDE, EXIT_SIDE);
     document.body.appendChild(ghost);
     const remove = () => ghost.remove();
     panel?.addEventListener('animationend', remove, { once: true });
@@ -160,12 +164,14 @@ const DRAG_CLOSE_PX = 96;
  * Drag the grip row down to close (audit L1): the panel follows the finger, and a long enough
  * drag closes it, else it springs back. Close and Escape do the same without a drag.
  */
-function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void) {
+function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void, sideways = false) {
     const start = useRef<number | null>(null);
     const moved = useRef(0);
 
     const onPointerDown = (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || (event.target as Element).closest('button')) return;
+        // At the side of a wide screen there is no grip: only a sheet from the bottom is dragged down.
+        if (sideways && window.matchMedia('(min-width: 1024px)').matches) return;
         start.current = event.clientY;
         moved.current = 0;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -190,7 +196,15 @@ function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void)
     return { onPointerDown, onPointerMove, onPointerUp: onPointerEnd, onPointerCancel: onPointerEnd };
 }
 
-function SheetTop({ title, onClose, drag }: { title?: string; onClose(): void; drag: ReturnType<typeof useDragToClose> }) {
+interface SheetTopProps {
+    title?: string;
+    onClose(): void;
+    onBack?(): void;
+    side?: boolean;
+    drag: ReturnType<typeof useDragToClose>;
+}
+
+function SheetTop({ title, onClose, onBack, side = false, drag }: SheetTopProps) {
     const close = (
         <button
             type="button"
@@ -205,11 +219,16 @@ function SheetTop({ title, onClose, drag }: { title?: string; onClose(): void; d
     if (title) {
         return (
             <div className="flex-none touch-none" {...drag}>
-                <div className="flex h-5 items-center justify-center">
+                <div className={`flex h-5 items-center justify-center ${side ? 'lg:h-3 lg:*:hidden' : ''}`}>
                     <span className="h-1 w-10 cursor-grab rounded-full bg-field-line" aria-hidden="true" />
                 </div>
-                <div className="relative min-h-11">
-                    <h2 className="m-0 max-w-[calc(100%-3.25rem)] truncate text-base leading-11">{title}</h2>
+                <div className="relative flex min-h-11 items-center pr-13">
+                    {onBack && (
+                        <button type="button" className="bare-button press focus-ring -ml-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text" aria-label="Back" title="Back" onClick={onBack} data-sheet-back>
+                            <ChevronLeftIcon size={22} strokeWidth={2} />
+                        </button>
+                    )}
+                    <h2 className="m-0 min-w-0 truncate text-base leading-11">{title}</h2>
                     {close}
                 </div>
             </div>
@@ -234,6 +253,10 @@ interface SheetProps {
      * on the page doesn't close it. The page leaves `--sheet-half` of room at its end.
      */
     modeless?: boolean;
+    /** A page inside the sheet: Back beside its title, and what Escape does there. Close still closes the whole sheet. */
+    onBack?(): void;
+    /** From 1024px, a panel at the right edge, as tall as the screen (about 400px wide). */
+    side?: boolean;
 }
 
 /**
@@ -250,32 +273,34 @@ export function Sheet({ modeless, ...props }: SheetProps) {
 const PANEL =
     'w-full max-w-[40rem] overscroll-contain rounded-t-2xl bg-surface px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom))] focus:outline-none';
 
-function ModalSheet({ label, title, onClose, children }: Omit<SheetProps, 'modeless'>) {
+const SIDE = 'max-h-[92dvh] lg:h-dvh lg:max-h-none lg:max-w-[25rem] lg:rounded-none lg:border-l lg:border-line lg:pt-0';
+
+function ModalSheet({ label, title, onClose, onBack, side = false, children }: Omit<SheetProps, 'modeless'>) {
     const root = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const close = useExit(root, onClose);
-    const drag = useDragToClose(panel, close);
-    useModalFocus(panel, close);
+    const drag = useDragToClose(panel, close, side);
+    useModalFocus(panel, onBack ?? close);
 
     return (
-        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center bg-scrim ${ENTER_BACKDROP}`} onClick={close}>
+        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center bg-scrim ${side ? 'lg:justify-end' : ''} ${ENTER_BACKDROP}`} onClick={close}>
             <div
                 ref={panel}
-                className={`${PANEL} max-h-[85dvh] overflow-y-auto ${ENTER_PANEL}`}
+                className={`${PANEL} overflow-y-auto ${side ? `${SIDE} ${ENTER_SIDE}` : 'max-h-[85dvh]'} ${ENTER_PANEL}`}
                 role="dialog"
                 aria-modal="true"
                 aria-label={label}
                 tabIndex={-1}
                 onClick={(event) => event.stopPropagation()}
             >
-                <SheetTop title={title} onClose={close} drag={drag} />
+                <SheetTop title={title} onClose={close} onBack={onBack} side={side} drag={drag} />
                 {children}
             </div>
         </div>
     );
 }
 
-function ModelessSheet({ label, title, onClose, children }: Omit<SheetProps, 'modeless'>) {
+function ModelessSheet({ label, title, onClose, children }: Omit<SheetProps, 'modeless' | 'onBack' | 'side'>) {
     const root = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const close = useExit(root, onClose);

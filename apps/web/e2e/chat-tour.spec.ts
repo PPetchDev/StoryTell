@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem, expectShownAs, showAs } from './harness/door';
+
 // The Chat tour, the first-Chat hint and the Visual novel view's first-use hint (brief 2026-12-08-chat,
 // sections 8.5 and 9, N2). Every other spec starts with them seen (playwright.config.ts); this one
 // starts on a device that has seen none of them, on a phone.
@@ -44,33 +46,34 @@ async function openChat(page: Page, storyId: number, chatId: number) {
     await expect(page.getByRole('form', { name: 'Composer' })).toBeVisible();
 }
 
-test('opens by itself on a Chat with no User Message: four steps, then never again', async ({ page, request }) => {
+test('opens by itself on a Chat with no User Message: three steps, then never again', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
         await openChat(page, storyId, chatId);
         await expect(page.locator('[data-hint="first-chat"]')).toHaveText(
-            'Write what you do or say as Kai, then Send. Or tap Continue to let the story go on. Send, Continue, Suggest and Write for me use a little text credit.',
+            'Write what you do or say as Kai, then Send. Or tap Continue to let the story go on. suggests replies. Each uses a little text credit.',
         );
 
         const steps: Array<{ title: string; rows: string[]; tags: string[] }> = [
-            { title: 'Write and send', rows: ['Send', 'Continue', 'Stop'], tags: ['Uses credit', 'Uses credit', 'Free'] },
-            { title: 'Help with your message', rows: ['Suggest', 'Write for me', 'Saved'], tags: ['Uses credit', 'Uses credit', 'Free'] },
-            { title: 'Make it yours', rows: ['Action', 'Cue', 'Roll', 'Face', 'Dictate'], tags: ['Free', 'Uses credit'] },
-            { title: 'Around the story', rows: ['Novel', 'Speak next', 'Menu'], tags: ['Free', 'Free'] },
+            { title: 'Write and send', rows: ['Send', 'Continue', 'Stop', 'Suggest'], tags: ['Uses credit', 'Uses credit', 'Free', 'Uses credit'] },
+            { title: 'More ways to answer', rows: ['Write for me', 'Dictate', 'Mark as an action', 'Your face', 'Roll the dice', 'Cue the Narrator', 'Who speaks next'], tags: ['Free', 'Uses credit'] },
+            { title: 'Around the story', rows: ['About this Chat'], tags: [] },
         ];
         for (const [index, step] of steps.entries()) {
             const tour = page.getByRole('dialog', { name: step.title });
             await expect(tour.getByRole('heading', { name: step.title })).toBeVisible();
-            await expect(tour.getByRole('status')).toContainText(`${index + 1} of 4`);
+            await expect(tour.getByRole('status')).toContainText(`${index + 1} of 3`);
             for (const row of step.rows) await expect(tour.locator('li').filter({ hasText: row }).first()).toBeVisible();
             for (const tag of step.tags) await expect(tour.getByText(tag, { exact: true }).first()).toBeVisible();
             const last = index === steps.length - 1;
             await expect(tour.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(last ? 0 : 1);
-            if (index === 2) {
+            if (index === 1) {
+                await expect(tour).toContainText('All behind +.');
                 await expect(tour).toContainText('Paid from the picture and voice credit.');
                 // Roll and Face call no AI: Free, like Action and Cue.
-                for (const free of ['Action', 'Cue', 'Roll', 'Face']) await expect(tour.locator('li').filter({ hasText: free }).first()).toContainText('Free');
+                for (const free of ['Mark as an action', 'Cue the Narrator', 'Roll the dice', 'Your face']) await expect(tour.locator('li').filter({ hasText: free }).first()).toContainText('Free');
             }
+            if (last) await expect(tour).toContainText('Where you are, what has happened, pictures and settings.');
             expect(await flag(page, 'storytell.chatTourSeen')).toBeNull();
             await tour.getByRole('button', { name: last ? 'Got it' : 'Next', exact: true }).tap();
         }
@@ -85,7 +88,7 @@ test('opens by itself on a Chat with no User Message: four steps, then never aga
     }
 });
 
-test('Skip and Escape both mark it seen, and the Chat menu row shows it again', async ({ page, request }) => {
+test('Skip and Escape both mark it seen, and the row in This Chat shows it again', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
         await openChat(page, storyId, chatId);
@@ -93,8 +96,7 @@ test('Skip and Escape both mark it seen, and the Chat menu row shows it again', 
         await expect(page.locator('[data-chat-tour]')).toHaveCount(0);
         expect(await flag(page, 'storytell.chatTourSeen')).toBe('1');
 
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Show the Chat tour/ }).tap();
+        await (await doorItem(page, 'Show the Chat tour')).tap();
         await expect(page.getByRole('dialog', { name: 'Write and send' })).toBeVisible();
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-chat-tour]')).toHaveCount(0);
@@ -118,21 +120,14 @@ test('never opens by itself on a Chat that already has a User Message, and the f
     }
 });
 
-test('Novel keeps its word in both states, and the first use shows a hint until Got it', async ({ page, request }) => {
+test('the switch at the foot of the door shows which view is on, and the first use of the Visual novel shows a hint until Got it', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
         await page.addInitScript(() => window.localStorage.setItem('storytell.chatTourSeen', '1'));
         await openChat(page, storyId, chatId);
-        const off = page.getByRole('button', { name: 'Novel, visual novel view', exact: true });
-        await expect(off).toHaveText('Novel');
-        await expect(off).toHaveAttribute('title', 'Visual novel view: one part of the story at a time. Free.');
-        await expect(off).toHaveAttribute('aria-pressed', 'false');
-
-        await off.tap();
-        const on = page.getByRole('button', { name: 'Novel, back to the full Chat', exact: true });
-        await expect(on).toHaveText('Novel');
-        await expect(on).toHaveAttribute('title', 'Back to the full Chat');
-        await expect(on).toHaveAttribute('aria-pressed', 'true');
+        await expectShownAs(page, 'Text');
+        await showAs(page, 'Visual novel');
+        await expectShownAs(page, 'Visual novel');
 
         const hint = page.locator('[data-band="novel-hint"]');
         await expect(hint).toContainText('Visual novel view: one part of the story at a time');

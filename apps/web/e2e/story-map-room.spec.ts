@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { tapsCount } from './harness/second-tap';
 
 // Map step 2b (brief 2026-12-11-story-map-step-2b and its open-places amendment): the Room of a Place, on a phone at 360 and 320
 // and at 1280. The Story, Places and Chat are real; the rooms of the Chat are answered here (a Chat's Place is written by a Judge
@@ -200,6 +201,7 @@ test('a door to an open Place walks through; a closed door blocks and says so', 
     const closed = page.getByRole('button', { name: /The jetty/ });
     await expect(closed).toHaveAttribute('aria-disabled', 'true');
     await closed.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+    await tapsCount(page);
     await closed.tap({ force: true });
     await expect(closed).toContainText("You haven't been to The jetty yet.");
     await expect(page).toHaveURL(new RegExp(`/room/${lamp}$`));

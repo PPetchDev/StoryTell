@@ -67,8 +67,9 @@ test('starts a Chat, sees the Opening, sends, and sees narration plus named spee
         await expect(reply).toContainText('She does not look up.');
         await expect(page.getByText('Drift notice')).toHaveCount(0);
 
-        // The Chat list shows it, with its times.
-        await page.getByRole('link', { name: 'Back to Chats' }).click();
+        // Back leads to the Story page; the Chat list shows it, with its times.
+        await page.getByRole('link', { name: 'Back to the Story' }).click();
+        await page.getByRole('link', { name: /^All Chats/ }).click();
         const listed = page.getByRole('list', { name: 'Chats' }).getByRole('link', { name: /Chat 1/ });
         await expect(listed).toContainText('Last played');
     } finally {

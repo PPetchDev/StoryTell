@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { READ_ALOUD_LANGUAGES } from '../../../model/story/entities/story.entity.js';
 import type { ReadAloudLanguage } from '../../../model/story/entities/story.entity.js';
 import {
@@ -37,7 +37,8 @@ import { BOND_AXES, BOND_AXIS_RANGE } from '../../../model/ledger/bond-axes.js';
 import type { BondAxis } from '../../../model/ledger/bond-axes.js';
 import { LORE_GROUP_MAX, LORE_SECONDARY_MODES, LORE_TIMED_MAX } from '../../../model/story/entities/lore-entry.entity.js';
 import type { LoreSecondaryMode } from '../../../model/story/entities/lore-entry.entity.js';
-import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../../model/story/entities/story.entity.js';
+import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX } from '../../../model/story/entities/character.entity.js';
+import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, STORY_INTRODUCTION_MAX, Tense } from '../../../model/story/entities/story.entity.js';
 import { GaugeDirection, SUDDEN_EVENT_TURNS } from '../../../model/story/entities/sudden-event.entity.js';
 
 // Long enough for any passage an author writes, short enough to refuse a runaway client.
@@ -54,6 +55,15 @@ export class StoryRequestBodyDTO implements StoryFields {
     @IsString()
     @MaxLength(TEXT_MAX)
     title?: string;
+
+    @ApiPropertyOptional({
+        maxLength: STORY_INTRODUCTION_MAX,
+        description: 'The Introduction: what the Story is about, for the player on the Story page (.scratch/app-rework/spec.md). No prompt holds it; empty means none.',
+    })
+    @ValidateIf((_body, value) => value !== undefined)
+    @IsString()
+    @MaxLength(STORY_INTRODUCTION_MAX)
+    introduction?: string;
 
     @ApiPropertyOptional({ description: 'The Setting: place, situation, premise and tone.' })
     @IsOptional()
@@ -215,6 +225,25 @@ export class CharacterRequestBodyDTO implements CharacterFields {
     @IsString()
     @MaxLength(TEXT_MAX)
     name?: string;
+
+    @ApiPropertyOptional({
+        maxLength: CHARACTER_INTRODUCTION_MAX,
+        description: 'The Introduction: who they are, in a line for the player on the Story page (.scratch/app-rework/spec.md). No prompt holds it; empty means none.',
+    })
+    @ValidateIf((_body, value) => value !== undefined)
+    @IsString()
+    @MaxLength(CHARACTER_INTRODUCTION_MAX)
+    introduction?: string;
+
+    @ApiPropertyOptional({
+        maxLength: INTRODUCED_AS_MAX,
+        description: "Introduced as: their name on the Story page, where the card's own gives something away (.scratch/app-rework/issues/06-introduced-as.md). Trimmed. No prompt holds it; empty means the card's name.",
+    })
+    @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+    @ValidateIf((_body, value) => value !== undefined)
+    @IsString()
+    @MaxLength(INTRODUCED_AS_MAX)
+    introducedAs?: string;
 
     @ApiPropertyOptional()
     @IsOptional()

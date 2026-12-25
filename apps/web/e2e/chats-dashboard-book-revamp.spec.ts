@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
+import { tapsCount } from './harness/second-tap';
 
 // UI revamp page 4: the Chats list, Archived, Dashboard and Book
 // (C:/Users/titiw/OpenBot/Shared/UI Design/briefs/2026-12-08-chats-dashboard-book.md), on a phone.
@@ -173,12 +174,14 @@ test.describe('Page 4: Chats, Archived, Dashboard, Book', () => {
         await expect(mira.getByRole('region', { name: 'How they feel' })).toBeVisible();
         await expect(mira.getByRole('region', { name: "How they've changed" })).toBeVisible();
         const group = mira.getByRole('group', { name: 'Mira toward Ash' });
+        await tapsCount(page);
         await group.locator('summary').tap();
         expect(
             (await group.getByRole('link', { name: 'Go to the Message' }).first().boundingBox())!
                 .height,
         ).toBeGreaterThanOrEqual(44);
         const updates = page.getByRole('region', { name: 'Updates' });
+        await tapsCount(page);
         await updates.locator('summary').tap();
         expect(
             (await updates

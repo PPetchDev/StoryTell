@@ -139,7 +139,7 @@ test('a PNG card shows its picture in the panel, and becomes the Portrait and th
         await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(64);
 
         await page.goto('/');
-        const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /Mira/ });
+        const card = page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /Mira/ });
         await expect(card.locator('img')).toHaveAttribute('src', new RegExp(imagePath));
     } finally {
         await request.delete(`/api/stories/${storyId}`);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { openDoorPage } from './harness/door';
+
 // Used on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -58,11 +60,11 @@ test('makes a Persona, swaps to it mid-Chat, and sees the next User Message unde
 
         // A turn as the Role.
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        // The identity swap lives in the top bar's ⋯ menu, and the bar names the worn identity.
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
+        // The identity swap is in This Chat, and the bar names the worn identity.
+        const menu = page.getByRole('dialog', { name: 'This Chat', exact: true });
         const swap = menu.getByRole('combobox', { name: /Playing as/ });
         await expect(page.getByText('as Ash', { exact: true })).toBeVisible();
-        await page.getByRole('button', { name: 'Chat menu' }).click();
+        await openDoorPage(page, 'This Chat');
         await expect(swap).toHaveValue('');
         await menu.getByRole('button', { name: 'Close' }).click();
         await expect(menu).toHaveCount(0);
@@ -73,9 +75,9 @@ test('makes a Persona, swaps to it mid-Chat, and sees the next User Message unde
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Took you long enough.');
 
         // Swap to the Persona mid-Chat: the next User Message goes under its name, the old one keeps Ash.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
+        await openDoorPage(page, 'This Chat');
         await swap.selectOption({ label: 'Rin' });
-        // The menu stays open, so a keyboard user can arrow through the list; the bar follows.
+        // The door stays open, so a keyboard user can arrow through the list; the bar follows.
         await expect(page.getByText('as Rin', { exact: true })).toBeVisible();
         await menu.getByRole('button', { name: 'Close' }).click();
         await expect(page.getByLabel('Write as Rin')).toBeVisible();
@@ -90,7 +92,7 @@ test('makes a Persona, swaps to it mid-Chat, and sees the next User Message unde
 
         // The swap is Chat state: it is still worn after a reload.
         await page.reload();
-        await page.getByRole('button', { name: 'Chat menu' }).click();
+        await openDoorPage(page, 'This Chat');
         await expect(swap).toHaveValue(String(personaId));
         await expect(page.getByLabel('Write as Rin')).toBeVisible();
     } finally {

@@ -10,7 +10,9 @@ import { ArrowLeftIcon, EndingIcon, PencilIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi, ChatListResponse } from '@/lib/chat';
+import { goingBackTo } from '@/lib/page-return';
 import { Story, storyTitle } from '@/lib/story';
+import { storyPageHref } from '@/lib/story-page';
 
 /** Gallery and Edit Story in the header: an outlined pill, 44px tall, the text colour. */
 const PLACE_LINK = 'rounded-full border border-line px-3 text-sm font-semibold !text-text focus-ring';
@@ -80,9 +82,9 @@ export default function ChatsPage({ params }: { params: Promise<{ id: string }> 
              * "Gallery" no longer sits in the middle like the page's name (docs/ui-audit-2026-11-13.md, M8).
              */}
             <nav className="breadcrumbs" aria-label="Breadcrumb">
-                <Link href="/">
+                <Link href={storyPageHref(storyId)} onClick={() => goingBackTo(storyPageHref(storyId))}>
                     <ArrowLeftIcon size={18} />
-                    Stories
+                    Story page
                 </Link>
                 <span className="flex items-center gap-2">
                     <Link href={`/stories/${storyId}/gallery`} className={PLACE_LINK}>

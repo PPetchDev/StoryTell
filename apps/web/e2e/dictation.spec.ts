@@ -1,4 +1,5 @@
 import { openSettingsCard, openUsageFolds } from './harness/settings';
+import { expectWay, plus, useWay } from './harness/composer';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 // Dictation is a phone gesture (spec: "Phone width"): 390px wide, with touch. Chromium's fake
@@ -78,14 +79,12 @@ async function holdRoute(page: Page, url: string): Promise<() => void> {
 
 function composerParts(page: Page) {
     const composer = page.getByRole('form', { name: 'Composer' });
-    const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
     return {
         composer,
         box: composer.getByRole('textbox', { name: 'Write as Ash' }),
-        mic: composer.getByRole('button', { name: 'Dictate' }),
         bar: composer.getByRole('group', { name: 'Recording' }),
-        suggest: tools.getByRole('button', { name: 'Suggest replies' }),
-        pen: tools.getByRole('button', { name: 'Write for me' }),
+        suggest: composer.getByRole('button', { name: 'Suggest replies' }),
+        more: plus(page),
     };
 }
 
@@ -124,19 +123,19 @@ test('🎤 records, and Done appends the Thai it heard to the typed draft; ⚡ a
     const release = await holdTranscription(page, storyId, chatId);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar, suggest, pen } = composerParts(page);
+    const { composer, box, bar, suggest, more } = composerParts(page);
     await box.fill('*I lock the door.*');
-    await expect(mic).toHaveAttribute('title', 'Dictate: speak instead of typing. Paid from the picture and voice credit.');
+    await expectWay(page, 'Dictate', { enabled: true, says: 'Speak instead of typing. Uses credit' });
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
 
-    // The box row becomes the recording bar: Cancel, the time, the language, Done.
+    // The whole row becomes the recording bar, + too: Cancel, the time, the language, Done.
     await expect(bar).toBeVisible();
     await expect(box).toHaveCount(0);
     await expect(bar.getByRole('timer')).toHaveText(/^0:0\d$/);
     await expect(bar.getByRole('button', { name: 'Cancel' })).toBeVisible();
-    await expect(suggest).toBeDisabled();
-    await expect(pen).toBeDisabled();
+    await expect(suggest).toHaveCount(0);
+    await expect(more).toHaveCount(0);
 
     // The language switch flips and flips back; Thai is the default.
     const language = bar.getByRole('button', { name: 'Dictation language' });
@@ -153,9 +152,8 @@ test('🎤 records, and Done appends the Thai it heard to the typed draft; ⚡ a
     await expect(composer.getByRole('status').filter({ hasText: 'Transcribing…' })).toBeVisible();
     await expect(bar).toHaveCount(0);
     await expect(box).not.toBeEditable();
-    await expect(mic).toHaveAttribute('aria-busy', 'true');
-    await expect(suggest).toBeDisabled();
-    await expect(pen).toBeDisabled();
+    await expectWay(page, 'Dictate', { enabled: false, says: 'Wait for the dictation to finish' });
+    await expectWay(page, 'Write for me', { enabled: false, says: 'Wait for the dictation to finish' });
     release();
 
     // The text joins the draft after one space, and nothing is sent.
@@ -163,6 +161,8 @@ test('🎤 records, and Done appends the Thai it heard to the typed draft; ⚡ a
     await expect(composer.getByText('Transcribing…')).toHaveCount(0);
     await expect(box).toBeEditable();
     await expect(box).not.toBeFocused();
+    await expectWay(page, 'Write for me', { enabled: true });
+    await box.fill('');
     await expect(suggest).toBeEnabled();
     await expect(page.getByRole('article', { name: 'Ash said' })).toHaveCount(0);
 
@@ -181,13 +181,13 @@ test('the language chosen stays on this device, and is the one sent', async ({ p
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     let parts = composerParts(page);
-    await parts.mic.tap();
+    await useWay(page, 'Dictate');
     await parts.bar.getByRole('button', { name: 'Dictation language' }).tap();
     await parts.bar.getByRole('button', { name: 'Cancel' }).tap();
 
     await page.reload();
     parts = composerParts(page);
-    await parts.mic.tap();
+    await useWay(page, 'Dictate');
     await expect(parts.bar.getByRole('button', { name: 'Dictation language' })).toHaveText('EN');
     await recordABit(page, parts.bar);
     await parts.bar.getByRole('button', { name: 'Done' }).tap();
@@ -203,16 +203,16 @@ test('Cancel throws the recording away with no call, and a recording under a sec
     await scriptTranscriptions(request, ['never used']);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar } = composerParts(page);
+    const { composer, box, bar } = composerParts(page);
     await box.fill('Hello');
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Cancel' }).tap();
     await expect(bar).toHaveCount(0);
     await expect(box).toHaveValue('Hello');
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await bar.getByRole('button', { name: 'Done' }).tap();
     await expect(composer.getByRole('status').filter({ hasText: 'That was too short.' })).toBeVisible();
     await expect(box).toHaveValue('Hello');
@@ -227,9 +227,9 @@ test('a failed transcription keeps the recording, and Retry sends it again', asy
     await scriptTranscriptions(request, [{ error: 'outage', message: 'Venice: down' }, THAI]);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar } = composerParts(page);
+    const { composer, box, bar } = composerParts(page);
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
 
@@ -250,15 +250,15 @@ test("nothing heard says so, and Discard after a failure drops the recording", a
     await scriptTranscriptions(request, ['   ', { error: 'outage' }]);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar } = composerParts(page);
+    const { composer, box, bar } = composerParts(page);
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
     await expect(composer.getByRole('status').filter({ hasText: "Didn't catch anything." })).toBeVisible();
     await expect(box).toHaveValue('');
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
     const failure = composer.getByRole('alert').filter({ hasText: "Couldn't transcribe that." });
@@ -274,8 +274,8 @@ test('a blocked microphone says how to allow it, and records nothing', async ({ 
     });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, mic, bar } = composerParts(page);
-    await mic.tap();
+    const { composer, bar } = composerParts(page);
+    await useWay(page, 'Dictate');
 
     await expect(
         composer.getByRole('status').filter({ hasText: "The microphone is blocked. Allow it for this site in your browser's settings, then try again." }),
@@ -291,8 +291,8 @@ test('with no microphone, it says none was found, and records nothing', async ({
     });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, mic, bar, box } = composerParts(page);
-    await mic.tap();
+    const { composer, bar, box } = composerParts(page);
+    await useWay(page, 'Dictate');
 
     await expect(composer.getByRole('status').filter({ hasText: 'No microphone found.' })).toBeVisible();
     await expect(bar).toHaveCount(0);
@@ -307,8 +307,8 @@ test('at 2:00 the recording finishes by itself, as Done does', async ({ page, re
     await page.clock.install();
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { box, mic, bar } = composerParts(page);
-    await mic.tap();
+    const { box, bar } = composerParts(page);
+    await useWay(page, 'Dictate');
     await expect(bar.getByRole('timer')).toBeVisible();
     // A little real audio (once the recorder is running: it can start late on a busy machine), then
     // nearly two minutes on the clock: still recording.
@@ -335,9 +335,9 @@ test('the page going hidden finishes the recording as Done', async ({ page, requ
     await scriptTranscriptions(request, [THAI]);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { box, mic, bar } = composerParts(page);
+    const { box, bar } = composerParts(page);
     await box.fill('Wait.');
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
 
     // Switching app, or locking the phone, then coming back.
@@ -363,13 +363,13 @@ test('leaving the Chat screen cancels the recording: the microphone is released,
     await trackMicStreams(page);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { mic, bar } = composerParts(page);
-    await mic.tap();
+    const { bar } = composerParts(page);
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
 
     // Within the app, so the page itself stays: only the Chat screen goes.
-    await page.getByRole('link', { name: 'Back to Chats' }).click();
-    await expect(page).toHaveURL(new RegExp(`/stories/${storyId}(/chats)?$`));
+    await page.getByRole('link', { name: 'Back to the Story' }).click();
+    await expect(page).toHaveURL(new RegExp(`/stories/${storyId}/about$`));
     await expect(bar).toHaveCount(0);
 
     await expect.poll(() => micTrackStates(page)).toEqual(['ended']);
@@ -386,20 +386,20 @@ test('the mic is let go every time: after Done, after a recording too short to s
     await trackMicStreams(page);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar } = composerParts(page);
+    const { composer, box, bar } = composerParts(page);
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
     await expect(box).toHaveValue(THAI);
     await expect.poll(() => micTrackStates(page)).toEqual(['ended']);
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await bar.getByRole('button', { name: 'Done' }).tap();
     await expect(composer.getByRole('status').filter({ hasText: 'That was too short.' })).toBeVisible();
     await expect.poll(() => micTrackStates(page)).toEqual(['ended', 'ended']);
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Cancel' }).tap();
     await expect(bar).toHaveCount(0);
@@ -411,8 +411,8 @@ test('Venice credit used up during a transcription says so, and keeps the record
     await scriptTranscriptions(request, [{ error: 'out_of_credit', pool: 'image' }]);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar } = composerParts(page);
-    await mic.tap();
+    const { composer, box, bar } = composerParts(page);
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
 
@@ -431,9 +431,9 @@ test('🎤 is hidden where the browser has no getUserMedia', async ({ page, requ
     });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { box, mic } = composerParts(page);
+    const { box } = composerParts(page);
     await expect(box).toBeVisible();
-    await expect(mic).toHaveCount(0);
+    await expectWay(page, 'Dictate', { shown: false });
 });
 
 test('🎤 waits while transcribing, while Write for me writes, and while a turn is written', async ({ page, request }) => {
@@ -442,27 +442,26 @@ test('🎤 waits while transcribing, while Write for me writes, and while a turn
     const releaseTranscription = await holdTranscription(page, storyId, chatId);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, box, mic, bar, pen } = composerParts(page);
+    const { composer, box, bar } = composerParts(page);
 
     // Transcribing.
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await recordABit(page, bar);
     await bar.getByRole('button', { name: 'Done' }).tap();
     await expect(composer.getByRole('status').filter({ hasText: 'Transcribing…' })).toBeVisible();
-    await expect(mic).toBeDisabled();
+    await expectWay(page, 'Dictate', { enabled: false });
     releaseTranscription();
     await expect(box).toHaveValue(THAI);
-    await expect(mic).toBeEnabled();
+    await expectWay(page, 'Dictate', { enabled: true });
 
     // Write for me writing.
     await request.post('/api/testing/fake-gateway/text', { data: { kind: 'write_for_me', replies: ['I close the door.'] } });
     const releaseWrite = await holdRoute(page, `**/api/stories/${storyId}/chats/${chatId}/write-for-me`);
-    await pen.tap();
-    await expect(mic).toBeDisabled();
-    await expect(mic).toHaveAttribute('title', 'Wait for the current write to finish');
+    await useWay(page, 'Write for me');
+    await expectWay(page, 'Dictate', { enabled: false, says: 'Wait for the current write to finish' });
     releaseWrite();
     await expect(box).toHaveValue('I close the door.');
-    await expect(mic).toBeEnabled();
+    await expectWay(page, 'Dictate', { enabled: true });
 
     // A turn being written.
     await request.post('/api/testing/fake-gateway/text', { data: { kind: 'turn', replies: [{ text: '@Mira: Good.', model: 'glm-5.3' }] } });
@@ -470,31 +469,31 @@ test('🎤 waits while transcribing, while Write for me writes, and while a turn
     await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: [NO_OPS] } });
     const releaseSend = await holdRoute(page, `**/api/stories/${storyId}/chats/${chatId}/messages`);
     await composer.getByRole('button', { name: 'Send' }).tap();
-    await expect(mic).toBeDisabled();
-    await expect(mic).toHaveAttribute('title', 'Wait for the current write to finish');
+    await expectWay(page, 'Dictate', { enabled: false, says: 'Wait for the current write to finish' });
     releaseSend();
     await expect(page.getByText('Good.', { exact: true })).toBeVisible();
-    await expect(mic).toBeEnabled();
+    await expectWay(page, 'Dictate', { enabled: true });
 });
 
-test('while recording, the five tools of the icon row wait', async ({ page, request }) => {
+test('while recording, the bar takes the whole row; Cancel brings it back, focus on +', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { composer, mic, bar } = composerParts(page);
-    // The icon row under the box (brief 2026-12-08-chat, 8.1): the five tools first, then the divider and the box's own.
-    const tools = composer.getByRole('toolbar', { name: 'Composer tools' });
-    const names = ['Suggest replies', 'Write for me', 'Saved replies', 'Action: write what you do', 'Cue the Narrator'];
-    await expect(tools.getByRole('button').first()).toHaveAccessibleName(names[0]);
-    for (const name of names) await expect(tools.getByRole('button', { name })).toBeEnabled();
+    const { composer, box, bar, suggest, more } = composerParts(page);
+    const names = ['Write for me', 'Dictate', 'Mark as an action', 'Your face', 'Roll the dice', 'Cue the Narrator'] as const;
+    for (const name of names) await expectWay(page, name, { enabled: true });
+    await expect(suggest).toBeEnabled();
 
-    await mic.tap();
+    await useWay(page, 'Dictate');
     await expect(bar.getByRole('button', { name: 'Done' })).toBeEnabled();
-    for (const name of names) await expect(tools.getByRole('button', { name })).toBeDisabled();
+    await expect(bar.getByRole('button', { name: 'Done' })).toBeFocused();
+    for (const gone of [box, suggest, more, composer.getByRole('button', { name: 'Continue' })]) await expect(gone).toHaveCount(0);
 
     await bar.getByRole('button', { name: 'Cancel' }).tap();
     await expect(bar).toHaveCount(0);
-    for (const name of names) await expect(tools.getByRole('button', { name })).toBeEnabled();
+    await expect(more).toBeFocused();
+    for (const name of names) await expectWay(page, name, { enabled: true });
+    await expect(suggest).toBeEnabled();
 });
 
 test('the recorder asks for the first type the browser can record: WebM/Opus, then MP4, then Ogg/Opus', async ({ page, request }) => {
@@ -518,7 +517,7 @@ test('the recorder asks for the first type the browser can record: WebM/Opus, th
     });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { mic, bar } = composerParts(page);
+    const { bar } = composerParts(page);
     const cases: Array<[string[] | null, string | null]> = [
         [null, 'audio/webm;codecs=opus'],
         [['audio/ogg;codecs=opus', 'audio/mp4'], 'audio/mp4'],
@@ -529,7 +528,7 @@ test('the recorder asks for the first type the browser can record: WebM/Opus, th
         await page.evaluate((types) => {
             (window as unknown as { supportedTypes: string[] | null }).supportedTypes = types;
         }, supported);
-        await mic.tap();
+        await useWay(page, 'Dictate');
         await expect(bar.getByRole('button', { name: 'Done' })).toBeEnabled();
         await bar.getByRole('button', { name: 'Cancel' }).tap();
         await expect(bar).toHaveCount(0);
@@ -563,8 +562,8 @@ test('Cancel while the browser still asks for the microphone records nothing', a
     });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { mic, bar, box } = composerParts(page);
-    await mic.tap();
+    const { bar, box } = composerParts(page);
+    await useWay(page, 'Dictate');
     await expect(bar).toBeVisible();
     await bar.getByRole('button', { name: 'Cancel' }).tap();
     await expect(bar).toHaveCount(0);
@@ -573,7 +572,7 @@ test('Cancel while the browser still asks for the microphone records nothing', a
     await page.waitForTimeout(2_000);
     await expect(bar).toHaveCount(0);
     await expect(box).toBeEditable();
-    await expect(mic).toBeEnabled();
+    await expectWay(page, 'Dictate', { enabled: true });
 });
 
 test('🎤 is hidden where the browser cannot record, and disabled with Venice credit used up', async ({ page, request }) => {
@@ -581,10 +580,9 @@ test('🎤 is hidden where the browser cannot record, and disabled with Venice c
     await request.put('/api/testing/fake-gateway/credit', { data: { image: { remainingUsd: 0, limitUsd: null } } });
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    const { mic, box } = composerParts(page);
+    const { box } = composerParts(page);
     await expect(box).toBeVisible();
-    await expect(mic).toBeDisabled();
-    await expect(mic).toHaveAttribute('title', 'Venice credit is used up');
+    await expectWay(page, 'Dictate', { enabled: false, says: 'Venice credit is used up' });
 
     await request.delete('/api/testing/fake-gateway');
     await page.addInitScript(() => {
@@ -593,7 +591,7 @@ test('🎤 is hidden where the browser cannot record, and disabled with Venice c
     });
     await page.reload();
     await expect(composerParts(page).box).toBeVisible();
-    await expect(composerParts(page).mic).toHaveCount(0);
+    await expectWay(page, 'Dictate', { shown: false });
 });
 
 test('the Usage page lists Dictation under "Picture and voice credit", and Settings names the pool the same', async ({ page }) => {

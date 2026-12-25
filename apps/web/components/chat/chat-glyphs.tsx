@@ -1,5 +1,5 @@
 /**
- * The Chat's own icons, drawn once: the composer's tools, the send slot, Dictate and the Novel toggle
+ * The Chat's own icons, drawn once: the composer's tools, the send slot, Dictate
  * use them, and the Chat tour shows the very same ones (brief 2026-12-08-chat, section 9.4).
  */
 
@@ -55,27 +55,6 @@ export function MicGlyph({ size = 20 }: { size?: number }) {
         <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <rect x="9" y="3" width="6" height="11" rx="3" />
             <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
-        </svg>
-    );
-}
-
-/** A figure over a text box, the speaker large and their words below: the Visual novel view. Filled while it is on. */
-export function NovelGlyph({ on = false, size = 20 }: { on?: boolean; size?: number }) {
-    return (
-        <svg
-            viewBox="0 0 24 24"
-            width={size}
-            height={size}
-            aria-hidden="true"
-            fill={on ? 'currentColor' : 'none'}
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-        >
-            <circle cx="12" cy="6.5" r="2.5" />
-            <path d="M7.5 14c.6-2.4 2.3-3.8 4.5-3.8s3.9 1.4 4.5 3.8" fill="none" />
-            <rect x="3" y="15" width="18" height="6" rx="1.5" />
         </svg>
     );
 }

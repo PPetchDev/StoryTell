@@ -1,20 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { FormEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 
 import { BAND_BUTTON, COLUMN, ICON_BUTTON, LABEL_CAPS, PANEL_NOTE, SHORT_HIDDEN } from '@/components/chat/chat-classes';
-import { ActionGlyph, CueGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
+import { ActionGlyph, CueGlyph, MicGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
 import { ChatCreditBand } from '@/components/low-credit-banner';
 import { useConnection } from '@/components/connection';
-import type { Expression, FaceEmotion } from '@/lib/expressions';
-import { FacePicker } from '@/components/chat/face-picker';
-import { DiceIcon, PencilIcon, PlayIcon, StopIcon, UndoIcon, ChevronDownIcon } from '@/components/icons';
+import { FaceSheet } from '@/components/chat/face-picker';
+import { MoreWay, MoreWaysSheet, NextSpeakers } from '@/components/chat/more-ways-sheet';
+import { NextChip, NextChips } from '@/components/chat/next-chips';
+import { ArrowUpIcon, ChevronDownIcon, DiceIcon, FaceIcon, PencilIcon, PeopleIcon, PlayIcon, PlusIcon, StopIcon, UndoIcon } from '@/components/icons';
+import { PortraitImage } from '@/components/portrait/portrait-image';
+import { EMOTION_LABEL, Expression, FaceEmotion } from '@/lib/expressions';
 import { ApiUnreachableError } from '@/lib/api';
 import { backgroundNotice, Chat, chatApi, SuggestedReply, RollStat, signedStat } from '@/lib/chat';
 import { insertSavedReply, SavedReply, TraySavedReply } from '@/lib/saved-replies';
-import { SCROLL_FADES, useScrollFade } from '@/lib/scroll-fade';
-import { DictateButton, dictationNote, hasDictationStatus, RecordingBar, useDictation } from './dictation';
+import { useFadeBelow } from '@/lib/scroll-fade';
+import { referenceImageUrl } from '@/lib/story';
+import { useThreadNovel } from '@/lib/thread-look';
+import { dictationNote, hasDictationStatus, RecordingBar, useDictation } from './dictation';
 import { SavedRepliesTray } from './saved-replies-tray';
 
 /**
@@ -164,7 +170,8 @@ type Writing = 'idle' | 'writing' | 'failed';
 
 /**
  * .scratch/write-for-me/spec.md, "Web". ✍️ sends the box's text as the draft and puts the answer
- * in its place; Undo puts the draft back while the box still holds exactly the answer. A second
+ * in its place; Undo puts the draft back while the box still holds exactly the answer. A Suggested
+ * reply taken over words already typed (`take`) has the same Undo. A second
  * tap while it waits cancels: the answer is dropped when it arrives (its credit is already spent).
  */
 function useWriteForMe(
@@ -177,7 +184,7 @@ function useWriteForMe(
 ) {
     const { reportUnreachable } = useConnection();
     const [status, setStatus] = useState<Writing>('idle');
-    const [undo, setUndo] = useState<{ before: string; written: string } | null>(null);
+    const [undo, setUndo] = useState<{ before: string; written: string; by: 'writer' | 'card' } | null>(null);
     const asked = useRef(0);
     // Leaving the Chat drops a late answer too.
     useEffect(() => () => void asked.current++, []);
@@ -213,7 +220,7 @@ function useWriteForMe(
             const { text } = await chatApi.writeForMe(chat.storyId, chat.id, before);
             if (asked.current !== ask) return;
             setStatus('idle');
-            setUndo({ before, written: text });
+            setUndo({ before, written: text, by: 'writer' });
             onDraft(text);
             requestAnimationFrame(() => {
                 const el = box.current;
@@ -238,10 +245,21 @@ function useWriteForMe(
         onDraft(undo.before);
     };
 
+    /**
+     * Puts a Suggested reply in the box. Over words of the player's own it can be undone; a second
+     * card keeps the way back to those words. `ownWords` is false over nothing, or over a card.
+     */
+    const take = (text: string, ownWords: boolean) => {
+        if (text === draft) return;
+        if (ownWords) setUndo({ before: draft, written: text, by: 'card' });
+        else if (offered) setUndo({ ...undo, written: text, by: 'card' });
+        onDraft(text);
+    };
+
     /** The failure is the panel's only while nothing else has replaced it. */
     const dismiss = () => setStatus((current) => (current === 'failed' ? 'idle' : current));
 
-    return { status, toggle, cancel, dismiss, offered, restore };
+    return { status, toggle, cancel, dismiss, offered: offered ? undo.by : null, restore, take };
 }
 
 const SUGGESTION_KIND_LABEL: Record<SuggestedReply['kind'], string> = {
@@ -250,30 +268,74 @@ const SUGGESTION_KIND_LABEL: Record<SuggestedReply['kind'], string> = {
     move: 'Bold move',
 };
 
-const SUGGESTION_CARD = [
-    'bare-button flex w-full flex-col gap-0.5',
-    'rounded-lg border border-field-line bg-surface px-3 py-2',
-    'text-left text-note leading-snug text-text',
-    'cursor-pointer press focus-ring active:bg-surface-raised',
-].join(' ');
-
-/** Above the box: the three cards. A tap on a card only fills the box. The wait and a failure are the panel's lines. */
-function SuggestionCards({ suggestions, onPick }: { suggestions: Suggestions; onPick(text: string): void }) {
+/**
+ * Above the row: the three cards, each two buttons in one frame. The text only fills the box; the
+ * arrow sends it at once. While the box holds words of the player's own there are no arrows, so a
+ * tap can't take those words away. The wait and a failure are the panel's lines.
+ */
+function SuggestionCards({
+    suggestions,
+    draft,
+    cantSend,
+    onPick,
+    onSend,
+    onHide,
+}: {
+    suggestions: Suggestions;
+    draft: string;
+    cantSend: boolean;
+    /** `ownWords`: the box holds words of the player's own, which the card replaces. */
+    onPick(text: string, ownWords: boolean): void;
+    onSend(text: string): void;
+    onHide(): void;
+}) {
+    const novel = useThreadNovel();
+    const list = useRef<HTMLUListElement>(null);
+    const fade = useFadeBelow(list);
     if (suggestions.status !== 'ready') return null;
+    const ownWords = draft.trim() !== '' && !suggestions.replies.some((reply) => reply.text === draft);
     return (
-        // A heading says where a tap on ⚡ landed (brief 2026-12-08-chat, section 8.1).
-        <div className="mb-1">
-            <h2 className="mt-0 mb-1 text-sm font-semibold text-text">Suggested replies</h2>
-            <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Suggested replies">
+        // Never more than 40% of the screen, so the reply it answers stays in sight: the cards scroll, their heading and Hide stay.
+        <div className="mb-2 flex max-h-[40dvh] flex-col">
+            <PanelHead title="Suggested replies" hideLabel="Hide the Suggested replies" onHide={onHide} />
+            <ul ref={list} className={`m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-0 ${fade}`} aria-label="Suggested replies">
                 {suggestions.replies.map((reply) => (
-                    <li key={reply.kind}>
-                        <button type="button" className={SUGGESTION_CARD} onClick={() => onPick(reply.text)}>
+                    <li key={reply.kind} className="flex shrink-0 overflow-hidden rounded-lg border border-field-line bg-surface">
+                        <button
+                            type="button"
+                            className="bare-button flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left text-note leading-snug text-text press focus-ring-inset active:bg-surface-raised"
+                            onClick={() => onPick(reply.text, ownWords)}
+                        >
                             <span className={LABEL_CAPS}>{SUGGESTION_KIND_LABEL[reply.kind]}</span>
-                            <span>{reply.text}</span>
+                            <span className={`[overflow-wrap:anywhere] ${novel ? 'font-story text-base' : ''}`}>{reply.text}</span>
                         </button>
+                        {!ownWords && (
+                            <button
+                                type="button"
+                                className="bare-button grid w-11 shrink-0 cursor-pointer place-items-center border-l border-line bg-surface text-accent press focus-ring-inset disabled:cursor-not-allowed disabled:text-faint"
+                                aria-label={`Send: ${reply.text}`}
+                                title="Send this now"
+                                disabled={cantSend}
+                                onClick={() => onSend(reply.text)}
+                            >
+                                <ArrowUpIcon size={20} />
+                            </button>
+                        )}
                     </li>
                 ))}
             </ul>
+        </div>
+    );
+}
+
+/** The heading of a panel above the row, with the way to close it: what opened it is behind `+`, or gone once the box holds text. */
+function PanelHead({ title, hideLabel, onHide }: { title: string; hideLabel: string; onHide(): void }) {
+    return (
+        <div className="flex shrink-0 items-center justify-between">
+            <h2 className="m-0 text-sm font-semibold text-text">{title}</h2>
+            <button type="button" className={`${BAND_BUTTON} -mr-3`} aria-label={hideLabel} onClick={onHide}>
+                Hide
+            </button>
         </div>
     );
 }
@@ -311,33 +373,44 @@ function useSavedRepliesTray(chat: Chat) {
  * empty box (seen on a 360px phone, 2026-11-15).
  */
 function fitToText(box: HTMLTextAreaElement) {
+    // Measured at one row: its place keeps its height meanwhile, or the thread above grows for that instant and slips off its end.
+    const place = box.parentElement;
+    if (place) place.style.minHeight = `${place.offsetHeight}px`;
     box.style.height = 'auto';
     const borders = box.offsetHeight - box.clientHeight;
     box.style.height = `${box.scrollHeight + borders}px`;
     box.style.overflowY = box.scrollHeight > box.clientHeight + 1 ? 'auto' : 'hidden';
+    if (place) place.style.minHeight = '';
 }
 
 /**
  * Fits the box to its text, from one row up to about five lines, past which it scrolls
- * (spec: "Composer"). A new width (a turned phone) rewraps the text, so it fits again then.
+ * (spec: "Composer"). A new width rewraps the text, so it fits again then: a turned phone, or the
+ * button beside it changing its word. `there` is false while the recording bar stands in for the box.
  */
-function useAutoGrow(value: string) {
+function useAutoGrow(value: string, there: boolean) {
     const ref = useRef<HTMLTextAreaElement>(null);
     useLayoutEffect(() => {
         if (ref.current) fitToText(ref.current);
-    }, [value]);
+    }, [value, there]);
     useEffect(() => {
-        const refit = () => {
-            if (ref.current) fitToText(ref.current);
-        };
-        window.addEventListener('resize', refit);
-        return () => window.removeEventListener('resize', refit);
-    }, []);
+        const box = ref.current;
+        if (!box) return;
+        let width = box.offsetWidth;
+        const resized = new ResizeObserver(() => {
+            // Its height is ours to set; only a new width asks for a new fit.
+            if (box.offsetWidth === width) return;
+            width = box.offsetWidth;
+            fitToText(box);
+        });
+        resized.observe(box);
+        return () => resized.disconnect();
+    }, [there]);
     return ref;
 }
 
 /**
- * The * button: the selected text becomes `*text*` with the caret after it; with nothing
+ * Mark as an action: the selected text becomes `*text*` with the caret after it; with nothing
  * selected, an empty `**` pair opens with the caret inside.
  */
 export function wrapAction(text: string, start: number, end: number): { next: string; caret: number } {
@@ -366,6 +439,10 @@ const SEND_PILL = [
     'disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-muted',
 ].join(' ');
 
+/** In the Visual novel view, where ⌄ stands in the row too, a phone's pill is its icon, its word for screen readers. */
+const COMPACT_PILL = 'max-[399px]:w-11 max-[399px]:justify-center max-[399px]:px-0';
+const COMPACT_WORD = 'max-[399px]:sr-only';
+
 /** ■ Stop, in the send slot while a reply is written: quieter, so it reads as "end", not "go". */
 const STOP_PILL = [
     'bare-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4',
@@ -373,23 +450,35 @@ const STOP_PILL = [
     'cursor-pointer press focus-ring',
 ].join(' ');
 
-/** The box: one row that grows to about five lines, then scrolls; 1rem text keeps a phone from zooming in. */
 /**
  * The longest name the box's placeholder says ("Write as Petch…"): a longer one was cut off with no
- * "…" on a phone (docs/ui-audit-2026-11-16.md L5), so the placeholder is just "Write…" then. The top
- * bar says who the user plays, and the box's name for a screen reader keeps the whole of it.
+ * "…" on a phone (docs/ui-audit-2026-11-16.md L5), so the placeholder is just "Write…" then, and on
+ * the narrowest phones always. The top bar says who the user plays, and the box's name for a screen
+ * reader keeps the whole of it.
  */
 const PLACEHOLDER_NAME_MAX = 12;
+const NARROW = '(max-width: 359px)';
+
+function useNarrow(): boolean {
+    return useSyncExternalStore(
+        (onChange) => {
+            const query = window.matchMedia(NARROW);
+            query.addEventListener('change', onChange);
+            return () => query.removeEventListener('change', onChange);
+        },
+        () => window.matchMedia(NARROW).matches,
+        () => false,
+    );
+}
+
+/** The box: one row, 44px and fully round, that grows to about five lines, then scrolls; 1rem text keeps a phone from zooming in. */
 const BOX = [
-    'min-h-11 min-w-0 flex-1 resize-none overflow-y-auto',
-    // One line is 44px tall, a phone's smallest comfortable field (min-h-11: the text alone made 40px); five lines at most.
-    'max-h-[calc(5*1.4em_+_1.25rem_+_2px)]',
-    'rounded-xl border border-transparent bg-transparent px-2.5 py-2',
-    'font-[inherit] text-base leading-[1.4] text-text',
+    'block min-h-11 w-full min-w-0 resize-none overflow-y-auto',
+    'max-h-[calc(5*1.375em_+_1.25rem_+_2px)]',
+    'rounded-[1.375rem] border border-field-line bg-surface py-2.5 pl-4',
+    'font-[inherit] text-base leading-[1.375] text-text focus-ring',
     // The placeholder stays on its one line: the box is sized by its text, so a wrapped placeholder was cut in half.
     'placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap',
-    // The card shows where the focus is (below): a ring round the box alone ran into the card's edge.
-    'outline-none',
 ].join(' ');
 
 interface ChatComposerProps {
@@ -407,7 +496,8 @@ interface ChatComposerProps {
     /** The Chat's failed Snapshots, for the background notice. */
     failedSnapshots: number;
     onDraft(text: string): void;
-    onSend(): void;
+    /** Sends the box's text, or `text` in its place: a Suggested reply's arrow. */
+    onSend(text?: string): void;
     /** ▶ on an empty box: the story goes on without a line from the user. */
     onContinue(): void;
     /** ■ Stop, in place of the send button while a reply is written. */
@@ -415,8 +505,8 @@ interface ChatComposerProps {
     onRetry(): void;
     /** The background notice's one Retry: the failed judge, extraction and Snapshots again. */
     onRetryBackground(): void;
-    /** The composer's second band: the Character row (Nudge), or nothing. */
-    characterRow?: (writingForMe: boolean) => ReactNode;
+    /** Who can be asked to speak next, behind `+`. */
+    speakers: NextSpeakers;
     /**
      * Reading in the Visual novel view (.scratch/novel-reading/spec.md): the composer has ⌄ to put it
      * away (with `onTuck`).
@@ -476,7 +566,7 @@ export function ChatComposer({
     onStop,
     onRetry,
     onRetryBackground,
-    characterRow,
+    speakers,
     compact = false,
     tucked = false,
     onTuck,
@@ -493,7 +583,13 @@ export function ChatComposer({
     watching = false,
     watchBand,
 }: ChatComposerProps) {
-    const box = useAutoGrow(draft);
+    const dictation = useDictation(chat.storyId, chat.id, draft, onDraft);
+    const box = useAutoGrow(draft, !dictation.recording);
+    const narrow = useNarrow();
+    const [sheet, setSheet] = useState<'more' | 'face' | null>(null);
+    const plusRef = useRef<HTMLButtonElement>(null);
+    /** Whether the box was being written in as `+` was tapped. */
+    const cameFromBox = useRef(false);
     /** Focus is in the composer (the box or one of its tools): the user is writing. */
     const [focusWithin, setFocusWithin] = useState(false);
     // Asked for from the novel view: the box takes the focus, ready to write.
@@ -510,58 +606,56 @@ export function ChatComposer({
     const writer = useWriteForMe(chat, draft, onDraft, box, writing || busy);
     /** ✍️ is waiting: the box is read-only and nothing else may change or send it. */
     const writingForMe = writer.status === 'writing';
-    const dictation = useDictation(chat.storyId, chat.id, draft, onDraft);
     /** A recording or its transcription is under way: ⚡ and ✍️ wait, and the box takes nothing new. */
     const dictating = dictation.active;
-    const micRef = useRef<HTMLButtonElement>(null);
-    // .scratch/dictation/spec.md: 🎤 waits like the box does, and says why when the Venice pool is out.
-    const micDisabledReason = chat.imageCreditOut ? 'Venice credit is used up' : writing || busy || writingForMe ? 'Wait for the current write to finish' : null;
     const empty = draft.trim() === '';
     /** Sending waits on every write in flight (audit M28), not only on a turn. */
     const cantSend = writing || busy || blocked || writingForMe || dictating;
+    const sendNow = (text?: string) => {
+        if (cantSend) return;
+        suggestions.close();
+        tray.setOpen(false);
+        onSend(text);
+    };
     const send = (event: FormEvent) => {
         event.preventDefault();
         // Enter on an empty box does nothing; only a tap on ▶ lets the story go on.
-        if (empty || cantSend) return;
-        suggestions.close();
-        tray.setOpen(false);
-        onSend();
+        if (!empty) sendNow();
     };
-    /** A Saved reply goes in at the caret (spec: "Composer"); nothing is sent. */
-    const pickSavedReply = (line: string) => {
+    /** Where the caret or the selection was: the box keeps it while a sheet has the focus. Never written in, its end. */
+    const selection = () => {
         const el = box.current;
-        const selection = el && boxFocused.current ? { start: el.selectionStart, end: el.selectionEnd } : { start: draft.length, end: draft.length };
-        const { next, caret } = insertSavedReply(draft, line, chat.identityName, selection);
+        return el && boxFocused.current ? { start: el.selectionStart, end: el.selectionEnd } : { start: draft.length, end: draft.length };
+    };
+    const putText = (next: string, caret: number) => {
         onDraft(next);
         requestAnimationFrame(() => {
+            const el = box.current;
             if (!el) return;
             el.focus();
             el.setSelectionRange(caret, caret);
         });
     };
+    /** A Saved reply goes in at the caret (spec: "Composer"); nothing is sent. */
+    const pickSavedReply = (line: string) => {
+        const { next, caret } = insertSavedReply(draft, line, chat.identityName, selection());
+        putText(next, caret);
+    };
+
+    /** Closes the sheet inside the tap, focus back on `+`; or on the box, for a choice about its text. */
+    const closeMore = (then: 'plus' | 'box' = 'plus') => {
+        flushSync(() => setSheet(null));
+        if (then === 'box') box.current?.focus({ preventScroll: true });
+    };
+    /** Focus that had nowhere left to go, its chip or line gone, lands on `+`. */
+    const refocus = () =>
+        requestAnimationFrame(() => {
+            const active = document.activeElement;
+            if (!active || active === document.body) plusRef.current?.focus({ preventScroll: true });
+        });
 
     // Whether the user was last in the composer: a tap anywhere else, or focus elsewhere, says not.
     const footerRef = useRef<HTMLElement>(null);
-    // The tool row scrolls sideways where a phone is too narrow for all five tools; it fades at an end that hides more.
-    const toolRow = useRef<HTMLDivElement>(null);
-    const toolFade = useScrollFade(toolRow);
-    // A face picked or the dice armed rides on the next Send: the row keeps that tool in sight, scrolled sideways if a narrow phone hides it.
-    useEffect(() => {
-        const row = toolRow.current;
-        if (!row) return;
-        const reveal = () => {
-            const armed = Array.from(row.querySelectorAll<HTMLElement>('[data-armed], [aria-pressed="true"]')).at(-1);
-            if (!armed) return;
-            const shown = row.getBoundingClientRect();
-            const tool = armed.getBoundingClientRect();
-            if (tool.right > shown.right) row.scrollLeft += tool.right - shown.right + 4;
-            else if (tool.left < shown.left) row.scrollLeft -= shown.left - tool.left + 4;
-        };
-        reveal();
-        const resized = new ResizeObserver(reveal);
-        resized.observe(row);
-        return () => resized.disconnect();
-    }, [face, roll]);
     const ownsFocus = useRef(false);
     useEffect(() => {
         const onDown = (event: Event) => {
@@ -585,7 +679,7 @@ export function ChatComposer({
         if (!active || active === document.body) box.current?.focus({ preventScroll: true });
     }, [writing, box]);
 
-    // The recording bar going (Done, Cancel) hands focus back to 🎤 (audit H9), not the box, which would raise a phone's keyboard.
+    // The recording bar going (Done, Cancel) hands focus back to `+` (audit H9), not the box, which would raise a phone's keyboard.
     const wasRecording = useRef(dictation.recording);
     useEffect(() => {
         const ended = wasRecording.current && !dictation.recording;
@@ -593,7 +687,7 @@ export function ChatComposer({
         if (!ended) return;
         requestAnimationFrame(() => {
             const active = document.activeElement;
-            if (!active || active === document.body) micRef.current?.focus({ preventScroll: true });
+            if (!active || active === document.body) plusRef.current?.focus({ preventScroll: true });
         });
     }, [dictation.recording]);
 
@@ -630,8 +724,154 @@ export function ChatComposer({
             </p>
         ) : null;
 
+    /** What the wait can be ended with; dictation's has none. */
+    const cancelWait = panel === 'writer' ? writer.cancel : panel === 'suggestions' ? suggestions.close : null;
+
+    // What is set for the next message, one chip each.
+    const nextSpeaker = speakers.nudge === null ? undefined : speakers.characters.find((character) => character.id === speakers.nudge);
+    const facePicture = face ? faces.find((one) => one.emotion === face) : undefined;
+    const chips: NextChip[] = [];
+    if (cue !== null) chips.push({ key: 'cue', label: 'Cue for the next reply', icon: <CueGlyph size={16} />, words: `Cue: ${cue}`, title: cue, onOpen: onCue, clearLabel: 'Clear the Cue', onClear: onClearCue });
+    if (roll) {
+        chips.push({
+            key: 'roll',
+            label: 'Roll for your next message',
+            icon: <DiceIcon size={16} />,
+            // From a Roll offer taken (.scratch/judge-rolls/spec.md): what its Stat adds.
+            words: `${chat.rollTarget} or more${rollStat ? `, ${signedStat(rollStat.bonus)} ${rollStat.name}` : ''}`,
+            clearLabel: 'Roll off',
+            onClear: () => onRoll(false),
+        });
+    }
+    if (face && onFace) {
+        chips.push({
+            key: 'face',
+            label: 'Your face for your next message',
+            icon: facePicture ? <PortraitImage portrait={{ src: referenceImageUrl(facePicture.imagePath), crop: facePicture.crop }} className="size-6" /> : <FaceIcon size={16} />,
+            words: EMOTION_LABEL[face],
+            onOpen: () => setSheet('face'),
+            clearLabel: 'No face',
+            onClear: () => onFace(null),
+        });
+    }
+    if (nextSpeaker) chips.push({ key: 'speaker', label: 'Who speaks next', icon: <PeopleIcon size={16} />, words: `${nextSpeaker.name} next`, clearLabel: `Take back ${nextSpeaker.name}`, onClear: () => speakers.onNudge(null) });
+
+    // Why a tool behind `+` can't be used now, in words; null while it can.
+    const blockedWhy = !chat.playable ? 'The Story has empty fields' : blocked ? 'Text credit is used up' : null;
+    const turnWhy = writing || writingForMe ? 'Wait for the current write to finish' : dictating ? 'Wait for the dictation to finish' : null;
+    const anyWhy = blockedWhy ?? turnWhy ?? (busy ? 'Wait for the current write to finish' : watching ? 'Watch is running' : null);
+    const ways: MoreWay[] = [
+        {
+            key: 'write',
+            icon: <PencilIcon size={20} />,
+            name: 'Write for me',
+            line: writingForMe ? 'Writing now. Tap to cancel' : empty ? 'The AI writes your message. Uses credit' : 'Turns your notes into your message. Uses credit',
+            whyNot: writingForMe ? null : anyWhy,
+            set: writingForMe,
+            onTap: () => {
+                suggestions.close();
+                closeMore('box');
+                void writer.toggle();
+            },
+        },
+        // .scratch/dictation/spec.md: only where the browser can record.
+        ...(dictation.supported
+            ? [
+                  {
+                      key: 'dictate',
+                      icon: <MicGlyph />,
+                      name: 'Dictate',
+                      line: 'Speak instead of typing. Uses credit',
+                      whyNot: chat.imageCreditOut ? 'Venice credit is used up' : (turnWhy ?? (busy ? 'Wait for the current write to finish' : null)),
+                      onTap: () => {
+                          // First, and inside the tap: a phone gives the microphone to nothing else.
+                          dictation.start();
+                          setSheet(null);
+                      },
+                  },
+              ]
+            : []),
+        {
+            key: 'action',
+            icon: <ActionGlyph size={20} />,
+            name: 'Mark as an action',
+            line: 'Puts *stars* round what you do',
+            whyNot: blockedWhy ?? turnWhy,
+            onTap: () => {
+                const { start, end } = selection();
+                const { next, caret } = wrapAction(draft, start, end);
+                closeMore('box');
+                putText(next, caret);
+            },
+        },
+        // .scratch/your-faces/spec.md: the face the user makes as they send; the Narrator is told it.
+        ...(onFace
+            ? [
+                  {
+                      key: 'face',
+                      icon: <FaceIcon size={20} />,
+                      name: 'Your face',
+                      line: face ? `${EMOTION_LABEL[face]} is set. Tap to take it back` : 'How you look as you say it',
+                      whyNot: anyWhy,
+                      set: face !== null,
+                      onTap: () => {
+                          if (face === null) return setSheet('face');
+                          closeMore();
+                          onFace(null);
+                      },
+                  },
+              ]
+            : []),
+        // CONTEXT.md, "Roll": arms the dice for the Message about to be sent; the app throws them, never the browser.
+        {
+            key: 'roll',
+            icon: <DiceIcon size={20} />,
+            name: 'Roll the dice',
+            line: roll ? 'On for your next message. Tap to turn it off' : `${chat.rollTarget} or more succeeds`,
+            whyNot: anyWhy,
+            set: roll,
+            onTap: () => {
+                closeMore();
+                onRoll(!roll);
+            },
+        },
+        // CONTEXT.md, "Cue": it rides on the next Send, Continue or Again.
+        {
+            key: 'cue',
+            icon: <CueGlyph size={20} />,
+            name: 'Cue the Narrator',
+            line: cue !== null ? 'Set for the next reply. Tap to take it back' : 'A few words for the next reply only',
+            whyNot: anyWhy,
+            set: cue !== null,
+            onTap: () => {
+                closeMore();
+                if (cue !== null) onClearCue();
+                else onCue();
+            },
+        },
+        // .scratch/saved-replies-and-replace-rules/spec.md: lines kept for this Story or all. With none kept yet, only while there is a draft to keep.
+        ...(tray.lines.length > 0 || tray.open || !empty
+            ? [
+                  {
+                      key: 'saved',
+                      icon: <SavedGlyph size={20} />,
+                      name: 'Saved replies',
+                      line: tray.open ? 'Open above the box. Tap to close them' : tray.lines.length > 0 ? 'Put one of your own lines in the box' : 'Keep what you wrote, to use again',
+                      whyNot: null,
+                      set: tray.open,
+                      onTap: () => {
+                          writer.dismiss();
+                          suggestions.close();
+                          closeMore(cameFromBox.current ? 'box' : 'plus');
+                          tray.setOpen(!tray.open);
+                      },
+                  },
+              ]
+            : []),
+    ];
+
     // Put away while reading in the novel view, unless something is under way in it.
-    const underWay = draft.trim() !== '' || panel !== 'suggestions' || suggestions.shown.status !== 'closed' || cue !== null || roll || writingForMe || dictating;
+    const underWay = draft.trim() !== '' || panel !== 'suggestions' || suggestions.shown.status !== 'closed' || sheet !== null || chips.length > 0 || writingForMe || dictating;
     const away = tucked && !underWay;
     return (
         <footer
@@ -670,20 +910,48 @@ export function ChatComposer({
                     {snapshotError}
                 </p>
             )}
-            {/* Integration, "The composer, top to bottom": panel · Character row · tool row · box row. */}
-            <form className="composer-icons flex flex-col gap-1" onSubmit={send} aria-label="Composer" hidden={away}>
+            {/* Top to bottom: the panel, what the story offers, what is set for the next message, the one row. No gap: an empty line takes no room. */}
+            <form className="flex flex-col" onSubmit={send} aria-label="Composer" hidden={away}>
                 {/* The first-Chat hint (brief 2026-12-08-chat, section 8.5): only until the Chat has a User Message. */}
                 {!chat.messages.some((message) => message.kind === 'user') && (
-                    <p className={`m-0 text-sm leading-snug text-faint ${SHORT_HIDDEN}`} data-hint="first-chat">
-                        Write what you do or say as {chat.identityName}, then Send. Or tap Continue to let the story go on. Send, Continue, Suggest and Write for me use a
-                        little text credit.
+                    <p className={`mt-0 mb-2 text-sm leading-snug text-faint ${SHORT_HIDDEN}`} data-hint="first-chat">
+                        Write what you do or say as {chat.identityName}, then Send. Or tap Continue to let the story go on.{' '}
+                        <span role="img" aria-label="The lightning button" className="inline-block align-[-0.15em]">
+                            <SuggestGlyph size={14} />
+                        </span>{' '}
+                        suggests replies. Each uses a little text credit.
                     </p>
                 )}
                 {/* Band 1, the panel: one thing at a time. Its status line is a region of its own, there throughout. */}
-                <Status>{panelStatus && <p className={PANEL_NOTE}>{panelStatus}</p>}</Status>
+                <div className="flex items-center justify-between gap-2">
+                    <Status>{panelStatus && <p className={PANEL_NOTE}>{panelStatus}</p>}</Status>
+                    {panelStatus && cancelWait && (
+                        <button
+                            type="button"
+                            className={`${BAND_BUTTON} -mr-3`}
+                            aria-label={panel === 'writer' ? 'Cancel Write for me' : 'Cancel the Suggested replies'}
+                            onClick={() => {
+                                cancelWait();
+                                refocus();
+                            }}
+                        >
+                            Cancel
+                        </button>
+                    )}
+                </div>
                 {panelAlert}
                 {panel === 'tray' && (
                     <SavedRepliesTray
+                        head={
+                            <PanelHead
+                                title="Saved replies"
+                                hideLabel="Hide the Saved replies"
+                                onHide={() => {
+                                    tray.setOpen(false);
+                                    refocus();
+                                }}
+                            />
+                        }
                         storyId={chat.storyId}
                         lines={tray.lines}
                         draft={draft}
@@ -692,113 +960,91 @@ export function ChatComposer({
                         onSaved={tray.saved}
                     />
                 )}
-                {panel === 'suggestions' && <SuggestionCards suggestions={suggestions.shown} onPick={onDraft} />}
-                {/* Band 2: the Nudge Portraits plug in here; it takes no height while empty. */}
-                <div className="empty:hidden" data-band="characters">
-                    {characterRow?.(writingForMe || dictating)}
-                </div>
-                {rollOfferBand}
-                {watchBand}
-                {/*
-                 * What is set for the next turn, on one row (docs/ui-audit-2026-11-16.md M2): the Cue and the Roll each
-                 * had a band, 104px between them on a 360px phone. The Cue gives way and the Roll keeps its few words.
-                 */}
-                {(cue !== null || roll) && (
-                    <div className="flex min-w-0 items-stretch gap-1" data-band="next">
-                        {/* The Cue set for the next reply (CONTEXT.md, "Cue"), in sight until it is used or cleared. */}
-                        {cue !== null && (
-                            <div
-                                className="flex min-w-0 flex-1 items-center gap-1 rounded-md bg-accent-soft pl-3 text-sm"
-                                role="group"
-                                aria-label="Cue for the next reply"
-                                data-band="cue"
-                            >
-                                <span className="min-w-0 flex-1 truncate" title={cue}>
-                                    <span className="font-semibold text-rewrite-text">Cue</span> {cue}
-                                </span>
-                                <button type="button" className={BAND_BUTTON} aria-label="Clear the Cue" disabled={writing} onClick={onClearCue}>
-                                    Clear
-                                </button>
-                            </div>
-                        )}
-                        {/* The Roll armed for the next Message (CONTEXT.md, "Roll"): what it will need, in sight until it is sent or turned off. */}
-                        {roll && (
-                            <p
-                                className={`m-0 flex min-h-11 items-center gap-1.5 rounded-md bg-accent-soft px-3 text-sm ${cue !== null ? 'shrink-0' : 'min-w-0 flex-1'}`}
-                                data-band="roll"
-                            >
-                                <DiceIcon size={16} className="shrink-0 text-rewrite-text" />
-                                <span className="min-w-0 truncate">
-                                    <span className="font-semibold text-rewrite-text">Roll</span> {chat.rollTarget}
-                                    {rollStat ? (
-                                        // From a Roll offer taken (.scratch/judge-rolls/spec.md): what its Stat adds, in place of the words.
-                                        <>
-                                            <span className="sr-only"> or more succeeds,</span> · {signedStat(rollStat.bonus)} {rollStat.name}
-                                        </>
-                                    ) : cue !== null ? (
-                                        <>
-                                            <span aria-hidden="true">+</span>
-                                            <span className="sr-only"> or more succeeds</span>
-                                        </>
-                                    ) : (
-                                        ' or more succeeds'
-                                    )}
-                                </span>
-                            </p>
-                        )}
-                    </div>
+                {panel === 'suggestions' && (
+                    <SuggestionCards
+                        suggestions={suggestions.shown}
+                        draft={draft}
+                        cantSend={cantSend}
+                        onPick={writer.take}
+                        onSend={sendNow}
+                        onHide={() => {
+                            suggestions.close();
+                            refocus();
+                        }}
+                    />
                 )}
-                {/* Write for me's way back, only while the box holds exactly what it wrote; puts the draft back, empty included. */}
+                <div className="flex flex-col gap-1 pb-1 empty:hidden">
+                    {rollOfferBand}
+                    {watchBand}
+                </div>
+                {/* The way back from Write for me, or from a card over words already typed, only while the box holds exactly what came; puts the draft back, empty included. */}
                 {writer.offered && (
-                    <div className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-accent-soft pl-3 text-sm" data-band="undo">
-                        <span className="min-w-0 truncate font-semibold text-rewrite-text">Written for you</span>
+                    <div className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-accent-soft pl-3 mb-1 text-sm" data-band="undo">
+                        <span className="min-w-0 truncate font-semibold text-rewrite-text">{writer.offered === 'writer' ? 'Written for you' : 'Your words were replaced'}</span>
                         <button
                             type="button"
                             className="bare-button inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-md text-text press focus-ring"
-                            onClick={writer.restore}
+                            onClick={() => {
+                                writer.restore();
+                                refocus();
+                            }}
                         >
                             <UndoIcon size={16} />
                             Undo
                         </button>
                     </div>
                 )}
+                <NextChips chips={chips} locked={writing} onCleared={refocus} />
                 {!dictation.recording && (
                     <label htmlFor={boxId} className="sr-only">
                         Write as {chat.identityName}
                     </label>
                 )}
                 {/*
-                 * The reply box frame (brief 2026-12-08-chat, section 8): one card, the box and the send slot on its
-                 * first row, under them every tool as an icon in a 36px ring with 44px to tap. The tools never wrap:
-                 * a row too narrow for them scrolls sideways and fades at the end that hides more. On a phone the card
-                 * reaches 8px from the screen's edges and the row runs past the card's padding, so all eight fit at
-                 * 390px (section 8.1: 8 x 44 plus the divider is about 369). While recording,
-                 * the recording bar stands in for the box row, and the icons under it wait, as the tool row did.
+                 * The one row: `+`, the box with ⚡ inside it, and Continue, Send or Stop, each 44px, so the composer
+                 * is 65px high with nothing set. `+` and the button stay at the box's last line as it grows. On a phone
+                 * the row reaches 8px from the screen's edges. While recording, the recording bar takes all of it.
                  */}
-                <div
-                    className="flex min-w-0 flex-col rounded-2xl border border-field-line bg-surface p-1 max-lg:-mx-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent has-[textarea:focus-visible]:outline-solid"
-                    data-band="box"
-                >
-                    {dictation.recording ? (
+                {dictation.recording ? (
+                    <div className="rounded-[1.375rem] border border-field-line bg-surface px-1 max-lg:-mx-2" data-band="box">
                         <RecordingBar dictation={dictation} />
-                    ) : (
-                        <div className="flex min-w-0 items-end gap-1">
-                            {compact && onTuck && (
-                                // Back to reading (.scratch/novel-reading/spec.md).
-                                <button type="button" className={ICON_BUTTON} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
-                                    <ChevronDownIcon size={20} />
-                                </button>
-                            )}
+                    </div>
+                ) : (
+                    <div className="flex min-w-0 items-end gap-1 max-lg:-mx-2" data-band="box">
+                        {compact && onTuck && (
+                            // Back to reading (.scratch/novel-reading/spec.md).
+                            <button type="button" className={ICON_BUTTON} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
+                                <ChevronDownIcon size={20} />
+                            </button>
+                        )}
+                        <button
+                            ref={plusRef}
+                            type="button"
+                            className={`${ICON_BUTTON} text-text`}
+                            aria-label="More ways to answer"
+                            title="More ways to answer"
+                            aria-haspopup="dialog"
+                            onPointerDown={() => {
+                                cameFromBox.current = document.activeElement === box.current;
+                            }}
+                            onClick={(event) => {
+                                // A press gives a button no focus in Safari: the sheet would hand it back to the box, and the keyboard would jump up.
+                                event.currentTarget.focus({ preventScroll: true });
+                                setSheet('more');
+                            }}
+                        >
+                            <PlusIcon size={22} />
+                        </button>
+                        <div className="relative mr-1 min-w-0 flex-1">
                             <textarea
                                 ref={box}
                                 id={boxId}
-                                // The card's top: the card draws the edge.
-                                className={BOX}
+                                className={`${BOX} ${empty && !writing ? 'pr-11' : 'pr-4'}`}
                                 aria-label={`Write as ${chat.identityName}`}
                                 placeholder={
                                     chat.textCreditOut
                                         ? 'Text credit is used up.'
-                                        : chat.identityName.length > PLACEHOLDER_NAME_MAX
+                                        : narrow || chat.identityName.length > PLACEHOLDER_NAME_MAX
                                           ? 'Write…'
                                           : `Write as ${chat.identityName}…`
                                 }
@@ -818,170 +1064,88 @@ export function ChatComposer({
                                     event.currentTarget.form?.requestSubmit();
                                 }}
                             />
-                            {/* The send slot: a pill with its word, at the box's end, at its foot when the text grows (section 8.2). */}
-                            {writing ? (
-                                // Spec: streaming replies. Ends the reply; the API keeps nothing of it.
-                                <button type="button" className={STOP_PILL} title="Stop the reply" onPointerDown={keepFocus} onClick={onStop}>
-                                    <StopIcon size={18} />
-                                    Stop
-                                </button>
-                            ) : empty ? (
-                                // Spec: "Continue". Refused while a User Message awaits its reply: Retry is the way on.
+                            {/* Spec: "Suggested replies". Asks only when tapped, so they never spend credit unasked. */}
+                            {empty && !writing && (
                                 <button
                                     type="button"
-                                    className={SEND_PILL}
-                                    title="Let the story go on. Uses a little text credit."
-                                    disabled={writing || busy || blocked || chat.awaitingReply || writingForMe || dictating || watching}
-                                    onPointerDown={keepFocus}
+                                    className={`${ICON_BUTTON} absolute right-0 bottom-0`}
+                                    aria-label="Suggest replies"
+                                    title="Suggest replies: the AI offers a few. Uses a little text credit."
+                                    aria-pressed={suggestions.shown.status !== 'closed'}
+                                    aria-busy={suggestions.shown.status === 'loading'}
+                                    disabled={busy || blocked || writingForMe || dictating || watching}
                                     onClick={() => {
-                                        suggestions.close();
-                                        onContinue();
+                                        writer.dismiss();
+                                        tray.setOpen(false);
+                                        void suggestions.toggle();
                                     }}
                                 >
-                                    <PlayIcon size={18} />
-                                    Continue
-                                </button>
-                            ) : (
-                                <button
-                                    type="submit"
-                                    className={SEND_PILL}
-                                    title="Send your message. Uses a little text credit."
-                                    disabled={cantSend}
-                                    onPointerDown={keepFocus}
-                                >
-                                    <SendGlyph />
-                                    Send
+                                    <SuggestGlyph size={20} />
                                 </button>
                             )}
                         </div>
-                    )}
-                    <div
-                        ref={toolRow}
-                        className={`-mx-1 flex min-w-0 flex-nowrap items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[toolFade]}`}
-                        role="toolbar"
-                        aria-label="Composer tools"
-                        data-fade={toolFade}
-                    >
-                        {/* Spec: "Suggested replies". Asks only when tapped, so they never spend credit unasked. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Suggest replies"
-                            title="Suggest replies: the AI offers a few. Uses a little text credit."
-                            aria-pressed={suggestions.shown.status !== 'closed'}
-                            aria-busy={suggestions.shown.status === 'loading'}
-                            disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                            onClick={() => {
-                                writer.dismiss();
-                                tray.setOpen(false);
-                                void suggestions.toggle();
-                            }}
-                        >
-                            <SuggestGlyph />
-                        </button>
-                        {/* .scratch/write-for-me/spec.md: the draft, Thai or notes or nothing, becomes the worn identity's next Message. A second tap cancels. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Write for me"
-                            title="Write for me: the AI writes your message. Uses a little text credit."
-                            aria-pressed={writingForMe}
-                            aria-busy={writingForMe}
-                            disabled={writing || busy || blocked || dictating || watching}
-                            onClick={() => {
-                                suggestions.close();
-                                void writer.toggle();
-                            }}
-                        >
-                            <PencilIcon size={18} />
-                        </button>
-                        {/* .scratch/saved-replies-and-replace-rules/spec.md: lines kept for this Story or all; opening it closes ⚡'s cards. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Saved replies"
-                            title="Saved replies: put one of your own lines in the box. Free."
-                            aria-pressed={tray.open}
-                            disabled={dictation.recording}
-                            // Keep the box's caret, where a Saved reply goes in.
-                            onPointerDown={keepFocus}
-                            onClick={() => {
-                                writer.dismiss();
-                                suggestions.close();
-                                tray.setOpen(!tray.open);
-                            }}
-                        >
-                            <SavedGlyph />
-                        </button>
-                        {/* Wraps the selection in *…* (an action, shown in italics), or opens an empty pair at the caret. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Action: write what you do"
-                            title="Action: puts *stars* around what you do. Free."
-                            disabled={writing || blocked || writingForMe || dictating}
-                            // Keep the box's focus and selection: a tap on a button would otherwise take them.
-                            onPointerDown={keepFocus}
-                            onClick={() => {
-                                const el = box.current;
-                                if (!el) return;
-                                const { next, caret } = wrapAction(draft, el.selectionStart, el.selectionEnd);
-                                onDraft(next);
-                                requestAnimationFrame(() => {
-                                    el.focus();
-                                    el.setSelectionRange(caret, caret);
-                                });
-                            }}
-                        >
-                            <ActionGlyph />
-                        </button>
-                        {/* CONTEXT.md, "Cue": a few words to the Narrator for the next reply only; it rides on the next Send, Continue or Again. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Cue the Narrator"
-                            title="Cue: a few words that steer the next reply only. Free."
-                            aria-pressed={cue !== null}
-                            disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                            onClick={onCue}
-                        >
-                            <CueGlyph />
-                        </button>
-                        {/* The help tools and the message's own: a thin line between, 8px each side. */}
-                        <span className="mx-2 h-6 w-px shrink-0 bg-line" aria-hidden="true" data-divider="" />
-                        {/* CONTEXT.md, "Roll": arms the dice for the Message about to be sent; the app throws them, never the browser. */}
-                        <button
-                            type="button"
-                            className={ICON_BUTTON}
-                            aria-label="Roll the dice for this message"
-                            title={`Roll the dice for this message (${chat.rollTarget} or more succeeds)`}
-                            aria-pressed={roll}
-                            disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                            onPointerDown={keepFocus}
-                            onClick={() => onRoll(!roll)}
-                        >
-                            <DiceIcon size={20} />
-                        </button>
-                        {/* .scratch/your-faces/spec.md: the face the user makes as they send; the Narrator is told it. */}
-                        {onFace && (
-                            <FacePicker
-                                face={face}
-                                onFace={onFace}
-                                faces={faces}
-                                name={chat.identityName}
-                                // Where a worn identity's pictures are added (page 8).
-                                addHref={chat.personaId === null ? `/stories/${chat.storyId}?tab=role` : '/personas'}
-                                addWhere={chat.personaId === null ? "the Story's Role tab" : 'Personas'}
-                                disabled={writing || busy || blocked || writingForMe || dictating || watching}
-                                /* Keeps focus on the text box: picking a face mid-draft returns it there, not the button (docs/ui-audit-2026-11-21.md, L3). */
+                        {/* The send slot: a pill with its word, at the box's end, at its foot when the text grows (brief 2026-12-08-chat, 8.2). */}
+                        {writing ? (
+                            // Spec: streaming replies. Ends the reply; the API keeps nothing of it.
+                            <button type="button" className={`${STOP_PILL} ${compact ? COMPACT_PILL : ''}`} title="Stop the reply" onPointerDown={keepFocus} onClick={onStop}>
+                                <StopIcon size={18} />
+                                <span className={compact ? COMPACT_WORD : ''}>Stop</span>
+                            </button>
+                        ) : empty ? (
+                            // Spec: "Continue". Refused while a User Message awaits its reply: Retry is the way on.
+                            <button
+                                type="button"
+                                className={`${SEND_PILL} ${compact ? COMPACT_PILL : ''}`}
+                                title="Let the story go on. Uses a little text credit."
+                                disabled={busy || blocked || chat.awaitingReply || writingForMe || dictating || watching}
                                 onPointerDown={keepFocus}
-                            />
+                                onClick={() => {
+                                    suggestions.close();
+                                    onContinue();
+                                }}
+                            >
+                                <PlayIcon size={18} />
+                                <span className={compact ? COMPACT_WORD : ''}>Continue</span>
+                            </button>
+                        ) : (
+                            <button
+                                type="submit"
+                                className={`${SEND_PILL} ${compact ? COMPACT_PILL : ''}`}
+                                title="Send your message. Uses a little text credit."
+                                disabled={cantSend}
+                                onPointerDown={keepFocus}
+                            >
+                                <SendGlyph />
+                                <span className={compact ? COMPACT_WORD : ''}>Send</span>
+                            </button>
                         )}
-                        {/* .scratch/dictation/spec.md: only where the browser can record. */}
-                        {dictation.supported && <DictateButton ref={micRef} dictation={dictation} disabledReason={micDisabledReason} />}
                     </div>
-                </div>
+                )}
             </form>
+            {sheet === 'more' && (
+                <MoreWaysSheet
+                    ways={ways}
+                    speakers={speakers}
+                    speakersDisabled={writing || busy || writingForMe || dictating}
+                    onNudge={(characterId) => {
+                        closeMore();
+                        speakers.onNudge(characterId);
+                    }}
+                    onClose={() => setSheet(null)}
+                />
+            )}
+            {sheet === 'face' && onFace && (
+                <FaceSheet
+                    face={face}
+                    onFace={onFace}
+                    faces={faces}
+                    name={chat.identityName}
+                    // Where a worn identity's pictures are added (page 8).
+                    addHref={chat.personaId === null ? `/stories/${chat.storyId}?tab=role` : '/personas'}
+                    addWhere={chat.personaId === null ? "the Story's Role tab" : 'Personas'}
+                    onClose={() => setSheet(null)}
+                />
+            )}
         </footer>
     );
 }

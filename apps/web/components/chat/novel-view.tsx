@@ -87,14 +87,16 @@ interface NovelViewProps {
     onSnapshot(): void;
     onEditInThread(messageId: number): void;
     onOpenSnapshot(snapshot: Snapshot): void;
-    /** The Message of the step on show, so switching to the thread can scroll to it. */
-    onPosition(messageId: number | null): void;
+    /** The step on show and its Message, so switching to the thread can scroll to it, and coming back to the Chat finds it. */
+    onPosition(messageId: number | null, step: string | null): void;
     /** The dressed stage (.scratch/dressed-stage/spec.md): the place behind, and the outfits; null with it off. */
     stage?: ChatStage | null;
     /** Brings the composer out while it is put away for reading (.scratch/novel-reading/spec.md); left out while it is out. */
     onWrite?(): void;
     /** Opens at this Message's first step: the first reply that came while the user was away (.scratch/pick-up-where-you-stopped/spec.md). */
     openAtMessage?: number | null;
+    /** Opens at this very step: back from a page a row of the door led to. */
+    openAtStep?: string | null;
     /** A Message read to its end: its last step has been shown. */
     onRead?(messageId: number): void;
 }
@@ -120,7 +122,7 @@ export function NovelView(props: NovelViewProps) {
     );
 
     /** The step on show, by key; null until the view has opened. */
-    const [key, setKey] = useState<string | null>(null);
+    const [key, setKey] = useState<string | null>(() => (props.openAtStep && steps.some((candidate) => candidate.key === props.openAtStep) ? props.openAtStep : null));
     /** Next was pressed past the last step that has arrived: the writing dots show until the next one comes. */
     const [waiting, setWaiting] = useState(false);
     const lastIndexRef = useRef(0);
@@ -157,7 +159,7 @@ export function NovelView(props: NovelViewProps) {
     }, [step, key]);
 
     const { onPosition } = props;
-    useEffect(() => onPosition(step?.messageId ?? null), [step?.messageId, onPosition]);
+    useEffect(() => onPosition(step?.messageId ?? null, step?.key ?? null), [step?.messageId, step?.key, onPosition]);
 
     // The next lines' pictures load while this one shows, so a step never opens on an empty stage.
     const castLookup = useCastLookup();
@@ -371,7 +373,7 @@ export function NovelView(props: NovelViewProps) {
             {!novelHintSeen && (
                 <div className="mb-2 flex min-h-11 shrink-0 items-start gap-1 rounded-md border border-notice-line bg-notice-surface pl-3 text-sm" data-band="novel-hint">
                     <p className="m-0 min-w-0 flex-1 py-2.5 leading-snug text-text">
-                        Visual novel view: one part of the story at a time, with the speaker&apos;s picture. Tap Novel again to go back to the full Chat.
+                        Visual novel view: one part of the story at a time, with the speaker&apos;s picture. To go back, open the book above and tap Text.
                     </p>
                     <button type="button" className={BAND_BUTTON} aria-label="Got it, hide this hint" onClick={() => setNovelHintSeen(true)}>
                         Got it

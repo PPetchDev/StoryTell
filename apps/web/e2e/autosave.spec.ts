@@ -1,3 +1,4 @@
+import { doorItem } from './harness/door';
 import { openPersona } from './harness/personas';
 import { openSettingsCard } from './harness/settings';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
@@ -129,8 +130,7 @@ async function createChatWithMemory(request: APIRequestContext): Promise<{ story
 }
 
 async function openMemory(page: Page): Promise<Locator> {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     const drawer = page.getByRole('dialog', { name: 'Memory' });
     await expect(drawer).toBeVisible();
     return drawer;

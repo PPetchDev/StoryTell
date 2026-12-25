@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Character minds (.scratch/character-minds/spec.md), on a phone: a reply's Thoughts behind a tap,
-// a Character's Goal on their profile, and the Chat menu's switch.
+// a Character's Goal on their profile, and its switch in What runs by itself.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const NO_OPS = '{"operations":[]}';
@@ -21,7 +23,7 @@ async function createChat(request: APIRequestContext): Promise<{ storyId: number
     return { storyId, chatId };
 }
 
-test('a reply shows its Thoughts on a tap, a profile shows what they want now, and the Chat menu turns Thoughts off', async ({ page, request }) => {
+test('a reply shows its Thoughts on a tap, a profile shows what they want now, and What runs by itself turns Thoughts off', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     await request.delete('/api/testing/fake-gateway');
     const judge = JSON.stringify({
@@ -62,8 +64,7 @@ test('a reply shows its Thoughts on a tap, a profile shows what they want now, a
         await page.keyboard.press('Escape');
 
         // The switch, on by default, off on a tap.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const think = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Characters think for themselves/ });
+        const think = await doorItem(page, 'Characters think for themselves');
         await expect(think).toHaveAttribute('aria-checked', 'true');
         await think.tap();
         await expect(think).toHaveAttribute('aria-checked', 'false');

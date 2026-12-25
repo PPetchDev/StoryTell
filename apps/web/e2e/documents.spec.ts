@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Documents (.scratch/documents/spec.md) in the Story editor's Lore tab, on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -160,10 +162,9 @@ async function scriptTurn(request: APIRequestContext) {
     await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: [NO_OPS] } });
 }
 
-/** Opens the Memory drawer from the Chat menu. */
+/** Opens the Memory drawer from the door. */
 async function openMemory(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     return page.getByRole('dialog', { name: 'Memory' });
 }
 

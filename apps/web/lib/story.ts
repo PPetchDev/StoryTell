@@ -42,6 +42,8 @@ export interface StorySummary {
     coverFocus: CoverFocus | null;
     /** The Setting's first sentence, cut to about 120 characters. */
     hook: string;
+    /** Its Introduction, as on the whole Story; empty without one, left out by an older API. */
+    introduction?: string;
     /** Whether a new Chat asks Opening questions first: New Chat then opens their form. */
     asksOpeningQuestions: boolean;
 }
@@ -108,6 +110,10 @@ export interface PortraitCrop {
 export interface Character {
     id: number;
     name: string;
+    /** Their Introduction (CONTEXT.md): one line for the player on the Story page, never read by the AI; left out by an older API. */
+    introduction?: string;
+    /** Introduced as (CONTEXT.md): their name on the Story page, where the card's own gives something away; empty means `name`. Left out by an older API. */
+    introducedAs?: string;
     appearance: string;
     personality: string;
     voice: string;
@@ -363,9 +369,17 @@ export type Backdrop = 'none' | 'cover' | 'snapshot' | 'place';
 
 export const BACKDROP_LABELS: Record<Backdrop, string> = { none: 'None', cover: 'Cover', snapshot: 'Snapshot', place: 'Place' };
 
+/** The longest Introductions the API takes (mirrors STORY_INTRODUCTION_MAX and CHARACTER_INTRODUCTION_MAX). */
+export const STORY_INTRODUCTION_MAX = 600;
+export const CHARACTER_INTRODUCTION_MAX = 140;
+/** The longest Introduced as the API takes (mirrors its INTRODUCED_AS_MAX). */
+export const INTRODUCED_AS_MAX = 80;
+
 export interface Story {
     id: number;
     title: string;
+    /** Its Introduction (CONTEXT.md): what it is about, for the player on the Story page, never read by the AI; left out by an older API. */
+    introduction?: string;
     setting: string;
     opening: string;
     /** Asked when a Chat starts, in the author's order. */
@@ -413,7 +427,7 @@ export interface Story {
     updatedAt: string;
 }
 
-export type StoryFields = Partial<Pick<Story, 'title' | 'setting' | 'opening' | 'narrationVoice' | 'readAloudLanguage' | 'dubNarrationVoice' | 'backdrop' | 'rollOffers'> & Style> & { hardLimits?: string };
+export type StoryFields = Partial<Pick<Story, 'title' | 'introduction' | 'setting' | 'opening' | 'narrationVoice' | 'readAloudLanguage' | 'dubNarrationVoice' | 'backdrop' | 'rollOffers'> & Style> & { hardLimits?: string };
 
 /** GET and PUT /hard-limits: the current Account's Hard limits, empty when none. */
 export interface HardLimitsAnswer {

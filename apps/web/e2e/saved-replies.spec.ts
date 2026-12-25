@@ -1,4 +1,5 @@
 import { openSettingsCard } from './harness/settings';
+import { expectWay, useWay } from './harness/composer';
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
@@ -131,7 +132,6 @@ test.describe('the Saved replies tray', () => {
             chatId,
             composer,
             text: composer.getByRole('textbox', { name: 'Write as Petch' }),
-            trayButton: composer.getByRole('toolbar', { name: 'Composer tools' }).getByRole('button', { name: 'Saved replies' }),
             tray: composer.getByRole('region', { name: 'Saved replies' }),
         };
     }
@@ -147,10 +147,10 @@ test.describe('the Saved replies tray', () => {
         await request.post(`/api/stories/${storyId}/saved-replies`, { data: { text: 'I haggle over the price.' } });
         await request.post(`/api/stories/${storyId}/saved-replies`, { data: { text: 'Where is the well? '.repeat(12).trim() } });
         try {
-            const { chatId, composer, text, trayButton, tray } = await openChat(page, request, storyId);
-            await expect(trayButton).toHaveAttribute('aria-pressed', 'false');
-            await trayButton.tap();
-            await expect(trayButton).toHaveAttribute('aria-pressed', 'true');
+            const { chatId, composer, text, tray } = await openChat(page, request, storyId);
+            await expectWay(page, 'Saved replies', { set: false });
+            await useWay(page, 'Saved replies');
+            await expectWay(page, 'Saved replies', { set: true });
 
             // This Story's first, then All Stories, each in add order.
             const story = tray.getByRole('group', { name: 'This Story' });
@@ -168,9 +168,9 @@ test.describe('the Saved replies tray', () => {
                 return inner / parseFloat(style.lineHeight);
             });
             expect(lines).toBeLessThanOrEqual(2.05);
-            // The tray sits in the panel band, above the tool row.
+            // The tray sits in the panel band, above the row.
             const trayBox = (await tray.boundingBox())!;
-            const toolBox = (await composer.getByRole('toolbar', { name: 'Composer tools' }).boundingBox())!;
+            const toolBox = (await text.boundingBox())!;
             expect(trayBox.y + trayBox.height).toBeLessThanOrEqual(toolBox.y + 1);
 
             // Into an empty box: the line is the whole draft.
@@ -198,10 +198,13 @@ test.describe('the Saved replies tray', () => {
             const calls = (await (await request.get('/api/testing/fake-gateway/calls')).json()).calls as Array<{ method: string }>;
             expect(calls.filter((call) => call.method !== 'remainingCredit')).toEqual([]);
 
-            // The tray button closes it.
-            await trayButton.tap();
+            // The same row behind + closes it, and so does Hide.
+            await useWay(page, 'Saved replies');
             await expect(tray).toHaveCount(0);
-            await expect(trayButton).toHaveAttribute('aria-pressed', 'false');
+            await expectWay(page, 'Saved replies', { set: false });
+            await useWay(page, 'Saved replies');
+            await tray.getByRole('button', { name: 'Hide the Saved replies' }).tap();
+            await expect(tray).toHaveCount(0);
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
@@ -211,7 +214,7 @@ test.describe('the Saved replies tray', () => {
         const storyId = await createStory(request);
         await request.post(`/api/stories/${storyId}/saved-replies`, { data: { text: 'I wave.' } });
         try {
-            const { text, trayButton, tray } = await openChat(page, request, storyId);
+            const { text, tray } = await openChat(page, request, storyId);
             // Typed in without focusing it through the page: the caret was never placed by the user.
             await text.evaluate((el: HTMLTextAreaElement) => {
                 const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
@@ -220,7 +223,7 @@ test.describe('the Saved replies tray', () => {
                 el.dispatchEvent(new Event('input', { bubbles: true }));
             });
             await expect(text).toHaveValue('Hello there');
-            await trayButton.tap();
+            await useWay(page, 'Saved replies');
             await tray.getByRole('button', { name: 'I wave.' }).tap();
             await expect(text).toHaveValue('Hello there I wave.');
         } finally {
@@ -244,7 +247,7 @@ test.describe('the Saved replies tray', () => {
             const composer = page.getByRole('form', { name: 'Composer' });
             const text = composer.getByRole('textbox', { name: 'Write as Rin' });
             await expect(text).toBeVisible();
-            await composer.getByRole('toolbar', { name: 'Composer tools' }).getByRole('button', { name: 'Saved replies' }).tap();
+            await useWay(page, 'Saved replies');
             await composer.getByRole('region', { name: 'Saved replies' }).getByRole('button', { name: 'I nod at {user} and smile.' }).tap();
 
             await expect(text).toHaveValue('I nod at Rin and smile.');
@@ -258,13 +261,13 @@ test.describe('the Saved replies tray', () => {
         const storyId = await createStory(request);
         await request.post(`/api/stories/${storyId}/saved-replies`, { data: { text: 'I wave.' } });
         try {
-            const { composer, text, trayButton, tray } = await openChat(page, request, storyId);
+            const { composer, text, tray } = await openChat(page, request, storyId);
             await request.post('/api/testing/fake-gateway/text', { data: { kind: 'write_for_me', replies: ['I step into the market.'] } });
-            await composer.getByRole('button', { name: 'Write for me' }).tap();
+            await useWay(page, 'Write for me');
             await expect(text).toHaveValue('I step into the market.');
             const undo = composer.getByRole('button', { name: 'Undo', exact: true });
             await expect(undo).toBeVisible();
-            await trayButton.tap();
+            await useWay(page, 'Saved replies');
             await tray.getByRole('button', { name: 'I wave.' }).tap();
             await expect(text).toHaveValue('I step into the market. I wave.');
             await expect(undo).toHaveCount(0);
@@ -275,6 +278,7 @@ test.describe('the Saved replies tray', () => {
 
     test('the tray and ⚡ never show together, and a send closes the tray', async ({ page, request }) => {
         const storyId = await createStory(request);
+        await request.post(`/api/stories/${storyId}/saved-replies`, { data: { text: 'I wave.' } });
         const SUGGESTED = JSON.stringify({
             suggestions: [
                 { kind: 'action', text: 'You sit down.' },
@@ -283,18 +287,18 @@ test.describe('the Saved replies tray', () => {
             ],
         });
         try {
-            const { composer, text, trayButton, tray } = await openChat(page, request, storyId);
+            const { composer, text, tray } = await openChat(page, request, storyId);
             await request.post('/api/testing/fake-gateway/text', { data: { kind: 'suggested_replies', replies: [SUGGESTED] } });
             const suggest = composer.getByRole('button', { name: 'Suggest replies' });
             const cards = composer.getByRole('list', { name: 'Suggested replies' });
 
-            await trayButton.tap();
-            await expect(tray.getByText(/^No saved replies yet\. Save a draft here, or add them in Settings or the Story editor.s Style tab\.$/)).toBeVisible();
+            await useWay(page, 'Saved replies');
+            await expect(tray.getByRole('button', { name: 'I wave.' })).toBeVisible();
             await suggest.tap();
-            await expect(cards.getByRole('button')).toHaveCount(3);
+            await expect(cards.getByRole('listitem')).toHaveCount(3);
             await expect(tray).toHaveCount(0);
-            await expect(trayButton).toHaveAttribute('aria-pressed', 'false');
-            await trayButton.tap();
+            await expectWay(page, 'Saved replies', { set: false });
+            await useWay(page, 'Saved replies');
             await expect(tray).toBeVisible();
             await expect(cards).toHaveCount(0);
             await expect(suggest).toHaveAttribute('aria-pressed', 'false');
@@ -306,7 +310,7 @@ test.describe('the Saved replies tray', () => {
             await composer.getByRole('button', { name: 'Send' }).tap();
             await expect(page.getByText('Sit.', { exact: true })).toBeVisible();
             await expect(tray).toHaveCount(0);
-            await expect(trayButton).toHaveAttribute('aria-pressed', 'false');
+            await expectWay(page, 'Saved replies', { set: false });
         } finally {
             await request.delete(`/api/stories/${storyId}`);
         }
@@ -315,8 +319,13 @@ test.describe('the Saved replies tray', () => {
     test('"Save this draft" keeps the box as it is, for this Story or all, shown at once and after a reload', async ({ page, request }) => {
         const storyId = await createStory(request);
         try {
-            const { chatId, text, trayButton, tray } = await openChat(page, request, storyId);
-            await trayButton.tap();
+            const { chatId, text, tray } = await openChat(page, request, storyId);
+            // With none kept yet the row is there only for a draft to keep.
+            await expectWay(page, 'Saved replies', { shown: false });
+            await text.fill('A draft.');
+            await useWay(page, 'Saved replies');
+            await expect(tray.getByText(/^No saved replies yet\. Save a draft here, or add them in Settings or the Story editor.s Style tab\.$/)).toBeVisible();
+            await text.fill('');
             const forStory = tray.getByRole('button', { name: 'For this Story' });
             const forAll = tray.getByRole('button', { name: 'For all Stories' });
             await expect(forStory).toBeDisabled();
@@ -338,7 +347,7 @@ test.describe('the Saved replies tray', () => {
             expect((await appWide(request)).map((line) => line.text)).toEqual(['Thank you kindly.']);
 
             await page.reload();
-            await page.getByRole('form', { name: 'Composer' }).getByRole('button', { name: 'Saved replies' }).tap();
+            await useWay(page, 'Saved replies');
             const reloaded = page.getByRole('region', { name: 'Saved replies' });
             await expect(reloaded.getByRole('group', { name: 'This Story' }).getByRole('button')).toHaveText(['*counts the coins*, {user}']);
             await expect(reloaded.getByRole('group', { name: 'All Stories' }).getByRole('button')).toHaveText(['Thank you kindly.']);

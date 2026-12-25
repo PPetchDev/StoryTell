@@ -2,6 +2,8 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import type { ChatStage } from '../lib/chat';
 
+import { doorItem } from './harness/door';
+
 // .scratch/living-stage/issues/08-light-watching.md: while only the dressed stage draws, the page
 // reads the small /stage every 5 seconds, never the whole Chat; not in a hidden tab; and an answer
 // that comes after the Chat changed puts no old stage back. The first test runs on the real API;
@@ -250,8 +252,7 @@ for (const change of ['a new reply', 'a Reset'] as const) {
             await composer.getByRole('button', { name: 'Send' }).click();
             await expect(page.getByRole('article', { name: 'AI reply' }).filter({ hasText: 'You came back.' })).toBeVisible();
         } else {
-            await page.getByRole('button', { name: 'Chat menu' }).click();
-            await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Reset/ }).click();
+            await (await doorItem(page, 'Reset Chat')).click();
             await page.getByRole('alertdialog', { name: /start this Chat over/ }).getByRole('button', { name: 'Reset' }).click();
         }
         await expect(backdrop(page)).toHaveCount(0);

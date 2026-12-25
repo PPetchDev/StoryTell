@@ -87,20 +87,18 @@ for (const width of [320, 390]) {
     });
 }
 
-test('Home keeps its heading, drops New Story, and offers a Gallery row and the cost line in the sheet', async ({ page, request }) => {
+test('Home keeps its heading, drops New Story, and offers a Gallery row; the Story page has the cost line', async ({ page, request }) => {
     const id = await playable(request, 'The Lighthouse Home');
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Stories', level: 1 })).toBeVisible();
-    await expect(page.getByText('Pick up where you stopped, or open a Story.')).toBeVisible();
-    await expect(page.getByText('Tap a Story to continue, start a new Chat, edit it or copy it.')).toBeVisible();
+    await expect(page.getByText('Tap a Story to see its cast and play.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'New Story' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Your Stories' })).toHaveCount(0);
 
-    await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse Home/ }).tap();
-    const sheet = page.getByRole('dialog', { name: 'The Lighthouse Home' });
-    await expect(sheet.getByRole('button', { name: 'New Chat' })).toBeVisible();
-    await expect(sheet.getByText("Starts a new Chat from the Story's Opening. Each reply uses a little credit.")).toBeVisible();
-    await page.keyboard.press('Escape');
+    await page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /The Lighthouse Home/ }).tap();
+    await expect(page.getByRole('button', { name: 'Start the Story' })).toBeVisible();
+    await expect(page.getByText('Starts from the Opening. Each reply uses a little credit.')).toBeVisible();
+    await page.getByRole('link', { name: 'Back to Stories' }).tap();
 
     const row = page.getByRole('link', { name: /Pictures from your Chats/ });
     await expect(row).toContainText('Snapshots you saved while playing.');
@@ -113,10 +111,10 @@ test('Home with a Chat to go back to has one filled button, Continue, and no tou
     const id = await playable(request, 'The Lighthouse Continue');
     expect((await request.post(`/api/stories/${id}/chats`, { data: {} })).ok()).toBe(true);
     await page.goto('/');
-    const row = page.getByRole('link', { name: /Continue/ }).first();
-    await expect(row).toContainText('Last played');
-    await expect(row.getByText('Continue', { exact: true })).toBeVisible();
-    expect((await row.getByText('Continue', { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const last = page.getByRole('region', { name: 'Last played' });
+    await expect(last).toContainText('The Lighthouse Continue');
+    const goOn = last.getByRole('link', { name: 'Continue', exact: true });
+    expect((await goOn.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

@@ -2,8 +2,8 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ACTION, ACTION_ICON, Spinner } from '@/components/chat/chat-classes';
-import { PauseIcon, PlayIcon, StopIcon } from '@/components/icons';
+import { ACTION, ACTION_ICON, ACTION_RING, Spinner } from '@/components/chat/chat-classes';
+import { PauseIcon, PlayIcon, SpeakerIcon, StopIcon } from '@/components/icons';
 import { readAloudApi, readAloudError, SpeechItem } from '@/lib/read-aloud';
 
 export type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'error';
@@ -264,6 +264,29 @@ export function ReadAloudAction({ messageId }: { messageId: number }) {
         >
             <PlayIcon size={16} className={ACTION_ICON} />
             Read aloud
+        </button>
+    );
+}
+
+/** Read aloud as an icon, in the row under the newest reply: pressed while that reply is read, when a tap stops it. */
+export function ReadAloudToggle({ messageId }: { messageId: number }) {
+    const player = useReadAloud();
+    if (!player) return null;
+    const reading = player.messageId === messageId && player.state !== 'idle';
+    return (
+        <button
+            type="button"
+            className={ACTION_RING}
+            aria-label="Read aloud"
+            title={reading ? 'Stop reading aloud' : 'Read aloud'}
+            aria-pressed={reading}
+            onClick={() => {
+                if (reading) return player.stop();
+                player.play(messageId);
+                player.unlock();
+            }}
+        >
+            <SpeakerIcon size={18} />
         </button>
     );
 }

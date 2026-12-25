@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { messageAction } from './harness/composer';
+
 // ↺ Again is a phone gesture (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -46,7 +48,8 @@ test('↺ Again replaces the newest reply in place with a different one, never o
         const articles = page.getByRole('region', { name: 'Messages' }).getByRole('article');
 
         // The Opening has the action row, but never ↺ Again.
-        await expect(actions.getByRole('button', { name: 'Edit' })).toBeVisible();
+        await messageAction(actions, 'Edit');
+        await page.keyboard.press('Escape');
         await expect(again).toHaveCount(0);
 
         const composer = page.getByRole('form', { name: 'Composer' });
@@ -56,8 +59,8 @@ test('↺ Again replaces the newest reply in place with a different one, never o
         await expect(reply).toContainText('You took your time.');
         await expect(articles).toHaveCount(3);
 
-        // ↺ Again comes first in the newest reply's row.
-        await expect(actions.getByRole('button').first()).toHaveAccessibleName('Again');
+        // ↺ Again comes right after Read aloud in the newest reply's row.
+        await expect(actions.getByRole('button').nth(1)).toHaveAccessibleName('Again');
         await again.tap();
 
         await expect(reply).toContainText('Mira only points at the stairs.');

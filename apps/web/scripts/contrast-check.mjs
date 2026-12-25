@@ -60,6 +60,7 @@ const DARK = {
     '--status-toggle-text': '#ffe2b8',
     '--status-item-tint': 'rgba(0, 0, 0, 0.2)',
     '--picture-chip': 'rgba(22, 19, 31, 0.78)',
+    '--name-plate': 'rgba(22, 19, 31, 0.86)',
     '--on-picture-text': '#ece8f6',
     '--on-picture-warning': '#ffc46b',
     '--scrim': 'rgba(5, 3, 12, 0.6)',
@@ -76,7 +77,7 @@ const DARK = {
     '--character-8': '#7fe0a0',
     '--character-neutral': '#c4bdd6',
     '--on-character': '#16131f',
-    '--backdrop-dim': 'rgba(22, 19, 31, 0.94)',
+    '--backdrop-dim': 'rgba(22, 19, 31, 0.83)',
     // Audit L5: the Snapshot viewer and a badge's scrim on a picture, the same in both themes.
     '--viewer-stage': '#000000',
     '--viewer-text': '#ffffff',
@@ -134,6 +135,7 @@ const LIGHT_OVERRIDES = {
     '--status-toggle-text': '#6b4500',
     '--status-item-tint': 'rgba(0, 0, 0, 0.05)',
     '--picture-chip': 'rgba(255, 255, 255, 0.88)',
+    '--name-plate': 'rgba(255, 255, 255, 0.92)',
     '--scrim': 'rgba(20, 14, 40, 0.4)',
     '--shadow-soft': 'rgb(30 20 60 / 0.12)',
     '--shadow': 'rgba(30, 20, 60, 0.18)',
@@ -344,8 +346,17 @@ for (const [shade, under] of [['white', '#ffffff'], ['black', '#000000']]) {
     const dimmed = [under, '--backdrop-dim'];
     pair(`Text on the Backdrop over a ${shade} picture`, '--text', dimmed);
     pair(`Muted text on the Backdrop over a ${shade} picture`, '--muted', dimmed);
-    pair(`Accent on the Backdrop over a ${shade} picture`, '--accent', dimmed);
+    // Outlines and the writing dots only, never words.
+    pair(`Accent (outline, dots) on the Backdrop over a ${shade} picture`, '--accent', dimmed, 3);
     for (const c of CHARACTER) pair(`Character colour ${c} on the Backdrop over a ${shade} picture`, c, dimmed);
+}
+
+// A speaker's banner in the thread: their name in their colour and their feeling in text, on the plate
+// over the brightest and the darkest picture.
+for (const [shade, under] of [['white', '#ffffff'], ['black', '#000000']]) {
+    const plate = [under, '--name-plate'];
+    pair(`Feeling on the name plate over a ${shade} picture`, '--text', plate);
+    for (const c of CHARACTER) pair(`Name in ${c} on the name plate over a ${shade} picture`, c, plate);
 }
 
 // --- Run -----------------------------------------------------------------------------------------

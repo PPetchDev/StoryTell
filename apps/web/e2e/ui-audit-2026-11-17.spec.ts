@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem } from './harness/door';
+
 // docs/ui-audit-2026-11-17.md, on the user's own phone width: 360px, with touch.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -27,17 +29,18 @@ async function textUsedUp(page: Page): Promise<void> {
     await page.route('**/api/usage', (route) => route.fulfill({ json: { month: '2026-11', pools: { text: pool(-0.01, true), image: pool(8, false) } } }));
 }
 
-test('H1: the Chat menu fits a 360px phone, its tiles and switches inside the screen', async ({ page, request }) => {
+test('H1: the door fits a 360px phone, its rows and switches inside the screen', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
         const sheet = page.getByRole('dialog');
-        await expect(sheet.getByRole('switch', { name: /Characters think for themselves/ })).toBeVisible();
-        expect(await sheet.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-        for (const control of [sheet.getByRole('link', { name: 'Gallery' }), sheet.getByRole('switch', { name: /Characters think for themselves/ })]) {
+        for (const item of ['Pictures', 'Characters think for themselves'] as const) {
+            const control = await doorItem(page, item);
+            await expect(control).toBeVisible();
+            expect(await sheet.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
             const box = (await control.boundingBox())!;
             expect(box.x + box.width).toBeLessThanOrEqual(360);
+            await closeDoor(page);
         }
     } finally {
         await request.delete(`/api/stories/${storyId}`);

@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { showAs } from './harness/door';
 import { openCard } from './harness/editor';
 
 // .scratch/stage-pictures/spec.md: in the Visual novel view, a cut-out stands on the Backdrop from
@@ -79,7 +80,7 @@ test('an intimate line stands cut out on the stage from the knees up, moving wit
     expect(chat.messages.at(-1).parts.filter((part: { kind: string }) => part.kind === 'speech').map((part: { emotion: string }) => part.emotion)).toEqual(['desire', 'passion']);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const box = root.getByRole('region', { name: 'Shown line' });
     const figure = root.locator('[data-stage-cutout]');
@@ -139,7 +140,7 @@ test('a speaker who is no Character has nothing standing on the stage, and a nam
     await expect.poll(async () => (await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).messages.at(-1).judge?.status).toBe('done');
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const box = root.getByRole('region', { name: 'Shown line' });
     await expect(box.locator('[data-line]')).toContainText('A shape fills the door.');
@@ -163,7 +164,7 @@ test('with reduced motion the figure stands still', async ({ page, request }) =>
     const { storyId } = await storyWithNara(page, request);
     const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     // The Opening: its narration, then Nara, neutral, on the Reference image's cut-out.
     await root.getByRole('button', { name: 'Next', exact: true }).click();

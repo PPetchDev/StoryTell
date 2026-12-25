@@ -31,6 +31,13 @@ export const ACTION = [
 /** The icon inside an ACTION, in the text colour so it reads beside the muted label. */
 export const ACTION_ICON = 'shrink-0 text-text';
 
+/** A Message action as its icon alone, under the newest reply: a 36px ring in a 44px target; its name says the words. */
+export const ACTION_RING = [
+    'bare-button icon-ring grid size-11 shrink-0 place-items-center rounded-full text-text',
+    'cursor-pointer press focus-ring',
+    'disabled:cursor-not-allowed disabled:text-faint',
+].join(' ');
+
 /**
  * A composer tool: an icon and a short label side by side, 44px tall (docs/ui-audit-2026-11-13.md,
  * M3: four bare icons gave no hint what they did on a phone). The label is the start of the
@@ -120,17 +127,17 @@ export function Spinner({ size = 16 }: { size?: number }) {
 }
 
 /**
- * The Chat's reading column on a PC (spec: "Desktop layout"): the top bar, the strip, the toasts
+ * The Chat's reading column on a PC (spec: "Desktop layout"): the top bar, the toasts
  * and the composer keep about 48rem in the middle while the thread scrolls across the page.
  */
 export const COLUMN = 'lg:mx-auto lg:w-[min(100%_-_3rem,48rem)]';
 
 /**
  * What stands between the top bar and the thread gives way on a short screen
- * (docs/ui-audit-2026-11-16.md H1): the keyboard shrinks the page, and the strip, the Sudden event
+ * (docs/ui-audit-2026-11-16.md H1): the keyboard shrinks the page, and the Scene strip of then, the Sudden event
  * and the Ending together left the thread no room at all. Under 560px of height (a phone with its
  * keyboard up) the Ending goes and the Sudden event is one line; under 440px (a phone on its side,
- * a small phone's keyboard) they all go, the Scene strip too. They are back as soon as there is room.
+ * a small phone's keyboard) they all go. They are back as soon as there is room.
  */
 export const SHORT_HIDDEN = '[@media(max-height:560px)]:hidden';
 /** Shown only on that short screen: what the one line says in place of what went. */

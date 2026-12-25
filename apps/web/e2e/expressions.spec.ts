@@ -1,3 +1,4 @@
+import { readAsBubbles } from './harness/device';
 import { openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -278,6 +279,8 @@ test.describe('in a Chat', () => {
         page,
         request,
     }) => {
+        // Every line has its round picture as bubbles; novel text shows one where the speaker changes.
+        await readAsBubbles(page);
         await page.goto('/');
         const { storyId, chatId } = await chatWithHappyMira(page, request);
         await request.post(`${FAKE}/text`, { data: { kind: 'turn', replies: [{ text: '@Mira: Fine. Come up.\n\n@Mira: Mind the third step.\n\n@Mira: And the lamp.', model: 'glm-5.3' }] } });
@@ -319,7 +322,8 @@ test.describe('in a Chat', () => {
         await page.reload();
         const again = page.getByRole('article', { name: 'AI reply' }).getByRole('group', { name: 'Mira' });
         await expect(again.nth(0).locator('img')).toHaveAttribute('src', /expressions\//);
-        await again.nth(0).getByRole('button', { name: 'Profile of Mira' }).tap();
+        // Her first line's profile opens from the plate of the banner right above it.
+        await page.getByRole('article', { name: 'AI reply' }).locator('[data-banner]').getByRole('button', { name: 'Profile of Mira' }).tap();
         await expect(page.getByRole('dialog', { name: 'Mira' })).toBeVisible();
     });
 

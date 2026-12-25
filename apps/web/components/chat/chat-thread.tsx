@@ -21,9 +21,9 @@ import {
 } from 'react';
 
 import { BookmarkAction, BookmarkedMark } from '@/components/chat/bookmarks';
-import { ACTION, ACTION_ICON, MessageTabStop } from '@/components/chat/chat-classes';
-import { AiMessageParts, MessageBody, UserLine } from '@/components/chat/message-body';
-import { ReadAloudAction, ReadAloudControls, readingNowOf, useReadAloud } from '@/components/chat/read-aloud';
+import { ACTION, ACTION_ICON, ACTION_RING, MessageTabStop } from '@/components/chat/chat-classes';
+import { AiMessageParts, MessageBody, useBannerParts, UserLine } from '@/components/chat/message-body';
+import { ReadAloudAction, ReadAloudControls, ReadAloudToggle, readingNowOf, useReadAloud } from '@/components/chat/read-aloud';
 import { MessageSnapshots } from '@/components/chat/snapshots';
 import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/chat/thai-reading';
 import { MessageThoughts } from '@/components/chat/message-thoughts';
@@ -31,14 +31,16 @@ import { ReplyCostLine } from '@/components/chat/reply-cost';
 import { RevealedSecretCards } from '@/components/chat/secret-reveals';
 import { useShownText } from '@/components/chat/shown-text';
 import { ReplyCost, ReplyCosts } from '@/lib/reply-cost';
-import { BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, QuoteIcon, UndoIcon } from '@/components/icons';
+import { ArrowUpIcon, BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, QuoteIcon, UndoIcon } from '@/components/icons';
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { Cast, Portraits } from '@/lib/character-colour';
-import { isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
+import { ChatStage, isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
 import { BroughtLine, messageLines } from '@/lib/bring-back';
 import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
+import { BannerStage, StageMoments, stageMoments } from '@/lib/stage';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
+import { useThreadNovel, useThreadPictures } from '@/lib/thread-look';
 
 function messageLabel(message: Message): string {
     if (message.kind === 'user') return `${message.identityName} said`;
@@ -159,15 +161,35 @@ function BringBackAction({ onBringBack }: { onBringBack(): void }) {
 interface OverflowItem {
     key: string;
     node: ReactNode;
+    /** How it stands in the "⋯" menu, in words; left out, as it stands in the row. */
+    menu?: ReactNode;
 }
+
+const NO_ITEMS: OverflowItem[] = [];
 
 /**
  * A row of actions on one line (integration: "Message actions"): whatever doesn't fit moves, from
  * the end, into a "⋯" menu, so the row never runs past the screen. Each item's natural width is
  * read off a hidden copy of the row, again whenever the row changes size. The menu closes on
  * Escape, when focus leaves it and after a choice, and hands focus back to ⋯ (audit M23).
+ * What is in `always` is in the menu at any width.
  */
-function OverflowActions({ label, className, items }: { label: string; className: string; items: OverflowItem[] }) {
+function OverflowActions({
+    label,
+    className,
+    items,
+    always = NO_ITEMS,
+    gap: gapClass = 'gap-2',
+    more: moreClass = ACTION,
+}: {
+    label: string;
+    className: string;
+    items: OverflowItem[];
+    always?: OverflowItem[];
+    gap?: string;
+    /** The ⋯ button's look. */
+    more?: string;
+}) {
     const rowRef = useRef<HTMLDivElement>(null);
     const measureRef = useRef<HTMLDivElement>(null);
     const moreRef = useRef<HTMLButtonElement>(null);
@@ -175,6 +197,7 @@ function OverflowActions({ label, className, items }: { label: string; className
     const [fit, setFit] = useState(items.length);
     const [open, setOpen] = useState(false);
     const keys = items.map((item) => item.key).join(' ');
+    const hasMenu = always.length > 0;
 
     useLayoutEffect(() => {
         const row = rowRef.current;
@@ -187,20 +210,21 @@ function OverflowActions({ label, className, items }: { label: string; className
             const more = widths.pop() ?? 0;
             const room = row.clientWidth;
             const all = widths.reduce((sum, width, index) => sum + width + (index > 0 ? gap : 0), 0);
-            if (all <= room) {
+            if (!hasMenu && all <= room) {
                 setFit(widths.length);
                 return;
             }
+            // Half a pixel of slack: widths are fractions, the row's own is a whole number.
             let used = more;
             let count = 0;
-            while (count < widths.length && used + gap + widths[count] <= room) used += gap + widths[count++];
+            while (count < widths.length && used + gap + widths[count] <= room + 0.5) used += gap + widths[count++];
             setFit(count);
         };
         measureFit();
         const observer = new ResizeObserver(measureFit);
         observer.observe(row);
         return () => observer.disconnect();
-    }, [keys]);
+    }, [keys, hasMenu]);
 
     // A tap anywhere else closes the menu.
     useEffect(() => {
@@ -223,9 +247,9 @@ function OverflowActions({ label, className, items }: { label: string; className
         refocus(() => moreRef.current);
     };
 
-    const hidden = items.slice(fit);
+    const hidden = [...items.slice(fit), ...always];
     return (
-        <div ref={rowRef} className={`${className} relative flex min-w-0 flex-nowrap gap-2 *:shrink-0`} role="group" aria-label={label}>
+        <div ref={rowRef} className={`${className} relative flex min-w-0 flex-nowrap ${gapClass} *:shrink-0`} role="group" aria-label={label}>
             {items.slice(0, fit).map((item) => (
                 <Fragment key={item.key}>{item.node}</Fragment>
             ))}
@@ -245,8 +269,9 @@ function OverflowActions({ label, className, items }: { label: string; className
                     <button
                         ref={moreRef}
                         type="button"
-                        className={ACTION}
+                        className={moreClass}
                         aria-label="More actions"
+                        title="More actions"
                         aria-expanded={open}
                         onClick={() => setOpen((current) => !current)}
                     >
@@ -261,7 +286,7 @@ function OverflowActions({ label, className, items }: { label: string; className
                             onClick={close}
                         >
                             {hidden.map((item) => (
-                                <Fragment key={item.key}>{item.node}</Fragment>
+                                <Fragment key={item.key}>{item.menu ?? item.node}</Fragment>
                             ))}
                         </span>
                     )}
@@ -269,11 +294,11 @@ function OverflowActions({ label, className, items }: { label: string; className
             )}
             {/* Clipped to nothing, so the copy never widens the row or the thread. */}
             <div className="pointer-events-none invisible absolute top-0 left-0 size-0 overflow-hidden" aria-hidden="true" inert>
-                <div ref={measureRef} className="flex w-max gap-2 whitespace-nowrap *:shrink-0">
+                <div ref={measureRef} className={`flex w-max ${gapClass} whitespace-nowrap *:shrink-0`}>
                     {items.map((item) => (
                         <Fragment key={item.key}>{item.node}</Fragment>
                     ))}
-                    <span className={ACTION}>
+                    <span className={moreClass}>
                         <MoreIcon size={18} />
                     </span>
                 </div>
@@ -318,6 +343,47 @@ export function VersionSwitch({ versions, onVersion }: VersionSwitchProps) {
     );
 }
 
+/** How much of the thread's edge a reply's own top keeps clear of, for the focus ring round it. */
+const START_GAP_PX = 6;
+
+/**
+ * "To the start of this reply": at the right end of the newest reply's row, and only while the reply
+ * is taller than the thread's view. It brings the reply's top to the view's top and moves the focus to
+ * the Message; the thread has left its end by then, so nothing pulls it back.
+ */
+function ToStart() {
+    const place = useRef<HTMLSpanElement>(null);
+    const [tall, setTall] = useState(false);
+    useLayoutEffect(() => {
+        const article = place.current?.closest('article');
+        const thread = article?.closest('[data-thread]');
+        if (!article || !thread) return;
+        const measure = () => setTall(article.offsetHeight > thread.clientHeight);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(article);
+        observer.observe(thread);
+        return () => observer.disconnect();
+    }, []);
+    const go = () => {
+        const article = place.current?.closest('article');
+        const thread = article?.closest('[data-thread]');
+        if (!article || !thread) return;
+        const top = thread.scrollTop + article.getBoundingClientRect().top - thread.getBoundingClientRect().top - START_GAP_PX;
+        thread.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+        article.focus({ preventScroll: true });
+    };
+    return (
+        <span ref={place} className="ml-auto flex shrink-0">
+            {tall && (
+                <button type="button" className={ACTION_RING} aria-label="To the start of this reply" title="To the start of this reply" onClick={go}>
+                    <ArrowUpIcon size={18} />
+                </button>
+            )}
+        </span>
+    );
+}
+
 interface ActionRowProps {
     /** ↺ Again; null where it isn't offered (the Opening, an older reply, or sending blocked). */
     onAgain: (() => void) | null;
@@ -327,48 +393,68 @@ interface ActionRowProps {
     onBringBack(): void;
     /** ‹ n/m ›; null while the reply has only one version. */
     versions: VersionSwitchProps | null;
-    /** ▶ Read aloud, after the existing actions; null while this Message is the one being read. */
+    /** Read aloud; null in a Chat with no player. */
     read: ReactNode;
-    /** ไทย, just before 🔖 Bookmark and ⑂ Branch (integration: "Message actions"). */
     thai: ReactNode;
-    /** 🔖 Bookmark (.scratch/chat-search/spec.md), just before ⑂ Branch. */
+    /** 🔖 Bookmark (.scratch/chat-search/spec.md). */
     bookmark: ReactNode;
 }
 
 /**
- * Under the newest AI Message while no turn is in flight (spec: "Action row"). ‹ n/m › goes
- * first when the reply has versions, then ↺ Again, never on the Opening; ▶ Read aloud, ไทย, 🔖 Bookmark, ❝ Bring back, then ⑂ Branch last.
+ * Under the newest AI Message while no turn is in flight (spec: "Action row"): ‹ n/m › when the reply
+ * has versions, Read aloud, ↺ Again (never on the Opening) and Snapshot as icons, then "⋯" with the
+ * rest in words, and "To the start of this reply" at the right end. Too narrow for all of them, the
+ * icons go into "⋯" from the end.
  */
 function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, versions, read, thai, bookmark }: ActionRowProps) {
     const items: OverflowItem[] = [];
     if (versions) items.push({ key: 'versions', node: <VersionSwitch {...versions} /> });
+    if (read) items.push({ key: 'read', node: read });
     if (onAgain) {
+        const title = 'Write this reply again. Uses credit like a reply.';
         items.push({
             key: 'again',
             node: (
-                <button type="button" className={ACTION} title="Write this reply again. Uses credit like a reply." onClick={onAgain}>
+                <button type="button" className={ACTION_RING} aria-label="Again" title={`Again: ${title}`} onClick={onAgain}>
+                    <UndoIcon size={18} />
+                </button>
+            ),
+            menu: (
+                <button type="button" className={ACTION} title={title} onClick={onAgain}>
                     <UndoIcon size={16} className={ACTION_ICON} />
                     Again
                 </button>
             ),
         });
     }
-    items.push({ key: 'edit', node: <EditAction onEdit={onEdit} /> });
     items.push({
         key: 'snapshot',
         node: (
+            <button type="button" className={ACTION_RING} aria-label="Snapshot" title="Snapshot: draw this moment. Asks first." onClick={onSnapshot}>
+                <CameraIcon size={18} />
+            </button>
+        ),
+        menu: (
             <button type="button" className={ACTION} title="Draw this moment. Asks first." onClick={onSnapshot}>
                 <CameraIcon size={16} className={ACTION_ICON} />
                 Snapshot
             </button>
         ),
     });
-    if (read) items.push({ key: 'read', node: read });
-    items.push({ key: 'thai', node: thai });
-    items.push({ key: 'bookmark', node: bookmark });
-    items.push({ key: 'bring-back', node: <BringBackAction onBringBack={onBringBack} /> });
-    items.push({ key: 'branch', node: <BranchAction onBranch={onBranch} /> });
-    return <OverflowActions label="Message actions" className="mt-2" items={items} />;
+    const always: OverflowItem[] = [
+        { key: 'edit', node: <EditAction onEdit={onEdit} /> },
+        { key: 'thai', node: thai },
+        { key: 'bookmark', node: bookmark },
+        { key: 'bring-back', node: <BringBackAction onBringBack={onBringBack} /> },
+        { key: 'branch', node: <BranchAction onBranch={onBranch} /> },
+    ];
+    return (
+        // The rings' own edges line up with the text: each stands 4px inside its target.
+        <div className="mt-2 -mr-1 -ml-1 flex items-center gap-0.5">
+            <OverflowActions label="Message actions" className="flex-1 items-center" gap="gap-0.5" more={ACTION_RING} items={items} always={always} />
+            <ToStart />
+        </div>
+    );
 }
 
 /** The Chat screen's callbacks and the thread's own, through one object that never changes. */
@@ -420,6 +506,10 @@ interface MessageViewProps {
     jobs: SnapshotJob[];
     /** What it cost, while "Show cost per reply" is on (.scratch/cost-view/spec.md); null otherwise. */
     cost: ReplyCost | null;
+    /** The place and its speakers' outfits at this Message, for their banners; null with Pictures in the Chat off. */
+    pictures: BannerStage | null;
+    /** Chat text: Novel, else Bubbles. */
+    novel: boolean;
     handlers: RowHandlers;
 }
 
@@ -428,6 +518,17 @@ const MESSAGE = [
     'focus-visible:outline-offset-4',
     // A Dashboard or Memory link's Message, outlined (ticket 27); `message-target` is set by script.
     '[&.message-target]:outline-2 [&.message-target]:outline-offset-2 [&.message-target]:outline-accent',
+].join(' ');
+
+/**
+ * A Message with a banner on a phone reaches the screen's edges, as the banner does, its text where
+ * it always is. Its focus ring and a link's outline are drawn inside those edges and over the
+ * banner, which would cover an outline of its own.
+ */
+const EDGE_TO_EDGE = [
+    'max-lg:relative max-lg:-mx-5 max-lg:px-5 max-lg:focus-visible:outline-none max-lg:[&.message-target]:outline-none',
+    'max-lg:after:pointer-events-none max-lg:after:absolute max-lg:after:inset-0 max-lg:after:z-raised max-lg:after:rounded-sm max-lg:after:border-2 max-lg:after:border-transparent',
+    'max-lg:focus-visible:after:border-accent max-lg:[&.message-target]:after:border-accent',
 ].join(' ');
 
 /**
@@ -473,9 +574,9 @@ function sameRow(prev: MessageViewProps, next: MessageViewProps): boolean {
             if (!sameMessage(prev.message, next.message)) return false;
         } else if (key === 'snapshots' || key === 'jobs') {
             if (!sameItems<object>(prev[key], next[key])) return false;
-        } else if (key === 'cost') {
+        } else if (key === 'cost' || key === 'pictures') {
             // Read again as new objects after every reply: compared by what they hold.
-            if (JSON.stringify(prev.cost) !== JSON.stringify(next.cost)) return false;
+            if (JSON.stringify(prev[key]) !== JSON.stringify(next[key])) return false;
         } else if (!Object.is(prev[key], next[key])) return false;
     }
     return true;
@@ -525,6 +626,8 @@ const MessageView = memo(function MessageView({
     snapshots,
     jobs,
     cost,
+    pictures,
+    novel,
     handlers,
 }: MessageViewProps) {
     const readingNow = useMemo(() => (readPart === null ? null : { partIndex: readPart, paragraph: readParagraph }), [readPart, readParagraph]);
@@ -538,6 +641,8 @@ const MessageView = memo(function MessageView({
         }),
         [thaiShown, thaiBusy, thaiFailed, handlers],
     );
+
+    const hasBanner = useBannerParts(message.kind === 'ai' ? message.parts : null, pictures !== null).length > 0;
 
     const edit = () => handlers.onEdit(message.id);
     const branch = () => handlers.onBranch(message.id);
@@ -560,7 +665,7 @@ const MessageView = memo(function MessageView({
                 onBranch={branch}
                 onBringBack={bringBack}
                 versions={versions ? { versions, onVersion: (version) => handlers.onVersion(message.id, version) } : null}
-                read={read}
+                read={message.kind === 'ai' && readable ? <ReadAloudToggle messageId={message.id} /> : null}
                 thai={<ThaiReadingAction message={message} readings={readings} />}
                 bookmark={<BookmarkAction messageId={message.id} />}
             />
@@ -624,7 +729,7 @@ const MessageView = memo(function MessageView({
         <article
             id={messageAnchor(message.id)}
             data-message-id={message.id}
-            className={[MESSAGE, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
+            className={[MESSAGE, hasBanner && EDGE_TO_EDGE, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
             aria-label={messageLabel(message)}
             aria-describedby={keysHintId}
             tabIndex={tabStop ? 0 : -1}
@@ -662,7 +767,7 @@ const MessageView = memo(function MessageView({
                                 {reachOutLabel(message.parts)}
                             </p>
                         )}
-                        <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} />
+                        <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} />
                         {/* What each Character thought before it, behind a tap (.scratch/character-minds/spec.md). */}
                         {/* And, with "Show cost per reply" on, what it cost, in the same row (.scratch/cost-view/spec.md). */}
                         {message.kind === 'ai' && <MessageThoughts thoughts={message.thoughts} meanwhile={message.meanwhile} after={cost ? <ReplyCostLine cost={cost} /> : undefined} />}
@@ -734,11 +839,17 @@ const BY_HAND_MS = 1_500;
  * its end, and a scroll of the user's own (touch, wheel, keys) leaves the end as soon as it moves
  * up at all. On a phone the thread can change size while it is dragged (the composer, the
  * keyboard, the browser's own bars), and following the end through that undid every drag.
+ *
+ * Only a move up leaves the end. The browser tells of a scroll a frame late: the app's own move to
+ * the end was heard once the cards had opened or the box had grown, the end was far off by then, and
+ * it read as the user leaving, so the end of the story stayed hidden under the composer.
  */
 function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, openAt: OpenAt | null) {
     const threadRef = useRef<HTMLElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const atEndRef = useRef(true);
+    /** Where the thread stood when last at its end: a scroll that is not above it is no one leaving. */
+    const placedRef = useRef(0);
     const openedRef = useRef(false);
     /** The turn being written has shown words, even if they are gone again (a Stop, a failure). */
     const streamedRef = useRef(false);
@@ -767,6 +878,8 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             const target = shown ?? hashed;
             if (target) {
                 target.scrollIntoView({ block: shown && !openAt?.mark ? 'start' : 'center' });
+                // Where it was left: that much of the Message above the thread's top.
+                if (shown && openAt?.offset !== undefined) thread.scrollTop += target.getBoundingClientRect().top - thread.getBoundingClientRect().top + openAt.offset;
                 if (!shown || openAt?.mark) target.classList.add('message-target');
                 atEndRef.current = false;
                 openedAtRef.current = followKey;
@@ -782,6 +895,7 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             }
         }
         thread.scrollTop = thread.scrollHeight;
+        placedRef.current = thread.scrollTop;
         atEndRef.current = true;
         // `writing` is read here too, and it is part of `followKey`.
     }, [followKey]);
@@ -795,10 +909,17 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
         const byHand = () => {
             byHandUntil = performance.now() + BY_HAND_MS;
         };
+        const toEnd = () => {
+            thread.scrollTop = thread.scrollHeight;
+            placedRef.current = thread.scrollTop;
+        };
         const onScroll = () => {
             const fromEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
             const slack = touching || performance.now() < byHandUntil ? AT_END_SLACK_BY_HAND : AT_END_SLACK;
-            atEndRef.current = fromEnd <= slack;
+            if (fromEnd <= slack) {
+                atEndRef.current = true;
+                placedRef.current = thread.scrollTop;
+            } else if (thread.scrollTop < placedRef.current - 1) atEndRef.current = false;
         };
         const onTouchStart = () => {
             touching = true;
@@ -808,9 +929,11 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             // The last finger off: a fling may carry on, and is still the user's.
             touching = event.touches.length > 0;
             byHand();
+            // What changed size under a finger that never moved is caught up with now.
+            if (atEndRef.current && !touching) toEnd();
         };
         const observer = new ResizeObserver(() => {
-            if (atEndRef.current && !touching) thread.scrollTop = thread.scrollHeight;
+            if (atEndRef.current && !touching) toEnd();
         });
         const passive = { passive: true } as const;
         thread.addEventListener('scroll', onScroll, passive);
@@ -840,7 +963,9 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
 /** Where the thread opens instead of its end: a Message, outlined when a link led there. */
 export interface OpenAt {
     messageId: number;
-    mark: boolean;
+    mark?: boolean;
+    /** How much of it stands above the thread's top, in px; left out, it opens at its first line. */
+    offset?: number;
 }
 
 /** A line the user just sent, shown before the API has answered (spec: "Send feedback"). */
@@ -909,6 +1034,8 @@ interface ChatThreadProps {
     openAt?: OpenAt | null;
     /** Each reply's cost while "Show cost per reply" is on (.scratch/cost-view/spec.md); null while it is off. */
     costs?: ReplyCosts | null;
+    /** The dressed stage: the place and the outfits behind and on a speaker in their banner; null with it off. */
+    stage?: ChatStage | null;
     /** The replies that came while the user was away, under their line; null when none did. */
     newReplies?: NewReplies | null;
     /** A Message read to its end: its bottom edge has been in view (.scratch/pick-up-where-you-stopped/spec.md). */
@@ -930,6 +1057,9 @@ interface MessageListProps {
     snapshots: ChatSnapshots;
     thaiReadings: ThaiReadings;
     costs: ReplyCosts | null;
+    /** The stage at each Message, for the banners; null with Pictures in the Chat off. */
+    moments: StageMoments | null;
+    novel: boolean;
     newReplies: NewReplies | null;
     tapped: number | null;
     /** The Message that is the thread's tab stop. */
@@ -953,6 +1083,17 @@ function byMessage<T extends { messageId: number | null }>(items: T[]): Map<numb
     return map;
 }
 
+/** The place at a Message and the outfits of those who speak in it: what its banners show, and no more. */
+function picturesOf(message: Message, moments: StageMoments | null): BannerStage | null {
+    const moment = moments?.at.get(message.id);
+    if (!moment || message.kind !== 'ai') return null;
+    const outfits: Record<number, BannerStage['outfits'][number]> = {};
+    for (const part of message.parts) {
+        if (part.kind === 'speech' && part.characterId !== null && moment.outfits[part.characterId]) outfits[part.characterId] = moment.outfits[part.characterId];
+    }
+    return { placePicturePath: moment.placePicturePath, outfits };
+}
+
 /**
  * The stored Messages (audit M32): memoised, so a reply streaming in below them redraws only
  * itself. Its props hold still while a turn streams; the callbacks reach the screen's latest.
@@ -969,6 +1110,8 @@ const MessageList = memo(function MessageList({
     snapshots,
     thaiReadings,
     costs,
+    moments,
+    novel,
     newReplies,
     tapped,
     tabStop,
@@ -1014,6 +1157,8 @@ const MessageList = memo(function MessageList({
                 snapshots={snapshotsOf.get(message.id) ?? NONE}
                 jobs={jobsOf.get(message.id) ?? NONE}
                 cost={costs?.get(message.id) ?? null}
+                pictures={picturesOf(message, moments)}
+                novel={novel}
                 handlers={handlers}
             />
             </Fragment>
@@ -1025,10 +1170,10 @@ const MessageList = memo(function MessageList({
 function NewRepliesLine({ count }: { count: number }) {
     const label = newRepliesLabel(count);
     return (
-        <div id={NEW_REPLIES_ID} role="separator" aria-label={label} className="mb-4 flex scroll-mt-2 items-center gap-3 text-sm font-semibold text-accent">
-            <span className="h-px flex-1 bg-current opacity-40" aria-hidden="true" />
+        <div id={NEW_REPLIES_ID} role="separator" aria-label={label} className="mb-4 flex scroll-mt-2 items-center gap-3 text-sm font-semibold text-text">
+            <span className="h-px flex-1 bg-accent opacity-40" aria-hidden="true" />
             <span aria-hidden="true">{label}</span>
-            <span className="h-px flex-1 bg-current opacity-40" aria-hidden="true" />
+            <span className="h-px flex-1 bg-accent opacity-40" aria-hidden="true" />
         </div>
     );
 }
@@ -1090,10 +1235,14 @@ function useReadMessages(threadRef: RefObject<HTMLElement | null>, contentRef: R
  * the others, and Tab again goes on to that Message's controls and then the composer.
  */
 export function ChatThread(props: ChatThreadProps) {
-    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null, newReplies = null } =
+    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null, stage = null, newReplies = null } =
         props;
     // ↺ Again replaces the reply in place: it leaves the thread while the writing indicator shows.
     const shown = useMemo(() => (replacing === null ? messages : messages.filter((message) => message.id !== replacing)), [messages, replacing]);
+    // Worked out once for the thread; the reply being written is at the newest moment.
+    const picturesOn = useThreadPictures();
+    const novel = useThreadNovel();
+    const moments = useMemo(() => (picturesOn ? stageMoments(stage, messages.map((message) => message.id)) : null), [picturesOn, stage, messages]);
     const last = shown[shown.length - 1];
     // The newest Message's text is in the key too: an edit replaces it in place, under its id.
     const newest = last ? `${last.id}:${messageText(last)}` : '';
@@ -1147,7 +1296,7 @@ export function ChatThread(props: ChatThreadProps) {
             data-can-tap={canEdit ? '' : undefined}
             // No browser scroll anchoring: the thread follows its end itself. A checked reply lands whole, and anchoring on
             // the writing line moved the thread by a few pixels, a scroll that read as leaving the end, so it stopped following.
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] max-lg:-mx-4 lg:[scrollbar-gutter:stable_both-edges]"
             style={storySize}
             aria-label="Messages"
             onFocus={(event) => {
@@ -1158,7 +1307,11 @@ export function ChatThread(props: ChatThreadProps) {
             <p id={keysHintId} hidden>
                 Up and down arrows move between Messages. Enter shows a Message&apos;s actions.
             </p>
-            <div ref={contentRef} className="px-1 pt-2 pb-4 lg:mx-auto lg:w-[min(100%_-_3rem,48rem)] lg:pt-5">
+            {/*
+             * On a phone the scroller reaches the screen's edges, for the banners; the page's 1rem is given back inside it. On a
+             * desktop, the top bar's and the composer's 720px, with room kept for a scrollbar on both sides, so none moves it.
+             */}
+            <div ref={contentRef} className="px-5 pt-2 lg:px-1 pb-4 lg:mx-auto lg:w-[45rem] lg:max-w-full lg:pt-5">
                 <MessageList
                     shown={shown}
                     cast={cast}
@@ -1169,6 +1322,8 @@ export function ChatThread(props: ChatThreadProps) {
                     snapshots={snapshots}
                     thaiReadings={thaiReadings}
                     costs={costs}
+                    moments={moments}
+                    novel={novel}
                     newReplies={newReplies}
                     tapped={tapped}
                     tabStop={tabStop}
@@ -1182,7 +1337,7 @@ export function ChatThread(props: ChatThreadProps) {
                 )}
                 {streaming && (
                     <article className="mb-5" aria-label="AI reply" aria-busy="true">
-                        <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} />
+                        <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} />
                     </article>
                 )}
                 {writing && <WritingLine className="mt-0 mb-4" />}

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
+import { door, doorItem, expectShownAs, openDoor } from './harness/door';
 import { takeSnapshot } from './harness/snapshot';
+import { plus } from './harness/composer';
 
 // The Visual novel view (.scratch/chat-looks/spec.md, "Visual novel view"), on a phone: 390px wide,
 // with touch. The desktop test widens to a PC.
@@ -113,10 +115,10 @@ function view(page: Page) {
     };
 }
 
-async function toggle(page: Page): Promise<Locator> {
-    const button = page.getByRole('button', { name: /^Novel,/ });
-    await button.click();
-    return button;
+/** To the other view, whichever is on: the switch at the door's foot. */
+async function toggle(page: Page): Promise<void> {
+    await (await openDoor(page)).getByRole('group', { name: 'How the story is shown' }).locator('[aria-pressed="false"]').click();
+    await expect(door(page)).toHaveCount(0);
 }
 
 test.describe('stored Messages', () => {
@@ -127,12 +129,11 @@ test.describe('stored Messages', () => {
         const { storyId, chatId } = await storyWithReply(page, request);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Hush, both of you.');
-        const button = page.getByRole('button', { name: /^Novel,/ });
-        await expect(button).toHaveAttribute('aria-pressed', 'false');
+        await expectShownAs(page, 'Text');
         await expect(view(page).root).toHaveCount(0);
 
         await toggle(page);
-        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expectShownAs(page, 'Visual novel');
         await expect(page.getByRole('region', { name: 'Messages' })).toHaveCount(0);
         const vn = view(page);
         // The box is announced as it changes.
@@ -189,7 +190,7 @@ test.describe('stored Messages', () => {
         // Remembered on this device, for every Chat.
         await page.reload();
         await expect(view(page).text).toHaveText('The wind drops all at once.');
-        await expect(button).toHaveAttribute('aria-pressed', 'true');
+        await expectShownAs(page, 'Visual novel');
         await page.goto(`/stories/${storyId}/chats`);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(view(page).root).toBeVisible();
@@ -215,43 +216,48 @@ test.describe('stored Messages', () => {
         await page.keyboard.press('Escape');
         await expect(vn.text).toHaveText('She smiles. Come up, then.');
 
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         await expect(page.getByRole('dialog', { name: 'Memory' })).toBeVisible();
     });
 
     // .scratch/novel-reading/spec.md: the story has the screen while reading.
-    test('reading: the composer is put away until ✎, its tools as icons; the box lies over the stage; a tap on the picture steps', async ({ page, request }) => {
+    test('reading: the composer is put away until ✎, one row; the box lies over the stage; a tap on the picture steps', async ({ page, request }) => {
         const { storyId, chatId } = await storyWithReply(page, request);
         await page.setViewportSize({ width: 360, height: 780 });
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await toggle(page);
         const vn = view(page);
-        // Put away while reading, and no Scene strip: the story has the screen.
+        // Put away while reading: the story has the screen.
         const composer = page.locator('form[aria-label="Composer"]');
         await expect(composer).toBeHidden();
-        await expect(page.getByRole('button', { name: /^Scene:/ })).toHaveCount(0);
-        // ✎ brings it out, ready to write, its tools as icons that keep their names.
+        // ✎ brings it out, ready to write: one row, ⌄ then + left of the box.
         await vn.root.getByRole('button', { name: 'Write a message' }).click();
         await expect(composer).toBeVisible();
         await expect(composer.getByRole('textbox')).toBeFocused();
-        const suggest = composer.getByRole('toolbar', { name: 'Composer tools' }).getByRole('button', { name: 'Suggest replies' });
+        const suggest = composer.getByRole('button', { name: 'Suggest replies' });
         await expect(suggest).toBeVisible();
         // An icon only (brief 2026-12-08-chat): no word on it, its name and title in words.
         expect(await suggest.evaluate((button) => (button as HTMLElement).innerText.trim())).toBe('');
         await expect(suggest).toHaveAttribute('title', /\S/);
         await expect(vn.root.getByRole('button', { name: 'Write a message' })).toHaveCount(0);
-        // One card (brief 2026-12-08-chat, section 8): the box with Send at its right end, the icon row under both.
+        await expect(plus(page)).toBeVisible();
+        // One row: the box grows between + and Send, which stay at its last line.
         await composer.getByRole('textbox').fill('A long line that runs on past the width of the box, so that it wraps onto a second line and more.');
         const tall = await composer.evaluate((form) => {
             const box = form.querySelector('textarea')!.getBoundingClientRect();
             const send = form.querySelector('button[type="submit"]')!.getBoundingClientRect();
-            const tools = form.querySelector('[role="toolbar"][aria-label="Composer tools"]')!.getBoundingClientRect();
-            return { boxRight: box.right, boxBottom: box.bottom, sendLeft: send.left, toolsTop: tools.top };
+            const more = form.querySelector('[aria-label="More ways to answer"]')!.getBoundingClientRect();
+            const hide = form.querySelector('[aria-label="Hide the composer"]')!.getBoundingClientRect();
+            return { boxLeft: box.left, boxRight: box.right, boxBottom: box.bottom, boxHeight: box.height, sendLeft: send.left, sendBottom: send.bottom, sendWidth: send.width, moreLeft: more.left, moreRight: more.right, moreBottom: more.bottom, hideRight: hide.right };
         });
         await expect(composer.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
         expect(tall.sendLeft).toBeGreaterThanOrEqual(tall.boxRight - 1);
-        expect(tall.toolsTop).toBeGreaterThanOrEqual(tall.boxBottom - 1);
+        expect(tall.boxHeight).toBeGreaterThan(60);
+        expect(tall.hideRight).toBeLessThanOrEqual(tall.moreLeft);
+        expect(tall.moreRight).toBeLessThanOrEqual(tall.boxLeft);
+        for (const bottom of [tall.sendBottom, tall.moreBottom]) expect(Math.abs(bottom - tall.boxBottom)).toBeLessThanOrEqual(1);
+        // Under 400px Send is its icon here, with the word as its name.
+        expect(tall.sendWidth).toBe(44);
         // A draft keeps it out even when hidden is asked for; an empty one goes.
         await composer.getByRole('textbox').fill('A draft.');
         await composer.getByRole('button', { name: 'Hide the composer' }).click();
@@ -384,8 +390,7 @@ test.describe('on a PC', () => {
         const glance = 288;
         expect(Math.abs(stage.x + stage.width / 2 - (rail + (1440 - rail - glance) / 2))).toBeLessThan(2);
 
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         const drawer = page.getByRole('complementary', { name: 'Memory' });
         await expect(drawer).toBeVisible();
         const narrowed = (await vn.root.locator('[data-stage]').boundingBox())!;
@@ -528,8 +533,7 @@ test.describe('while playing', () => {
 
         await toggle(page);
         await expect(vn.text).toHaveText('The wind drops.');
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Reset/ }).click();
+        await (await doorItem(page, 'Reset Chat')).click();
         await page.getByRole('alertdialog', { name: /start this Chat over/ }).getByRole('button', { name: 'Reset' }).click();
         await expect(vn.text).toHaveText('The lamp went out an hour ago.');
         await expect(vn.back).toBeDisabled();

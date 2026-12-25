@@ -1,8 +1,10 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, doorRow, openDoorPage } from './harness/door';
+
 // Loose ends (.scratch/open-threads/spec.md), on the user's 360px phone: the promises, plans and
 // unanswered questions of one Chat that belong to no Bond, kept with a state: open, kept or broken,
-// opened from the Scene strip under People met. The user adds one, marks it kept, marks one broken,
+// opened from What has happened. The user adds one, marks it kept, marks one broken,
 // reopens one and deletes one; the Chat response carries `looseEnds`, so every read is the real API's.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -39,14 +41,13 @@ test('the Loose ends row and sheet: add, keep, break, reopen, delete and reload'
     const { storyId, chatId } = await createChat(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
 
-        // Closed, the strip has no Loose ends row; opened, it says there are none yet, under People met.
-        await expect(page.getByRole('button', { name: /^Loose ends/ })).toHaveCount(0);
-        await strip.tap();
-        const openLoose = page.getByRole('button', { name: 'Loose ends · none yet' });
-        await expect(openLoose).toBeVisible();
-        await expect(page.locator('[data-open-people] + [data-open-loose]')).toBeVisible();
+        // With none yet, its row is folded into "Nothing yet", and says so once unfolded.
+        const fold = (await openDoorPage(page, 'What has happened')).locator('[data-door-empty]');
+        await expect(fold).toContainText('loose ends');
+        await closeDoor(page);
+        const openLoose = await doorItem(page, 'Loose ends');
+        await expect(openLoose).toContainText('None yet');
 
         // The sheet says what the list is, and offers to add.
         await openLoose.tap();
@@ -65,19 +66,19 @@ test('the Loose ends row and sheet: add, keep, break, reopen, delete and reload'
         await expect(openList.first()).toContainText('You set this');
         await expect(add.getByRole('textbox', { name: 'Loose end' })).toHaveValue('');
 
-        // Add a plan too, so the strip counts two open.
+        // Add a plan too, so its row counts two open.
         await add.getByRole('textbox', { name: 'Loose end' }).fill(PLAN);
         await add.getByRole('button', { name: 'Add' }).tap();
         await expect(openList).toHaveCount(2);
         await fitsWidth(page, 360);
 
-        // Escape closes the sheet; the strip, still open, counts them.
+        // Escape closes the sheet; its row counts them.
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Loose ends · 2 open' })).toBeVisible();
+        await expect(await doorItem(page, 'Loose ends')).toHaveText(/^Loose ends\s*2 open$/);
 
-        // Keep the promise: it moves under Kept, greyed, and the strip counts one open.
-        await page.getByRole('button', { name: 'Loose ends · 2 open' }).tap();
+        // Keep the promise: it moves under Kept, greyed, and its row counts one open.
+        await doorRow(page.getByRole('dialog', { name: 'What has happened' }), 'Loose ends').tap();
         await sheet.getByRole('button', { name: `Edit ${PROMISE}` }).tap();
         const edit = sheet.getByRole('form', { name: `Edit ${PROMISE}` });
         await expect(edit.getByRole('textbox', { name: 'Loose end' })).toHaveValue(PROMISE);
@@ -90,10 +91,10 @@ test('the Loose ends row and sheet: add, keep, break, reopen, delete and reload'
         await expect(kept.first().locator('p').first()).toHaveClass(/text-muted/);
         await expect(sheet.getByRole('button', { name: `Edit ${PROMISE}` })).toBeFocused();
         await page.keyboard.press('Escape');
-        await expect(page.getByRole('button', { name: 'Loose ends · 1 open' })).toBeVisible();
+        await expect(await doorItem(page, 'Loose ends')).toHaveText(/^Loose ends\s*1 open$/);
 
-        // Reopen it: it is open again, and the strip counts two.
-        await page.getByRole('button', { name: 'Loose ends · 1 open' }).tap();
+        // Reopen it: it is open again, and its row counts two.
+        await doorRow(page.getByRole('dialog', { name: 'What has happened' }), 'Loose ends').tap();
         await sheet.getByRole('button', { name: `Edit ${PROMISE}` }).tap();
         await sheet.getByRole('form', { name: `Edit ${PROMISE}` }).getByRole('combobox', { name: 'State' }).selectOption('open');
         await sheet.getByRole('form', { name: `Edit ${PROMISE}` }).getByRole('button', { name: 'Save' }).tap();
@@ -129,9 +130,8 @@ test('the Loose ends row and sheet: add, keep, break, reopen, delete and reload'
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await page.reload();
-        await strip.tap();
-        await expect(page.getByRole('button', { name: 'Loose ends · 1 open' })).toBeVisible();
-        await page.getByRole('button', { name: 'Loose ends · 1 open' }).tap();
+        await expect(await doorItem(page, 'Loose ends')).toHaveText(/^Loose ends\s*1 open$/);
+        await doorRow(page.getByRole('dialog', { name: 'What has happened' }), 'Loose ends').tap();
         await expect(page.getByRole('dialog', { name: 'Loose ends' }).getByRole('listitem')).toHaveCount(1);
         await expect(page.getByRole('dialog', { name: 'Loose ends' }).getByRole('listitem')).toContainText(PROMISE);
         await fitsWidth(page, 360);

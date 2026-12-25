@@ -126,7 +126,7 @@ test('drafts a playable Story from an idea after one failed try, then rewrites a
     await page.reload();
     await expect(page.getByRole('region', { name: 'Story' }).getByLabel('Setting')).toHaveValue(/drowned causeway/);
     await page.goto('/');
-    const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse/ });
+    const card = page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /The Lighthouse/ });
     await expect(card).toBeVisible();
     await expect(card).not.toContainText('Draft');
 

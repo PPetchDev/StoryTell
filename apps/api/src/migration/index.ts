@@ -94,6 +94,8 @@ import { QuietMessage1764780000000 } from './1764780000000-QuietMessage.js';
 import { MessageRevision1764790000000 } from './1764790000000-MessageRevision.js';
 import { ExpressionFrames1764800000000 } from './1764800000000-ExpressionFrames.js';
 import { StageWeather1764810000000 } from './1764810000000-StageWeather.js';
+import { Introductions1764820000000 } from './1764820000000-Introductions.js';
+import { IntroducedAs1764830000000 } from './1764830000000-IntroducedAs.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -219,4 +221,6 @@ export const migrations = [
     MessageRevision1764790000000,
     ExpressionFrames1764800000000,
     StageWeather1764810000000,
+    Introductions1764820000000,
+    IntroducedAs1764830000000,
 ];

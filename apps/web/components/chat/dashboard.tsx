@@ -544,7 +544,7 @@ export function Dashboard({
                     <span className="min-w-0 truncate">Back to {dashboard.title}</span>
                 </Link>
             </nav>
-            <h1>Dashboard</h1>
+            <h1>How they feel</h1>
             <p className="mt-0 mb-4 text-muted">
                 How the Characters feel and how they have changed in this Chat. Nothing here can be
                 edited: to undo a change, edit the Message that caused it.

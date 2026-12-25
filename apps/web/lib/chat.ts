@@ -314,7 +314,7 @@ export interface Chat extends ChatSummary {
     playModel: string;
     /** Both names come from the API; a model that has left the list shows its stored id. */
     drift: { lastModel: string; playModel: string; lastModelLabel: string; playModelLabel: string } | null;
-    /** The Chat menu's link back to where a Branch came from: null when never branched, or once that Chat is deleted. */
+    /** "This Chat"'s link back to where a Branch came from: null when never branched, or once that Chat is deleted. */
     branchedFrom: { chatId: number; title: string; messageId: number | null } | null;
     /** The Author's note: the user's standing direction for this Chat; empty when there is none. */
     authorsNote: string;
@@ -666,7 +666,7 @@ export const chatApi = {
     /** Read replies aloud (.scratch/read-aloud/spec.md, "Auto-read"), on or off. */
     setAutoRead: (storyId: number, chatId: number, autoRead: boolean) =>
         apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { autoRead }),
-    /** Whether the Judge may suggest an Ending in this Chat: "Not yet" turns it off, the Chat menu's switch sets it either way. */
+    /** Whether the Judge may suggest an Ending in this Chat: "Not yet" turns it off, the switch in "What runs by itself" sets it either way. */
     setEndingSuggestions: (storyId: number, chatId: number, endingSuggestions: boolean) =>
         apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { endingSuggestions }),
     /** Whether each Character thinks before a reply in this Chat. */

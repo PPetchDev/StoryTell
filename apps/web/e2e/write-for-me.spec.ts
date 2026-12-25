@@ -1,4 +1,5 @@
 import { openUsageFolds } from './harness/settings';
+import { expectWay, useWay } from './harness/composer';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 // ✍️ is a phone gesture (spec: "Phone width"): 390px wide, with touch.
@@ -53,17 +54,15 @@ test('✍️ turns a Thai draft into the scripted English, Undo gives the Thai b
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
         const box = composer.getByRole('textbox', { name: 'Write as Ash' });
-        const pen = composer.getByRole('toolbar', { name: 'Composer tools' }).getByRole('button', { name: 'Write for me' });
         const undo = composer.getByRole('button', { name: 'Undo', exact: true });
 
         await box.fill(THAI);
         await expect(undo).toHaveCount(0);
-        await pen.tap();
+        await useWay(page, 'Write for me');
 
-        // While it writes: the box is locked, ✍️ is busy, and the panel says so.
+        // While it writes: the box is locked, Write for me is pressed behind +, and the panel says so.
         await expect(composer.getByRole('status').filter({ hasText: 'Writing for you…' })).toBeVisible();
-        await expect(pen).toHaveAttribute('aria-busy', 'true');
-        await expect(pen).toHaveAttribute('aria-pressed', 'true');
+        await expectWay(page, 'Write for me', { set: true });
         await expect(box).not.toBeEditable();
         release();
 
@@ -80,7 +79,7 @@ test('✍️ turns a Thai draft into the scripted English, Undo gives the Thai b
         await expect(undo).toHaveCount(0);
 
         // Again from the Thai; then a typed change ends the Undo for good.
-        await pen.tap();
+        await useWay(page, 'Write for me');
         await expect(box).toHaveValue(WRITTEN);
         await expect(undo).toBeVisible();
         await box.pressSequentially(' Now.');
@@ -106,7 +105,7 @@ test('✍️ on an empty box writes from nothing, and Undo empties the box again
         const composer = page.getByRole('form', { name: 'Composer' });
         const box = composer.getByRole('textbox', { name: 'Write as Ash' });
 
-        await composer.getByRole('button', { name: 'Write for me' }).tap();
+        await useWay(page, 'Write for me');
         await expect(box).toHaveValue(FROM_NOTHING);
         await expect(composer.getByRole('button', { name: 'Send' })).toBeEnabled();
 
@@ -118,7 +117,7 @@ test('✍️ on an empty box writes from nothing, and Undo empties the box again
     }
 });
 
-test('a failed ✍️ says so and leaves the draft; a second tap while it waits cancels and drops the late answer', async ({ page, request }) => {
+test('a failed ✍️ says so and leaves the draft; Cancel while it waits drops the late answer', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     // The first answer is all a Character's line: nothing left for the user.
     await scriptWrites(request, ['@Mira: I answer for him.', WRITTEN]);
@@ -127,11 +126,10 @@ test('a failed ✍️ says so and leaves the draft; a second tap while it waits 
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
         const box = composer.getByRole('textbox', { name: 'Write as Ash' });
-        const pen = composer.getByRole('button', { name: 'Write for me' });
         const failed = composer.getByRole('alert').filter({ hasText: "Couldn't write it, try again" });
 
         await box.fill(THAI);
-        await pen.tap();
+        await useWay(page, 'Write for me');
         await expect(failed).toBeVisible();
         await expect(box).toHaveValue(THAI);
         await expect(composer.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
@@ -139,11 +137,12 @@ test('a failed ✍️ says so and leaves the draft; a second tap while it waits 
         // Cancelled: the answer comes, but the draft stays and the box is free again.
         const release = await holdWrites(page, storyId, chatId);
         const answered = page.waitForResponse((response) => response.url().endsWith('/write-for-me'));
-        await pen.tap();
+        await useWay(page, 'Write for me');
         await expect(failed).toHaveCount(0);
-        await expect(pen).toHaveAttribute('aria-busy', 'true');
-        await pen.tap();
-        await expect(pen).toHaveAttribute('aria-busy', 'false');
+        await expectWay(page, 'Write for me', { set: true });
+        await composer.getByRole('button', { name: 'Cancel Write for me' }).tap();
+        await expect(composer.getByText('Writing for you…')).toHaveCount(0);
+        await expectWay(page, 'Write for me', { set: false });
         await expect(box).toBeEditable();
         release();
         expect((await answered).ok()).toBe(true);
@@ -163,17 +162,16 @@ test('✍️ on a result hides Undo while it writes again, and the new Undo give
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
         const box = composer.getByRole('textbox', { name: 'Write as Ash' });
-        const pen = composer.getByRole('button', { name: 'Write for me' });
         const undo = composer.getByRole('button', { name: 'Undo', exact: true });
 
         await box.fill(THAI);
-        await pen.tap();
+        await useWay(page, 'Write for me');
         await expect(box).toHaveValue(WRITTEN);
         await expect(undo).toBeVisible();
 
         const release = await holdWrites(page, storyId, chatId);
-        await pen.tap();
-        await expect(pen).toHaveAttribute('aria-busy', 'true');
+        await useWay(page, 'Write for me');
+        await expect(composer.getByText('Writing for you…')).toBeVisible();
         await expect(undo).toHaveCount(0);
         release();
         await expect(box).toHaveValue(SECOND);

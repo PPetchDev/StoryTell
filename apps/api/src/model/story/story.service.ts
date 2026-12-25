@@ -157,10 +157,11 @@ export class StoryModelService {
      */
     async duplicate(source: StoryEntity, title: string): Promise<{ storyId: number; characterIds: Map<number, number> }> {
         return this.dataSource.transaction(async (manager) => {
-            const { setting, opening, openingQuestions, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, readAloudLanguage, dubNarrationVoice, hardLimits } = source;
+            const { introduction, setting, opening, openingQuestions, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, readAloudLanguage, dubNarrationVoice, hardLimits } = source;
             const story = await manager.save(
                 manager.create(StoryEntity, {
                     title,
+                    introduction,
                     setting,
                     opening,
                     openingQuestions: (openingQuestions ?? []).map((question) => ({ ...question })),
@@ -190,12 +191,14 @@ export class StoryModelService {
             );
             const characterIds = new Map<number, number>();
             for (const character of source.characters) {
-                const { name, appearance, personality, voice, exampleLines, background, secrets, arcDirections, speakingVoice, dubVoice } = character;
+                const { name, introduction, introducedAs, appearance, personality, voice, exampleLines, background, secrets, arcDirections, speakingVoice, dubVoice } = character;
                 const copy = await manager.save(
                     manager.create(CharacterEntity, {
                         storyId: story.id,
                         position: character.position,
                         name,
+                        introduction,
+                        introducedAs,
                         appearance,
                         personality,
                         voice,
@@ -297,10 +300,10 @@ export class StoryModelService {
      * writer, and a whole-entity save from an older read would put an older Cover back.
      */
     async saveStory(story: StoryEntity): Promise<void> {
-        const { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits } = story;
+        const { title, introduction, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits } = story;
         await this.stories.update(
             { id: story.id },
-            { title, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits, updatedAt: () => 'now()' },
+            { title, introduction, setting, opening, pov, tense, replyLength, pacing, balance, difficulty, company, imageStyle, narrationVoice, backdrop, rollOffers, readAloudLanguage, dubNarrationVoice, hardLimits, updatedAt: () => 'now()' },
         );
     }
 

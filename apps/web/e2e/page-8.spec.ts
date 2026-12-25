@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { useWay } from './harness/composer';
+import { openStoryMenu, openStoryPage, storyOnHome } from './harness/home';
+
 // Page 8 of the UI revamp: the Draft card says what is missing, the face picker with no pictures, the Snapshot cost line.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -35,21 +38,21 @@ async function noOverflow(page: Page) {
     await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test('a Draft card on Home says what to fill in first, and its Edit Story opens the editor on that field and clears the flag', async ({ page, request }) => {
+test('a Draft card on Home says what to fill in first, and Finish the Story opens the editor on that field and clears the flag', async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'Saltwind' } });
     const storyId = (await created.json()).id as number;
     madeStories.push(storyId);
 
     await page.goto('/');
-    const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /Saltwind/ });
+    const card = page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /Saltwind/ });
     await expect(card).toContainText('Draft');
     await expect(card).toContainText(/Fill in: Setting · \d+ more/);
     await noOverflow(page);
 
     await card.click();
-    const sheet = page.getByRole('dialog', { name: 'Saltwind' });
-    await expect(sheet).toContainText(/Fill in: Setting · \d+ more\./);
-    const edit = sheet.getByRole('link', { name: 'Edit Story' });
+    await expect(page).toHaveURL(`/stories/${storyId}/about`);
+    await expect(page.locator('[data-story-foot]')).toContainText(/Fill in: Setting · \d+ more/);
+    const edit = page.getByRole('link', { name: 'Finish the Story' });
     await expect(edit).toHaveAttribute('href', `/stories/${storyId}?fillIn=setting`);
     await edit.click();
 
@@ -61,17 +64,17 @@ test('a Draft card on Home says what to fill in first, and its Edit Story opens 
 test('a playable Story keeps a plain Edit Story link and no Fill in line', async ({ page, request }) => {
     const { storyId } = await playableChat(request);
     await page.goto('/');
-    const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lantern Market/ });
-    await expect(card).not.toContainText('Fill in');
-    await card.click();
-    await expect(page.getByRole('dialog', { name: 'The Lantern Market' }).getByRole('link', { name: 'Edit Story' })).toHaveAttribute('href', `/stories/${storyId}`);
+    await expect(storyOnHome(page, /The Lantern Market/)).not.toContainText('Fill in');
+    await openStoryPage(page, 'The Lantern Market');
+    await expect(page.locator('[data-story-foot]')).not.toContainText('Fill in');
+    await expect((await openStoryMenu(page)).getByRole('link', { name: 'Edit Story' })).toHaveAttribute('href', `/stories/${storyId}`);
 });
 
 test('the face picker with no pictures is one card with an Add pictures link, and the intimate group says what it is for', async ({ page, request }) => {
     const { storyId, chatId } = await playableChat(request);
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('form', { name: 'Composer' }).getByRole('button', { name: 'Pick your face for this message' }).tap();
+    await useWay(page, 'Your face');
     const sheet = page.getByRole('dialog', { name: 'Your face' });
     await expect(sheet).toContainText("No pictures yet. Add some in the Story's Role tab.");
     await expect(sheet.locator('[data-no-pictures]')).toHaveCount(1);

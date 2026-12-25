@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // The Chat is played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -9,7 +11,7 @@ const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
 const NO_CHANGE = '{"bond_changes":[],"arc_steps":[],"scene":{"move_on":false}}';
 const NO_OPS = '{"operations":[]}';
 
-test('Download as text in the Chat menu saves the Chat as a .txt file', async ({ page, request }) => {
+test('Download as text in This Chat saves the Chat as a .txt file', async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     const storyId = (await created.json()).id as number;
     await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse, 1890s.', opening: OPENING } });
@@ -30,11 +32,9 @@ test('Download as text in the Chat menu saves the Chat as a .txt file', async ({
 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
-
+        const row = await doorItem(page, 'Download as text');
         const downloading = page.waitForEvent('download');
-        await menu.getByRole('link', { name: /Download as text/ }).tap();
+        await row.tap();
         const download = await downloading;
 
         expect(download.suggestedFilename()).toBe('The Lighthouse - Chat 1.txt');

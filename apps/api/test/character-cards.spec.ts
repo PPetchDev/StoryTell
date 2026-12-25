@@ -89,6 +89,8 @@ describe('Character cards: the mapping (pure)', () => {
         expect(result.role).toEqual({ name: 'Ash', description: '', sections: [] });
         expect(result.character).toEqual({
             name: 'Mira',
+            introduction: '',
+            introducedAs: '',
             appearance: '',
             personality: 'Guarded and dry, warms slowly to Ash.',
             voice: '',
@@ -267,6 +269,8 @@ describe('Character cards: the mapping (pure)', () => {
         const result = plan(card, 'Bea');
         expect(result.character).toEqual({
             name: 'Mira',
+            introduction: '',
+            introducedAs: '',
             appearance: 'Tall, grey-green eyes.',
             personality: 'Guarded and dry.',
             voice: 'Short sentences; calls Bea "keeper".',
@@ -905,6 +909,8 @@ describe('Character cards: the writer (pure)', () => {
             const mira = story.characters[0];
             expect(back.character).toEqual({
                 name: mira.name,
+                introduction: '',
+                introducedAs: '',
                 appearance: mira.appearance,
                 personality: mira.personality,
                 voice: mira.voice,

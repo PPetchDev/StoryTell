@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Lore (CONTEXT.md: "Lore") in the Story editor and the Memory drawer, on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -55,10 +57,9 @@ test('an entry added in the Lore tab autosaves and survives a reload', async ({ 
     }
 });
 
-/** Opens the Memory drawer from the Chat menu and answers its Lore in play card. */
+/** Opens the Memory drawer from the door and answers its Lore in play card. */
 async function openLoreInPlay(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     return page.getByRole('dialog', { name: 'Memory' }).getByRole('region', { name: 'Lore in play' });
 }
 

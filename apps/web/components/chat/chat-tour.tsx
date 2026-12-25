@@ -2,10 +2,11 @@
 
 import { ReactNode, useState } from 'react';
 
-import { ActionGlyph, CueGlyph, MicGlyph, NovelGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
-import { DiceIcon, FaceIcon, MapIcon, MoreIcon, PencilIcon, PlayIcon, StopIcon } from '@/components/icons';
+import { ActionGlyph, CueGlyph, MicGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
+import { ChaptersIcon, DiceIcon, FaceIcon, PencilIcon, PeopleIcon, PlayIcon, StopIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
 import { setChatTourSeen } from '@/lib/chat-tour';
+import { pageChanged } from '@/lib/second-tap';
 
 /** What a tool costs, always in words (brief 2026-12-08-chat, section 9.3); Roll and Face call no AI, so they are Free. */
 export type Tag = 'Uses credit' | 'Free';
@@ -26,7 +27,7 @@ export interface Step {
     after?: string;
 }
 
-/** The words of section 9.4, exactly; the icons are the ones on the real buttons. */
+/** The icons are the ones on the real buttons. */
 const STEPS: Step[] = [
     {
         title: 'Write and send',
@@ -34,39 +35,27 @@ const STEPS: Step[] = [
             { name: 'Send', icon: <SendGlyph />, text: 'Send what you wrote.', tag: 'Uses credit' },
             { name: 'Continue', icon: <PlayIcon size={18} />, text: 'Empty box? Tap Continue to let the story go on.', tag: 'Uses credit' },
             { name: 'Stop', icon: <StopIcon size={18} />, text: 'Stops a reply that is being written.', tag: 'Free' },
+            { name: 'Suggest', icon: <SuggestGlyph />, text: 'Shows three replies. Tap one to change it, or its arrow to send it.', tag: 'Uses credit' },
         ],
         after: 'Each reply uses a little text credit. The cost shows under the reply.',
     },
     {
-        title: 'Help with your message',
+        title: 'More ways to answer',
+        intro: 'All behind +.',
         rows: [
-            { name: 'Suggest', icon: <SuggestGlyph />, text: 'Shows a few replies to pick from.', tag: 'Uses credit' },
             { name: 'Write for me', icon: <PencilIcon size={18} />, text: 'The AI writes your message. You can undo it.', tag: 'Uses credit' },
-            { name: 'Saved', icon: <SavedGlyph />, text: 'Your own saved lines, ready to use.', tag: 'Free' },
-        ],
-    },
-    {
-        title: 'Make it yours',
-        rows: [
-            { name: 'Action', icon: <ActionGlyph />, text: 'Puts *stars* around what you do, like *opens the door*.', tag: 'Free' },
-            { name: 'Cue', icon: <CueGlyph />, text: 'A few words that steer the next reply only.', tag: 'Free' },
-            { name: 'Roll', icon: <DiceIcon size={20} />, text: 'Roll the dice for this message.', tag: 'Free' },
-            { name: 'Face', icon: <FaceIcon size={20} />, text: 'Pick the face you show in this message.', tag: 'Free' },
             { name: 'Dictate', icon: <MicGlyph />, text: 'Speak instead of typing.', tag: 'Uses credit', sub: 'Paid from the picture and voice credit.' },
+            { name: 'Mark as an action', icon: <ActionGlyph />, text: 'Puts *stars* around what you do, like *opens the door*.', tag: 'Free' },
+            { name: 'Your face', icon: <FaceIcon size={20} />, text: 'Pick the face you show in this message.', tag: 'Free' },
+            { name: 'Roll the dice', icon: <DiceIcon size={20} />, text: 'The result goes with this message.', tag: 'Free' },
+            { name: 'Cue the Narrator', icon: <CueGlyph />, text: 'A few words that steer the next reply only.', tag: 'Free' },
+            { name: 'Who speaks next', icon: <PeopleIcon size={20} />, text: 'Tap a face to ask that Character to speak in the next reply.', tag: 'Free' },
         ],
     },
     {
         title: 'Around the story',
         rows: [
-            { name: 'Map', icon: <MapIcon size={20} />, text: "Your Story's Places on one page, and who is here. Look only for now.", tag: 'Free' },
-            { name: 'Novel', icon: <NovelGlyph />, text: "One part of the story at a time, with the speaker's picture. Tap Novel again to go back.", tag: 'Free' },
-            {
-                name: 'Speak next',
-                icon: <FaceIcon size={20} />,
-                text: 'Tap a face to ask that Character to speak in the next reply.',
-                tag: 'Free',
-            },
-            { name: 'Menu', icon: <MoreIcon size={20} />, text: 'The Chat menu has Chapters, Book, Memory and more. It also shows this tour again.' },
+            { name: 'About this Chat', icon: <ChaptersIcon size={20} />, text: 'Where you are, what has happened, pictures and settings.' },
         ],
     },
 ];
@@ -110,7 +99,7 @@ export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish()
 
     return (
         <Sheet label={current.title} onClose={finish}>
-            {/* Tight enough that step 3, the longest, shows Next and Skip at 320x640 with no scroll (review, 9.3). */}
+            {/* Tight enough that the longest step shows Next and Skip at 320x640 with no scroll (review, 9.3). */}
             <div className="flex flex-col gap-2" {...{ [`data-${name}`]: '' }}>
                 <h2 className="m-0 text-lg">{current.title}</h2>
                 {current.intro && <p className="m-0 text-sm text-muted">{current.intro}</p>}
@@ -132,7 +121,10 @@ export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish()
                     </span>
                 </p>
                 <div className="flex w-full flex-col gap-1">
-                    <button type="button" className="button w-full" onClick={last ? finish : () => setStep(step + 1)}>
+                    <button type="button" className="button w-full" onClick={last ? finish : () => {
+                        setStep(step + 1);
+                        pageChanged();
+                    }}>
                         {last ? 'Got it' : 'Next'}
                     </button>
                     {!last && (
@@ -147,9 +139,9 @@ export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish()
 }
 
 /**
- * The Chat tour (brief 2026-12-08-chat, section 9): four steps in a sheet over the Chat that name
- * every tool shown as an icon only. Finishing, Skip, Close, Escape and a tap on the dimmed page all
- * mark it seen, so it never opens by itself again; the Chat menu's "Show the Chat tour" brings it back.
+ * The Chat tour (brief 2026-12-08-chat, section 9): three steps in a sheet over the Chat: the
+ * composer's row, what is behind its `+`, and the ways round the story. Finishing, Skip, Close, Escape and a tap on the dimmed page all
+ * mark it seen, so it never opens by itself again; "Show the Chat tour", in "This Chat", brings it back.
  */
 export function ChatTour({ onClose }: { onClose(): void }) {
     const finish = () => {

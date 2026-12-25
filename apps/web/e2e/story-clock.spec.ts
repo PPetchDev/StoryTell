@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+import { barLine, openNow } from './harness/door';
+
 // The Chat is played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -8,7 +10,7 @@ const NO_OPS = '{"operations":[]}';
 /** A judgement that changes nothing but the Time of day (spec: "Story clock"). */
 const NIGHT = '{"bond_changes":[],"arc_steps":[],"scene":{"move_on":false},"time_of_day":"night"}';
 
-test('the Scene strip shows no time until the judge sets one, then the night', async ({ page, request }) => {
+test('the bar shows no time until the judge sets one, then the night', async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'The Lighthouse' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
@@ -35,22 +37,17 @@ test('the Scene strip shows no time until the judge sets one, then the night', a
 
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
-        await expect(strip).toContainText('The stair');
-        // A new Chat has no time of day: the strip says nothing about one.
-        await expect(strip).not.toContainText('Night');
-        await expect(strip.getByText(/^Time:/)).toHaveCount(0);
+        // A new Chat has no time of day: the bar says nothing about one.
+        await expect(barLine(page)).toHaveText('The stair');
 
         await page.getByLabel('Write as Ash').fill('I wait for dark.');
         await page.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' })).toContainText('Lamp, now.');
 
-        // Once the turn's judge settles, the strip shows the night, after the Scene; on a phone the goal waits in the opened detail (brief 2026-12-08-chat, S1).
-        await expect(strip).toContainText('Night');
-        await expect(strip).toHaveAccessibleName(/^Scene: The stair Time: Night/);
-        await strip.tap();
-        await expect(strip).toHaveAccessibleName(/^Scene: The stair Time: Night Goal: Get past Mira/);
-        const box = await strip.boundingBox();
+        // Once the turn's judge settles, the bar shows the night, after the Scene; the goal waits in "Now".
+        await expect(barLine(page)).toHaveText('The stair, night');
+        await expect(await openNow(page)).toHaveText(/Scene: The stair\s*Goal: Get past Mira/);
+        const box = await barLine(page).boundingBox();
         expect(box!.width).toBeLessThanOrEqual(390);
     } finally {
         await request.delete(`/api/stories/${storyId}`);

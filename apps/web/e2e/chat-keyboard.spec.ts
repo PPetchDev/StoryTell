@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { book } from './harness/door';
+
 // The Chat screen from the keyboard and to a screen reader (docs/ui-audit.md: H7, H8, H10, M23).
 
 const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
@@ -139,8 +141,8 @@ test.describe('on a PC', () => {
             await expect(articles).toHaveCount(7);
             await expect(thread.locator('article[tabindex="0"]')).toHaveCount(1);
 
-            // From the Chat menu button, Tab reaches the thread's one Message (the newest), then the composer soon after.
-            await page.getByRole('button', { name: 'Chat menu' }).focus();
+            // From the book in the bar, Tab reaches the thread's one Message (the newest), then the composer soon after.
+            await book(page).focus();
             const stops: string[] = [];
             for (let step = 0; step < 20; step++) {
                 await page.keyboard.press('Tab');
@@ -199,7 +201,7 @@ test.describe('on a phone, after the keyboard closes', () => {
             // It closes again.
             await page.setViewportSize({ width: 360, height: 780 });
             await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
-            const menu = (await page.getByRole('button', { name: 'Chat menu' }).boundingBox())!;
+            const menu = (await book(page).boundingBox())!;
             expect(menu.y).toBeGreaterThanOrEqual(0);
             expect(menu.y).toBeLessThan(60);
             const bottom = (await form.boundingBox())!;

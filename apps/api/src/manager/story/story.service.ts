@@ -99,6 +99,8 @@ export interface StoryListItem extends StorySummary, PlayableStatus {
     coverFocus: CoverFocus | null;
     /** The Setting's first sentence, cut to about 120 characters. */
     hook: string;
+    /** Its Introduction, so the Story page can open without a second read; empty when there is none. */
+    introduction: string;
     /** Whether a new Chat asks Opening questions first, so New Chat goes to their form. */
     asksOpeningQuestions: boolean;
 }
@@ -111,6 +113,8 @@ export interface CoverChoice {
 
 export interface StoryFields {
     title?: string;
+    /** Words for the player on the Story page (.scratch/app-rework/spec.md); no prompt holds them. */
+    introduction?: string;
     setting?: string;
     opening?: string;
     pov?: Pov;
@@ -145,6 +149,10 @@ export interface RoleFields {
 
 export interface CharacterFields {
     name?: string;
+    /** A line for the player on the Story page (.scratch/app-rework/spec.md); no prompt holds it. */
+    introduction?: string;
+    /** Their name on the Story page instead of `name` (.scratch/app-rework/issues/06-introduced-as.md); no prompt holds it. */
+    introducedAs?: string;
     appearance?: string;
     personality?: string;
     voice?: string;
@@ -325,6 +333,7 @@ export class StoryManagerService {
                 coverImagePath: cover?.imagePath ?? coverOf.get(story.id) ?? null,
                 coverFocus: cover?.focus ?? null,
                 hook: storyHook(story.setting),
+                introduction: story.introduction,
                 asksOpeningQuestions: (story.openingQuestions ?? []).length > 0,
             };
         });
@@ -357,6 +366,7 @@ export class StoryManagerService {
         await this.voices.requireKnownDub(fields.dubNarrationVoice, 'narration');
         assignSent(story, fields, [
             'title',
+            'introduction',
             'setting',
             'opening',
             'pov',
@@ -1310,6 +1320,8 @@ export class StoryManagerService {
     private assignCharacter(character: CharacterEntity, fields: CharacterFields): void {
         assignSent(character, fields, [
             'name',
+            'introduction',
+            'introducedAs',
             'appearance',
             'personality',
             'voice',

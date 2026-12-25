@@ -107,8 +107,20 @@ _Avoid_: Profile, avatar, user character
 The picture the author chooses for a Story, shown on its card on Home and at the top of its editor, cropped around a focus point the author taps. It is a Snapshot from the Story's Gallery, a Character's Reference image (which it follows when that is replaced), or a picture uploaded from the phone; only an uploaded one belongs to the Cover and is deleted with it. Without one, Home shows the newest Snapshot.
 _Avoid_: Thumbnail, banner, key art
 
+**Introduction**:
+The author's words for the player about a Story (two to four sentences) or a Character (one line), shown on the Story page; may be empty. The Setting, Personality and Background are written for the model and never stand in for it, and no prompt ever holds an Introduction. It gives nothing away: no Secret, Ending, Scene to come or Loose end.
+_Avoid_: Blurb, summary, description, tagline, Opening (that begins a Chat)
+
+**Introduced as**:
+The name a Character has on the Story page, where the card's own name gives something away; empty means the card's name. The author writes it for the player only: like an Introduction, no prompt ever holds it, and the Chat, the Map and the editor keep the card's name.
+_Avoid_: Alias, nickname, display name, stage name
+
+**Story page**:
+What a tap on a Story opens: what it is about and its cast, from their pictures, names and Introductions, from where the user goes on with a Chat or starts a new one. Not the Story's editor, where the author writes it.
+_Avoid_: Story sheet, detail page, Story profile
+
 **Duplicate**:
-Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Opening questions, style, Narration voice and Backdrop choice, Role, Characters with their Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, its Hard limits, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
+Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Introductions, Opening questions, style, Narration voice and Backdrop choice, Role, Characters with their Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, its Hard limits, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
 _Avoid_: Clone, fork, template
 
 ## Playing
@@ -162,7 +174,7 @@ The Judge offering the user a Roll at a key moment of the latest exchange (a ris
 _Avoid_: Check request, prompt, challenge, skill check
 
 **Stat**:
-Something the Story's Role is good or bad at, named by the author with a whole number from -3 to 5 ("Strength +2", "Charm -1"), at most six per Role. It adds to a Roll made for it and shows in the Scene strip; it never changes in play.
+Something the Story's Role is good or bad at, named by the author with a whole number from -3 to 5 ("Strength +2", "Charm -1"), at most six per Role. It adds to a Roll made for it and shows under Playing as, in About this Chat; it never changes in play.
 _Avoid_: Attribute, skill, ability score, trait
 
 **Sitting out**:
@@ -210,7 +222,7 @@ A way of showing a Chat one part at a time, with the speaking Character's pictur
 _Avoid_: VN mode, stage view
 
 **Transcript**:
-A Chat as a plain text file the user downloads from the Chat menu: a title line, then every Message in order, the user's lines as "Name: …" under the identity worn when each was sent, and the AI's narration and speech as readable text.
+A Chat as a plain text file the user downloads from About this Chat: a title line, then every Message in order, the user's lines as "Name: …" under the identity worn when each was sent, and the AI's narration and speech as readable text.
 _Avoid_: Export, log, dump
 
 **Book**:
@@ -250,19 +262,19 @@ Something one Character holds to be true within one Chat, which may be false: a 
 _Avoid_: False memory, misconception, rumour
 
 **Established fact**:
-One of a Chat's canon numbers, ages, lengths of time, dates, names of places and things and ties ("Nara's years at the stall: nine summers"), recorded by the Judge as the story states it and changed only when the story itself changes it. A person outside the cast is not named as a fact: their name is kept as a Person met. The Narrator reads them every turn, and they win over a Memory, the Story so far or an earlier Message that says otherwise. A Message that told one differently is a **slip**, which the next turn is told not to repeat. The user sees them in the **Facts panel**, opened from the Scene strip, where they can edit, delete or add one; what the user sets there is theirs, and no rewind of a Message takes it away.
+One of a Chat's canon numbers, ages, lengths of time, dates, names of places and things and ties ("Nara's years at the stall: nine summers"), recorded by the Judge as the story states it and changed only when the story itself changes it. A person outside the cast is not named as a fact: their name is kept as a Person met. The Narrator reads them every turn, and they win over a Memory, the Story so far or an earlier Message that says otherwise. A Message that told one differently is a **slip**, which the next turn is told not to repeat. The user sees them in the **Facts panel**, opened from What has happened in About this Chat, where they can edit, delete or add one; what the user sets there is theirs, and no rewind of a Message takes it away.
 _Avoid_: Canon, lore fact, stat
 
 **Item**:
-A thing that matters in one Chat's story (a key, a letter, a ring, a gift, a weapon), with who has it now — the user, a Character, or someone or somewhere else — and how it came to them ("given by Nara", "found in the well"). The Judge records an Item as the story shows it come to someone, change hands or end; an Item **ends** when it is used up, lost or destroyed, and stays listed as gone. A thing used up or destroyed never comes back; a lost one comes back when someone finds it. The Narrator reads who has what every turn, so no reply has the user holding what they gave away. The user sees them in the **Items** sheet, opened from the Scene strip, where they can change who has one, mark one gone, add one or delete one; like an Established fact, what the user sets there no rewind takes away. It is the thing itself, where an Outfit is what a Character is wearing.
+A thing that matters in one Chat's story (a key, a letter, a ring, a gift, a weapon), with who has it now — the user, a Character, or someone or somewhere else — and how it came to them ("given by Nara", "found in the well"). The Judge records an Item as the story shows it come to someone, change hands or end; an Item **ends** when it is used up, lost or destroyed, and stays listed as gone. A thing used up or destroyed never comes back; a lost one comes back when someone finds it. The Narrator reads who has what every turn, so no reply has the user holding what they gave away. The user sees them in the **Items** sheet, opened from What has happened in About this Chat, where they can change who has one, mark one gone, add one or delete one; like an Established fact, what the user sets there no rewind takes away. It is the thing itself, where an Outfit is what a Character is wearing.
 _Avoid_: Inventory, possession, loot, object
 
 **Person met**:
-A named person the story made up who is not in the cast (an innkeeper, a guard captain, a ferryman), kept for one Chat with one line on who they are: their role, where they belong, and what they are to the user or the cast ("innkeeper of the Grey Stag in Velmar; lent {user} a horse"). The Judge adds one the first time the story names them and changes the line when the story changes who they are (found out to be a spy, married, dead, they stay listed); the Narrator reads the list every turn, so names and roles stay the same. The user sees them in the **People met** sheet, opened from the Scene strip, where they can add, correct or delete one; like an Established fact, what the user sets there no rewind takes away. A person met is never a Character: no card, no Bond, no Arc, no Secrets, no voice, no Expressions and no Diary; a person the author wrote in Lore stays Lore, and the cast, the user and nameless crowds are never in the list.
+A named person the story made up who is not in the cast (an innkeeper, a guard captain, a ferryman), kept for one Chat with one line on who they are: their role, where they belong, and what they are to the user or the cast ("innkeeper of the Grey Stag in Velmar; lent {user} a horse"). The Judge adds one the first time the story names them and changes the line when the story changes who they are (found out to be a spy, married, dead, they stay listed); the Narrator reads the list every turn, so names and roles stay the same. The user sees them in the **People met** sheet, opened from What has happened in About this Chat, where they can add, correct or delete one; like an Established fact, what the user sets there no rewind takes away. A person met is never a Character: no card, no Bond, no Arc, no Secrets, no voice, no Expressions and no Diary; a person the author wrote in Lore stays Lore, and the cast, the user and nameless crowds are never in the list.
 _Avoid_: NPC, side character, extra
 
 **Loose end**:
-A promise, plan or unanswered question of one Chat that belongs to no Bond (a promise, a grudge or a debt between the user and a Character stays in the Bond; the Bonds' own matters are never listed here), kept as one line with a state: open, kept or broken ("the user promised Nara the key by the festival"). The Judge adds one when the story makes it, and moves it to kept or broken only when an event in the Chat settles it, with the event that did; time and friendly turns settle nothing, and the Narrator reads the open ones every turn but never closes one itself. The user sees them all in the **Loose ends** sheet, opened from the Scene strip, where they can add, correct, mark kept or broken, reopen or delete one; like an Established fact, what the user sets there no rewind takes away. A loose end never moves a Scene on by itself.
+A promise, plan or unanswered question of one Chat that belongs to no Bond (a promise, a grudge or a debt between the user and a Character stays in the Bond; the Bonds' own matters are never listed here), kept as one line with a state: open, kept or broken ("the user promised Nara the key by the festival"). The Judge adds one when the story makes it, and moves it to kept or broken only when an event in the Chat settles it, with the event that did; time and friendly turns settle nothing, and the Narrator reads the open ones every turn but never closes one itself. The user sees them all in the **Loose ends** sheet, opened from What has happened in About this Chat, where they can add, correct, mark kept or broken, reopen or delete one; like an Established fact, what the user sets there no rewind takes away. A loose end never moves a Scene on by itself.
 _Avoid_: thread, quest, to-do, open thread
 
 **Memory graph**:
@@ -274,7 +286,7 @@ A Chat's account, in order, of the events in its oldest Messages: what the AI re
 _Avoid_: Summary, recap, chat history
 
 **Recap**:
-A short, dramatic account of where one Chat's story stands now, shown under "Previously on…" when the user comes back after 6 hours or more away, or asks for it from the Chat menu: what just happened, how the Characters feel and what is unresolved, written from the Story so far, the Chapters, the newest Messages, the Bonds and the Now notes, never a Character's Secrets or Arc direction. It is for the user alone: no prompt reads it. It is written once for each gap and kept until the user dismisses it, and goes when the Message it was written at is taken back or changed.
+A short, dramatic account of where one Chat's story stands now, shown under "Previously on…" when the user comes back after 6 hours or more away, or asks for it in About this Chat: what just happened, how the Characters feel and what is unresolved, written from the Story so far, the Chapters, the newest Messages, the Bonds and the Now notes, never a Character's Secrets or Arc direction. It is for the user alone: no prompt reads it. It is written once for each gap and kept until the user dismisses it, and goes when the Message it was written at is taken back or changed.
 _Avoid_: Summary, Story so far, Chapter, previously
 
 **Time of day**:

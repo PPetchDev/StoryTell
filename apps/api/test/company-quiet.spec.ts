@@ -508,7 +508,9 @@ describe('Company and quiet: the API and migration', () => {
             } finally {
                 await client.end();
             }
-            // StageWeather, ExpressionFrames, MessageRevision, QuietMessage then StoryCompany come down; the rest stays.
+            // IntroducedAs, Introductions, StageWeather, ExpressionFrames, MessageRevision, QuietMessage then StoryCompany come down; the rest stays.
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
@@ -530,6 +532,8 @@ describe('Company and quiet: the API and migration', () => {
                 'MessageRevision1764790000000',
                 'ExpressionFrames1764800000000',
                 'StageWeather1764810000000',
+                'Introductions1764820000000',
+                'IntroducedAs1764830000000',
             ]);
             expect((await t.http.get(`/api/stories/${story.id}`).expect(200)).body.style.company).toBe('natural');
         } finally {

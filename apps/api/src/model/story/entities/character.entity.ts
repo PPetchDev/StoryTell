@@ -17,6 +17,12 @@ import type { CharacterWardrobeEntity, WardrobeResponse } from './character-ward
 import type { ReferenceCutoutEntity } from './reference-cutout.entity.js';
 import type { StoryEntity } from './story.entity.js';
 
+/** The longest Introduction of a Character, one line (.scratch/app-rework/spec.md). */
+export const CHARACTER_INTRODUCTION_MAX = 140;
+
+/** The longest name a Character is introduced as (.scratch/app-rework/issues/06-introduced-as.md). */
+export const INTRODUCED_AS_MAX = 80;
+
 /** A square of the Reference image, in fractions of the image's width: left edge, top edge, side. */
 export interface PortraitCrop {
     x: number;
@@ -27,6 +33,10 @@ export interface PortraitCrop {
 export interface CharacterResponse {
     id: number;
     name: string;
+    /** Who they are, in a line for the player on the Story page (.scratch/app-rework/spec.md); no prompt holds it. */
+    introduction: string;
+    /** Their name on the Story page, where the card's own gives something away; empty means the card's. No prompt holds it. */
+    introducedAs: string;
     appearance: string;
     personality: string;
     voice: string;
@@ -71,6 +81,14 @@ export class CharacterEntity {
 
     @Column({ type: 'text', default: '' })
     name: string;
+
+    /** Words for the player, never the model: no prompt may hold it (.scratch/app-rework/spec.md). Empty means none. */
+    @Column({ type: 'text', default: '' })
+    introduction: string;
+
+    /** Their name on the Story page, never for the model: no prompt may hold it (.scratch/app-rework/issues/06-introduced-as.md). Empty means the card's name. */
+    @Column({ name: 'introduced_as', type: 'text', default: '' })
+    introducedAs: string;
 
     @Column({ type: 'text', default: '' })
     appearance: string;
@@ -131,6 +149,8 @@ export class CharacterEntity {
         return {
             id: this.id,
             name: this.name,
+            introduction: this.introduction,
+            introducedAs: this.introducedAs,
             appearance: this.appearance,
             personality: this.personality,
             voice: this.voice,

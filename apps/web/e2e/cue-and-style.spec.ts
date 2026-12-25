@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { expectWay, useWay } from './harness/composer';
+
 // The Cue (CONTEXT.md) and the Style controls (.scratch/style-controls/spec.md), on a phone.
 // A Cue is a few words to the Narrator for the next reply only: it goes with the next Send,
 // Continue, Retry or Again, shows until it is used, and is never part of the story.
@@ -48,7 +50,7 @@ async function lastTurnTrailing(request: APIRequestContext): Promise<string> {
 }
 
 async function setCue(page: Page, text: string, button = 'Use for the next reply') {
-    await page.getByRole('form', { name: 'Composer' }).getByRole('button', { name: 'Cue the Narrator' }).tap();
+    await useWay(page, 'Cue the Narrator');
     const sheet = page.getByRole('dialog', { name: 'Cue the Narrator' });
     await expect(sheet.getByRole('textbox', { name: 'Cue' })).toBeFocused();
     await sheet.getByRole('textbox', { name: 'Cue' }).fill(text);
@@ -64,22 +66,21 @@ test('a Cue shows until it is used: it rides on the next Send, reaches the Narra
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
-        const chip = composer.getByRole('button', { name: 'Cue the Narrator' });
-        await expect(chip).toHaveAttribute('aria-pressed', 'false');
+        await expectWay(page, 'Cue the Narrator', { set: false });
         await expect(composer.getByRole('group', { name: 'Cue for the next reply' })).toHaveCount(0);
 
         await setCue(page, 'Make Mira angrier.');
         const line = composer.getByRole('group', { name: 'Cue for the next reply' });
         await expect(line).toContainText('Make Mira angrier.');
-        await expect(chip).toHaveAttribute('aria-pressed', 'true');
-        // Nothing is wider than the phone with the line and the fifth tool in.
+        await expectWay(page, 'Cue the Narrator', { set: true });
+        // Nothing is wider than the phone with the Cue's chip in.
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
         await composer.getByRole('textbox', { name: 'Write as Ash' }).fill('I look around.');
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Out. Now.');
         await expect(line).toHaveCount(0);
-        await expect(chip).toHaveAttribute('aria-pressed', 'false');
+        await expectWay(page, 'Cue the Narrator', { set: false });
         expect(cues).toEqual(['Make Mira angrier.']);
 
         const trailing = await lastTurnTrailing(request);

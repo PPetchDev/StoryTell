@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { chip, expectWay, useWay } from './harness/composer';
+
 // Your faces (.scratch/your-faces/spec.md), on a phone: 390px wide, with touch; the composer measured at 360 and 320 too.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -116,7 +118,7 @@ test('the face picker sends a face with the Message, shows it beside the line, a
 
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     const composer = page.getByRole('form', { name: 'Composer' });
-    await composer.getByRole('button', { name: 'Pick your face for this message' }).tap();
+    await useWay(page, 'Your face');
     const sheet = page.getByRole('dialog', { name: 'Your face' });
     await expect(sheet.getByRole('list', { name: 'Everyday feelings' }).getByRole('button')).toHaveCount(15);
     await expect(sheet.getByRole('button', { name: 'Annoyed' })).toBeVisible();
@@ -137,9 +139,13 @@ test('the face picker sends a face with the Message, shows it beside the line, a
     await page.setViewportSize({ width: 390, height: 844 });
     await sheet.getByRole('button', { name: 'Embarrassed' }).tap();
     await expect(sheet).toHaveCount(0);
-    const picker = composer.getByRole('button', { name: 'Your face: Embarrassed. Change it' });
-    // It opens a sheet, so it says popup, not pressed (docs/ui-audit-2026-11-21.md, L2).
-    await expect(picker).toHaveAttribute('aria-haspopup', 'dialog');
+    // Its chip says the feeling, with its picture; a tap on it opens the sheet again.
+    const picker = chip(page, 'face');
+    await expect(picker).toHaveText('Embarrassed');
+    await expect(picker.locator('img')).toHaveCount(1);
+    await picker.getByRole('button', { name: 'Embarrassed' }).tap();
+    await expect(sheet.getByRole('button', { name: 'Embarrassed' })).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
 
     for (const width of [360, 320]) {
         await page.setViewportSize({ width, height: 740 });
@@ -157,5 +163,6 @@ test('the face picker sends a face with the Message, shows it beside the line, a
     await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('You are blushing.');
     await expect(page.locator('[data-your-face="embarrassment"]')).toHaveCount(1);
     // One send only.
-    await expect(composer.getByRole('button', { name: 'Pick your face for this message' })).not.toHaveAttribute('aria-pressed');
+    await expect(picker).toHaveCount(0);
+    await expectWay(page, 'Your face', { set: false });
 });

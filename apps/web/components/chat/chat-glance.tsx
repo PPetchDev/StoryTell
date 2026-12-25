@@ -36,7 +36,7 @@ const H3 = 'mt-0 mb-2 text-sm font-semibold tracking-wide text-muted uppercase';
  * every reply and once its Bond update is done. The full Dashboard is a tap away. A phone never
  * reads it; the Memory drawer, docked on that side, takes its place while open.
  */
-export function ChatGlance({ chat, cast, portraits }: { chat: Chat; cast: Cast; portraits: Portraits }) {
+export function ChatGlance({ chat, cast, portraits, onKeepPlace }: { chat: Chat; cast: Cast; portraits: Portraits; onKeepPlace(): void }) {
     const wide = useWide();
     const headingId = useId();
     const sceneId = useId();
@@ -111,8 +111,8 @@ export function ChatGlance({ chat, cast, portraits }: { chat: Chat; cast: Cast; 
                             {shownCast(chat, dashboard.characters).unmet && <NotMetYet as="li" />}
                         </ul>
                     </section>
-                    <Link href={`/stories/${chat.storyId}/chats/${chat.id}/dashboard`} className="button button-quiet w-full">
-                        Open the Dashboard
+                    <Link href={`/stories/${chat.storyId}/chats/${chat.id}/dashboard`} className="button button-quiet w-full" onClick={onKeepPlace}>
+                        How they feel
                     </Link>
                 </>
             )}

@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, openDoorPage } from './harness/door';
+import { expectWay, useWay } from './harness/composer';
+
 // Roll offers and Stats (.scratch/judge-rolls/spec.md), on a phone: the author gives the Role a few
 // Stats and can turn offers off; at a key moment the Judge offers a Roll above the composer, which
 // the user takes (arming the Roll with its Stat) or waves away.
@@ -122,11 +125,9 @@ test('the Judge offers a Roll above the composer; taking it arms the Roll with i
         await expect(band).toContainText(STAKES);
         await expect(band.getByRole('button', { name: /^Roll the dice for your next message: 11 or more succeeds, \+2 Strength/ })).toHaveText('Roll +2 Strength');
 
-        // Your Stats, in the opened Scene strip.
-        const strip = page.getByRole('button', { name: /^Scene:/ });
-        await strip.tap();
-        await expect(strip.locator('[data-stats]')).toHaveText(/Your Stats\s*Strength \+2 · Charm \+1/);
-        await strip.tap();
+        // Your Stats, with "Playing as" in This Chat.
+        await expect((await openDoorPage(page, 'This Chat')).locator('[data-stats]')).toHaveText(/Your Stats\s*Strength \+2 · Charm \+1/);
+        await closeDoor(page);
 
         // The band on the phone widths the user plays at: the stakes whole, the buttons inside the column.
         for (const width of [360, 320]) {
@@ -142,15 +143,13 @@ test('the Judge offers a Roll above the composer; taking it arms the Roll with i
         }
         await page.setViewportSize({ width: 390, height: 844 });
 
-        // Taking it arms the Roll: the band goes, the armed line says the Stat, and the 🎲 toggle is on.
+        // Taking it arms the Roll: the band goes, the armed line says the Stat, and Roll the dice is pressed behind +.
         await band.getByRole('button', { name: /^Roll the dice/ }).tap();
         await expect(band).toHaveCount(0);
-        // "Roll 11 · +2 Strength" on screen; a screen reader also hears "or more succeeds".
-        await expect(composer.locator('[data-band="roll"]')).toHaveText(/^Roll 11 or more succeeds, · \+2 Strength$/);
-        await expect(composer.locator('[data-band="roll"] .sr-only')).toHaveText(' or more succeeds,');
-        await expect(composer.getByRole('button', { name: 'Roll the dice for this message' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(composer.locator('[data-band="roll"]')).toHaveText('11 or more, +2 Strength');
+        await expectWay(page, 'Roll the dice', { set: true });
         // Turning the Roll off brings the offer back; taking it again arms it with the Stat again.
-        await composer.getByRole('button', { name: 'Roll the dice for this message' }).tap();
+        await useWay(page, 'Roll the dice');
         await expect(band).toContainText(STAKES);
         await band.getByRole('button', { name: /^Roll the dice/ }).tap();
 

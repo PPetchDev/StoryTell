@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { useWay } from './harness/composer';
+
 // Bring a line back (.scratch/bring-a-line-back/spec.md), on the user's 360px phone: a Message's
 // line is quoted into the Cue sheet, and from there it is an ordinary Cue for the next reply.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
@@ -59,7 +61,7 @@ test('a speech line picked from a reply is quoted with its speaker in the Cue sh
     try {
         await page.goto(`/stories/${played.storyId}/chats/${played.chatId}`);
         const opening = page.getByRole('article', { name: 'Opening' });
-        // On a 360px row Bring back sits behind ⋯ with Bookmark and Branch.
+        // Bring back sits behind ⋯ with Edit, Bookmark and Branch.
         const actions = opening.getByRole('group', { name: 'Message actions' });
         await actions.getByRole('button', { name: 'More actions' }).tap();
         const more = actions.getByRole('group', { name: 'More actions' });
@@ -100,7 +102,7 @@ test('a one-line Message skips the chooser and keeps the Cue already set; Escape
 
         // A Cue set already.
         const composer = page.getByRole('form', { name: 'Composer' });
-        await composer.getByRole('button', { name: 'Cue the Narrator' }).tap();
+        await useWay(page, 'Cue the Narrator');
         await cueBox(page).fill('Keep it quiet.');
         await cueSheet(page).getByRole('button', { name: 'Use for the next reply' }).tap();
         await expect(cueLine(page)).toContainText('Keep it quiet.');
@@ -152,7 +154,7 @@ test('a long line is cut at a word with "…" so the Cue fits 300 characters; a 
         // A Cue that leaves no room: the sheet opens with it unchanged, and says so.
         const full = 'x'.repeat(270);
         const composer = page.getByRole('form', { name: 'Composer' });
-        await composer.getByRole('button', { name: 'Cue the Narrator' }).tap();
+        await useWay(page, 'Cue the Narrator');
         await cueBox(page).fill(full);
         await cueSheet(page).getByRole('button', { name: 'Use for the next reply' }).tap();
         await tapBringBack(reply.getByRole('group', { name: 'Message actions' }));

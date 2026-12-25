@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { use } from 'react';
 
 import { CharacterProfiles } from '@/components/chat/character-profile';
-import { ChatScreen } from '@/components/chat/chat-screen';
+import { ChatScreen, SCREEN } from '@/components/chat/chat-screen';
+import { ChatBarLoading } from '@/components/chat/chat-top-bar';
 import { useApiQuery } from '@/components/connection';
 import { ErrorState, Loading } from '@/components/query-state';
 import { portraitsOf } from '@/lib/character-colour';
@@ -20,8 +21,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string; cha
     // A skeleton while the Chat and its Story load, and the reason with Try again if the Chat can't be (audit M9).
     if (chat.status === 'loading' || story.status === 'loading') {
         return (
-            <main>
-                <Loading label="Loading the Chat…" lines={4} />
+            <main className={SCREEN}>
+                <ChatBarLoading storyId={Number(id)} chat={chat.status === 'ready' ? chat.data : null} />
+                <Loading label="Loading the Chat…" lines={4} className="mt-4" />
             </main>
         );
     }
@@ -39,7 +41,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string; cha
     const cast = story.status === 'ready' ? story.data.characters.map((character) => character.id) : [];
     // Each Character's Reference image goes beside their lines; without one, their initial does.
     const portraits = story.status === 'ready' ? portraitsOf(story.data.characters) : {};
-    // The Scenes give the Scene strip each Scene's goal; without them it shows the name alone.
+    // The Scenes give the current one's goal, and the Chapters; without them only its name shows.
     const scenes = story.status === 'ready' ? story.data.scenes : [];
     // A tap on a Character's Portrait opens their profile; without the Story there are none to open.
     const characters = story.status === 'ready' ? story.data.characters : [];

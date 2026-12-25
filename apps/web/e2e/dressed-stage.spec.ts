@@ -1,5 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, showAs } from './harness/door';
+
 // .scratch/dressed-stage/spec.md: with "Dress the stage" on, the Chat's place is drawn with no one
 // in it behind the novel view's stage, and the Characters stand in the outfits the Chat has them
 // in, per emotion; "Place" as the Backdrop shows it behind the thread too.
@@ -59,10 +61,9 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
     });
     const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
 
-    // The switch is in the Chat menu, off by default.
+    // The switch is in What runs by itself, off by default.
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    const dress = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Dress the stage/ });
+    const dress = await doorItem(page, 'Dress the stage');
     await expect(dress).toHaveAttribute('aria-checked', 'false');
     await expect(dress).toContainText('Draws places, weather and outfits · up to 20 pictures a day');
     // Read whole on a small phone: the limit is the end of the line.
@@ -72,7 +73,7 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
     await dress.click();
     await expect(dress).toHaveAttribute('aria-checked', 'true');
     expect((await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).dressStage).toBe(true);
-    await page.keyboard.press('Escape');
+    await closeDoor(page);
 
     // A turn that moves into Nara's tent at night, Nara in a silk robe, her first line Desire.
     await request.post(`${FAKE}/image`, { data: { kind: 'place_picture', replies: [{ imageBase64: await picture(page, '#203050'), mimeType: 'image/png' }] } });
@@ -92,7 +93,7 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
     }, { timeout: 20_000 }).toBe('true/2/0');
     const stage = (await (await request.get(`/api/stories/${storyId}/chats/${chatId}`)).json()).stage;
 
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const box = root.getByRole('region', { name: 'Shown line' });
     await expect(root.locator('[data-stage-place]')).toHaveAttribute('src', `/api/images/${stage.placePicturePath}?w=1280`);
@@ -127,8 +128,7 @@ test('Dress the stage draws the place behind the stage and Nara in her outfit, p
 
     // "Place" as the Backdrop: the same picture behind the thread.
     await request.patch(`/api/stories/${storyId}`, { data: { backdrop: 'place' } });
-    // On, the switch is named for where it goes: back to the full Chat (brief 2026-12-08-chat, H3).
-    await page.getByRole('button', { name: 'Novel, back to the full Chat' }).click();
+    await showAs(page, 'Text');
     await page.reload();
     await expect(page.locator('[data-backdrop] img')).toHaveAttribute('src', `/api/images/${stage.placePicturePath}`);
 });
@@ -170,7 +170,7 @@ test('a whole Expression with no cut-out stands in front of the place, not behin
     }, { timeout: 20_000 }).toBe('true/0');
     await page.reload();
 
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const box = root.getByRole('region', { name: 'Shown line' });
     await expect(box.locator('[data-line]')).toContainText('The lamp gutters.');

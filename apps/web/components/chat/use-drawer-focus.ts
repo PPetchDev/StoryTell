@@ -83,7 +83,7 @@ export function useDrawerFocus(
 
     useEffect(() => {
         const node = panel.current;
-        // A Chat menu sheet that closed in the same commit has already handed focus back to its opener.
+        // The door, closed in the same commit, has already handed focus back to its opener.
         const opener = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
         (start.current ?? node)?.focus();
         let inPanel = true;
@@ -104,9 +104,9 @@ export function useDrawerFocus(
             document.removeEventListener('focusin', onFocusIn);
             document.removeEventListener('keydown', onKey);
             if (!isModal.current && !inPanel) return;
-            // Opened from a toast, which has gone since: the Chat menu that also opens the drawer takes focus.
+            // Opened from a toast, which has gone since: the book, whose door also opens the drawer, takes focus.
             if (opener?.isConnected) opener.focus();
-            else document.querySelector<HTMLElement>('[aria-label="Chat menu"]')?.focus();
+            else document.querySelector<HTMLElement>('[data-chat-door]')?.focus();
         };
     }, [panel, start]);
 }

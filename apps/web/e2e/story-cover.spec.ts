@@ -97,12 +97,24 @@ test("picks an older Snapshot from the Gallery as the Cover, and Home's card sho
         await expect(banner).toHaveAttribute('style', new RegExp(older.imagePath));
 
         await page.goto('/');
-        const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse/ });
-        // A lazy thumbnail over the Story's gradient (audit H34).
+        const card = page.getByRole('region', { name: 'Last played' }).getByRole('link', { name: /The Lighthouse/ });
+        // The large Continue, over the Story's gradient: a sharp thumbnail, loaded at once.
         const picture = card.locator('img');
-        await expect(picture).toHaveAttribute('src', new RegExp(`${older.imagePath}\\?w=320$`));
-        await expect(picture).toHaveAttribute('loading', 'lazy');
+        await expect(picture).toHaveAttribute('src', new RegExp(`${older.imagePath}\\?w=1280$`));
+        await expect(picture).toHaveAttribute('loading', 'eager');
         await expect(picture).not.toHaveAttribute('src', new RegExp(newer.imagePath));
+
+        // Another Story played since: this one is a card again, with a small copy asked for only when near (audit H34).
+        const later = await createStory(request);
+        try {
+            expect((await request.post(`/api/stories/${later}/chats`)).ok()).toBe(true);
+            await page.goto('/');
+            const small = page.getByRole('list', { name: 'Stories' }).locator(`a[href="/stories/${storyId}/about"] img`);
+            await expect(small).toHaveAttribute('src', new RegExp(`${older.imagePath}\\?w=320$`));
+            await expect(small).toHaveAttribute('loading', 'lazy');
+        } finally {
+            await request.delete(`/api/stories/${later}`);
+        }
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
@@ -139,7 +151,7 @@ test('uploads a picture from the phone, taps the point to keep in view, sees it 
 
         await sheet.getByRole('button', { name: 'Close' }).tap();
         await page.goto('/');
-        const card = page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse/ });
+        const card = page.getByRole('list', { name: 'Stories' }).getByRole('link', { name: /The Lighthouse/ });
         const picture = card.locator('img');
         await expect(picture).toHaveAttribute('src', new RegExp(uploaded.imagePath));
         const position = await picture.evaluate((element) => getComputedStyle(element).objectPosition);

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { showAs } from './harness/door';
+
 // Pick up where you stopped reading (.scratch/pick-up-where-you-stopped/spec.md), on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -188,7 +190,7 @@ test('read to the end in the thread, then switched to the Visual novel view, ope
         await expect(separator(page)).toHaveAccessibleName('2 new replies');
         await page.getByRole('region', { name: 'Messages' }).evaluate((thread) => thread.scrollTo(0, thread.scrollHeight));
         await page.waitForTimeout(600);
-        await page.getByRole('button', { name: 'Visual novel view' }).click();
+        await showAs(page, 'Visual novel');
         const box = page.getByRole('region', { name: 'Visual novel view' }).getByRole('region', { name: 'Shown line' });
         await expect(box).toContainText('Morning comes grey over the rocks.');
     } finally {

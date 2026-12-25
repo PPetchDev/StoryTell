@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { READ_ALOUD_LANGUAGE_LABELS, ReadAloudLanguage } from '@/lib/story';
+import { READ_ALOUD_LANGUAGE_LABELS, ReadAloudLanguage, STORY_INTRODUCTION_MAX } from '@/lib/story';
 import { dubVoiceLabel } from '@/lib/voices';
 import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -67,7 +67,7 @@ import {
     TABS,
 } from './editor-tabs';
 import { FieldMarksContext } from './field-marks';
-import { ConfirmButton, SegmentedField, TextField } from './fields';
+import { ConfirmButton, INTRODUCTION_HINT, SegmentedField, TextField } from './fields';
 import { ExpressionSet } from './expressions';
 import { expressionEndpoints } from '@/lib/expression-endpoints';
 import { OpeningPreview } from './opening-preview';
@@ -95,7 +95,7 @@ import { StatusBox } from './status-box';
 import { EditorTour } from './editor-tour';
 import { useEditorTourSeen } from '@/lib/editor-tour';
 
-type StoryText = 'title' | 'setting' | 'opening';
+type StoryText = 'title' | 'introduction' | 'setting' | 'opening';
 type StyleKey = keyof Story['style'];
 
 /** How long a field stays lit after a jump to it or a rewrite of it. */
@@ -773,6 +773,16 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         <PlayIcon size={16} />
                                         Preview the Opening
                                     </button>
+                                    <TextField
+                                        label="Introduction"
+                                        value={story.introduction ?? ''}
+                                        multiline
+                                        rows={3}
+                                        maxLength={STORY_INTRODUCTION_MAX}
+                                        hint={INTRODUCTION_HINT}
+                                        domId={fieldDomId({ target: 'story', field: 'introduction' })}
+                                        onChange={(v) => setStoryText('introduction', v)}
+                                    />
                                 </section>
                                 <OpeningQuestionsCard
                                     questions={story.openingQuestions ?? []}

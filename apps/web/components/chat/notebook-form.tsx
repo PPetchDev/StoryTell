@@ -11,13 +11,13 @@ export const NOTEBOOK_MAX = 8_000;
 /** The counter shows from here on, so a long notebook is told before it fills up. */
 const COUNT_FROM = 7_000;
 
-/** The Chat menu row's quiet line: only whether there are notes, never their words. */
+/** The row's quiet line: only whether there are notes, never their words. */
 export function notebookSummary(notebook: string): string {
     return notebook.trim() === '' ? 'Empty: notes only you read' : 'Has notes';
 }
 
 /**
- * The Player's notebook in place of the menu's rows (.scratch/players-notebook/spec.md): the
+ * The Player's notebook, as a page of the door (.scratch/players-notebook/spec.md): the
  * user's private notes for this Chat, which no prompt ever reads. It saves itself a moment after
  * typing stops, through the top bar's autosave, and at once when the sheet closes. A counter
  * shows near the API's cap; past it nothing is cut, but it says so plainly and waits to save
@@ -31,10 +31,9 @@ export function NotebookForm({ value, autosave, onChange }: { value: string; aut
     return (
         <div className="grid gap-3 px-1 pb-1">
             <div className="flex items-center justify-between gap-2">
-                <h2 className="m-0 text-lg">Notebook</h2>
+                <p className="m-0 text-md text-muted">The AI never reads this.</p>
                 <SaveStatus state={autosave.state} />
             </div>
-            <p className="-mt-1 mb-0 text-md text-muted">The AI never reads this.</p>
             <textarea
                 className={`${TEXT_BOX} min-h-40 resize-y leading-[1.4]`}
                 aria-label="Player's notebook"

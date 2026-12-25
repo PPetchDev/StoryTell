@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Colour tokens and the theme (.scratch/chat-looks/spec.md, "Colour tokens" and "Light theme"), on a
 // phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -37,8 +39,7 @@ function speech(page: Page, name: string): { name: Locator; initial: Locator } {
 
 /** The Memory graph's ring around a person. */
 async function graphRing(page: Page, person: RegExp): Promise<Locator> {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     const drawer = page.getByRole('dialog', { name: 'Memory' });
     await drawer.getByRole('radio', { name: 'Graph' }).tap();
     return drawer.getByRole('group', { name: 'Memory graph' }).getByRole('button', { name: person }).locator('circle').first();

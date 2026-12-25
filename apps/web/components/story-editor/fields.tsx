@@ -176,6 +176,9 @@ function useRewriteDone(label: string, rewrite: RewriteState | undefined) {
     }, [label, rewrite]);
 }
 
+/** Under both Introductions (CONTEXT.md), the Story's and a Character's. */
+export const INTRODUCTION_HINT = "Optional. For the player, on the Story's page. The AI never reads it.";
+
 interface TextFieldProps {
     label: string;
     value: string;
@@ -200,6 +203,8 @@ interface TextFieldProps {
     highlighted?: boolean;
     /** Why the API refused what is typed, shown under the field (a Lore pattern that doesn't compile). */
     error?: string | null;
+    /** The most it holds: typing stops there, and "92 of 140" under the box says how much is used. */
+    maxLength?: number;
     /** Needed before the Story can be played (audit M20): aria-required, and a mark beside the label. */
     required?: boolean;
     /**
@@ -230,6 +235,7 @@ export function TextField({
     rewrite,
     highlighted,
     error,
+    maxLength,
     required,
     type = 'text',
     inputMode,
@@ -254,6 +260,7 @@ export function TextField({
         id,
         value,
         placeholder,
+        maxLength,
         readOnly: busy,
         'aria-required': required || undefined,
         'aria-describedby': describedBy || undefined,
@@ -296,6 +303,11 @@ export function TextField({
             {hint && (
                 <p id={hintId} className={FIELD_HINT}>
                     {hint}
+                </p>
+            )}
+            {maxLength !== undefined && (
+                <p className={classes(FIELD_HINT, 'text-right tabular-nums')} data-field-count="">
+                    {value.length} of {maxLength}
                 </p>
             )}
             {rewriteFailed && (

@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { openStoryMenu, openStoryPage } from './harness/home';
+
 // Home and the shell are used on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -47,7 +49,7 @@ test('the home screen lists no Stories on a fresh install, and offers nothing to
     await expect(page.getByRole('link', { name: /Continue/ })).toHaveCount(0);
 });
 
-test('the Continue row opens the newest-played Chat, and the Chat screen has no bottom nav', async ({ page, request }) => {
+test('Continue on Home opens the newest-played Chat in one tap, and the Chat screen has no bottom nav', async ({ page, request }) => {
     // Night Market is saved last, so it heads the Story list; The Lighthouse's Chat is played last.
     const lighthouse = await createPlayableStory(request, 'The Lighthouse', ['The lamp room']);
     const market = await createPlayableStory(request, 'Night Market');
@@ -60,11 +62,11 @@ test('the Continue row opens the newest-played Chat, and the Chat screen has no 
 
     try {
         await page.goto('/');
-        const row = page.getByRole('link', { name: /Continue/ });
-        await expect(row).toContainText('The Lighthouse');
-        await expect(row).toContainText('The lamp room');
+        const last = page.getByRole('region', { name: 'Last played' });
+        await expect(last).toContainText('The Lighthouse');
+        await expect(last).toContainText('The lamp room, played just now');
 
-        await row.click();
+        await page.getByRole('link', { name: 'Continue', exact: true }).click();
 
         await expect(page).toHaveURL(`/stories/${lighthouse}/chats/${newestChat}`);
         await expect(page.getByRole('article', { name: 'Opening' })).toContainText('The lamp went out an hour ago.');
@@ -74,16 +76,19 @@ test('the Continue row opens the newest-played Chat, and the Chat screen has no 
     }
 });
 
-test('Stories show as cards; a card opens a sheet to continue, start a new Chat or edit', async ({ page, request }) => {
+test('Stories show as cards; a card opens the Story page to continue, start a new Chat or edit', async ({ page, request }) => {
     const playable = await createPlayableStory(request, 'The Lighthouse');
     const chatId = await startChat(request, playable);
     const draft = (await (await request.post('/api/stories', { data: { title: 'Saltwind' } })).json()).id as number;
+    // Played last, so it is the large Continue and The Lighthouse is a card.
+    const other = await createPlayableStory(request, 'Night Market');
+    await startChat(request, other);
 
     try {
         await page.goto('/');
         const cards = page.getByRole('list', { name: 'Stories' });
-        const lighthouse = cards.getByRole('button', { name: /The Lighthouse/ });
-        const saltwind = cards.getByRole('button', { name: /Saltwind/ });
+        const lighthouse = cards.getByRole('link', { name: /The Lighthouse/ });
+        const saltwind = cards.getByRole('link', { name: /Saltwind/ });
 
         // Each card shows its hook and when it was last played; only the Draft has the badge.
         await expect(lighthouse).toContainText('The Lighthouse sits on a storm-cut island.');
@@ -96,33 +101,32 @@ test('Stories show as cards; a card opens a sheet to continue, start a new Chat 
         const [first, second] = [await lighthouse.boundingBox(), await saltwind.boundingBox()];
         expect(Math.abs(first!.y - second!.y)).toBeLessThan(2);
 
-        // A Draft's sheet says how much is missing instead of offering play.
+        // A Draft's page says what is missing instead of offering play.
         await saltwind.click();
-        let sheet = page.getByRole('dialog', { name: 'Saltwind' });
-        await expect(sheet).toContainText(/\d+ things to fill in before you can play/);
-        await expect(sheet.getByRole('button', { name: 'New Chat' })).toHaveCount(0);
-        await expect(sheet.getByRole('link', { name: /^Continue/ })).toHaveCount(0);
-        // Keyboard focus stays in the sheet while it is open.
-        for (let i = 0; i < 4; i++) {
-            await page.keyboard.press('Tab');
-            expect(await sheet.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
-        }
-        await sheet.getByRole('button', { name: 'Close' }).click();
-        await expect(sheet).toHaveCount(0);
+        await expect(page).toHaveURL(`/stories/${draft}/about`);
+        await expect(page.getByText(/^Fill in: Setting · \d+ more$/)).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Finish the Story' })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'New Chat' })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Continue' })).toHaveCount(0);
 
-        // A playable Story's sheet continues its Chat, starts a new one, or opens the editor.
-        await lighthouse.click();
-        sheet = page.getByRole('dialog', { name: 'The Lighthouse' });
-        await expect(sheet.getByRole('link', { name: 'Edit Story' })).toHaveAttribute('href', `/stories/${playable}`);
-        await sheet.getByRole('link', { name: /^Continue/ }).click();
+        // A playable Story's page continues its Chat, opens the editor, or starts a new Chat.
+        await openStoryPage(page, 'The Lighthouse');
+        const menu = await openStoryMenu(page);
+        await expect(menu.getByRole('link', { name: 'Edit Story' })).toHaveAttribute('href', `/stories/${playable}`);
+        // Keyboard focus stays in the menu while it is open.
+        for (let i = 0; i < 5; i++) {
+            await page.keyboard.press('Tab');
+            expect(await menu.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+        }
+        await menu.getByRole('button', { name: 'Close' }).click();
+        await page.getByRole('link', { name: 'Continue' }).click();
         await expect(page).toHaveURL(`/stories/${playable}/chats/${chatId}`);
 
-        await page.goto('/');
-        await page.getByRole('list', { name: 'Stories' }).getByRole('button', { name: /The Lighthouse/ }).click();
-        await page.getByRole('dialog', { name: 'The Lighthouse' }).getByRole('button', { name: 'New Chat' }).click();
+        await openStoryPage(page, 'The Lighthouse');
+        await page.getByRole('button', { name: 'New Chat' }).click();
         await expect(page).toHaveURL(new RegExp(`/stories/${playable}/chats/(?!${chatId}$)\\d+$`));
     } finally {
-        await removeStories(request, [playable, draft]);
+        await removeStories(request, [playable, draft, other]);
     }
 });
 

@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, doorRow, openDoorPage } from './harness/door';
+
 // People met (.scratch/people-met/spec.md), on the user's 360px phone: the named people this Chat's
-// story made up, kept for one Chat with one line on who they are, opened from the Scene strip under
+// story made up, kept for one Chat with one line on who they are, opened from What has happened, before
 // Items. The user adds one, corrects one and deletes one.
 //
 // The Chat response's `people` field appears only once the owner applies the chat.service.ts hunk,
@@ -83,14 +85,13 @@ test('the People met row and sheet: add, edit, delete and reload, under Items', 
     await mockPeople(page, storyId, chatId, people);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
 
-        // Closed, the strip has no People met row; opened, it says there are none yet, under Items.
-        await expect(page.getByRole('button', { name: /^People met/ })).toHaveCount(0);
-        await strip.tap();
-        const openPeople = page.getByRole('button', { name: 'People met · none yet' });
-        await expect(openPeople).toBeVisible();
-        await expect(page.locator('[data-open-items] + [data-open-people]')).toBeVisible();
+        // With none yet, its row is folded into "Nothing yet", and says so once unfolded.
+        const fold = (await openDoorPage(page, 'What has happened')).locator('[data-door-empty]');
+        await expect(fold).toContainText('people met');
+        await closeDoor(page);
+        const openPeople = await doorItem(page, 'People met');
+        await expect(openPeople).toContainText('None yet');
 
         // The sheet says what the list is, and offers to add.
         await openPeople.tap();
@@ -111,20 +112,20 @@ test('the People met row and sheet: add, edit, delete and reload, under Items', 
         await expect(list.first()).toContainText('You set this');
         await expect(add.getByRole('textbox', { name: 'Name' })).toHaveValue('');
 
-        // Add Sela too, so the strip counts two.
+        // Add Sela too, so its row counts two.
         await add.getByRole('textbox', { name: 'Name' }).fill(SELA);
         await add.getByRole('textbox', { name: 'Who they are' }).fill(SELA_WHO);
         await add.getByRole('button', { name: 'Add' }).tap();
         await expect(list).toHaveCount(2);
         await fitsWidth(page, 360);
 
-        // Escape closes the sheet; the strip, still open, counts them.
+        // Escape closes the sheet; its row counts them.
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'People met · 2' })).toBeVisible();
+        await expect(await doorItem(page, 'People met')).toHaveText(/^People met\s*2$/);
 
         // Edit Bertram in place: the story found out he is a spy, so the line changes.
-        await page.getByRole('button', { name: 'People met · 2' }).tap();
+        await doorRow(page.getByRole('dialog', { name: 'What has happened' }), 'People met').tap();
         await sheet.getByRole('button', { name: `Edit ${BERTAM}` }).tap();
         const edit = sheet.getByRole('form', { name: `Edit ${BERTAM}` });
         await expect(edit.getByRole('textbox', { name: 'Name' })).toHaveValue(BERTAM);
@@ -157,9 +158,8 @@ test('the People met row and sheet: add, edit, delete and reload, under Items', 
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
         await page.reload();
-        await strip.tap();
-        await expect(page.getByRole('button', { name: 'People met · 1' })).toBeVisible();
-        await page.getByRole('button', { name: 'People met · 1' }).tap();
+        await expect(await doorItem(page, 'People met')).toHaveText(/^People met\s*1$/);
+        await doorRow(page.getByRole('dialog', { name: 'What has happened' }), 'People met').tap();
         await expect(page.getByRole('dialog', { name: 'People met' }).getByRole('listitem')).toHaveCount(1);
         await expect(page.getByRole('dialog', { name: 'People met' }).getByRole('listitem')).toContainText('found out to be a spy');
         await fitsWidth(page, 360);

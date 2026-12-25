@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
-import { hidesBottomNav, isChatScreen } from '@/components/bottom-nav/bottom-nav';
+import { hidesBottomNav, isChatScreen, STORY_PAGE } from '@/components/bottom-nav/bottom-nav';
 import { CloseIcon } from '@/components/icons';
 import { apiFetch } from '@/lib/api';
 import { allowanceUsedUpText, CreditPool, UsageResponse, usd } from '@/lib/types';
@@ -105,6 +105,9 @@ const STICK = [
 /** At the foot of the window where the phone has no bar (a Chat's Dashboard). */
 const STICK_NO_BAR = 'sticky bottom-[calc(1rem+env(safe-area-inset-bottom))] z-sticky';
 
+/** On the Story page it waits at the end of the page: stuck to the window it lay over the cast. Home and the Chat say it too. */
+const AT_THE_END = 'max-lg:pb-4';
+
 /** One thin line: the warning, a Usage link where it isn't the Usage page, and a close button, each 44px tall. */
 function CreditLine({ text, onUsagePage, hide }: { text: string; onUsagePage: boolean; hide(): void }) {
     return (
@@ -137,7 +140,7 @@ export function LowCreditBanner() {
 
     // The status region is always there, so what appears in it is read out once.
     return (
-        <div role="status" className={hidesBottomNav(pathname) ? STICK_NO_BAR : STICK}>
+        <div role="status" className={STORY_PAGE.test(pathname) ? AT_THE_END : hidesBottomNav(pathname) ? STICK_NO_BAR : STICK}>
             {onPage && (
                 <div className="mt-4">
                     <CreditLine text={lines.map((line) => line.text).join(' ')} onUsagePage={false} hide={hide} />

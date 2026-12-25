@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { showAs } from './harness/door';
+
 // .scratch/living-stage/spec.md, "Frames" and "On the web": in the Visual novel view a
 // Character's cut-out blinks and moves its other mouth while its line appears or Read aloud
 // plays it. The API's frames are mocked here, as ticket 05 asks; real patch files are outside
@@ -147,7 +149,7 @@ async function mockFrames(
 
 async function openNovel(page: Page, storyId: number, chatId: number) {
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     await expect(root.getByRole('region', { name: 'Shown line' })).toBeVisible();
     return root;
@@ -186,7 +188,7 @@ test('with frames: the patches sit on the cut-out at 390 and 1280, blink for 130
     await page.clock.install({ time: new Date('2026-12-23T12:00:00Z') });
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     await page.clock.pauseAt(new Date('2026-12-23T12:00:10Z'));
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
 
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const figure = root.locator('[data-stage-cutout]');
@@ -262,7 +264,7 @@ test('a mouth-only Expression (Joy with closed eyes) has no eyes patch, and its 
     await page.clock.install({ time: new Date('2026-12-23T12:00:00Z') });
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     await page.clock.pauseAt(new Date('2026-12-23T12:00:10Z'));
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const mouth = root.locator('[data-stage-patch="mouth"]');
     await expect(root.locator('[data-stage-patch="eyes"]')).toHaveCount(0);
@@ -298,7 +300,7 @@ test('with reduced motion the figure and both patches stay at rest', async ({ pa
     await page.clock.install({ time: new Date('2026-12-23T12:00:00Z') });
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     await page.clock.pauseAt(new Date('2026-12-23T12:00:10Z'));
-    await page.getByRole('button', { name: 'Visual novel view' }).click();
+    await showAs(page, 'Visual novel');
     const root = page.getByRole('region', { name: 'Visual novel view' });
     const figure = root.locator('[data-stage-cutout]');
     const eyes = root.locator('[data-stage-patch="eyes"]');

@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { useFadeBelow } from '@/lib/scroll-fade';
 import { appSavedReplies, SavedReply, storySavedReplies, TraySavedReply } from '@/lib/saved-replies';
 
 import { LABEL_CAPS } from '@/components/chat/chat-classes';
@@ -24,6 +25,8 @@ const GROUPS = [
 ] as const;
 
 interface SavedRepliesTrayProps {
+    /** Its heading, with the way to close it. */
+    head: ReactNode;
     storyId: number;
     lines: TraySavedReply[];
     /** The box's text, which "Save this draft" keeps as it is. */
@@ -39,11 +42,13 @@ interface SavedRepliesTrayProps {
  * The composer's Saved replies tray, a panel (spec: "Composer"). A tap on a line only fills the
  * box; nothing here sends. "Save this draft" keeps the box's text for this Story or for all.
  */
-export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSaved }: SavedRepliesTrayProps) {
+export function SavedRepliesTray({ head, storyId, lines, draft, locked, onPick, onSaved }: SavedRepliesTrayProps) {
     const { reportUnreachable } = useConnection();
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const empty = draft.trim() === '';
+    const scroller = useRef<HTMLDivElement>(null);
+    const fade = useFadeBelow(scroller);
 
     const save = async (scope: TraySavedReply['scope']) => {
         setSaving(true);
@@ -60,9 +65,10 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
     };
 
     return (
-        <section className="mb-1 max-h-[40dvh] overflow-y-auto overscroll-contain rounded-lg border border-line bg-surface px-2.5 py-2" aria-label="Saved replies">
-            {/* Where a tap on the bookmark landed (brief 2026-12-08-chat, section 8.1). */}
-            <h2 className="mt-0 mb-1 text-sm font-semibold text-text">Saved replies</h2>
+        // At most 40% of the screen: the lines scroll, their heading and Hide stay.
+        <section className="mb-1 flex max-h-[40dvh] flex-col rounded-lg border border-line bg-surface px-2.5 py-2" aria-label="Saved replies">
+            {head}
+            <div ref={scroller} className={`min-h-0 overflow-y-auto overscroll-contain ${fade}`}>
             {lines.length === 0 && (
                 <p className="mt-0 mb-2 text-md text-muted">
                     No saved replies yet. Save a draft here, or add them in Settings or the Story editor&apos;s Style tab.
@@ -118,6 +124,7 @@ export function SavedRepliesTray({ storyId, lines, draft, locked, onPick, onSave
                     {error}
                 </p>
             )}
+            </div>
         </section>
     );
 }

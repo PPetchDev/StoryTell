@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem } from './harness/door';
+import { askNext, chip, openMoreWays } from './harness/composer';
+
 // The Chat is played on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -28,13 +31,12 @@ async function createChat(request: APIRequestContext, names: string[]) {
     return { storyId, chatId: (await chat.json()).id as number, characters };
 }
 
-/** Opens ⋯ and answers the menu's "Who's in this Chat" row. */
+/** Opens the door and answers its "Who's in this Chat" row. */
 async function whoRow(page: Page) {
-    await page.getByRole('button', { name: 'Chat menu' }).tap();
-    return page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Who's in this Chat/ });
+    return doorItem(page, "Who's in this Chat");
 }
 
-test("setting a Character sitting out from the Chat menu shows on the row, survives a reload, and switching them back says everyone is in", async ({
+test("setting a Character sitting out from Steer the story shows on the row, survives a reload, and switching them back says everyone is in", async ({
     page,
     request,
 }) => {
@@ -44,12 +46,12 @@ test("setting a Character sitting out from the Chat menu shows on the row, survi
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const row = await whoRow(page);
         await expect(row).toContainText('Everyone is in');
-        // After Author's note and the Notebook (.scratch/players-notebook/spec.md), as the integration notes order the new rows.
-        const rows = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button');
+        // Right after the Author's note (brief 2026-12-24-app-rework-step-2-door, part 4).
+        const rows = page.getByRole('dialog', { name: 'Steer the story' }).locator('[data-door-row]');
         const labels = await rows.allInnerTexts();
         const at = (label: RegExp) => labels.findIndex((text) => label.test(text));
-        expect(at(/^Notebook/)).toBe(at(/^Author's note/) + 1);
-        expect(at(/^Who's in this Chat/)).toBe(at(/^Notebook/) + 1);
+        expect(at(/^Author's note/)).toBeGreaterThanOrEqual(0);
+        expect(at(/^Who's in this Chat/)).toBe(at(/^Author's note/) + 1);
         await row.tap();
 
         const sheet = page.getByRole('dialog', { name: "Who's in this Chat" });
@@ -69,7 +71,7 @@ test("setting a Character sitting out from the Chat menu shows on the row, survi
         await expect(sheet).toHaveCount(0);
 
         await expect(await whoRow(page)).toContainText('Mira is sitting out');
-        await page.keyboard.press('Escape');
+        await closeDoor(page);
         // The thread is unchanged: her line in the Opening shows as it always did.
         await expect(page.getByText('Boots off, keeper.')).toBeVisible();
 
@@ -101,8 +103,7 @@ test("with a Character sitting out, the Memory drawer's add form starts with the
     try {
         await request.put(`/api/stories/${storyId}/chats/${chatId}/sitting-out`, { data: { characterIds: [mira.id] } });
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).tap();
+        await (await doorItem(page, 'Memory')).tap();
         const drawer = page.getByRole('dialog', { name: 'Memory' });
         await drawer.getByRole('button', { name: 'Add a Memory' }).click();
 
@@ -123,7 +124,7 @@ test("with a Character sitting out, the Memory drawer's add form starts with the
     }
 });
 
-test("a one-Character Story's Chat menu offers \"Who's in this Chat\" too", async ({ page, request }) => {
+test("a one-Character Story offers \"Who's in this Chat\" too", async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request, ['Mira']);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
@@ -175,29 +176,31 @@ test('a tapped Character chip nudges them: ▶ Continue sends it and the highlig
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
-        const row = composer.getByRole('group', { name: 'Nudge a Character' });
-        const miraChip = row.getByRole('button', { name: 'Mira' });
-        const kaiChip = row.getByRole('button', { name: 'Kai' });
-        await expect(row.getByRole('button')).toHaveText([/Mira$/, /Kai$/, "Who's here"]);
+        const next = chip(page, 'speaker');
+        // Behind +, with their names; Who's in this Chat is in Steer the story.
+        const sheet = await openMoreWays(page);
+        await expect(sheet.getByRole('group', { name: 'Who speaks next' }).getByRole('button')).toHaveText([/Mira$/, /Kai$/]);
+        await page.keyboard.press('Escape');
 
-        // The row is band 2: below the panel, above the tools.
-        const tools = (await composer.getByRole('toolbar', { name: 'Composer tools' }).boundingBox())!;
-        const band = (await row.boundingBox())!;
-        expect(band.y + band.height).toBeLessThanOrEqual(tools.y + 1);
-
-        // One at a time; a second tap takes it back.
-        await miraChip.tap();
-        await expect(miraChip).toHaveAttribute('aria-pressed', 'true');
-        await kaiChip.tap();
-        await expect(kaiChip).toHaveAttribute('aria-pressed', 'true');
-        await expect(miraChip).toHaveAttribute('aria-pressed', 'false');
-        await kaiChip.tap();
-        await expect(kaiChip).toHaveAttribute('aria-pressed', 'false');
-        await kaiChip.tap();
+        // One at a time; a second tap takes it back, and so does the chip.
+        await askNext(page, 'Mira');
+        await expect(next).toHaveText('Mira next');
+        await askNext(page, 'Kai');
+        await expect(next).toHaveText('Kai next');
+        await openMoreWays(page);
+        await expect(sheet.getByRole('button', { name: 'Kai' })).toHaveAttribute('aria-pressed', 'true');
+        await expect(sheet.getByRole('button', { name: 'Mira' })).toHaveAttribute('aria-pressed', 'false');
+        await page.keyboard.press('Escape');
+        await askNext(page, 'Kai');
+        await expect(next).toHaveCount(0);
+        await askNext(page, 'Kai');
+        await next.getByRole('button', { name: 'Take back Kai' }).tap();
+        await expect(next).toHaveCount(0);
+        await askNext(page, 'Kai');
 
         await composer.getByRole('button', { name: 'Continue' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('You rang?');
-        await expect(kaiChip).toHaveAttribute('aria-pressed', 'false');
+        await expect(next).toHaveCount(0);
         expect(nudges).toEqual([kai.id]);
 
         const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
@@ -219,30 +222,32 @@ test('a failed turn keeps the nudge and Retry sends it; setting the nudged Chara
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
-        const row = composer.getByRole('group', { name: 'Nudge a Character' });
-        const miraChip = row.getByRole('button', { name: 'Mira' });
+        const next = chip(page, 'speaker');
 
-        await miraChip.tap();
+        await askNext(page, 'Mira');
         await composer.getByRole('textbox', { name: 'Write as Ash' }).fill('Mira? Are you there?');
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByText('The last turn failed. Your message is kept.')).toBeVisible();
-        await expect(miraChip).toHaveAttribute('aria-pressed', 'true');
+        await expect(next).toHaveText('Mira next');
 
         await scriptTurn(request, '@Mira: Here.');
         await page.getByRole('button', { name: 'Retry', exact: true }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Here.');
-        await expect(miraChip).toHaveAttribute('aria-pressed', 'false');
+        await expect(next).toHaveCount(0);
         expect(nudges).toEqual([mira.id, mira.id]);
 
-        // Nudged again, then set sitting out: her chip and the nudge go; the last chip counts her.
-        await miraChip.tap();
-        await row.getByRole('button', { name: "Who's here" }).tap();
+        // Nudged again, then set sitting out in Steer the story: the nudge goes, and she can't be asked.
+        await askNext(page, 'Mira');
+        await (await doorItem(page, "Who's in this Chat")).tap();
         const sheet = page.getByRole('dialog', { name: "Who's in this Chat" });
         await sheet.getByRole('switch', { name: 'Mira' }).tap();
         await expect(sheet.getByRole('switch', { name: 'Mira' })).toHaveAttribute('aria-checked', 'false');
         await sheet.getByRole('button', { name: 'Close' }).tap();
-        await expect(row.getByRole('button')).toHaveText([/Kai$/, '1 sitting out']);
-        await expect(row.getByRole('button', { name: 'Kai' })).toHaveAttribute('aria-pressed', 'false');
+        await expect(next).toHaveCount(0);
+        const more = await openMoreWays(page);
+        await expect(more.getByRole('group', { name: 'Who speaks next' }).getByRole('button')).toHaveText([/Kai$/]);
+        await expect(more.getByRole('button', { name: 'Kai' })).toHaveAttribute('aria-pressed', 'false');
+        await page.keyboard.press('Escape');
 
         // The next turn carries no nudge.
         await scriptTurn(request, '@Kai: Quiet night.');
@@ -254,12 +259,13 @@ test('a failed turn keeps the nudge and Retry sends it; setting the nudged Chara
     }
 });
 
-test('a one-Character Story shows no Character row', async ({ page, request }) => {
+test('a one-Character Story has no Who speaks next', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request, ['Mira']);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByRole('form', { name: 'Composer' }).getByRole('textbox')).toBeVisible();
-        await expect(page.getByRole('group', { name: 'Nudge a Character' })).toHaveCount(0);
+        await openMoreWays(page);
+        await expect(page.getByRole('group', { name: 'Who speaks next' })).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { PencilIcon, PlayIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
+import { pageChanged } from '@/lib/second-tap';
 import { setTourSeen } from '@/lib/welcome-tour';
 
 const STEPS = [
@@ -60,7 +61,10 @@ export function WelcomeTour({ onClose }: { onClose(): void }) {
                     </span>
                 </p>
                 <div className="mt-2 flex w-full flex-col gap-2">
-                    <button type="button" className="button w-full" onClick={last ? finish : () => setStep(step + 1)}>
+                    <button type="button" className="button w-full" onClick={last ? finish : () => {
+                        setStep(step + 1);
+                        pageChanged();
+                    }}>
                         {last ? 'Got it' : 'Next'}
                     </button>
                     {!last && (

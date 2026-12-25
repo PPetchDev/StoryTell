@@ -1,7 +1,9 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, openDoorPage } from './harness/door';
+
 // The Facts panel (.scratch/facts-panel/spec.md), on the user's 360px phone: the Chat's Established
-// facts, opened from the Scene strip, which the user edits, adds to and deletes from; the next
+// facts, opened from What has happened, which the user edits, adds to and deletes from; the next
 // turn's prompt reads what they set.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -56,24 +58,22 @@ test('the Facts panel shows the Judge’s facts, and the user edits, adds and de
     await request.delete('/api/testing/fake-gateway');
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const strip = page.getByRole('button', { name: /^Scene:/ });
         const composer = page.getByRole('form', { name: 'Composer' });
 
-        // Closed, the strip has no Facts row; opened, it says there are none yet.
-        await expect(page.getByRole('button', { name: /^Established facts/ })).toHaveCount(0);
-        await strip.tap();
-        await expect(page.getByRole('button', { name: 'Established facts · none yet' })).toBeVisible();
-        await strip.tap();
+        // With none yet, its row is folded into "Nothing yet", and says so once unfolded.
+        await expect((await openDoorPage(page, 'What has happened')).locator('[data-door-empty]')).toContainText('established facts');
+        await closeDoor(page);
+        await expect(await doorItem(page, 'Established facts')).toContainText('None yet');
+        await closeDoor(page);
 
         await scriptTurn(request, '@Mira: Eleven years I have kept this light.', judgement({ facts: [{ topic: YEARS, fact: 'eleven years' }] }));
         await composer.getByRole('textbox', { name: 'Write as Ash' }).fill('How long have you kept it?');
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Eleven years');
 
-        // Once the Judge settles, the strip counts the fact.
-        await strip.tap();
-        const openFacts = page.getByRole('button', { name: 'Established facts · 1' });
-        await expect(openFacts).toBeVisible({ timeout: 10_000 });
+        // Once the Judge settles, its row counts the fact.
+        const openFacts = await doorItem(page, 'Established facts');
+        await expect(openFacts).toHaveText(/^Established facts\s*1$/, { timeout: 10_000 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
         await openFacts.tap();
         const sheet = page.getByRole('dialog', { name: 'Established facts' });
@@ -124,7 +124,8 @@ test('the Facts panel shows the Judge’s facts, and the user edits, adds and de
         // The next reply is written knowing the user's telling.
         await page.keyboard.press('Escape');
         await expect(sheet).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Established facts · 1' })).toBeVisible();
+        await expect(await doorItem(page, 'Established facts')).toHaveText(/^Established facts\s*1$/);
+        await closeDoor(page);
         await scriptTurn(request, '@Mira: Twelve, then. Who counts.');
         await composer.getByRole('button', { name: 'Continue' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Who counts');

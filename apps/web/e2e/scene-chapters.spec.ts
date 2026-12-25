@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { barLine, doorItem } from './harness/door';
+
 // Move on, and Chapters (.scratch/scene-chapters/spec.md), on a phone: 390px wide, with touch; then measured at 360 and 320.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -54,36 +56,17 @@ async function expectFits(page: Page, sheet: Locator, width: number) {
         expect(target.height).toBeGreaterThanOrEqual(44);
         expect(target.x + target.width).toBeLessThanOrEqual(width + 0.5);
     }
-    // The strip keeps room for its Scene name, and its opened detail's two rows (brief 2026-12-08-chat, S3) stay on screen.
-    const strip = (await stripToggle(page).boundingBox())!;
-    expect(strip.width).toBeGreaterThan(width / 2);
-    // And the X that hides it, at the strip's end (the owner, 2026-12-08).
-    for (const row of [page.locator('[data-open-chapters]'), page.locator('[data-hide-strip]'), page.locator('[data-hide-strip-x]')]) {
-        const button = (await row.boundingBox())!;
-        expect(button.height).toBeGreaterThanOrEqual(44);
-        expect(button.x + button.width).toBeLessThanOrEqual(width + 0.5);
-    }
 }
 
-/** The closed strip's one row; a tap opens its detail. */
-const stripToggle = (page: Page) => page.locator('button[aria-expanded]').filter({ has: page.locator('[data-strip-line]') });
-
-/** On a phone, Chapters and Hide Scene strip are rows of the opened strip (brief 2026-12-08-chat, S2 and S3). */
-async function openStripRow(page: Page, name: 'Chapters' | 'Hide Scene strip') {
-    const toggle = stripToggle(page);
-    if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.tap();
-    await page.getByRole('button', { name: new RegExp(`^${name}`) }).tap();
-}
-
-test('Move on from the Scene strip goes to the next Scene, and the Chapter it ended is summarised and can be edited', async ({ page, request }) => {
+test('Chapters, from What has happened, moves on to the next Scene, and the Chapter it ended is summarised and can be edited', async ({ page, request }) => {
     await request.delete('/api/testing/fake-gateway');
     const { storyId, chatId } = await createChat(request);
     try {
         await script(request, 'chapter_summary', [SUMMARY]);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await expect(page.locator('[data-strip-line]')).toContainText("Mare's milk");
+        await expect(barLine(page)).toHaveText("Mare's milk");
 
-        await openStripRow(page, 'Chapters');
+        await (await doorItem(page, 'Chapters')).tap();
         const sheet = page.getByRole('dialog', { name: 'Chapters' });
         await expect(sheet.getByRole('heading', { name: "Chapter 1 · Mare's milk (now)" })).toBeVisible();
         const select = sheet.getByRole('combobox', { name: 'Move on to' });
@@ -96,7 +79,7 @@ test('Move on from the Scene strip goes to the next Scene, and the Chapter it en
         await page.setViewportSize({ width: 390, height: 844 });
 
         await sheet.getByRole('button', { name: 'Move on' }).tap();
-        await expect(page.locator('[data-strip-line]')).toContainText('The guest tent');
+        await expect(barLine(page)).toHaveText('The guest tent');
         await expect(sheet.getByRole('heading', { name: 'Chapter 2 · The guest tent (now)' })).toBeVisible();
         const chapter = sheet.locator('[data-chapter="1"]');
         await expect(chapter.getByRole('heading', { name: "Chapter 1 · Mare's milk" })).toBeVisible();
@@ -113,23 +96,20 @@ test('Move on from the Scene strip goes to the next Scene, and the Chapter it en
 
         // It reads back the same after a reload.
         await page.reload();
-        await openStripRow(page, 'Chapters');
+        await (await doorItem(page, 'Chapters')).tap();
         await expect(page.getByRole('dialog', { name: 'Chapters' }).getByText('Ash tasted the milk; Nara laughed at the face they made.')).toBeVisible();
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
 });
 
-test('with the strip hidden, the Chat menu opens the Chapters; a chosen move into free play, and a failed summary written on Try again', async ({ page, request }) => {
+test('Move on, in Steer the story, opens the same Chapters; a chosen move into free play, and a failed summary written on Try again', async ({ page, request }) => {
     await request.delete('/api/testing/fake-gateway');
     const { storyId, chatId } = await createChat(request);
     try {
         await script(request, 'chapter_summary', [{ error: 'outage' }]);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await openStripRow(page, 'Hide Scene strip');
-
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Chapters/ }).tap();
+        await (await doorItem(page, 'Move on')).tap();
         const sheet = page.getByRole('dialog', { name: 'Chapters' });
         await sheet.getByRole('combobox', { name: 'Move on to' }).selectOption({ label: 'Free play (no Scene)' });
         await sheet.getByRole('button', { name: 'Move on' }).tap();

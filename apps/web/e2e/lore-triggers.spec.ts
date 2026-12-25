@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
 import { openCard } from './harness/editor';
 
 // Lore triggers (.scratch/lore-triggers/spec.md): the More triggers fold on a Lore card, and what
@@ -157,8 +158,7 @@ async function send(page: Page, request: APIRequestContext, text: string, reply:
 }
 
 async function openLoreInPlay(page: Page): Promise<Locator> {
-    await page.getByRole('button', { name: 'Chat menu' }).click();
-    await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+    await (await doorItem(page, 'Memory')).click();
     return page.getByRole('dialog', { name: 'Memory' }).getByRole('region', { name: 'Lore in play' });
 }
 

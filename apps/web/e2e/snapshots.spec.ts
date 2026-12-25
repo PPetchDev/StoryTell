@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // Snapshots are taken during play, on a phone (spec: "Phone width"): 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -108,14 +110,12 @@ test('takes a Snapshot from the action row with a hint, reads and edits its prom
         await viewer.getByRole('button', { name: 'Close' }).click();
 
         // Reset takes the Message away; the Snapshot leaves the timeline.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Reset/ }).click();
+        await (await doorItem(page, 'Reset Chat')).click();
         await page.getByRole('alertdialog', { name: /start this Chat over/ }).getByRole('button', { name: 'Reset' }).click();
         await expect(thumb).toHaveCount(0);
 
         // The Gallery keeps it, marked as from an earlier version of this Chat.
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('link', { name: /^Gallery/ }).click();
+        await (await doorItem(page, 'Pictures')).click();
         await expect(page.getByRole('heading', { name: /Gallery/ })).toBeVisible();
         // Grouped by Chat: the list is named for its Chat.
         const gallery = page.getByRole('list', { name: 'Snapshots of Chat 1' });

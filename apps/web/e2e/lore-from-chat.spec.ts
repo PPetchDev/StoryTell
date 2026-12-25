@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem, doorRow, openDoorPage } from './harness/door';
+
 // Lore from this Chat (.scratch/lore-from-chat/spec.md), on a phone: 390px wide, with touch; then measured at 360 and 320.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -40,14 +42,13 @@ async function createChat(request: APIRequestContext): Promise<{ storyId: number
     return { storyId, chatId };
 }
 
-test('the Chat menu suggests Lore from the Chat; one tap adds one to the Story, the rest are left; it fits the phone', async ({ page, request }) => {
+test('What has happened suggests Lore from the Chat; one tap adds one to the Story, the rest are left; it fits the phone', async ({ page, request }) => {
     await request.delete('/api/testing/fake-gateway');
     const { storyId, chatId } = await createChat(request);
     try {
         await script(request, 'lore_suggestions', [SUGGESTIONS]);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Lore from this Chat/ }).tap();
+        await (await doorItem(page, 'Lore from this Chat')).tap();
 
         const sheet = page.getByRole('dialog', { name: 'Lore from this Chat' });
         const list = sheet.getByRole('list', { name: 'Suggested Lore' });
@@ -88,8 +89,7 @@ test('an empty answer says so, and a failed one offers Retry', async ({ page, re
     try {
         await script(request, 'lore_suggestions', ['nothing readable', '{"entries":[]}']);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Lore from this Chat/ }).tap();
+        await (await doorItem(page, 'Lore from this Chat')).tap();
         const sheet = page.getByRole('dialog', { name: 'Lore from this Chat' });
         await expect(sheet.getByRole('alert')).toBeVisible();
         await sheet.getByRole('button', { name: 'Retry' }).tap();
@@ -99,17 +99,16 @@ test('an empty answer says so, and a failed one offers Retry', async ({ page, re
     }
 });
 
-test('a Chat with only its Opening has no Lore from this Chat in its menu', async ({ page, request }) => {
+test('a Chat with only its Opening has no Lore from this Chat in What has happened', async ({ page, request }) => {
     await request.delete('/api/testing/fake-gateway');
     const { storyId } = await createChat(request);
     try {
         const opening = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
         await page.goto(`/stories/${storyId}/chats/${opening}`);
         await expect(page.getByRole('article', { name: 'Opening' })).toContainText('Smoke curls from the fire.');
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
-        await expect(menu.getByRole('button', { name: /^Previously on…/ })).toBeVisible();
-        await expect(menu.getByRole('button', { name: /^Lore from this Chat/ })).toHaveCount(0);
+        const happened = await openDoorPage(page, 'What has happened');
+        await expect(doorRow(happened, 'Previously on…')).toBeVisible();
+        await expect(doorRow(happened, 'Lore from this Chat')).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

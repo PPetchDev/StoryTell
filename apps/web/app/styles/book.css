@@ -6,7 +6,7 @@
  */
 @layer components {
     .book-prose {
-        font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif Thai', 'Noto Serif', serif;
+        font-family: var(--font-story);
         font-size: 1.125rem;
         line-height: 1.7;
         overflow-wrap: anywhere;

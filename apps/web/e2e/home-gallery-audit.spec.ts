@@ -175,7 +175,10 @@ test('New Story moves focus to the Idea and back, Cancel works while drafting, a
         await page.goto('/');
 
         // L17: a search over the titles, and the Draft / Playable filter.
+        // Behind one icon now (Nao, 2026-12-25), with the box ready to type in.
+        await page.getByRole('button', { name: 'Find a Story' }).tap();
         const search = page.getByRole('searchbox', { name: 'Search Stories' });
+        await expect(search).toBeFocused();
         await search.fill(`${stamp} ferry`);
         const cards = page.getByRole('list', { name: 'Stories' }).getByRole('listitem');
         await expect(cards).toHaveCount(1);

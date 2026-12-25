@@ -96,7 +96,7 @@ test('generates 3 candidates, picks one, and sees the Reference image on the Cha
         await page.reload();
         await expect(page.getByRole('region', { name: 'Character 1' }).getByRole('img', { name: 'Reference image of Mira' })).toBeVisible();
 
-        // Not on the home screen or the Chat list; in a Chat only as the Portrait beside Mira's lines.
+        // Not on the home screen or the Chat list; in a Chat only as the picture above Mira's line.
         await request.patch(`/api/stories/${storyId}`, { data: { opening: 'The lamp went out an hour ago.\n\n@Mira: Boots off.' } });
         const chat = await request.post(`/api/stories/${storyId}/chats`);
         expect(chat.ok()).toBe(true);
@@ -109,7 +109,9 @@ test('generates 3 candidates, picks one, and sees the Reference image on the Cha
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const opening = page.getByRole('article', { name: 'Opening' });
         await expect(opening).toContainText('The lamp went out an hour ago.');
-        await expect(opening.getByRole('group', { name: 'Mira' }).locator('img[src*="reference-images"]')).toHaveCount(1);
+        // Large, above her first line, where it stands in for the round Portrait.
+        const banner = opening.locator('[data-banner]').filter({ hasText: 'Mira' });
+        await expect(banner.locator('img[src*="reference-images"][data-shown="true"]')).toHaveCount(1);
         // Beside the Dashboard at a glance's own Portrait of her on a wide screen, nowhere else.
         await expect(page.locator('img[src*="reference-images"]:not(.chat-glance img)')).toHaveCount(1);
         await expect(page.getByRole('img', { name: /Reference image/ })).toHaveCount(0);

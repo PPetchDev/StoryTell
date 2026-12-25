@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { doorItem, doorRow, openDoorPage } from './harness/door';
+import { messageAction } from './harness/composer';
+
 // Branch (.scratch/branch/spec.md) is played on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -154,7 +157,7 @@ test("at 390px neither the newest reply's action row nor a tapped Message's tool
     }
 });
 
-test('the Chat menu\'s "Branched from" line leads back to the Message, the Chat list shows it, and both go once the original is deleted', async ({ page, request }) => {
+test('This Chat\'s "Branched from" row leads back to the Message, the Chat list shows it, and both go once the original is deleted', async ({ page, request }) => {
     const played = await createPlayedChat(request);
     const tapped = played.messageIds[2];
     const made = await request.post(`/api/stories/${played.storyId}/chats/${played.chatId}/messages/${tapped}/branch`);
@@ -162,10 +165,7 @@ test('the Chat menu\'s "Branched from" line leads back to the Message, the Chat 
     const branchId = (await made.json()).id as number;
     try {
         await page.goto(`/stories/${played.storyId}/chats/${branchId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const menu = page.getByRole('dialog', { name: 'Chat menu' });
-        // Under the "Go to" tiles (docs/ui-audit-2026-11-13.md, M5).
-        const back = menu.getByRole('navigation', { name: 'Go to' }).getByRole('link', { name: /^Branched from/ });
+        const back = await doorItem(page, 'Branched from');
         await expect(back).toContainText('Branched from Chat 1');
         await back.tap();
 
@@ -184,8 +184,9 @@ test('the Chat menu\'s "Branched from" line leads back to the Message, the Chat 
         await expect(list.getByRole('listitem')).toHaveCount(1);
         await expect(list).not.toContainText('Branched from');
         await page.goto(`/stories/${played.storyId}/chats/${branchId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await expect(page.getByRole('dialog', { name: 'Chat menu' })).not.toContainText('Branched from');
+        const thisChat = await openDoorPage(page, 'This Chat');
+        await expect(doorRow(thisChat, 'Rename')).toBeVisible();
+        await expect(thisChat).not.toContainText('Branched from');
     } finally {
         await request.delete('/api/testing/fake-gateway');
         // Leaves the shared e2e database as it was found, Chats included.
@@ -274,7 +275,7 @@ test('an API error while branching shows in the usual error line without leaving
         await expect(page).toHaveURL(new RegExp(`/chats/${played.chatId}$`));
         await expect(page.getByRole('heading', { name: 'Chat 1', exact: true })).toBeVisible();
         // The actions come back for another try.
-        await expect(page.getByRole('group', { name: 'Message actions' }).getByRole('button', { name: 'Edit' })).toBeVisible();
+        await messageAction(page.getByRole('group', { name: 'Message actions' }), 'Edit');
     } finally {
         await request.delete('/api/testing/fake-gateway');
         // Leaves the shared e2e database as it was found, Chats included.

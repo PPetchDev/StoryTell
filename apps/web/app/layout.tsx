@@ -5,6 +5,7 @@ import { Announcer } from '@/components/announcer';
 import { BottomNav } from '@/components/bottom-nav/bottom-nav';
 import { ConnectionBoundary } from '@/components/connection';
 import { LowCreditBanner } from '@/components/low-credit-banner';
+import { SecondTapGuard } from '@/components/second-tap-guard';
 import { ServiceWorkerRegistration } from '@/components/service-worker';
 import { SignInGate } from '@/components/sign-in-gate';
 import { ThemeSync } from '@/components/theme-sync';
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <ThemeSync />
                 <ServiceWorkerRegistration />
                 <Announcer />
+                <SecondTapGuard />
                 {/* Outside the connection boundary: signed out, nothing of the app shows, the nav neither. */}
                 <SignInGate>
                     <ConnectionBoundary>

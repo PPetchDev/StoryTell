@@ -43,7 +43,10 @@ test('⚡ offers three replies; a picked one fills the composer, is edited and s
         const composer = page.getByRole('form', { name: 'Composer' });
         const box = composer.getByRole('textbox', { name: 'Write as Ash' });
         const bolt = composer.getByRole('button', { name: 'Suggest replies' });
-        const cards = page.getByRole('list', { name: 'Suggested replies' }).getByRole('button');
+        // Each card is two buttons: its text, which fills the box, and an arrow, which sends it.
+        const list = page.getByRole('list', { name: 'Suggested replies' });
+        const cards = list.getByRole('button', { name: /^(Do|Say|Bold move)/ });
+        const arrows = list.getByRole('button', { name: /^Send: / });
 
         // A failed ask says so, and ⚡ again closes it.
         const failed = page.getByRole('alert').filter({ hasText: "Couldn't suggest replies, try again" });
@@ -60,14 +63,18 @@ test('⚡ offers three replies; a picked one fills the composer, is edited and s
         await expect(cards.nth(0)).toContainText('You pull your boots off');
         await expect(cards.nth(1)).toContainText('"The ferry was late. So was the storm."');
         await expect(cards.nth(2)).toContainText('You take the logbook from her');
+        await expect(arrows).toHaveCount(3);
 
-        // A card replaces the composer's text and sends nothing; the cards stay until ⚡ or a send.
+        // A card replaces the composer's text and sends nothing; the cards stay until ⚡, Hide or a send. Over
+        // the player's own words there is no arrow, which would take them away; over a card's own there is.
         await box.fill('Something else.');
+        await expect(arrows).toHaveCount(0);
         await cards.nth(0).tap();
         await expect(box).toHaveValue('You pull your boots off and set them by the stove.');
         await cards.nth(1).tap();
         await expect(box).toHaveValue('"The ferry was late. So was the storm."');
         await expect(cards).toHaveCount(3);
+        await expect(arrows).toHaveCount(3);
         await expect(page.getByRole('article', { name: 'Ash said' })).toHaveCount(0);
 
         // Edited, then sent: the edited line shows in the thread, and the cards are gone.

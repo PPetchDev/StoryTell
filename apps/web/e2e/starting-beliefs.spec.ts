@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
 import { openCard } from './harness/editor';
 
 // Starting Beliefs (.scratch/memory-by-meaning/issues/05-starting-beliefs.md) on a phone: 390px wide,
@@ -43,8 +44,7 @@ test('a Starting Belief added in the Story editor beside the Starting Bonds is i
         expect(chat.ok()).toBe(true);
         const chatId = (await chat.json()).id as number;
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await page.getByRole('button', { name: 'Chat menu' }).click();
-        await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+        await (await doorItem(page, 'Memory')).click();
         const drawer = page.getByRole('dialog', { name: 'Memory' });
         const nara = drawer.getByRole('region', { name: 'Beliefs' }).getByRole('list', { name: 'Nara’s Beliefs' }).getByRole('listitem');
         await expect(nara).toHaveCount(1);

@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem, openDoor } from './harness/door';
+import { openMoreWays } from './harness/composer';
+
 // Hide Characters not met (.scratch/hide-characters-not-met/spec.md), on the user's 360px phone, with touch.
 test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true });
 
@@ -50,30 +53,32 @@ test.describe('Hide Characters not met', () => {
         const { storyId, chatId } = await createChat(request);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
 
-        // The Nudge row: Mira, then one stand-in with no names and nothing to tap.
-        const nudge = page.getByRole('group', { name: 'Nudge a Character' });
+        // Who speaks next: Mira, then one stand-in with no names and nothing to tap.
+        const nudge = (await openMoreWays(page)).getByRole('group', { name: 'Who speaks next' });
         await expect(nudge.getByRole('button', { name: 'Mira' })).toBeVisible();
         await expect(nudge.getByRole('button', { name: /Kai|Bram/ })).toHaveCount(0);
         await expect(nudge.locator('[data-not-met-yet]')).toHaveCount(1);
         await expect(nudge.locator('[data-not-met-yet]')).toHaveText('Not met yet');
         await noSidewaysScroll(page);
+        await page.keyboard.press('Escape');
 
         // Who's in this Chat lists Mira and the stand-in.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page
-            .getByRole('dialog', { name: 'Chat menu' })
-            .getByRole('button', { name: /^Who's in this Chat/ })
-            .tap();
+        await (await doorItem(page, "Who's in this Chat")).tap();
         const sheet = page.getByRole('dialog', { name: "Who's in this Chat" });
         await expect(sheet).toContainText('Mira');
         await expect(sheet).not.toContainText('Kai');
         await expect(sheet).not.toContainText('Bram');
         await expect(sheet.locator('[data-not-met-yet]')).toHaveCount(1);
-        await page.keyboard.press('Escape');
+        await closeDoor(page);
+
+        // The door's own row of faces: only Mira.
+        const faces = (await openDoor(page)).getByRole('group', { name: 'Characters' });
+        await expect(faces.getByRole('button')).toHaveCount(1);
+        await expect(faces).toContainText('Mira');
+        await closeDoor(page);
 
         // The Items sheet offers Mira as a holder, and the stand-in only as a disabled choice.
-        await page.getByRole('button', { name: /^Scene:/ }).tap();
-        await page.getByRole('button', { name: /^Items/ }).tap();
+        await (await doorItem(page, 'Items')).tap();
         const holder = page
             .getByRole('dialog', { name: 'Items' })
             .getByRole('form', { name: 'Add an item' })
@@ -92,14 +97,12 @@ test.describe('Hide Characters not met', () => {
         await page.keyboard.press('Escape');
 
         // "Show the whole cast" brings everyone back, and says so on the server.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const whole = page
-            .getByRole('dialog', { name: 'Chat menu' })
-            .getByRole('switch', { name: /Show the whole cast/ });
+        const whole = await doorItem(page, 'Show the whole cast');
         await expect(whole).toHaveAttribute('aria-checked', 'false');
         await whole.tap();
         await expect(whole).toHaveAttribute('aria-checked', 'true');
-        await page.keyboard.press('Escape');
+        await closeDoor(page);
+        await openMoreWays(page);
         await expect(nudge.getByRole('button', { name: 'Kai' })).toBeVisible();
         await expect(nudge.getByRole('button', { name: 'Bram' })).toBeVisible();
         await expect(nudge.locator('[data-not-met-yet]')).toHaveCount(0);

@@ -30,7 +30,7 @@ export function suddenEventAnnouncement(before: ChatSuddenEvent | null, now: Cha
 }
 
 /**
- * The Chat's Sudden event, under the Scene strip (.scratch/sudden-events/spec.md): its name, the
+ * The Chat's Sudden event, under the top bar (.scratch/sudden-events/spec.md): its name, the
  * Gauge as a bar with the goal marked, the number, how many replies are left, and why the Gauge
  * last moved. Once it has ended it shows how, until the next reply. The Chat re-reads until each
  * turn's background calls settle, so a start or a move shows a moment after the reply.

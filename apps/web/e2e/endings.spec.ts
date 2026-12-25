@@ -1,8 +1,10 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { closeDoor, doorItem } from './harness/door';
+
 // Endings (.scratch/endings/spec.md), on a phone. An Ending is the author's: when what it says has
 // happened in a Chat, the Chat shows it and offers an Epilogue. The user can also end any story
-// themselves from the Chat menu. Either way the story can be played on.
+// themselves from Steer the story. Either way the story can be played on.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
 const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
@@ -108,13 +110,14 @@ test('a Chat that reaches an Ending shows it, writes its Epilogue on request, an
         expect(asked).toContain('The story has reached its ending: "The light returns".');
         expect(asked).toContain('What the author wants the epilogue to tell: Tell of the first ship to pass safely.');
 
-        // Written: the banner folds to a line, and the menu offers no second Epilogue right after it.
+        // Written: the banner folds to a line, and Steer the story offers no second Epilogue right after it.
         await expect(banner).toHaveAttribute('data-epilogue', 'written');
         await expect(banner).toContainText('Ending: The light returns');
         await expect(banner.getByRole('button')).toHaveCount(0);
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await expect(page.getByRole('button', { name: /^End the story/ })).toBeDisabled();
-        await page.keyboard.press('Escape');
+        const end = await doorItem(page, 'End the story');
+        await expect(end).toBeDisabled();
+        await expect(end).toContainText('The newest reply is the epilogue');
+        await closeDoor(page);
 
         // The story goes on after it, as an ordinary turn.
         await scriptTurn(request, '@Mira: Up you come, then.');
@@ -133,7 +136,7 @@ test('a Chat that reaches an Ending shows it, writes its Epilogue on request, an
     }
 });
 
-test('the Chat menu ends any story with an Epilogue, after asking; Again writes the Epilogue anew', async ({ page, request }) => {
+test('Steer the story ends any story with an Epilogue, after asking; Again writes the Epilogue anew', async ({ page, request }) => {
     const storyId = await createStory(request);
     const chatId = await createChat(request, storyId);
     await request.delete('/api/testing/fake-gateway');
@@ -144,16 +147,14 @@ test('the Chat menu ends any story with an Epilogue, after asking; Again writes 
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Sit, then.');
 
         // Cancel changes nothing.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('button', { name: /^End the story/ }).tap();
+        await (await doorItem(page, 'End the story')).tap();
         const ask = page.getByRole('alertdialog', { name: /^End the story here\?/ });
         await ask.getByRole('button', { name: 'Cancel' }).tap();
         await expect(ask).toHaveCount(0);
         await expect(page.getByRole('article', { name: 'Epilogue' })).toHaveCount(0);
 
         await scriptTurn(request, 'The island kept its quiet.');
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('button', { name: /^End the story/ }).tap();
+        await (await doorItem(page, 'End the story')).tap();
         await ask.getByRole('button', { name: 'Write the epilogue' }).tap();
         const epilogue = page.getByRole('article', { name: 'Epilogue' });
         await expect(epilogue).toContainText('The island kept its quiet.');
@@ -248,7 +249,7 @@ test('in a Story with no Endings the AI suggests one when the story closes: "Not
         expect((await banner.boundingBox())!.height).toBeLessThanOrEqual(96);
         await named.tap();
         await expect(banner).toContainText('The storm passed and the lamp is safe.');
-        await expect(banner).toContainText('The story may have reached its end. “Not yet” stops these suggestions here; the Chat menu turns them back on.');
+        await expect(banner).toContainText('The story may have reached its end. “Not yet” stops these suggestions here; “What runs by itself”, in This Chat, turns them back on.');
         await noSidewaysScroll(page);
 
         // "Not yet": it goes, and stays gone through the next reply, whatever the Judge would say.
@@ -263,13 +264,12 @@ test('in a Story with no Endings the AI suggests one when the story closes: "Not
         await expect(banner).toHaveCount(0);
         expect((await (await request.get(`/api/stories/${storyId}/chats/${waved}`)).json()).ending).toBeNull();
 
-        // The Chat menu is the way back (docs/ui-audit-2026-11-16.md M1): its switch is off now, and on again the Judge may suggest once more.
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        const suggest = page.getByRole('dialog', { name: 'Chat menu' }).getByRole('switch', { name: /Suggest an ending/ });
+        // What runs by itself is the way back (docs/ui-audit-2026-11-16.md M1): its switch is off now, and on again the Judge may suggest once more.
+        const suggest = await doorItem(page, 'Suggest an ending');
         await expect(suggest).toHaveAttribute('aria-checked', 'false');
         await suggest.tap();
         await expect(suggest).toHaveAttribute('aria-checked', 'true');
-        await page.keyboard.press('Escape');
+        await closeDoor(page);
         await scriptTurn(request, '@Mira: The night is done.', judgement({ reason: 'The watch is over.', suggest: 'The night is done' }));
         await send(page, 'I bank the fire.');
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('The night is done.');

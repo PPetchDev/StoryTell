@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+import { expectWay, useWay } from './harness/composer';
+
 // Sudden events (.scratch/sudden-events/spec.md) and Rolls (.scratch/roll/spec.md), on a phone.
 // A Sudden event is the author's: when its trigger happens the Chat shows a Gauge, and the user has
 // a few replies to move it. A Roll is the user's: the app throws a d20 for one Message.
@@ -68,24 +71,23 @@ test('a Roll is armed for one Message: the app throws the dice, the Message keep
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const composer = page.getByRole('form', { name: 'Composer' });
-        const dice = composer.getByRole('button', { name: 'Roll the dice for this message' });
-        await expect(dice).toHaveAttribute('aria-pressed', 'false');
+        await expectWay(page, 'Roll the dice', { set: false, says: '11 or more succeeds' });
         await expect(composer.locator('[data-band="roll"]')).toHaveCount(0);
 
-        await dice.tap();
-        await expect(dice).toHaveAttribute('aria-pressed', 'true');
-        await expect(composer.locator('[data-band="roll"]')).toContainText('Roll 11 or more succeeds');
+        await useWay(page, 'Roll the dice');
+        await expectWay(page, 'Roll the dice', { set: true });
+        await expect(composer.locator('[data-band="roll"]')).toHaveText('11 or more');
         await noSidewaysScroll(page);
         // A second tap takes it back, and a third arms it again.
-        await dice.tap();
+        await useWay(page, 'Roll the dice');
         await expect(composer.locator('[data-band="roll"]')).toHaveCount(0);
-        await dice.tap();
+        await useWay(page, 'Roll the dice');
 
         await send(page, 'I pick the lock.');
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('The lock gives with a click.');
         const mine = page.getByRole('article', { name: 'Ash said' }).last();
         await expect(mine.locator('[data-roll]')).toHaveText(/Roll: ?14\s*needed 11\s*Success/);
-        await expect(dice).toHaveAttribute('aria-pressed', 'false');
+        await expectWay(page, 'Roll the dice', { set: false });
         await expect(composer.locator('[data-band="roll"]')).toHaveCount(0);
         expect(bodies).toEqual([{ text: 'I pick the lock.', roll: true }]);
         expect(await lastTurnTrailing(request)).toContain('a success (14, needing 11 or more). It works.');
@@ -150,8 +152,7 @@ test('a Sudden event shows its Gauge from its trigger to its end: each reply mov
 
         // An Epilogue stands outside the event (audit M6): the banner gives way while it is the newest reply, and the event loses no reply to it.
         await scriptTurn(request, 'The lamp burned on for forty winters.', judgement({ gauge: 90, reason: 'Not asked.' }));
-        await page.getByRole('button', { name: 'Chat menu' }).tap();
-        await page.getByRole('button', { name: /^End the story/ }).tap();
+        await (await doorItem(page, 'End the story')).tap();
         await page.getByRole('alertdialog', { name: /^End the story here\?/ }).getByRole('button', { name: 'Write the epilogue' }).tap();
         await expect(page.getByRole('article', { name: 'Epilogue' })).toContainText('forty winters');
         await expect(banner).toHaveCount(0);

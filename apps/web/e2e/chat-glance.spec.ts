@@ -1,5 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 
+import { doorItem } from './harness/door';
+
 // The Dashboard at a glance (docs/ui-audit-2026-11-13.md, Low, Desktop): from 1280px wide the room
 // right of the Chat shows where the story is and how each Character feels, read again after a
 // reply; the docked Memory drawer takes its place while open; narrower screens show no panel.
@@ -62,11 +64,10 @@ test.describe('at 1440px wide', () => {
             await page.getByRole('button', { name: 'Send' }).click();
             await expect(feelings.getByRole('listitem')).toHaveText([/Mira\s*Ash: Curious$/], { timeout: 20_000 });
 
-            await expect(glance.getByRole('link', { name: 'Open the Dashboard' })).toHaveAttribute('href', `/stories/${storyId}/chats/${chatId}/dashboard`);
+            await expect(glance.getByRole('link', { name: 'How they feel' })).toHaveAttribute('href', `/stories/${storyId}/chats/${chatId}/dashboard`);
 
             // The docked Memory drawer takes the same room while open.
-            await page.getByRole('button', { name: 'Chat menu' }).click();
-            await page.getByRole('dialog', { name: 'Chat menu' }).getByRole('button', { name: /^Memory/ }).click();
+            await (await doorItem(page, 'Memory')).click();
             await expect(page.getByRole('complementary', { name: 'Memory' })).toBeVisible();
             await expect(glance).toHaveCount(0);
             await page.getByRole('complementary', { name: 'Memory' }).getByRole('button', { name: 'Close' }).click();

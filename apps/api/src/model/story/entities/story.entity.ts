@@ -25,6 +25,9 @@ import type { EndingEntity, EndingResponse } from './ending.entity.js';
 import type { StartingBeliefEntity, StartingBeliefResponse } from './starting-belief.entity.js';
 import type { StartingBondEntity, StartingBondResponse } from './starting-bond.entity.js';
 
+/** The longest Introduction of a Story (.scratch/app-rework/spec.md). */
+export const STORY_INTRODUCTION_MAX = 600;
+
 export enum Pov {
     First = 'first',
     Second = 'second',
@@ -129,6 +132,8 @@ export interface StorySummary {
 
 /** The whole Story as the editor reads it, without the derived playable status. */
 export interface StoryResponse extends StorySummary {
+    /** What it is about, for the player on the Story page (.scratch/app-rework/spec.md); no prompt holds it. */
+    introduction: string;
     setting: string;
     opening: string;
     /** Asked when a Chat starts (.scratch/opening-questions/spec.md), in the author's order. */
@@ -183,6 +188,10 @@ export class StoryEntity {
 
     @Column({ type: 'text' })
     title: string;
+
+    /** Words for the player, never the model: no prompt may hold it (.scratch/app-rework/spec.md). Empty means none. */
+    @Column({ type: 'text', default: '' })
+    introduction: string;
 
     @Column({ type: 'text', default: '' })
     setting: string;
@@ -345,6 +354,7 @@ export class StoryEntity {
     toResponse(): StoryResponse {
         return {
             ...this.toSummary(),
+            introduction: this.introduction,
             setting: this.setting,
             opening: this.opening,
             openingQuestions: (this.openingQuestions ?? []).map((question) => ({ ...question })),
