@@ -1,6 +1,6 @@
 # 05 Home and the Story page (web)
 
-Status: Hana PASS, Nao PASS (2026-12-25), build 8; waits for the owner's word to go live
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 Blocked by: nothing (01 passed, 04 is built)
 
 The brief `2026-12-24-app-rework-step-3-home-story-page-brief.md`. The texts for the five Stories come from the Story Design team (REQUESTS row 63).

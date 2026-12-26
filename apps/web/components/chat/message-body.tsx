@@ -1,17 +1,18 @@
-import { CSSProperties, Fragment, ReactNode, useContext, useId, useMemo } from 'react';
+import { CSSProperties, Fragment, ReactNode, useContext, useId, useMemo, useRef } from 'react';
 
 import { MessageTabStop } from '@/components/chat/chat-classes';
-import { useCastCharacter, useCastLookup, useCharacterProfile } from '@/components/chat/character-profile';
+import { useCalled, useCastCharacter, useCastLookup, useCharacterProfile } from '@/components/chat/character-profile';
+import { useSmallPictures } from '@/components/chat/late-pictures';
 import { usePersonaPicture, usePersonaPictureCrop, useYourFace } from '@/components/chat/persona-pictures';
-import { SpeakerBanner } from '@/components/chat/speaker-banner';
+import { RoundFace, SpeakerBanner, useNear } from '@/components/chat/speaker-banner';
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Cast, characterColour, Portrait, Portraits } from '@/lib/character-colour';
 import { DiceIcon } from '@/components/icons';
 import { Message, MessagePart, MessageRoll, ROLL_OUTCOME_LABELS, signedStat } from '@/lib/chat';
-import { EMOTION_LABEL, FaceEmotion, linePicture } from '@/lib/expressions';
-import { nameLines, speechRuns } from '@/lib/novel-text';
-import { bannerParts, hasPicture } from '@/lib/speaker-banner';
+import { FaceEmotion, linePicture } from '@/lib/expressions';
+import { speechRuns } from '@/lib/novel-text';
+import { firstLines, hasPicture, picturedLines, PicturedLines, pictureFile } from '@/lib/speaker-banner';
 import type { BannerStage } from '@/lib/stage';
 import { referenceImageUrl } from '@/lib/story';
 import { personaImageUrl } from '@/lib/persona';
@@ -115,9 +116,8 @@ export function UserLine({
                 {roll && <RollLine roll={roll} />}
             </div>
             {faced ? (
-                <span className="relative shrink-0" data-your-face={faced.emotion} title={EMOTION_LABEL[faced.emotion]}>
+                <span className="relative shrink-0" data-your-face={faced.emotion}>
                     <PortraitImage portrait={{ src: referenceImageUrl(faced.imagePath), crop: faced.crop ?? pictureCrop }} className="size-9" />
-                    <span className="sr-only">{`Face: ${EMOTION_LABEL[faced.emotion]}`}</span>
                 </span>
             ) : picture ? (
                 // Its face square (.scratch/your-faces/spec.md), so a full-length picture shows the face.
@@ -138,25 +138,22 @@ interface SpeechProps {
     portraits: Portraits;
     /** Read aloud is reading this line: outlined in the Character's colour. */
     reading?: boolean;
+    /** Its place in the reply, marked on it for the pictures that come late (late-pictures.tsx). */
+    index: number;
 }
 
-/** The round picture beside a line or its speaker's name: in a Chat a tap on it opens their profile, unless a banner right above does. */
-function SpeakerPicture({ part, cast, portraits, bannered = false, steady = false }: Omit<SpeechProps, 'reading'> & { bannered?: boolean; steady?: boolean }) {
+/** The round picture beside a line: in a Chat a tap on it opens their profile, unless a banner right above does. */
+function SpeakerPicture({ part, cast, portraits, bannered = false, steady = false }: Omit<SpeechProps, 'reading' | 'index'> & { bannered?: boolean; steady?: boolean }) {
     const tabStop = useContext(MessageTabStop);
     const colour = characterColour(part.characterId, cast);
     // In a Chat the cast is at hand, so the line shows its Expression (.scratch/expressions/spec.md); elsewhere
     // (the Opening preview, never judged) the Portrait.
     const character = useCastCharacter(part.characterId);
     const round = character ? linePicture(character, part.emotion).round : null;
-    const portrait = round
-        ? round.kind === 'initial'
-            ? undefined
-            : { src: round.src, crop: round.crop }
-        : part.characterId === null
-          ? undefined
-          : portraits[part.characterId];
+    const portrait = round || part.characterId === null ? undefined : portraits[part.characterId];
     const openProfile = useCharacterProfile(part.characterId);
-    const avatar = <Avatar name={part.speakerName} colour={colour} portrait={portrait} />;
+    const avatar =
+        round && round.kind !== 'initial' ? <RoundFace src={round.src} crop={round.crop} /> : <Avatar name={part.speakerName} colour={colour} portrait={portrait} />;
     if (openProfile && !bannered) {
         return (
             // A 44px target, seen by the layout too: a 36px button's inset hit-area read 36px to taps under it (docs/ui-audit-2026-11-21.md, L1).
@@ -185,11 +182,13 @@ function Speech({
     portraits,
     reading = false,
     bannered = false,
+    index,
 }: SpeechProps & {
     /** Right under their banner: its plate opens the profile, so the round picture is only to look at. */
     bannered?: boolean;
 }) {
     const nameId = useId();
+    const called = useCalled(part.characterId, part.speakerName);
     const colour = characterColour(part.characterId, cast);
     return (
         <div
@@ -198,11 +197,12 @@ function Speech({
             role="group"
             aria-labelledby={nameId}
             aria-current={reading ? 'true' : undefined}
+            data-line={index}
         >
             <SpeakerPicture part={part} cast={cast} portraits={portraits} bannered={bannered} />
             <div className="flex max-w-[calc(100%_-_2.75rem)] min-w-0 flex-col">
                 <p id={nameId} className={`${LINE_NAME} text-(color:--speaker-colour)`}>
-                    {part.speakerName}
+                    {called}
                 </p>
                 <p className={`${BUBBLE} self-start rounded-xl rounded-tl-[0.3rem] bg-surface-raised text-text [&_em]:text-muted`} lang={langOf(part.text)}>
                     {withActions(part.text)}
@@ -217,44 +217,79 @@ function novelParagraph(lang: 'th' | undefined): string {
     return `m-0 max-w-[42rem] font-story whitespace-pre-wrap [overflow-wrap:anywhere] ${lang === 'th' ? 'leading-[1.8]' : 'leading-[1.6]'}`;
 }
 
+/** The speaker's name at the start of a line in novel text: the app's own type, upright, in their colour. */
+const SPEAKER = 'font-sans text-[0.92em] leading-[1.2] font-semibold not-italic text-(--speaker-colour)';
+
+/** The name itself as the button for their profile: 44px high to a finger, and no higher than the words on the line. */
+const SPEAKER_BUTTON = "bare-button relative rounded-sm press focus-ring after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-['']";
+
 /**
- * A Character's line as a novel has it: in quotes, its actions outside them. The quotes are drawn,
- * not written, so the text copied or found is the stored one. Their round picture and name stand above
- * it where the speaker changes; elsewhere the name is there for screen readers only.
+ * A Character's line as a novel has it: who speaks, then the words in quotes, the actions outside them.
+ * The name and the quotes are drawn, not stored. With no picture right above it, the line has their
+ * round one at its start, the words beside and under it, with its room kept from the first paint.
  */
-function NovelSpeech({ part, cast, portraits, reading = false, named }: SpeechProps & { named: boolean }) {
+function NovelSpeech({
+    part,
+    cast,
+    portraits,
+    reading = false,
+    index,
+    face,
+    nameOpens,
+}: SpeechProps & {
+    /** Their round picture stands at the start of the line. */
+    face: boolean;
+    /** The name opens their profile: the Chat shows no picture that would. */
+    nameOpens: boolean;
+}) {
     const nameId = useId();
+    const tabStop = useContext(MessageTabStop);
+    const openProfile = useCharacterProfile(part.characterId);
     const lang = langOf(part.text);
     const slant = lang === 'th' ? 'not-italic' : 'italic';
+    const outline = reading ? `${READING_NOW} outline-(color:--speaker-colour)` : '';
+    const called = useCalled(part.characterId, part.speakerName);
+    const name = <span id={nameId}>{called}</span>;
     return (
-        // Positioned, so the hidden name scrolls with its line instead of staying where the page put it.
-        <div className="relative" role="group" aria-labelledby={nameId} style={{ '--speaker-colour': characterColour(part.characterId, cast) } as CSSProperties}>
-            {named ? (
-                <div className="-ml-1 flex items-center gap-1">
+        <div
+            className={`relative flow-root ${face ? outline : ''}`}
+            role="group"
+            aria-labelledby={nameId}
+            style={{ '--speaker-colour': characterColour(part.characterId, cast) } as CSSProperties}
+            data-line={index}
+        >
+            {face && (
+                // The 44px target hangs 4px out at the top and the left, so the picture lines up with the text and the line is 40px at least.
+                <span className="float-left -mt-1 mr-1 -ml-1">
                     <SpeakerPicture part={part} cast={cast} portraits={portraits} steady />
-                    <p id={nameId} className="m-0 min-w-0 text-sm font-semibold text-(--speaker-colour) [overflow-wrap:anywhere]">
-                        {part.speakerName}
-                    </p>
-                </div>
-            ) : (
-                <p id={nameId} className="sr-only">
-                    {part.speakerName}
-                </p>
+                </span>
             )}
-            <p className={`${novelParagraph(lang)} text-text ${reading ? `${READING_NOW} outline-(color:--speaker-colour)` : ''}`} lang={lang} aria-current={reading ? 'true' : undefined}>
-                {speechRuns(part.text).map((run, index) =>
-                    run.kind === 'said' ? (
-                        <span key={index} className="before:content-['“'] after:content-['”']">
-                            {run.words.map((word, at) => (word.stress ? <em key={at}>{word.text}</em> : word.text))}
-                        </span>
-                    ) : run.kind === 'action' ? (
-                        <em key={index} className={`text-muted ${slant}`}>
-                            {run.text}
-                        </em>
+            <p className={`${novelParagraph(lang)} text-text ${face ? '' : outline}`} aria-current={reading ? 'true' : undefined}>
+                <span className={SPEAKER}>
+                    {nameOpens && openProfile ? (
+                        <button type="button" className={SPEAKER_BUTTON} aria-label={`Profile of ${part.speakerName}`} tabIndex={tabStop ? undefined : -1} onClick={openProfile}>
+                            {name}
+                        </button>
                     ) : (
-                        run.text
-                    ),
-                )}
+                        name
+                    )}
+                    :
+                </span>{' '}
+                <span lang={lang}>
+                    {speechRuns(part.text).map((run, at) =>
+                        run.kind === 'said' ? (
+                            <span key={at} className="before:content-['“'] after:content-['”']">
+                                {run.words.map((word, place) => (word.stress ? <em key={place}>{word.text}</em> : word.text))}
+                            </span>
+                        ) : run.kind === 'action' ? (
+                            <em key={at} className={`text-muted ${slant}`}>
+                                {run.text}
+                            </em>
+                        ) : (
+                            run.text
+                        ),
+                    )}
+                </span>
             </p>
         </div>
     );
@@ -292,7 +327,7 @@ interface MessageBodyProps {
     portraits?: Portraits;
     /** The part Read aloud is reading, highlighted; null while it isn't reading this Message. */
     readingNow?: ReadingNow | null;
-    /** What a speaker's banner shows behind and on them at this Message; null (or left out) for no banners. */
+    /** What a speaker's pictures show behind and on them at this Message; null (or left out) for no pictures. */
     pictures?: BannerStage | null;
     /** Reads like a novel ("Chat text"); left out, as chat bubbles. */
     novel?: boolean;
@@ -316,11 +351,20 @@ export function MessageBody({ message, cast, portraits = {}, readingNow = null, 
 
 const NO_PARTS: MessagePart[] = [];
 
-/** Which of a reply's parts have a banner above them (lib/speaker-banner.ts); none while `on` is false. */
-export function useBannerParts(parts: MessagePart[] | null, on: boolean): number[] {
+/** Which of a reply's lines have a picture above them (lib/speaker-banner.ts); none with `pictures` null. */
+export function usePicturedLines(parts: MessagePart[] | null, pictures: BannerStage | null): PicturedLines {
     const shown = useShownText();
     const character = useCastLookup();
-    return useMemo(() => bannerParts(on ? (parts ?? NO_PARTS) : NO_PARTS, shown, (id) => hasPicture(character(id))), [parts, on, shown, character]);
+    return useMemo(
+        () =>
+            picturedLines(
+                pictures ? (parts ?? NO_PARTS) : NO_PARTS,
+                shown,
+                (id) => hasPicture(character(id)),
+                (id, emotion) => pictureFile(character(id), pictures?.outfits[id], emotion),
+            ),
+        [parts, pictures, shown, character],
+    );
 }
 
 /**
@@ -346,11 +390,14 @@ export function AiMessageParts({
     novel?: boolean;
 }) {
     const shown = useShownText();
-    const banners = useBannerParts(parts, pictures !== null);
-    const named = novel ? nameLines(parts, shown, banners) : null;
+    const root = useRef<HTMLDivElement>(null);
+    const lines = usePicturedLines(parts, pictures);
+    const small = useSmallPictures(parts, lines, root);
+    const near = useNear(root, lines.large.length > 0);
+    const opening = novel && !pictures ? firstLines(parts, shown) : null;
     const NarrationLine = novel ? NovelNarration : Narration;
     return (
-        <div className={`flex flex-col gap-3.5 ${STORY_SIZE}`} data-parts="">
+        <div ref={root} className={`flex flex-col gap-3.5 ${STORY_SIZE}`} data-parts="">
             {parts.map((part, index) => {
                 const text = shown(part.text);
                 if (part.kind === 'narration') {
@@ -367,23 +414,33 @@ export function AiMessageParts({
                         ));
                 }
                 if (text.trim() === '') return null;
-                const bannered = pictures !== null && part.characterId !== null && banners.includes(index);
+                const size = !pictures || part.characterId === null ? null : lines.large.includes(index) ? 'large' : small.includes(index) ? 'small' : null;
                 return (
                     <Fragment key={index}>
-                        {bannered && (
+                        {pictures && size && (
                             <SpeakerBanner
+                                size={size}
                                 characterId={part.characterId!}
                                 name={part.speakerName}
                                 emotion={part.emotion}
                                 colour={characterColour(part.characterId, cast)}
                                 placePicturePath={pictures.placePicturePath}
                                 sprites={pictures.outfits[part.characterId!]}
+                                near={near}
                             />
                         )}
-                        {named ? (
-                            <NovelSpeech part={{ ...part, text }} cast={cast} portraits={portraits} reading={readingNow?.partIndex === index} named={named.has(index)} />
+                        {novel ? (
+                            <NovelSpeech
+                                part={{ ...part, text }}
+                                cast={cast}
+                                portraits={portraits}
+                                reading={readingNow?.partIndex === index}
+                                index={index}
+                                face={pictures !== null && size === null}
+                                nameOpens={opening?.has(index) ?? false}
+                            />
                         ) : (
-                            <Speech part={{ ...part, text }} cast={cast} portraits={portraits} reading={readingNow?.partIndex === index} bannered={bannered} />
+                            <Speech part={{ ...part, text }} cast={cast} portraits={portraits} reading={readingNow?.partIndex === index} index={index} bannered={size === 'large'} />
                         )}
                     </Fragment>
                 );

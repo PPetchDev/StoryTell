@@ -123,7 +123,7 @@ test('after Send the composer is empty and the line shows before the reply, whic
 async function speakerColour(speech: Locator): Promise<string> {
     await expect(speech).toBeVisible();
     const avatar = await speech.locator('span[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).backgroundColor);
-    const name = await speech.locator('p').first().evaluate((element) => getComputedStyle(element).color);
+    const name = await speech.evaluate((element) => getComputedStyle(document.getElementById(element.getAttribute('aria-labelledby')!)!).color);
     expect(name).toBe(avatar);
     return name;
 }

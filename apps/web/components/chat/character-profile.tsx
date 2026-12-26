@@ -10,6 +10,7 @@ import { characterColour } from '@/lib/character-colour';
 import type { Message } from '@/lib/chat';
 import { EMOTION_LABEL } from '@/lib/expressions';
 import { renderUser } from '@/lib/memory';
+import { shortNames } from '@/lib/short-name';
 import { Character, referenceImageUrl } from '@/lib/story';
 
 
@@ -37,6 +38,8 @@ const ProfileContext = createContext<{
     open: OpenProfile;
     has(characterId: number): boolean;
     character(characterId: number): Character | undefined;
+    /** What a Character is called for short, by id (lib/short-name.ts). */
+    called: ReadonlyMap<number, string>;
     setOutfits(outfits: Outfits): void;
     setGoals(goals: Outfits): void;
     setNow(now: NowNotes | null): void;
@@ -191,6 +194,13 @@ export function useCastLookup(): (characterId: number | null) => Character | und
     return useCallback((characterId: number | null) => (profiles && characterId !== null ? profiles.character(characterId) : undefined), [profiles]);
 }
 
+/** What to call who speaks a line: the short name of one of the cast, and anyone else as the line has them. */
+export function useCalled(characterId: number | null, speakerName: string): string {
+    const profiles = useContext(ProfileContext);
+    if (!profiles || characterId === null || profiles.character(characterId)?.name !== speakerName) return speakerName;
+    return profiles.called.get(characterId) ?? speakerName;
+}
+
 export function useCastCharacter(characterId: number | null): Character | undefined {
     const profiles = useContext(ProfileContext);
     return profiles && characterId !== null ? profiles.character(characterId) : undefined;
@@ -211,13 +221,14 @@ export function CharacterProfiles({ characters, children }: { characters: readon
         [characters, unmet],
     );
     const find = useCallback((characterId: number) => characters.find((character) => character.id === characterId), [characters]);
+    const called = useMemo(() => shortNames(characters), [characters]);
     const [outfits, setOutfits] = useState<Outfits>({});
     const [goals, setGoals] = useState<Outfits>({});
     const [now, setNow] = useState<NowNotes | null>(null);
     const [chat, setChat] = useState<DiaryChat | null>(null);
     const [secrets, setSecrets] = useState<Secrets>({});
     const [lately, setLately] = useState<Secrets>({});
-    const value = useMemo(() => ({ open: setOpenId, has, character: find, setOutfits, setGoals, setNow, setChat, setSecrets, setLately, setUnmet }), [has, find]);
+    const value = useMemo(() => ({ open: setOpenId, has, character: find, called, setOutfits, setGoals, setNow, setChat, setSecrets, setLately, setUnmet }), [has, find, called]);
     const character = characters.find((candidate) => candidate.id === openId);
     const close = useCallback(() => setOpenId(null), []);
 

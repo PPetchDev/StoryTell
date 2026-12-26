@@ -1,42 +1,77 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChatStage, MessagePart, StageSprite } from '../lib/chat';
-import { bannerParts, hasPicture } from '../lib/speaker-banner';
+import type { Emotion } from '../lib/expressions';
+import { firstLines, hasPicture, picturedLines, pictureFile } from '../lib/speaker-banner';
 import { stageAt, stageMoments } from '../lib/stage';
 
 const asStored = (text: string) => text;
-const say = (characterId: number | null, text = 'Hello.', emotion: 'joy' | null = null): MessagePart => ({ kind: 'speech', characterId, speakerName: characterId === null ? 'A stranger' : `C${characterId}`, text, emotion });
+const say = (characterId: number | null, text = 'Hello.', emotion: Emotion | null = null): MessagePart => ({ kind: 'speech', characterId, speakerName: characterId === null ? 'A stranger' : `C${characterId}`, text, emotion });
 const tell = (text = 'It rains.'): MessagePart => ({ kind: 'narration', text });
 /** Characters 1, 2 and 3 have a picture; 9 has none. */
 const pictured = (id: number) => id < 9;
 
-describe('which lines have a banner', () => {
-    it("stands above each Character's first line only, whatever they feel later", () => {
-        expect(bannerParts([tell(), say(1), tell(), say(1, 'Again.', 'joy'), say(2), say(1)], asStored, pictured)).toEqual([1, 4]);
+/** A picture of its own for every feeling but these: annoyed is drawn as angry, tired as the Portrait. */
+const file = (id: number, emotion: Emotion | null) => `${id}-${!emotion || emotion === 'neutral' || emotion === 'tired' ? 'portrait' : emotion === 'annoyed' ? 'anger' : emotion}`;
+const lines = (parts: MessagePart[], shown = asStored) => picturedLines(parts, shown, pictured, file);
+const feel = (...emotions: (Emotion | null)[]) => lines(emotions.map((emotion) => say(1, 'Hello.', emotion))).small;
+
+describe('which lines have a picture', () => {
+    it('is large at the first line of everyone who has one, however many speak', () => {
+        expect(lines([tell(), say(1), tell(), say(2), say(1), say(3), say(4), say(2)])).toEqual({ large: [1, 3, 5, 6], small: [] });
     });
 
-    it('has at most two in a reply', () => {
-        expect(bannerParts([say(1), say(2), say(3)], asStored, pictured)).toEqual([0, 1]);
+    it('is small at a later line in another feeling, each time it changes', () => {
+        expect(lines([say(1, 'A.', 'smug'), say(2, 'B.', 'joy'), tell(), say(1, 'C.', 'surprise'), say(2, 'D.', 'joy'), say(1, 'E.', 'smug')])).toEqual({ large: [0, 1], small: [3, 5] });
     });
 
-    it('has none for a stranger or a Character with no picture, who take no one else’s place', () => {
-        expect(bannerParts([say(null), say(9), say(1), say(2)], asStored, pictured)).toEqual([2, 3]);
-        expect(bannerParts([say(null), say(9), tell()], asStored, pictured)).toEqual([]);
+    it('takes neutral and untagged for no new feeling, and not for their last picture', () => {
+        expect(feel('smug', 'neutral', 'smug')).toEqual([]);
+        expect(feel('smug', 'neutral', 'annoyed')).toEqual([2]);
+        expect(feel('neutral', 'joy')).toEqual([1]);
+        expect(feel('smug', null, 'smug', null)).toEqual([]);
+        expect(feel(null, null, null)).toEqual([]);
+    });
+
+    it('adds none where two feelings share one picture file', () => {
+        expect(feel('annoyed', 'anger')).toEqual([]);
+        expect(feel('neutral', 'tired')).toEqual([]);
+    });
+
+    it('has none for a stranger or a Character with no picture', () => {
+        expect(lines([say(null), say(9, 'A.', 'joy'), say(1), say(9, 'B.', 'anger')])).toEqual({ large: [2], small: [] });
+        expect(lines([say(null), say(9), tell()])).toEqual({ large: [], small: [] });
     });
 
     it('does not count a line the Replace rules leave blank', () => {
         const shown = (text: string) => text.replace('Hidden.', '');
-        expect(bannerParts([say(1, 'Hidden.'), say(1, 'Shown.')], shown, pictured)).toEqual([1]);
+        expect(lines([say(1, 'Hidden.', 'joy'), say(1, 'Shown.', 'smug'), say(1, 'Hidden.', 'anger'), say(1, 'Shown.', 'smug')], shown)).toEqual({ large: [1], small: [] });
     });
 
-    it('never takes one back as the reply grows', () => {
-        const parts = [tell(), say(1), tell(), say(2), say(3), say(1)];
+    it('never takes a large one back as the reply grows, nor changes one for a feeling', () => {
+        const parts = [tell(), say(1), tell(), say(2), say(3), say(1), say(4)];
         let before: number[] = [];
         for (let length = 1; length <= parts.length; length++) {
-            const now = bannerParts(parts.slice(0, length), asStored, pictured);
+            const now = lines(parts.slice(0, length)).large;
             expect(now.slice(0, before.length)).toEqual(before);
             before = now;
         }
+        const felt = parts.map((part): MessagePart => (part.kind === 'speech' ? { ...part, emotion: 'joy' } : part));
+        expect(lines(felt).large).toEqual(before);
+    });
+
+    it('goes by the file that is drawn: an outfit where there is one, else the Expression or its nearest', () => {
+        const mira = { referenceImagePath: 'mira.png', portraitCrop: null, expressions: [{ emotion: 'anger' as const, imagePath: 'angry.png', crop: null, outdated: false, cutoutPath: 'angry-cut.png' }] };
+        expect(pictureFile(mira, undefined, 'annoyed')).toBe(pictureFile(mira, undefined, 'anger'));
+        expect(pictureFile(mira, undefined, 'anger')).not.toBe(pictureFile(mira, undefined, null));
+        // Only the plain drawing of the outfit: the same picture for every feeling.
+        const robe: StageSprite[] = [{ emotion: 'neutral', imagePath: 'robe.png', cutOut: true }];
+        expect(pictureFile(mira, robe, 'anger')).toBe(pictureFile(mira, robe, null));
+        expect(pictureFile(undefined, undefined, 'joy')).toBeNull();
+    });
+
+    it('finds the first line of each Character, pictured or not', () => {
+        expect([...firstLines([tell(), say(9), say(1), say(null), say(9), say(1)], asStored)]).toEqual([1, 2]);
     });
 
     it('needs a Reference image or an Expression', () => {

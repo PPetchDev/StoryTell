@@ -1,6 +1,6 @@
 # 03 The composer and the row under a reply (web)
 
-Status: Hana PASS, Nao PASS (2026-12-25), build 8; waits for the owner's word to go live
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 Blocked by: nothing; builds on 02
 
 The brief `2026-12-24-app-rework-step-1-composer-brief.md`. It takes in step 3 of the thread's brief.

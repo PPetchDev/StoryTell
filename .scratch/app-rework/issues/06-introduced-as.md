@@ -1,6 +1,6 @@
 # 06 Introduced as: a name for the Story page that gives nothing away (API, then web)
 
-Status: Hana PASS (2026-12-25), build 8; waits for the owner's word to go live
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 Type: AFK
 Blocked by: nothing for the API; the web part after 05's fixes (same files)
 

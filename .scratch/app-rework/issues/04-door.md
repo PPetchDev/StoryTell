@@ -1,6 +1,6 @@
 # 04 The door: the Chat's top and its menu (web)
 
-Status: Hana PASS, Nao PASS (2026-12-25), build 8; waits for the owner's word to go live
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 Blocked by: 03
 
 The brief `2026-12-24-app-rework-step-2-door-brief.md`.

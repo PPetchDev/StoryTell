@@ -192,7 +192,12 @@ export function linePicture(character: PictureSource | null | undefined, emotion
  * about 900 pixels wide, and the figure showed blurred (2026-11-22).
  */
 export function stageSrc(src: string, small: boolean): string {
-    return small ? `${src}${src.includes('?') ? '&' : '?'}w=1280` : src;
+    return small ? sizedSrc(src, 1280) : src;
+}
+
+/** A picture as the API's WebP of that width, for a place that shows it small. */
+export function sizedSrc(src: string, width: 320 | 640 | 1280): string {
+    return `${src}${src.includes('?') ? '&' : '?'}w=${width}`;
 }
 
 /** The Expression for an emotion; for one without its own picture, the nearest everyday one's where there is one. */

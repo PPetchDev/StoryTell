@@ -1,6 +1,6 @@
 # 02 The thread: live picture and novel text (web)
 
-Status: Hana PASS, Nao PASS (2026-12-25), build 8; waits for the owner's word to go live
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 
 The brief `2026-12-24-chat-thread-novel-brief.md`, steps 1 and 2. Built on b8df936; the copy to check is `C:\Users\titiw\OpenBot\Shared\thread-build-2026-12-24\` (files.txt, hashes.txt). Its step 3 is in the composer's brief (03).
 

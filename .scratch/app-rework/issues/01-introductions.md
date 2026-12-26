@@ -1,6 +1,6 @@
 # 01 Introductions (API)
 
-Status: resolved (Hana PASS 2026-12-24)
+Status: resolved (on live 2026-12-25, 2d1f9c7)
 Blocked by: none
 
 "The Story page: its words" in the spec.

@@ -34,7 +34,7 @@ const css = (locator: Locator, property: string) => locator.evaluate((element, n
 /** The name and initial of a speech line in the Opening. */
 function speech(page: Page, name: string): { name: Locator; initial: Locator } {
     const group = page.getByRole('article', { name: 'Opening' }).getByRole('group', { name, exact: true });
-    return { name: group.locator('p').first(), initial: group.locator('span[aria-hidden="true"]').first() };
+    return { name: group.locator('p > span').first(), initial: group.locator('span[aria-hidden="true"]').first() };
 }
 
 /** The Memory graph's ring around a person. */

@@ -162,6 +162,8 @@ test('the face picker sends a face with the Message, shows it beside the line, a
     expect((await sent).postDataJSON()).toMatchObject({ text: 'Hello.', face: 'embarrassment' });
     await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('You are blushing.');
     await expect(page.locator('[data-your-face="embarrassment"]')).toHaveCount(1);
+    // Seen, not named (the owner, 2026-12-25).
+    await expect(page.locator('[data-your-face="embarrassment"]')).toHaveText('');
     // One send only.
     await expect(picker).toHaveCount(0);
     await expectWay(page, 'Your face', { set: false });

@@ -22,7 +22,8 @@ import {
 
 import { BookmarkAction, BookmarkedMark } from '@/components/chat/bookmarks';
 import { ACTION, ACTION_ICON, ACTION_RING, MessageTabStop } from '@/components/chat/chat-classes';
-import { AiMessageParts, MessageBody, useBannerParts, UserLine } from '@/components/chat/message-body';
+import { createLatePictures, LatePicturesContext } from '@/components/chat/late-pictures';
+import { AiMessageParts, MessageBody, usePicturedLines, UserLine } from '@/components/chat/message-body';
 import { ReadAloudAction, ReadAloudControls, ReadAloudToggle, readingNowOf, useReadAloud } from '@/components/chat/read-aloud';
 import { MessageSnapshots } from '@/components/chat/snapshots';
 import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/chat/thai-reading';
@@ -642,7 +643,7 @@ const MessageView = memo(function MessageView({
         [thaiShown, thaiBusy, thaiFailed, handlers],
     );
 
-    const hasBanner = useBannerParts(message.kind === 'ai' ? message.parts : null, pictures !== null).length > 0;
+    const hasBanner = usePicturedLines(message.kind === 'ai' ? message.parts : null, pictures).large.length > 0;
 
     const edit = () => handlers.onEdit(message.id);
     const branch = () => handlers.onBranch(message.id);
@@ -815,6 +816,16 @@ function useTappedMessage(canEdit: boolean) {
     return [tapped, setTapped] as const;
 }
 
+/** The first thing in the thread's view, as a way to ask where it stands on the screen: a block of a reply, or the foot of a Message none of whose blocks are. */
+function firstInView(thread: HTMLElement): (() => number) | null {
+    const { top } = thread.getBoundingClientRect();
+    const inView = (element: Element) => element.getBoundingClientRect().bottom > top;
+    const article = [...thread.querySelectorAll('article[data-message-id]')].find(inView);
+    if (!article) return null;
+    const block = [...article.querySelectorAll('[data-parts] > *')].find(inView);
+    return () => (block ? block.getBoundingClientRect().top : article.getBoundingClientRect().bottom);
+}
+
 /** How close to the end, in pixels, still counts as reading at the end. */
 const AT_END_SLACK = 48;
 /**
@@ -855,6 +866,33 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
     const streamedRef = useRef(false);
     /** The key the thread opened at a Message under: a second run for it (React's dev double run) keeps that place. */
     const openedAtRef = useRef<string | null>(null);
+    /** The thread's heights after a change that already kept its place: the size observer has nothing to follow there. */
+    const keptRef = useRef<{ content: number; view: number } | null>(null);
+    const [late] = useState(() =>
+        createLatePictures({
+            thread: () => threadRef.current,
+            atEnd: () => atEndRef.current,
+            keep: (change) => {
+                const thread = threadRef.current;
+                if (!thread) return change();
+                const where = firstInView(thread);
+                const before = where?.() ?? 0;
+                change();
+                const moved = where ? where() - before : 0;
+                // Never written where nothing moved: it would stop a fling.
+                if (Math.abs(moved) > 0.01) {
+                    thread.scrollTop += moved;
+                    if (atEndRef.current) placedRef.current = thread.scrollTop;
+                }
+                keptRef.current = { content: thread.scrollHeight, view: thread.clientHeight };
+            },
+        }),
+    );
+
+    // A turn starts and the thread goes to its end: nothing on the screen stays where it is.
+    useLayoutEffect(() => {
+        if (writing) late.drawAll();
+    }, [writing, late]);
 
     useLayoutEffect(() => {
         if (streaming) streamedRef.current = true;
@@ -933,8 +971,13 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             if (atEndRef.current && !touching) toEnd();
         };
         const observer = new ResizeObserver(() => {
+            const kept = keptRef.current;
+            keptRef.current = null;
+            if (kept?.content === thread.scrollHeight && kept.view === thread.clientHeight) return;
             if (atEndRef.current && !touching) toEnd();
+            late.resized();
         });
+        const unfollow = late.follow();
         const passive = { passive: true } as const;
         thread.addEventListener('scroll', onScroll, passive);
         thread.addEventListener('touchstart', onTouchStart, passive);
@@ -954,10 +997,11 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             thread.removeEventListener('wheel', byHand);
             thread.removeEventListener('keydown', byHand);
             observer.disconnect();
+            unfollow();
         };
-    }, []);
+    }, [late]);
 
-    return { threadRef, contentRef };
+    return { threadRef, contentRef, late };
 }
 
 /** Where the thread opens instead of its end: a Message, outlined when a link led there. */
@@ -1248,8 +1292,12 @@ export function ChatThread(props: ChatThreadProps) {
     const newest = last ? `${last.id}:${messageText(last)}` : '';
     // A growing reply is followed by the size observer, and only while the user is at the end.
     const streaming = writing && replySoFar !== null && replySoFar.length > 0;
-    const { threadRef, contentRef } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt);
+    const { threadRef, contentRef, late } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt);
     useReadMessages(threadRef, contentRef, props.onRead);
+    // The stored reply takes the place of this one, and must not bring pictures that this one did not have.
+    useLayoutEffect(() => {
+        if (replySoFar && replySoFar.length > 0) late.writing(replySoFar);
+    }, [replySoFar, late]);
     const storySize = { '--story-size': STORY_TEXT_SIZE[useTextSize()] } as CSSProperties;
     const [tapped, setTapped] = useTappedMessage(canEdit);
     const keysHintId = useId();
@@ -1290,6 +1338,7 @@ export function ChatThread(props: ChatThreadProps) {
     );
 
     return (
+        <LatePicturesContext.Provider value={late}>
         <section
             ref={threadRef}
             data-thread=""
@@ -1337,11 +1386,14 @@ export function ChatThread(props: ChatThreadProps) {
                 )}
                 {streaming && (
                     <article className="mb-5" aria-label="AI reply" aria-busy="true">
-                        <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} />
+                        <LatePicturesContext.Provider value={null}>
+                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} />
+                        </LatePicturesContext.Provider>
                     </article>
                 )}
                 {writing && <WritingLine className="mt-0 mb-4" />}
             </div>
         </section>
+        </LatePicturesContext.Provider>
     );
 }

@@ -1,5 +1,3 @@
-import type { MessagePart } from './chat';
-
 /**
  * A stretch of a speech line as the novel text draws it. `said` stands in “ ”, which are drawn, never
  * stored; `plain` is what stands between: spaces, and words that carry their own quotes; `action` is a
@@ -73,21 +71,4 @@ export function speechRuns(line: string): SpeechRun[] {
     });
     say();
     return runs;
-}
-
-/**
- * The speech parts of a reply with a line above them that says who speaks: a speaker other than the
- * one before in the same reply, unless a banner right above says it. Same speaker with only narration
- * between: none. It goes by what came before a line, so a growing reply never adds one above.
- */
-export function nameLines(parts: readonly MessagePart[], shown: (text: string) => string, banners: readonly number[]): Set<number> {
-    const lines = new Set<number>();
-    let before: string | null = null;
-    for (const [index, part] of parts.entries()) {
-        if (part.kind !== 'speech' || shown(part.text).trim() === '') continue;
-        const speaker = part.characterId === null ? `name:${part.speakerName}` : `id:${part.characterId}`;
-        if (speaker !== before && !banners.includes(index)) lines.add(index);
-        before = speaker;
-    }
-    return lines;
 }

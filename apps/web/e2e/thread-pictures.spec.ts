@@ -1,5 +1,6 @@
 import { APIRequestContext, chromium, expect, Page, test } from '@playwright/test';
 
+import { campChat as camp, picture } from './harness/camp';
 import { readAsBubbles } from './harness/device';
 import { bannerJumps, watchBlocks } from './harness/thread-blocks';
 
@@ -40,46 +41,10 @@ test.afterEach(async ({ page, request }) => {
     await request.delete(FAKE);
 });
 
-async function picture(page: Page, colour: string): Promise<string> {
-    const dataUrl = await page.evaluate((fill) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = 200;
-        canvas.height = 300;
-        const context = canvas.getContext('2d')!;
-        context.fillStyle = fill;
-        context.fillRect(0, 0, 200, 300);
-        return canvas.toDataURL('image/png');
-    }, colour);
-    return dataUrl.split(',')[1];
-}
-
-/** Nara (with a Reference image) and Kai (one uploaded Expression) in a Chat with the stage dressed; Tam has no picture. */
-async function campChat(page: Page, request: APIRequestContext): Promise<{ storyId: number; chatId: number; chat: string }> {
-    await page.goto('/settings');
-    // What the test before it left unused (a stopped reply's Judge) would answer this one's first turn, with no feelings.
-    await request.delete(FAKE);
-    const storyId = (await (await request.post('/api/stories', { data: { title: 'The Steppe' } })).json()).id as number;
-    madeStories.push(storyId);
-    await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A camp on the steppe.', opening: 'The fire is low.\n\n@Tam: Who goes there?\n\n@Nara: Stay a while.' } });
-    await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'A guest.' } });
-    const ids: Record<string, number> = {};
-    for (const name of ['Nara', 'Kai', 'Tam']) {
-        const made = await request.post(`/api/stories/${storyId}/characters`, { data: { name, appearance: 'Tall, dark hair.', personality: 'Warm.', voice: 'Low.' } });
-        ids[name] = ((await made.json()).characters as { id: number; name: string }[]).find((one) => one.name === name)!.id;
-    }
-    await request.post(`${FAKE}/image`, { data: { kind: 'reference_image', replies: [{}, {}, {}] } });
-    const round = await (await request.post(`/api/stories/${storyId}/characters/${ids.Nara}/reference-image/candidates`)).json();
-    expect((await request.put(`/api/stories/${storyId}/characters/${ids.Nara}/reference-image`, { data: { candidateId: round.candidates[0].id } })).ok()).toBe(true);
-    for (const [name, emotion, colour] of [['Nara', 'joy', '#ffc46b'], ['Kai', 'joy', '#5fd0c5']]) {
-        const put = await request.put(`/api/stories/${storyId}/characters/${ids[name]}/expressions/${emotion}`, {
-            multipart: { image: { name: `${emotion}.png`, mimeType: 'image/png', buffer: Buffer.from(await picture(page, colour), 'base64') } },
-        });
-        expect(put.ok()).toBe(true);
-    }
-    const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
-    // Streamed as written: the Reply check, on by default, shows only the checked reply.
-    await request.patch(`/api/stories/${storyId}/chats/${chatId}`, { data: { checkReplies: false, dressStage: true } });
-    return { storyId, chatId, chat: `/api/stories/${storyId}/chats/${chatId}` };
+async function campChat(page: Page, request: APIRequestContext) {
+    const made = await camp(page, request);
+    madeStories.push(made.storyId);
+    return made;
 }
 
 /** The reply in pieces, its feelings a while after it, then a place and an outfit that take time to draw. */
@@ -140,8 +105,10 @@ for (const way of ['every picture slow', 'one picture not found', 'the reader sc
         await expect(writing).toHaveCount(0, { timeout: 30_000 });
         await expect(reply).toContainText('The fire settles.');
         // The feelings arrive, then the place and the outfit once drawn.
-        await expect(banners.first()).toContainText('Happy');
-        await expect(banners.last()).toContainText('Smug');
+        await expect(banners.first()).toHaveAttribute('data-feeling', 'joy');
+        await expect(banners.last()).toHaveAttribute('data-feeling', 'smug');
+        // Seen, not named.
+        await expect(banners.filter({ hasText: /Happy|Smug/ })).toHaveCount(0);
         await expect.poll(drawn(request, chat), { timeout: 30_000 }).toBe('true/2/0');
         await expect(banners.first().locator('[data-banner-picture="figure"][data-shown="true"]')).toHaveAttribute('src', /images\/stage\//);
         await expect(banners.first().locator('[data-banner-picture]')).toHaveCount(2);
@@ -285,14 +252,16 @@ test('Pictures in the Chat turns them off on this device, at once and after a re
     await page.goto(thread);
     await expect(screen(page).reply).toContainText('Sit with me.');
     await expect(page.locator('[data-banner]')).toHaveCount(0);
-    // Every line's round picture opens the profile again.
-    await expect(screen(page).reply.getByRole('button', { name: 'Profile of Nara' })).toHaveCount(2);
+    // No round picture either: names only, and the name of her first line opens the profile.
+    await expect(screen(page).reply.locator('[data-line] img')).toHaveCount(0);
+    await expect(screen(page).reply.getByRole('button', { name: 'Profile of Nara' })).toHaveCount(1);
+    await expect(screen(page).reply.getByRole('group', { name: 'Nara' }).first().getByRole('button', { name: 'Profile of Nara' })).toHaveText('Nara');
     await page.reload();
     await expect(screen(page).reply).toContainText('Sit with me.');
     await expect(page.locator('[data-banner]')).toHaveCount(0);
 });
 
-test('Chat text reads like a novel: quotes, actions outside them, a name line where the speaker changes, and every line named for a screen reader', async ({ page, request }) => {
+test('Chat text reads like a novel: quotes, actions outside them, and who speaks at the start of every line', async ({ page, request }) => {
     const { storyId, chatId, chat } = await campChat(page, request);
     await request.post(`${FAKE}/text`, {
         data: { kind: 'turn', replies: [{ text: ['The lamp gutters.', '@Nara: Fine. *She looks away.* Stay.', 'The fire settles.', '@Nara: Sit.', '@Tam: "Boots off."', '@Nara: ฉันไม่ได้โกรธนะ *กอดอก*'].join('\n\n'), model: 'glm-5.3' }] },
@@ -308,13 +277,13 @@ test('Chat text reads like a novel: quotes, actions outside them, a name line wh
 
     // As drawn: the quotes are the page's, the text is the stored one.
     const line = (group: typeof nara) =>
-        group.locator('p').last().evaluate((p) =>
-            [...p.childNodes]
+        group.locator('p > span').last().evaluate((words) =>
+            [...words.childNodes]
                 .map((node) => (node instanceof Element ? `${getComputedStyle(node, '::before').content.replace(/^"|"$|none|normal/g, '')}${node.textContent}${getComputedStyle(node, '::after').content.replace(/^"|"$|none|normal/g, '')}` : node.textContent))
                 .join(''),
         );
     expect(await line(nara.nth(0))).toBe('“Fine.” She looks away. “Stay.”');
-    await expect(nara.nth(0).locator('p').last()).toHaveText('Fine. She looks away. Stay.');
+    await expect(nara.nth(0).locator('p')).toHaveText('Nara: Fine. She looks away. Stay.');
     // The API stores a quoted line without its quotes: one pair is drawn.
     expect(await line(tam)).toBe('“Boots off.”');
     expect(await line(nara.nth(2))).toBe('“ฉันไม่ได้โกรธนะ” กอดอก');
@@ -322,11 +291,14 @@ test('Chat text reads like a novel: quotes, actions outside them, a name line wh
     expect(await slant(nara.nth(0))).toBe('italic');
     expect(await slant(nara.nth(2))).toBe('normal');
 
-    // Under the banner the plate says who; after narration it is still her; Tam and then Nara again have a name line.
+    // Under her large picture, after narration, after Tam: every line says who speaks. With no picture right above, their face is beside it.
     await expect(banners).toHaveCount(1);
-    const named = (group: typeof nara) => group.locator('p').first().evaluate((p) => p.getBoundingClientRect().height > 2);
-    expect([await named(nara.nth(0)), await named(nara.nth(1)), await named(tam), await named(nara.nth(2))]).toEqual([false, false, true, true]);
-    await expect(nara.nth(2).getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
+    for (const [group, name] of [[nara.nth(0), 'Nara'], [nara.nth(1), 'Nara'], [tam, 'Tam'], [nara.nth(2), 'Nara']] as const) {
+        expect(await group.locator('p').innerText()).toMatch(new RegExp(`^${name}: `));
+    }
+    await expect(nara.nth(0).getByRole('button')).toHaveCount(0);
+    for (const line of [nara.nth(1), nara.nth(2)]) await expect(line.getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
+    await expect(tam.getByRole('button', { name: 'Profile of Tam' })).toHaveText('T');
 
     // Your own line keeps its bubble; Bubbles in Settings brings the rest back, and it stays.
     const fill = (at: ReturnType<typeof page.locator>) => at.evaluate((p) => getComputedStyle(p).backgroundColor);
