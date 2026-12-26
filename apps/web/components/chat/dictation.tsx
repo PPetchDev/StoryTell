@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { announce } from '@/components/announcer';
-import { ICON_BUTTON, SEND_BUTTON } from '@/components/chat/chat-classes';
+import { ICON_BUTTON, ROW_KEY } from '@/components/chat/chat-classes';
 import { useConnection } from '@/components/connection';
 import { CloseIcon } from '@/components/icons';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
@@ -367,7 +367,7 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
 
     const left = Math.max(0, Math.ceil((MAX_RECORDING_MS - elapsedMs) / 1000));
     return (
-        <div className="flex min-h-11 items-center gap-2 pl-0.5" role="group" aria-label="Recording">
+        <div className="flex min-h-[57px] items-center gap-2" role="group" aria-label="Recording">
             <button
                 ref={cancelRef}
                 type="button"
@@ -387,7 +387,7 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
             </span>
             <button
                 type="button"
-                className="bare-button min-h-11 min-w-13 shrink-0 cursor-pointer rounded-full border border-field-line bg-surface-raised px-3 text-text press focus-ring"
+                className="bare-button min-h-11 min-w-13 shrink-0 cursor-pointer rounded-[10px] border-[1.5px] border-field-line bg-surface px-3 text-center font-semibold text-text press focus-ring"
                 // Names the language it is on (audit M27), as the word on it shows.
                 aria-label={language === 'th' ? 'Dictation language: Thai' : 'Dictation language: English'}
                 title={language === 'th' ? 'Thai: tap for English' : 'English: tap for Thai'}
@@ -398,7 +398,7 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
             <button
                 ref={doneRef}
                 type="button"
-                className={SEND_BUTTON}
+                className={ROW_KEY}
                 aria-label="Done"
                 title="Stop and transcribe"
                 // Focusable while the microphone starts, so focus can wait here (audit H9).
@@ -407,9 +407,10 @@ export function RecordingBar({ dictation }: { dictation: Dictation }) {
                     if (ready) dictation.done();
                 }}
             >
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="M5 12.5l4.5 4.5L19 7.5" />
                 </svg>
+                Done
             </button>
         </div>
     );

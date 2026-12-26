@@ -36,7 +36,7 @@ export default function DashboardPage({ params }: { params: Promise<{ id: string
             </main>
         );
     }
-    const cast = story.status === 'ready' ? story.data.characters.map((character) => character.id) : [];
+    const cast = story.status === 'ready' ? story.data.characters : [];
     const portraits = story.status === 'ready' ? portraitsOf(story.data.characters) : {};
     const { unmetIds } = shownCast(chat.data, dashboard.data.characters);
     return <Dashboard initial={dashboard.data} cast={cast} portraits={portraits} unmetIds={unmetIds} />;

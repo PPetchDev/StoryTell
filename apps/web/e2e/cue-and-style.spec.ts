@@ -239,7 +239,8 @@ test('Company sits after Pacing, starts Natural, and Quiet autosaves and survive
         const lightFill = await company
             .getByRole('radio', { name: 'Quiet' })
             .evaluate((el) => getComputedStyle(el).backgroundColor);
-        expect(lightFill).not.toBe(darkFill);
+        // The yellow of a chosen thing is one in both themes.
+        expect(lightFill).toBe(darkFill);
         expect(lightFill).not.toBe('rgba(0, 0, 0, 0)');
 
         // On a desktop width the control stays in the Style card, still 44px tall and without sideways scroll.

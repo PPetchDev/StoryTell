@@ -95,7 +95,7 @@ test('the Chat backdrop on the Style tab: None by default; Cover shows the Cover
         expect(box).toEqual({ x: 0, y: 0, width: 390, height: 844 });
         // The dimming overlay of the page colour sits over the picture.
         const dim = await backdrop(page).evaluate((element) => getComputedStyle(element, '::after').backgroundColor);
-        expect(dim).toBe('rgba(22, 19, 31, 0.83)');
+        expect(dim).toBe('rgba(29, 19, 86, 0.86)');
         // The Messages are still on top: a tap reaches the thread, not the picture.
         await expect(page.getByRole('article', { name: 'Opening' }).getByText('Boots off, keeper.')).toBeVisible();
         const topmost = await page.evaluate(() => {
@@ -109,7 +109,7 @@ test('the Chat backdrop on the Style tab: None by default; Cover shows the Cover
         await page.evaluate(() => localStorage.setItem('storytell.theme', 'light'));
         await page.reload();
         await expect(picture(page)).toHaveAttribute('src', `/api/images/${coverPath}`);
-        expect(await backdrop(page).evaluate((element) => getComputedStyle(element, '::after').backgroundColor)).toBe('rgba(246, 244, 250, 0.9)');
+        expect(await backdrop(page).evaluate((element) => getComputedStyle(element, '::after').backgroundColor)).toBe('rgba(255, 230, 236, 0.92)');
 
         await chooseBackdrop(page, storyId, 'None');
         await page.goto(`/stories/${storyId}/chats/${chatId}`);

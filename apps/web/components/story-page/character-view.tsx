@@ -138,7 +138,7 @@ function Person({ member, placeUrl }: { member: CastMember; placeUrl: string | n
             <div className="absolute inset-0 overflow-hidden md:relative md:inset-auto" data-person-picture={initial ? 'initial' : 'picture'}>
                 <PlaceBehind placeUrl={placeUrl} colour={member.colour} className="absolute inset-0" />
                 {initial ? (
-                    <div className="absolute top-[14%] left-1/2 h-[calc(var(--screen)*0.86)] w-[min(17rem,72%)] -translate-x-1/2 overflow-hidden rounded-t-full border-2 border-b-0 border-(--colour)" style={{ '--colour': member.colour } as CSSProperties}>
+                    <div className="absolute top-[14%] left-1/2 h-[calc(var(--screen)*0.86)] w-[min(17rem,72%)] -translate-x-1/2 overflow-hidden rounded-t-full border-3 border-b-0 border-(--colour)" style={{ '--colour': member.colour } as CSSProperties}>
                         <InitialArch name={member.name} />
                     </div>
                 ) : (
@@ -146,7 +146,7 @@ function Person({ member, placeUrl }: { member: CastMember; placeUrl: string | n
                 )}
             </div>
             <div className="absolute inset-x-0 bottom-0 max-h-[60%] touch-pan-y overflow-y-auto bg-name-plate px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:static md:flex md:max-h-none md:min-w-0 md:flex-col md:justify-center md:bg-surface md:px-7" data-plate="">
-                <h2 className="m-0 font-story text-[1.625rem] leading-tight font-semibold [overflow-wrap:anywhere] md:pr-8" style={{ color: member.colour }}>
+                <h2 className="m-0 font-title text-[1.5625rem] leading-[1.15] [overflow-wrap:anywhere] md:pr-8" style={{ color: member.colour }}>
                     {member.name}
                 </h2>
                 {face && (
@@ -154,7 +154,7 @@ function Person({ member, placeUrl }: { member: CastMember; placeUrl: string | n
                         {faceLabel(face)}
                     </p>
                 )}
-                {member.introduction && <p className="mt-1 mb-0 font-story text-[1.0625rem] leading-normal text-text [overflow-wrap:anywhere]">{member.introduction}</p>}
+                {member.introduction && <p className="mt-1 mb-0 font-story text-lg leading-[1.6] text-text [overflow-wrap:anywhere]">{member.introduction}</p>}
                 {member.faces.length > 0 && <Faces member={member} chosen={emotion} coming={asked === emotion ? null : asked} onChoose={ask} />}
             </div>
         </>

@@ -8,35 +8,35 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#16131f" media="(prefers-color-scheme: dark)" />
-        <meta name="theme-color" content="#f6f4fa" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#1d1356" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#ffe6ec" media="(prefers-color-scheme: light)" />
         <title>Storytell can't be reached · Storytell AI</title>
         <style>
             :root {
-                --bg: #16131f;
-                --surface: #221d30;
-                --text: #ece8f6;
-                --muted: #b4abcb;
-                --accent: #8f73ff;
-                --accent-text: #ffffff;
-                --accent-fill: #7357ec;
-                --line: #3a3150;
-                --warning: #ffc46b;
+                --bg: #1d1356;
+                --surface: #2b1f73;
+                --text: #fff0f4;
+                --muted: #cdbbe8;
+                --accent: #ffdf47;
+                --accent-text: #1d1356;
+                --accent-fill: #ffdc49;
+                --line: #4f419f;
+                --warning: #ffd073;
                 color-scheme: dark;
             }
             /* The app's light theme (globals.css, :root[data-theme='light']): this page can't run the app's
                theme script, so it follows the phone's own setting. */
             @media (prefers-color-scheme: light) {
                 :root {
-                    --bg: #f6f4fa;
+                    --bg: #ffe6ec;
                     --surface: #ffffff;
-                    --text: #15111e;
-                    --muted: #4a4360;
+                    --text: #110a38;
+                    --muted: #4f3a7d;
                     --accent: #5b3fd9;
-                    --accent-text: #ffffff;
-                    --accent-fill: #6a4ff0;
-                    --line: #d9d2e6;
-                    --warning: #8a5a00;
+                    --accent-text: #1d1356;
+                    --accent-fill: #ffdc49;
+                    --line: #e6c3d3;
+                    --warning: #7a4800;
                     color-scheme: light;
                 }
             }
@@ -76,12 +76,12 @@
                 padding: 1rem 1rem 1rem 2.25rem;
                 margin: 0 0 1.5rem;
             }
-            /* The app's .button (globals.css): 44px each way, a darker fill pressed, the focus ring. */
+            /* The app's yellow .button (globals.css) without its drawing: this page loads nothing. */
             .button {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                min-height: 2.75rem;
+                min-height: 3.5625rem;
                 min-width: 2.75rem;
                 font: inherit;
                 font-weight: 600;
@@ -89,7 +89,7 @@
                 background: var(--accent-fill);
                 color: var(--accent-text);
                 border: 0;
-                border-radius: 999px;
+                border-radius: 14px;
                 padding: 0.625rem 1.5rem;
                 cursor: pointer;
                 -webkit-tap-highlight-color: transparent;

@@ -88,7 +88,8 @@ test('the top bar is one thin row, and Reset in This Chat asks first: Cancel kee
             `/stories/${storyId}/about`,
         );
         const box = await bar.boundingBox();
-        expect(box?.height).toBeLessThanOrEqual(56);
+        // 56 and the 6px of its drawn line (brief 2026-12-26-ink-step-2-chat, section 7).
+        expect(box?.height).toBeLessThanOrEqual(62);
 
         const said = page.getByRole('article', { name: 'Ash said' });
         await expect(said).toHaveCount(1);

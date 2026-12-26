@@ -536,7 +536,7 @@ test('the recorder asks for the first type the browser can record: WebM/Opus, th
     expect(await page.evaluate(() => (window as unknown as { askedTypes: Array<string | null> }).askedTypes)).toEqual(cases.map(([, asked]) => asked));
 });
 
-test('the low-credit banner names the Venice pool "Picture and voice credit"', async ({ page }) => {
+test('Me names the Venice pool "Picture and voice credit"', async ({ page }) => {
     const pool = (remainingUsd: number, lowCredit: boolean) => ({
         spentUsd: 8 - remainingUsd,
         calls: 3,
@@ -548,9 +548,8 @@ test('the low-credit banner names the Venice pool "Picture and voice credit"', a
     });
     await page.route('**/api/usage', (route) => route.fulfill({ json: { month: '2026-11', pools: { text: pool(6, false), image: pool(1, true) } } }));
 
-    await page.goto('/');
-    const banner = page.getByRole('status').filter({ hasText: 'credit is low' });
-    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Picture and voice credit is low: $1.00 of $8.00 left.']);
+    await page.goto('/me');
+    await expect(page.getByRole('link', { name: /^Usage/ })).toContainText('Picture and voice credit is low: $1.00 of $8.00 left.');
 });
 
 test('Cancel while the browser still asks for the microphone records nothing', async ({ page, request }) => {

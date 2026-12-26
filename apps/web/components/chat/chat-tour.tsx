@@ -101,7 +101,7 @@ export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish()
         <Sheet label={current.title} onClose={finish}>
             {/* Tight enough that the longest step shows Next and Skip at 320x640 with no scroll (review, 9.3). */}
             <div className="flex flex-col gap-2" {...{ [`data-${name}`]: '' }}>
-                <h2 className="m-0 text-lg">{current.title}</h2>
+                <h2 className="m-0 font-title text-xl">{current.title}</h2>
                 {current.intro && <p className="m-0 text-sm text-muted">{current.intro}</p>}
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">
                     {current.rows.map((row) => (
@@ -128,7 +128,7 @@ export function TourSheet({ steps, onFinish, name }: { steps: Step[]; onFinish()
                         {last ? 'Got it' : 'Next'}
                     </button>
                     {!last && (
-                        <button type="button" className="button w-full bg-transparent font-semibold text-muted hover:text-text active:bg-quiet-fill" onClick={finish}>
+                        <button type="button" className="button button-plain w-full hover:text-text" onClick={finish}>
                             Skip
                         </button>
                     )}

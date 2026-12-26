@@ -57,7 +57,7 @@ function Frame({ storyId, status, children }: { storyId: string; status?: Status
                 <Link href={back} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text lg:hidden" aria-label="Back">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
-                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2">Arrange Map</h1>
+                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2 font-semibold not-italic">Arrange Map</h1>
                 <span role="status" className="flex-none text-sm text-muted max-[339px]:sr-only">
                     {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
                 </span>

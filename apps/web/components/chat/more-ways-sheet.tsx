@@ -2,6 +2,7 @@
 
 import { ReactNode, useRef } from 'react';
 
+import { FACE_BUTTON, NameUnderFace } from '@/components/chat/name-under-face';
 import { NotMetYet } from '@/components/chat/not-met-yet';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Sheet } from '@/components/sheet/sheet';
@@ -37,8 +38,8 @@ export interface NextSpeakers {
 }
 
 const ROW = [
-    'bare-button flex min-h-14 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left',
-    'cursor-pointer press focus-ring-inset aria-pressed:bg-accent-soft',
+    'bare-button flex min-h-[58px] w-full items-center gap-3.5 rounded-md py-[5px] text-left',
+    'cursor-pointer press focus-ring-inset',
     'aria-disabled:cursor-not-allowed',
 ].join(' ');
 
@@ -62,7 +63,7 @@ export function MoreWaysSheet({
 }) {
     return (
         <Sheet label="More ways to answer" title="More ways to answer" onClose={onClose}>
-            <ul className="m-0 list-none divide-y divide-line p-0" aria-label="Tools">
+            <ul className="m-0 list-none divide-y-[1.5px] divide-line border-t-[1.5px] border-line p-0" aria-label="Tools">
                 {ways.map((way) => (
                     <li key={way.key} data-way={way.key}>
                         <button
@@ -74,10 +75,10 @@ export function MoreWaysSheet({
                                 if (way.whyNot === null) way.onTap();
                             }}
                         >
-                            <span className={`grid size-6 shrink-0 place-items-center ${way.whyNot === null ? 'text-accent' : 'text-faint'}`}>{way.icon}</span>
+                            <span className={`grid h-10 w-[34px] shrink-0 place-items-center ${way.set ? 'ink-plate before:inset-[0_-4px_-4px]' : way.whyNot === null ? 'text-text' : 'text-faint'}`}>{way.icon}</span>
                             <span className="flex min-w-0 flex-col">
-                                <span className={`font-semibold ${way.whyNot === null ? 'text-text' : 'text-faint'}`}>{way.name}</span>{' '}
-                                <span className="text-sm text-muted">{way.whyNot ?? way.line}</span>
+                                <span className={`text-[1.0625rem] leading-[1.3] font-semibold ${way.whyNot === null ? 'text-text' : 'text-faint'}`}>{way.name}</span>{' '}
+                                <span className="text-[0.90625rem] leading-[1.35] text-muted">{way.whyNot ?? way.line}</span>
                             </span>
                         </button>
                     </li>
@@ -95,7 +96,7 @@ function WhoSpeaksNext({ speakers, disabled, onNudge }: { speakers: NextSpeakers
     const fade = useScrollFade(scroller);
     return (
         <>
-            <h3 className="mt-4 mb-1 text-sm font-semibold text-muted">Who speaks next</h3>
+            <h3 className="mt-2.5 mb-0.5 text-note font-semibold text-muted">Who speaks next</h3>
             <div
                 ref={scroller}
                 className={`-mx-1 flex items-start gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[fade]}`}
@@ -109,13 +110,13 @@ function WhoSpeaksNext({ speakers, disabled, onNudge }: { speakers: NextSpeakers
                         <button
                             key={character.id}
                             type="button"
-                            className="bare-button flex w-20 shrink-0 cursor-pointer flex-col items-center gap-1 rounded-lg px-1 py-1.5 press focus-ring-inset aria-pressed:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40"
+                            className={`${FACE_BUTTON} gap-1 aria-pressed:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-40`}
                             aria-pressed={nudge === character.id}
                             disabled={disabled}
                             onClick={() => onNudge(nudge === character.id ? null : character.id)}
                         >
-                            <CharacterPortrait name={character.name} colour={characterColour(character.id, cast)} portrait={portraits[character.id]} className="size-14 rounded-full object-cover text-lg" />
-                            <span className="line-clamp-2 w-full text-center text-sm leading-snug font-semibold text-text [overflow-wrap:anywhere]">{character.name}</span>
+                            <CharacterPortrait name={character.name} colour={characterColour(character.id, cast)} portrait={portraits[character.id]} ring className="size-14 rounded-full object-cover text-lg" />
+                            <NameUnderFace character={character} />
                         </button>
                     ))}
                 {/* One for everyone not met yet (.scratch/hide-characters-not-met/spec.md): nothing to tap, no count. */}

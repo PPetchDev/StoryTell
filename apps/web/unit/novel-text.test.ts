@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { speechRuns } from '../lib/novel-text';
+import { inQuotes, speechRuns } from '../lib/novel-text';
 
 /** The line as it reads on screen: drawn quotes, actions in [ ], stressed words in _ _. */
 const read = (line: string) =>
@@ -44,5 +44,22 @@ describe('a speech line in novel text', () => {
 
     it('leaves a star with no pair as it is', () => {
         expect(read('Fine. *She looks')).toBe('“Fine. *She looks”');
+    });
+});
+
+describe('a line in quotes, on Home', () => {
+    it('gets a pair where it has none at its ends', () => {
+        expect(inQuotes('Boots off, keeper.')).toBe('“Boots off, keeper.”');
+        expect(inQuotes('She said "no" to me.')).toBe('“She said "no" to me.”');
+    });
+
+    it('never has two marks side by side', () => {
+        for (const line of ['“Boots off.”', '"Boots off."', '“Fine.” She looks away. “Stay.”', '“No” is no answer.', 'She said “no”']) expect(inQuotes(line)).toBe(line);
+    });
+
+    it('closes what was cut short', () => {
+        expect(inQuotes('“The tide took the last…')).toBe('“The tide took the last…”');
+        expect(inQuotes('"The tide took the last…')).toBe('"The tide took the last…"');
+        expect(inQuotes('and it took the ladder.”')).toBe('“and it took the ladder.”');
     });
 });

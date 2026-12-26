@@ -5,9 +5,11 @@ import { ReactNode, useEffect, useRef, useState } from 'react';
 import { AuthorsNoteForm, IdentitySwap, noteSummary, RenameForm, sittingOutSummary, WhosInForm } from '@/components/chat/door-forms';
 import { DoorDownload, DoorLink, DoorRow, DoorSwitch, GROUP_LABEL, ROWS } from '@/components/chat/door-rows';
 import { NotebookForm, notebookSummary } from '@/components/chat/notebook-form';
+import { FACE_BUTTON, NameUnderFace } from '@/components/chat/name-under-face';
 import { NotMetYet } from '@/components/chat/not-met-yet';
 import { ReachOutForm } from '@/components/chat/reach-out-form';
 import { ChevronDownIcon, MapIcon, OutfitIcon, PageIcon, PictureIcon, SearchIcon, SignpostIcon, SlidersIcon, TargetIcon } from '@/components/icons';
+import { PictureCreditBand } from '@/components/low-credit';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Sheet } from '@/components/sheet/sheet';
 import { Autosave } from '@/components/story-editor/autosave';
@@ -168,7 +170,7 @@ export function ChatDoor(props: Props) {
     };
 
     return (
-        <Sheet side label={PAGE_NAME[page]} title={PAGE_NAME[page]} onClose={() => trail.close()} onBack={page === 'door' ? undefined : trail.back}>
+        <Sheet label={PAGE_NAME[page]} title={PAGE_NAME[page]} onClose={() => trail.close()} onBack={page === 'door' ? undefined : trail.back}>
             <div ref={content} key={page} className={moved ? 'motion-safe:animate-page-in' : ''} data-door-page={page}>
                 {page === 'door' && <DoorItself {...props} choose={choose} />}
                 {page === 'happened' && <Happened {...props} choose={choose} />}
@@ -267,13 +269,13 @@ function Faces({ chat, cast, characters, portraits, onOpenProfile, choose }: Pag
                     <button
                         key={character.id}
                         type="button"
-                        className="bare-button flex w-20 shrink-0 cursor-pointer flex-col items-center rounded-lg px-1 py-1.5 press focus-ring-inset active:bg-surface-raised"
+                        className={`${FACE_BUTTON} active:bg-surface-raised`}
                         onClick={choose(() => onOpenProfile(character.id))}
                     >
-                        <CharacterPortrait name={character.name} colour={characterColour(character.id, cast)} portrait={portraits[character.id]} className="mb-1 size-14 rounded-full object-cover text-lg" />
-                        <span className="line-clamp-2 w-full text-center text-sm leading-snug font-semibold text-text [overflow-wrap:anywhere]">{character.name}</span>{' '}
+                        <CharacterPortrait name={character.name} colour={characterColour(character.id, cast)} portrait={portraits[character.id]} ring className="mb-1 size-14 rounded-full object-cover text-lg" />
+                        <NameUnderFace character={character} />{' '}
                         {bond !== '' && (
-                            <span className="w-full truncate text-center text-xs text-muted" title={bond}>
+                            <span className="w-0 min-w-full truncate text-center text-sm text-muted" title={bond}>
                                 {bond}
                             </span>
                         )}
@@ -287,7 +289,7 @@ function Faces({ chat, cast, characters, portraits, onOpenProfile, choose }: Pag
 /** How the story is shown: as text (Novel or Bubbles, as Chat text is set), or as the Visual novel view. Either keeps the place in the story. */
 function ShownAs({ novel, onPick }: { novel: boolean; onPick(novel: boolean): void }) {
     return (
-        <div className="mt-3 grid grid-cols-2 gap-1 rounded-full border border-field-line p-1" role="group" aria-label="How the story is shown">
+        <div className="mx-[5px] mt-5 mb-2 grid grid-cols-2 gap-1 pen-frame" role="group" aria-label="How the story is shown">
             {(
                 [
                     ['Text', false],
@@ -297,7 +299,7 @@ function ShownAs({ novel, onPick }: { novel: boolean; onPick(novel: boolean): vo
                 <button
                     key={label}
                     type="button"
-                    className="bare-button min-h-11 cursor-pointer rounded-full px-3 text-center font-semibold text-muted press focus-ring aria-pressed:bg-accent-fill aria-pressed:text-accent-text"
+                    className={`bare-button min-h-12 cursor-pointer rounded-md px-3 text-center font-semibold press focus-ring-inset ${novel === value ? 'ink-plate text-accent-text' : 'text-muted'}`}
                     aria-pressed={novel === value}
                     onClick={() => novel !== value && onPick(value)}
                 >
@@ -432,6 +434,9 @@ function ThisChat({ chat, stats, busy, busyWhy, choose, trail, notebook, onLeave
                     <ThreadPicturesSetting inChat />
                 </li>
                 <DoorSwitch id="read" label="Read replies aloud" line="New replies play by themselves" on={chat.autoRead} off={busy} whyOff={busyWhy} onChange={props.onSetAutoRead} />
+                <li className="border-t-0 empty:hidden">
+                    <PictureCreditBand usedUpToo className="mb-3" />
+                </li>
             </ul>
             <h3 className={GROUP_LABEL}>You</h3>
             <ul className={ROWS}>
@@ -477,7 +482,7 @@ function ThisChat({ chat, stats, busy, busyWhy, choose, trail, notebook, onLeave
                 )}
                 <DoorRow id="tour" label="Show the Chat tour" line="A short tour of the buttons" onTap={choose(props.onShowTour)} />
             </ul>
-            <ul className={`${ROWS} mt-4 border-t border-line pt-2`}>
+            <ul className={`${ROWS} mt-4`}>
                 {!chat.archivedAt && <DoorRow id="archive" ends label="Archive" line="Out of the Chat list, everything kept" off={busy} whyOff={busyWhy} onTap={choose(props.onArchive)} />}
                 <DoorRow
                     id="reset"
@@ -537,7 +542,11 @@ function Runs({ chat, busy, busyWhy, trail, ...props }: Props) {
                 <DoorSwitch id="ending" label="Suggest an ending" line="When the story seems to have closed" on={chat.endingSuggestions} {...off} onChange={props.onSetEndingSuggestions} />
             )}
             <DoorSwitch id="cast" label="Show the whole cast" line="Off, only those you have met show" on={!(chat.hideUnmet ?? false)} {...off} onChange={(on) => props.onSetHideUnmet(!on)} />
+            {/* Beside what spends it, once on the page. */}
             <DoorSwitch id="dress" label="Dress the stage" line="Draws places, weather and outfits · up to 20 pictures a day" whole on={chat.dressStage ?? false} {...off} onChange={props.onSetDressStage} />
+            <li className="border-t-0 empty:hidden">
+                <PictureCreditBand usedUpToo className="mb-3" />
+            </li>
         </ul>
     );
 }

@@ -4,13 +4,14 @@ import { FormEvent, useState } from 'react';
 
 import { TEXT_BOX } from '@/components/chat/chat-classes';
 import { ChevronDownIcon } from '@/components/icons';
+import { PictureCreditBand } from '@/components/low-credit';
 import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { SnapshotPrompt, snapshotPrice, withEditedText } from '@/lib/snapshot';
 
 
 /** A labelled field: the words above, the box below. */
-const FIELD = 'grid gap-1.5 text-sm text-muted';
+const FIELD = 'grid gap-1.5 text-note font-medium text-muted';
 const NOTE = 'm-0 text-md text-muted';
 
 /** The API's out of image credit code. */
@@ -79,10 +80,9 @@ export function SnapshotSheet({ imageCreditOut, initialHint = '', messageId, wri
 
     const reading = step.kind === 'reading' ? step : null;
     return (
-        <Sheet label="Take a Snapshot" onClose={onClose}>
-            <form className="grid gap-3 px-1 pb-1" onSubmit={submit}>
-                <h2 className="m-0 text-lg">Take a Snapshot</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Take a Snapshot" title="Take a Snapshot" onClose={onClose}>
+            <form className="grid gap-3 pb-1" onSubmit={submit}>
+                <p className="m-0 text-note text-muted">
                     {reading
                         ? 'Read what will be drawn, and change it if you like. Nothing is drawn until you press Draw Snapshot.'
                         : 'A Snapshot of this moment. You read its prompt before it is drawn.'}
@@ -158,6 +158,7 @@ export function SnapshotSheet({ imageCreditOut, initialHint = '', messageId, wri
                                 className="m-0 max-h-56 overflow-auto rounded-md border border-line bg-bg px-3 py-2.5 font-[inherit] whitespace-pre-wrap text-text [overflow-wrap:anywhere]"
                             >{withEditedText(reading.prompt, reading.text)}</pre>
                         </details>
+                        <PictureCreditBand />
                         <button type="submit" name="draw" className="button w-full" disabled={imageCreditOut || reading.text.trim() === ''}>
                             Draw Snapshot
                             {/* What it will cost, before anything is paid (.scratch/cost-view/spec.md). */}

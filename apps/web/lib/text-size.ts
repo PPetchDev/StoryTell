@@ -15,8 +15,8 @@ export const TEXT_SIZES: readonly { value: TextSize; label: string }[] = [
 /** The story text's font size for each choice; applied through the --story-size property. S is 16px, no smaller (audit L6). */
 export const STORY_TEXT_SIZE: Record<TextSize, string> = {
     S: '1rem',
-    M: '1.0625rem',
-    L: '1.1875rem',
+    M: '1.125rem',
+    L: '1.25rem',
 };
 
 function isTextSize(value: unknown): value is TextSize {

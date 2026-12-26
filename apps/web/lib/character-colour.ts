@@ -1,14 +1,20 @@
 /**
  * Character colours (spec: "Character colour"). A fixed palette per theme, each at least 4.5:1 against
- * the page background and the surface in its theme, picked by the Character's position among
- * the Story's Characters, so a Character keeps its colour in every Chat of the Story.
- * Presentation only: nothing is stored.
+ * the page background and the surface in its theme: that of the Character's Signature, else picked by
+ * their position among the Story's Characters, so a Character keeps it in every Chat of the Story.
  */
 
 import { PortraitCrop, referenceImageUrl } from './story';
 
-/** The Story's Character ids in their authored order, which pick each Character's colour. */
-export type Cast = readonly number[];
+/** What the cast says of one Character: who they are, and their Signature (CONTEXT.md), left out by an older API. */
+export interface CastMember {
+    id: number;
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
+}
+
+/** The Story's Characters in their authored order, which picks a colour for those without one of their own. */
+export type Cast = readonly CastMember[];
 /**
  * The palette as tokens (globals.css: --character-1 … --character-8), so CSS and SVG both follow the
  * theme. Something that needs the colour's value (a canvas) reads it with resolvedColour.
@@ -26,6 +32,9 @@ export const CHARACTER_COLOURS = [
 
 /** For a speaker with no Character link: an unknown speaker, or a Character since removed. */
 export const NEUTRAL_SPEAKER_COLOUR = 'var(--character-neutral)';
+
+/** The player's lines, where the Role's or the Persona's Signature has no colour: the only one without a hue. */
+export const PLAYER_COLOUR = 'var(--character-player)';
 
 /** The colour of an initial drawn on a Character colour. */
 export const ON_CHARACTER_COLOUR = 'var(--on-character)';
@@ -63,8 +72,18 @@ export function portraitsOf(
     return portraits;
 }
 
+/** The token of a Signature's colour, 1 to 8; null for none or for a number there is no colour for. */
+export function ownColour(colour: number | null | undefined): string | null {
+    return CHARACTER_COLOURS[(colour ?? 0) - 1] ?? null;
+}
+
+/** A speaker's place in the cast, from 0; -1 for someone outside it. */
+export function castPosition(characterId: number | null, cast: Cast): number {
+    return characterId === null ? -1 : cast.findIndex((member) => member.id === characterId);
+}
+
 /** The colour of a speaker in a Story with this cast. */
 export function characterColour(characterId: number | null, cast: Cast): string {
-    const position = characterId === null ? -1 : cast.indexOf(characterId);
-    return position < 0 ? NEUTRAL_SPEAKER_COLOUR : CHARACTER_COLOURS[position % CHARACTER_COLOURS.length];
+    const position = castPosition(characterId, cast);
+    return position < 0 ? NEUTRAL_SPEAKER_COLOUR : (ownColour(cast[position].signatureColour) ?? CHARACTER_COLOURS[position % CHARACTER_COLOURS.length]);
 }

@@ -166,7 +166,7 @@ for (const text of ['novel', 'bubbles'] as const) {
             // The long lines came, and with them a scrollbar that takes room.
             expect(thread.scrolls).toBe(true);
             expect(thread.bar).toBeGreaterThan(0);
-            expect(widths).toEqual([720]);
+            expect(widths).toEqual([776]);
             expect(sideways).toBe(0);
             expect(worst).toBeLessThanOrEqual(1);
         } finally {
@@ -300,12 +300,11 @@ test('Chat text reads like a novel: quotes, actions outside them, and who speaks
     for (const line of [nara.nth(1), nara.nth(2)]) await expect(line.getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
     await expect(tam.getByRole('button', { name: 'Profile of Tam' })).toHaveText('T');
 
-    // Your own line keeps its bubble; Bubbles in Settings brings the rest back, and it stays.
+    // Your own line is in its frame either way; Bubbles in Settings puts the later ones on flat paper, and it stays.
     const fill = (at: ReturnType<typeof page.locator>) => at.evaluate((p) => getComputedStyle(p).backgroundColor);
-    const mine = page.getByRole('article', { name: 'Ash said' }).getByText('I missed you.');
-    const purple = await fill(mine);
-    expect(purple).not.toBe('rgba(0, 0, 0, 0)');
-    expect(await fill(nara.nth(0).locator('p').last())).toBe('rgba(0, 0, 0, 0)');
+    const mine = page.getByRole('article', { name: 'Ash said' }).locator('[data-player-frame]');
+    await expect(mine).toHaveText('Ash: I missed you.');
+    expect(await fill(nara.nth(1).locator('p').last())).toBe('rgba(0, 0, 0, 0)');
     await page.goto('/settings');
     const choice = page.getByRole('radiogroup', { name: 'Chat text' });
     await expect(choice.getByRole('radio', { name: 'Novel' })).toBeChecked();
@@ -313,8 +312,8 @@ test('Chat text reads like a novel: quotes, actions outside them, and who speaks
     for (const open of [() => page.goto(thread), () => page.reload()]) {
         await open();
         await expect(nara.nth(0).getByText('Nara', { exact: true })).toBeVisible();
-        expect(await fill(nara.nth(0).locator('p').last())).not.toBe('rgba(0, 0, 0, 0)');
+        expect(await fill(nara.nth(1).locator('p').last())).not.toBe('rgba(0, 0, 0, 0)');
         await expect(nara.nth(1).getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
-        expect(await fill(mine)).toBe(purple);
+        await expect(mine).toHaveText('Ash: I missed you.');
     }
 });

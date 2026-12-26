@@ -21,10 +21,10 @@ export interface NextChip {
     onClear(): void;
 }
 
-/** 36px to look at in a 44px target: the fill is drawn inside. */
+/** 38px to look at in a 44px target: the fill is drawn inside. */
 const CHIP = [
-    'relative isolate flex h-11 shrink-0 items-center text-sm font-semibold text-text',
-    'before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-full before:bg-accent-soft before:content-[""]',
+    'relative isolate flex h-11 shrink-0 items-center text-[0.90625rem] font-medium text-text',
+    'before:absolute before:inset-x-0 before:inset-y-[3px] before:-z-10 before:rounded-[9px] before:bg-accent-soft before:content-[""]',
     'motion-safe:animate-fade-in',
 ].join(' ');
 
@@ -55,7 +55,7 @@ export function NextChips({ chips, locked, onCleared }: { chips: NextChip[]; loc
     return (
         <div
             ref={row}
-            className={`mb-1 flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] max-lg:-mx-2 [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[fade]}`}
+            className={`mb-1.5 flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] max-lg:-mr-3 [&::-webkit-scrollbar]:hidden ${SCROLL_FADES[fade]}`}
             role="group"
             aria-label="Set for the next message"
             data-band="next"
@@ -64,7 +64,7 @@ export function NextChips({ chips, locked, onCleared }: { chips: NextChip[]; loc
             {chips.map((chip) => {
                 const words = (
                     <>
-                        <span className="shrink-0 text-rewrite-text" aria-hidden="true">
+                        <span className="shrink-0" aria-hidden="true">
                             {chip.icon}
                         </span>
                         <span className={chip.key === 'cue' ? 'truncate' : 'whitespace-nowrap'}>{chip.words}</span>
@@ -73,11 +73,11 @@ export function NextChips({ chips, locked, onCleared }: { chips: NextChip[]; loc
                 return (
                     <div key={chip.key} className={`${CHIP} ${chip.key === 'cue' ? 'max-w-[60%]' : ''}`} role="group" aria-label={chip.label} data-band={chip.key}>
                         {chip.onOpen ? (
-                            <button type="button" className={`bare-button cursor-pointer rounded-l-full press focus-ring-inset disabled:cursor-not-allowed ${WORDS}`} title={chip.title} disabled={locked} onClick={chip.onOpen}>
+                            <button type="button" className={`bare-button cursor-pointer rounded-l-md press focus-ring-inset disabled:cursor-not-allowed ${WORDS}`} title={chip.title} disabled={locked} onClick={chip.onOpen}>
                                 {words}
                             </button>
                         ) : (
-                            <span className={WORDS}>{words}</span>
+                            <span className={WORDS} title={chip.title}>{words}</span>
                         )}
                         <button
                             type="button"

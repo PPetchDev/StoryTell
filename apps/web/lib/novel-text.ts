@@ -72,3 +72,16 @@ export function speechRuns(line: string): SpeechRun[] {
     say();
     return runs;
 }
+
+/**
+ * One line in quotes, for where the actions in it are plain words (Home's last line). A line that has
+ * quotes of its own at either end keeps those alone, so none stand twice; one cut short inside them gets
+ * the closing one.
+ */
+export function inQuotes(line: string): string {
+    const text = line.trim();
+    if (!/^["“]|["”]$/.test(text)) return `“${text}”`;
+    const marks = text.match(/["“”]/g)?.length ?? 0;
+    if (marks % 2 === 0) return text;
+    return /^["“]/.test(text) ? `${text}${text.startsWith('"') ? '"' : '”'}` : `“${text}`;
+}

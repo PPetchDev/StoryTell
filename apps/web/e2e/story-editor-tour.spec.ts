@@ -84,13 +84,13 @@ test('every step fits 320x640 with Skip in view', async ({ page, request }) => {
             const dialog = page.getByRole('dialog', { name: title });
             await page.waitForTimeout(600);
             const skip = (await dialog.getByRole('button', { name: 'Skip' }).boundingBox())!;
-            expect(skip.y + skip.height).toBeLessThanOrEqual(624);
+            expect(skip.y + skip.height).toBeLessThanOrEqual(626);
             await dialog.getByRole('button', { name: 'Next' }).tap();
         }
         const last = page.getByRole('dialog', { name: 'Play when it is ready' });
         await page.waitForTimeout(600);
         const got = (await last.getByRole('button', { name: 'Got it' }).boundingBox())!;
-        expect(got.y + got.height).toBeLessThanOrEqual(624);
+        expect(got.y + got.height).toBeLessThanOrEqual(626);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

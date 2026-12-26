@@ -2,7 +2,9 @@
 
 import { createContext, ReactNode, useContext, useMemo } from 'react';
 
-import { Expression, FaceEmotion } from '@/lib/expressions';
+import { PLAYER_COLOUR, ownColour } from '@/lib/character-colour';
+import { Expression, FaceEmotion, PictureSource } from '@/lib/expressions';
+import { Piece, pieceOf } from '@/lib/signature';
 import type { PortraitCrop } from '@/lib/story';
 
 interface Pictures {
@@ -16,10 +18,20 @@ interface Pictures {
     /** The Expressions of the Personas that have any (.scratch/your-faces/spec.md). */
     personaFaces: Readonly<Record<number, Expression[]>>;
     roleFaces: Expression[];
+    /** Their Signatures (CONTEXT.md); a Persona without one is left out, and never has the Role's. */
+    roleSignature: Signature;
+    personaSignatures: Readonly<Record<number, Signature>>;
 }
 
+interface Signature {
+    signatureColour: number | null;
+    signaturePiece: string | null;
+}
+
+const NO_SIGNATURE: Signature = { signatureColour: null, signaturePiece: null };
+
 /** The pictures of the Personas a Chat shows, by Persona id (CONTEXT.md, "Persona image"), and the Role's (.scratch/role-image/spec.md); with their Expressions. */
-const PersonaPicturesContext = createContext<Pictures>({ personas: {}, role: null, personaCrops: {}, roleCrop: null, roleCutout: null, personaFaces: {}, roleFaces: [] });
+const PersonaPicturesContext = createContext<Pictures>({ personas: {}, role: null, personaCrops: {}, roleCrop: null, roleCutout: null, personaFaces: {}, roleFaces: [], roleSignature: NO_SIGNATURE, personaSignatures: {} });
 
 /**
  * Gives the user's lines in a Chat their Persona's picture (.scratch/persona-image/spec.md): the
@@ -34,6 +46,8 @@ export function PersonaPictures({
     roleCutout = null,
     faces = [],
     roleFaces = [],
+    roleSignature = NO_SIGNATURE,
+    signatures = [],
     children,
 }: {
     images: ReadonlyArray<{ personaId: number; imagePath: string; crop?: PortraitCrop | null }>;
@@ -42,16 +56,20 @@ export function PersonaPictures({
     roleCutout?: string | null;
     faces?: ReadonlyArray<{ personaId: number; expressions: Expression[] }>;
     roleFaces?: Expression[];
+    roleSignature?: Signature;
+    signatures?: ReadonlyArray<{ personaId: number } & Signature>;
     children: ReactNode;
 }) {
     // The lists' text, so a re-read Chat with the same pictures redraws nothing.
-    const key = JSON.stringify([images, faces, roleFaces, roleCrop]);
+    const key = JSON.stringify([images, faces, roleFaces, roleCrop, roleSignature, signatures]);
     const value = useMemo(() => {
-        const [pictures, personaFaces, role, square] = JSON.parse(key) as [
+        const [pictures, personaFaces, role, square, own, worn] = JSON.parse(key) as [
             Array<{ personaId: number; imagePath: string; crop?: PortraitCrop | null }>,
             Array<{ personaId: number; expressions: Expression[] }>,
             Expression[],
             PortraitCrop | null,
+            Signature,
+            Array<{ personaId: number } & Signature>,
         ];
         return {
             personas: Object.fromEntries(pictures.map((image) => [image.personaId, image.imagePath])),
@@ -61,6 +79,8 @@ export function PersonaPictures({
             roleCutout,
             personaFaces: Object.fromEntries(personaFaces.map((entry) => [entry.personaId, entry.expressions])),
             roleFaces: role,
+            roleSignature: own,
+            personaSignatures: Object.fromEntries(worn.map((entry) => [entry.personaId, entry])),
         };
     }, [key, roleImage, roleCutout]);
     return <PersonaPicturesContext.Provider value={value}>{children}</PersonaPicturesContext.Provider>;
@@ -94,4 +114,20 @@ export function useYourFaces(personaId: number | null | undefined): Expression[]
 export function useYourFace(personaId: number | null | undefined, emotion: FaceEmotion | null | undefined): Expression | null {
     const faces = useYourFaces(personaId);
     return emotion ? (faces.find((face) => face.emotion === emotion) ?? null) : null;
+}
+
+/** What the pictures of a line's writer are made from, the Role's or that Persona's, as a Character's are (lib/speaker-banner.ts). */
+export function usePlayerSource(personaId: number | null | undefined): PictureSource {
+    const referenceImagePath = usePersonaPicture(personaId);
+    const referenceCutoutPath = useRoleCutout(personaId);
+    const portraitCrop = usePersonaPictureCrop(personaId);
+    const expressions = useYourFaces(personaId);
+    return { referenceImagePath, referenceCutoutPath, portraitCrop, expressions };
+}
+
+/** The colour and the piece of a line's writer. */
+export function usePlayerSignature(personaId: number | null | undefined): { colour: string; piece: Piece | null } {
+    const pictures = useContext(PersonaPicturesContext);
+    const { signatureColour, signaturePiece } = personaId === null || personaId === undefined ? pictures.roleSignature : (pictures.personaSignatures[personaId] ?? NO_SIGNATURE);
+    return { colour: ownColour(signatureColour) ?? PLAYER_COLOUR, piece: pieceOf(signaturePiece) };
 }

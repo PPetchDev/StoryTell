@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ReactNode } from 'react';
+import { CSSProperties, ReactNode } from 'react';
 
+import { InkLine } from '@/components/ink/ink';
+import { useCreditMark } from '@/components/low-credit';
 
 const icon = (children: ReactNode, fill = false) => (
     <svg
         viewBox="0 0 24 24"
-        width="22"
-        height="22"
+        width="26"
+        height="26"
         aria-hidden="true"
         fill={fill ? 'currentColor' : 'none'}
         stroke={fill ? 'none' : 'currentColor'}
@@ -25,8 +27,7 @@ const LINKS = [
     {
         href: '/',
         label: 'Play',
-        // An outline triangle, like the other tabs' strokes.
-        icon: icon(<path d="M8 5.5v13l10.5-6.5z" />),
+        icon: icon(<path d="M8 5.5v13l10.5-6.5z" strokeWidth="1.8" stroke="currentColor" />, true),
     },
     {
         href: '/make',
@@ -45,22 +46,19 @@ const LINKS = [
     },
 ];
 
-/** The bar's height on a phone; the spacer at the end of the page matches it. */
-const BAR = 'min-h-14';
-
 const NAV =
-    'fixed inset-x-0 bottom-0 z-nav border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] lg:top-0 lg:right-auto lg:w-(--rail-width) lg:border-t-0 lg:border-r lg:px-2.5 lg:pt-[max(1.25rem,env(safe-area-inset-top))] lg:pb-5';
+    'fixed inset-x-0 bottom-0 z-nav ink-bar ink-rail h-[calc(var(--bar-height)+env(safe-area-inset-bottom))] pt-[11px] pb-[calc(3px+env(safe-area-inset-bottom))] lg:top-0 lg:right-auto lg:h-auto lg:w-(--rail-width) lg:pt-[max(1.625rem,env(safe-area-inset-top))] lg:pb-5';
+
+/** Credit is low: a dot at the icon's upper right, with a ring of what is under it. */
+const MARK = 'absolute top-[5px] left-[calc(50%+7px)] size-[13px] rounded-full border-[2.5px] lg:top-2.5';
 
 /**
- * Each tab: an icon over its label. Pressed, it darkens at once (audit M1); the current one is in
- * the text colour with an accent icon, and on the rail it sits on the accent tint.
+ * Each tab: an icon over its label. Pressed, it lights up at once (audit M1); the current one stands
+ * on a yellow plate, with dark ink.
  */
-const LINK = [
-    `flex flex-1 ${BAR} flex-col items-center justify-center gap-0.5 text-xs font-semibold text-muted no-underline`,
-    '[-webkit-tap-highlight-color:transparent] focus-ring-inset rounded-md active:bg-surface-raised',
-    'aria-[current=page]:text-text [&[aria-current=page]_svg]:text-accent',
-    'lg:min-h-[4.25rem] lg:flex-none lg:gap-1 lg:rounded-xl lg:hover:bg-surface lg:hover:text-text lg:aria-[current=page]:bg-accent-soft',
-].join(' ');
+const LINK = 'flex h-full flex-1 justify-center rounded-md text-md no-underline [-webkit-tap-highlight-color:transparent] focus-ring-inset lg:h-[4.5rem] lg:flex-none';
+const TAB = 'relative flex w-[6.0625rem] max-w-full flex-col items-center justify-center gap-0.5 rounded-lg lg:w-[5.8125rem]';
+const TAB_REST = 'font-medium text-muted hover:text-text active:bg-surface-raised active:text-text';
 
 /**
  * The Chat screen is the one route without the bar on a phone: it gives the story the whole
@@ -115,26 +113,35 @@ function isCurrent(href: string, pathname: string): boolean {
 export function BottomNav() {
     const pathname = usePathname();
     const onChat = hidesBottomNav(pathname);
+    const credit = useCreditMark();
 
     return (
         <>
-            {!onChat && <div className="h-[calc(3.5rem+1px+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
+            {!onChat && <div className="h-[calc(var(--bar-height)+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
             {/* The Story page's own foot, which says how high it is (story-foot.tsx). */}
             {STORY_PAGE.test(pathname) && <div className="h-(--page-foot) lg:hidden" aria-hidden="true" />}
             <nav className={onChat ? `${NAV} max-lg:hidden` : NAV} aria-label="Main">
-                <div className="mx-auto flex max-w-[40rem] lg:max-w-none lg:flex-col lg:gap-1.5">
+                <div className="mx-auto flex h-full max-w-[40rem] lg:h-auto lg:max-w-none lg:flex-col lg:gap-3.5">
                     {LINKS.map((link) => (
                         <Link
                             key={link.href}
                             href={link.href}
                             className={LINK}
                             aria-current={isCurrent(link.href, pathname) ? 'page' : undefined}
+                            aria-label={link.href === '/me' && credit ? `${link.label}, ${credit}` : undefined}
                         >
-                            {link.icon}
-                            <span>{link.label}</span>
+                            <span className={`${TAB} ${isCurrent(link.href, pathname) ? 'ink-plate font-semibold' : TAB_REST}`}>
+                                {link.icon}
+                                <span className="leading-tight">{link.label}</span>
+                                {link.href === '/me' && credit && (
+                                    <span aria-hidden="true" data-credit-mark="" className={`${MARK} ${isCurrent(link.href, pathname) ? 'border-accent-fill bg-mark-on-accent' : 'border-bar bg-warning'}`} />
+                                )}
+                            </span>
                         </Link>
                     ))}
                 </div>
+                {/* The rail's right edge. */}
+                <InkLine from={['100%', '0px']} to={['100%', '100dvh']} className="max-lg:hidden" style={{ '--dx': '0px' } as CSSProperties} />
             </nav>
         </>
     );

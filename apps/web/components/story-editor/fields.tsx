@@ -443,6 +443,8 @@ interface ConfirmButtonProps {
      * the second fell to a row of its own on a 360px phone (docs/ui-audit-2026-11-16.md L4).
      */
     small?: boolean;
+    /** The yellow key, for the action the form is there for. Asking stays quiet for all others. */
+    main?: boolean;
 }
 
 /**
@@ -463,6 +465,7 @@ export function ConfirmButton({
     busyLabel,
     className,
     small,
+    main = false,
 }: ConfirmButtonProps) {
     const [asking, setAsking] = useState(false);
     const [working, setWorking] = useState(false);
@@ -520,7 +523,7 @@ export function ConfirmButton({
                 type="button"
                 // Asking is quiet even for a destructive action, in the danger colour; the danger fill waits for
                 // the step that does it (docs/ui-audit-2026-11-13.md, M13: Remove outshone everything but Play).
-                className={classes('button button-quiet', small && 'button-small', danger && 'text-danger', className)}
+                className={classes('button', !main && 'button-quiet', small && 'button-small', danger && 'text-danger', className)}
                 onClick={working ? undefined : () => setAsking(true)}
                 disabled={disabled}
                 aria-disabled={working || undefined}
@@ -592,7 +595,7 @@ export function OrderButtons({ index, count, what, onMove }: OrderButtonsProps) 
         <>
             <button
                 type="button"
-                className="button button-quiet"
+                className="button button-quiet button-small"
                 data-order-move=""
                 aria-label={moveLabel(what, -1)}
                 title={moveLabel(what, -1)}
@@ -603,7 +606,7 @@ export function OrderButtons({ index, count, what, onMove }: OrderButtonsProps) 
             </button>
             <button
                 type="button"
-                className="button button-quiet"
+                className="button button-quiet button-small"
                 data-order-move=""
                 aria-label={moveLabel(what, 1)}
                 title={moveLabel(what, 1)}

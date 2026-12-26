@@ -310,18 +310,15 @@ test.describe('in a Chat', () => {
         const lines = reply.getByRole('group', { name: 'Mira' });
         await expect(lines).toHaveCount(3);
         // Once the judge is done, the Chat's own re-read brings the tags; the picture on show is the one that has faded in.
-        await expect(lines.nth(0).locator('img[data-shown="true"]')).toHaveAttribute('src', /\/api\/images\/expressions\/story-\d+\/character-\d+-joy-/);
+        const large = (article: typeof reply) => article.locator('[data-banner] [data-banner-picture="figure"][data-shown="true"]');
+        await expect(large(reply)).toHaveAttribute('src', /\/api\/images\/expressions\/story-\d+\/character-\d+-joy-/);
         await expect(lines.nth(1).locator('img[data-shown="true"]')).toHaveAttribute('src', /\/api\/images\/reference-images\//);
         await expect(lines.nth(2).locator('img[data-shown="true"]')).toHaveAttribute('src', /\/api\/images\/reference-images\//);
         // The Opening is never judged: the Portrait.
-        await expect(page.getByRole('article', { name: 'Opening' }).getByRole('group', { name: 'Mira' }).locator('img[data-shown="true"]')).toHaveAttribute(
-            'src',
-            /\/api\/images\/reference-images\//,
-        );
+        await expect(large(page.getByRole('article', { name: 'Opening' }))).toHaveAttribute('src', /\/api\/images\/reference-images\//);
         // It holds after a reload, and a tap still opens the profile.
         await page.reload();
-        const again = page.getByRole('article', { name: 'AI reply' }).getByRole('group', { name: 'Mira' });
-        await expect(again.nth(0).locator('img[data-shown="true"]')).toHaveAttribute('src', /expressions\//);
+        await expect(large(page.getByRole('article', { name: 'AI reply' }))).toHaveAttribute('src', /expressions\//);
         // Her first line's profile opens from the plate of the banner right above it.
         await page.getByRole('article', { name: 'AI reply' }).locator('[data-banner]').getByRole('button', { name: 'Profile of Mira' }).tap();
         await expect(page.getByRole('dialog', { name: 'Mira' })).toBeVisible();

@@ -67,11 +67,8 @@ const SCREEN = 'relative isolate flex min-h-dvh items-center justify-center px-4
 /** A soft wash of the accent behind the top of the screen, from the app's own token, in both themes. */
 const GLOW = 'pointer-events-none absolute inset-x-0 top-0 -z-10 h-[28rem] bg-[radial-gradient(70%_60%_at_50%_0%,var(--accent-soft),transparent)]';
 const CARD = 'rounded-2xl border border-line bg-surface p-5 shadow-lg shadow-shadow-soft sm:p-6';
-/** Google's sign-in button: a light, outlined button with its "G", as Google's branding asks, in both themes. */
-const GOOGLE = [
-    'button w-full border border-field-line bg-surface-raised text-text',
-    'disabled:border-line',
-].join(' ');
+/** Google's sign-in button: the second key, with its "G". */
+const GOOGLE = 'button button-quiet w-full';
 /** A text-sized button that reads as a link: underlined, 44px tall for a finger. */
 const QUIET_LINK = 'inline-flex min-h-11 items-center px-2 text-sm text-muted underline underline-offset-4 hover:text-text';
 

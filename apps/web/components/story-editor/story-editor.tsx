@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 
 import { useConnection } from '@/components/connection';
 import { PlayIcon } from '@/components/icons';
+import { PictureCreditBand } from '@/components/low-credit';
 import { StoryAssistantSheet } from '@/components/story-assistant/story-assistant-sheet';
 import { fieldOf, useStoryAssistant } from '@/components/story-assistant/use-story-assistant';
 import { ApiUnreachableError } from '@/lib/api';
@@ -340,10 +341,18 @@ export function StoryEditor({ initial }: { initial: Story }) {
         // A field in a folded card: unfold it now, so there is something to scroll to and focus.
         const foldKey = target.closest<HTMLElement>('[data-fold-key]')?.dataset.foldKey;
         if (foldKey && isCardFolded(foldKey)) flushSync(() => openCard(foldKey));
-        target.scrollIntoView({
-            block: fitsInView(target) ? 'center' : 'start',
-            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        });
+        const block = fitsInView(target) ? 'center' : 'start';
+        const top = () => target.getBoundingClientRect().top + window.scrollY;
+        const from = top();
+        // A line that comes late above the field ends a smooth scroll short of it: then once more, at once.
+        document.addEventListener(
+            'scrollend',
+            () => {
+                if (target.isConnected && Math.abs(top() - from) > 1) target.scrollIntoView({ block });
+            },
+            { once: true, signal: AbortSignal.timeout(1500) },
+        );
+        target.scrollIntoView({ block, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
         if (focus) focusStop(target)?.focus({ preventScroll: true });
         flash(place.domId);
     };
@@ -393,7 +402,6 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
     const marks = useMemo(() => ({ needed: neededIds(story.missing, story), flashed }), [story, flashed]);
     // Each Character's colour and picture, for the headers of their cards.
-    const castIds = story.characters.map((character) => character.id);
     const portraits = portraitsOf(story.characters);
     const tabsMissing = useMemo(() => missingByTab(story.missing, story), [story]);
     // Only for a Story that asks Opening questions (.scratch/opening-questions/spec.md).
@@ -1046,6 +1054,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
 
                         {tab === 'characters' && (
                             <section aria-label="Characters">
+                                <PictureCreditBand usedUpToo className="mb-4" />
                                 {story.characters.length === 0 && <p className={NOTE}>No Characters yet. A Story needs at least one.</p>}
                                 {story.characters.map((character, index) => (
                                     <CharacterCard
@@ -1060,7 +1069,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         onSecret={(secretId, fields) => setSecret(character.id, secretId, fields)}
                                         index={index}
                                         count={story.characters.length}
-                                        colour={characterColour(character.id, castIds)}
+                                        colour={characterColour(character.id, story.characters)}
                                         portrait={portraits[character.id]}
                                         rewrites={fieldRewrites}
                                         onText={(field, value) => setCharacterField(character.id, field, value)}
@@ -1107,7 +1116,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                         key={character.id}
                                         character={character}
                                         index={index}
-                                        colour={characterColour(character.id, castIds)}
+                                        colour={characterColour(character.id, story.characters)}
                                         portrait={portraits[character.id]}
                                         cast={story.characters}
                                         role={story.role}
@@ -1280,7 +1289,7 @@ export function StoryEditor({ initial }: { initial: Story }) {
             {previewOpen && (
                 <OpeningPreview
                     storyId={storyId}
-                    cast={story.characters.map((character) => character.id)}
+                    cast={story.characters}
                     portraits={portraits}
                     playable={story.playable}
                     flush={flush}

@@ -52,14 +52,14 @@ test('Character colours come from the theme: the dark palette on names, initials
         const mira = speech(page, 'Mira');
         const kai = speech(page, 'Kai');
         // --character-1 and --character-2, with the dark page colour on the initial.
-        await expect(mira.name).toHaveCSS('color', 'rgb(242, 183, 102)');
-        await expect(mira.initial).toHaveCSS('background-color', 'rgb(242, 183, 102)');
-        await expect(mira.initial).toHaveCSS('color', 'rgb(22, 19, 31)');
-        await expect(kai.name).toHaveCSS('color', 'rgb(95, 208, 197)');
-        await expect(kai.initial).toHaveCSS('background-color', 'rgb(95, 208, 197)');
+        await expect(mira.name).toHaveCSS('color', 'rgb(255, 207, 115)');
+        await expect(mira.initial).toHaveCSS('background-color', 'rgb(255, 207, 115)');
+        await expect(mira.initial).toHaveCSS('color', 'rgb(29, 19, 86)');
+        await expect(kai.name).toHaveCSS('color', 'rgb(122, 228, 226)');
+        await expect(kai.initial).toHaveCSS('background-color', 'rgb(122, 228, 226)');
 
         const ring = await graphRing(page, /^Mira,/);
-        expect(await css(ring, 'stroke')).toBe('rgb(242, 183, 102)');
+        expect(await css(ring, 'stroke')).toBe('rgb(255, 207, 115)');
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
@@ -68,8 +68,8 @@ test('Character colours come from the theme: the dark palette on names, initials
 /** The theme on <html>, the page colour and the browser chrome's colour. */
 async function expectTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    await expect(page.locator('body')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(22, 19, 31)' : 'rgb(246, 244, 250)');
-    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', theme === 'dark' ? '#16131f' : '#f6f4fa');
+    await expect(page.locator('html')).toHaveCSS('background-color', theme === 'dark' ? 'rgb(29, 19, 86)' : 'rgb(255, 230, 236)');
+    await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', theme === 'dark' ? '#1d1356' : '#ffe6ec');
 }
 
 /**
@@ -126,11 +126,11 @@ test('choosing Light applies at once and after a reload, set before hydration so
         expect(await earlyTheme(page)).toEqual(['light', 'light']);
         await expectTheme(page, 'light');
         const mira = speech(page, 'Mira');
-        await expect(mira.name).toHaveCSS('color', 'rgb(122, 80, 0)');
-        await expect(mira.initial).toHaveCSS('background-color', 'rgb(122, 80, 0)');
+        await expect(mira.name).toHaveCSS('color', 'rgb(122, 72, 0)');
+        await expect(mira.initial).toHaveCSS('background-color', 'rgb(122, 72, 0)');
         await expect(mira.initial).toHaveCSS('color', 'rgb(255, 255, 255)');
         const ring = await graphRing(page, /^Mira,/);
-        expect(await css(ring, 'stroke')).toBe('rgb(122, 80, 0)');
+        expect(await css(ring, 'stroke')).toBe('rgb(122, 72, 0)');
 
         // And back to Dark.
         await page.goto('/settings');

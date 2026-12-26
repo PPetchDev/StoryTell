@@ -300,6 +300,11 @@ export interface Chat extends ChatSummary {
     roleExpressions?: Expression[];
     /** The Expressions of the Personas in this Chat that have any; left out by an older API. */
     personaExpressions?: Array<{ personaId: number; expressions: Expression[] }>;
+    /** The Role's Signature (CONTEXT.md), read live; left out by an older API. */
+    roleSignatureColour?: number | null;
+    roleSignaturePiece?: string | null;
+    /** The Signatures of the Personas in this Chat that have one; left out by an older API. */
+    personaSignatures?: Array<{ personaId: number; signatureColour: number | null; signaturePiece: string | null }>;
     roleName: string;
     /** What this Chat answered to its Story's Opening questions, by key; null when it was asked none. */
     openingAnswers?: Record<string, string> | null;

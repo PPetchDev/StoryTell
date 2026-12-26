@@ -194,11 +194,22 @@ export function useCastLookup(): (characterId: number | null) => Character | und
     return useCallback((characterId: number | null) => (profiles && characterId !== null ? profiles.character(characterId) : undefined), [profiles]);
 }
 
+/** Whether this is shown in a Chat, whose cast is at hand, and not in the Opening preview. */
+export function useInChat(): boolean {
+    return useContext(ProfileContext) !== null;
+}
+
 /** What to call who speaks a line: the short name of one of the cast, and anyone else as the line has them. */
 export function useCalled(characterId: number | null, speakerName: string): string {
     const profiles = useContext(ProfileContext);
     if (!profiles || characterId === null || profiles.character(characterId)?.name !== speakerName) return speakerName;
     return profiles.called.get(characterId) ?? speakerName;
+}
+
+/** The short name of any of the cast, as at the start of their lines; the whole one outside a Chat. */
+export function useShortName(): (character: { id: number; name: string }) => string {
+    const called = useContext(ProfileContext)?.called;
+    return useCallback(({ id, name }) => called?.get(id) ?? name, [called]);
 }
 
 export function useCastCharacter(characterId: number | null): Character | undefined {
@@ -238,7 +249,7 @@ export function CharacterProfiles({ characters, children }: { characters: readon
             {character && (
                 <CharacterProfileSheet
                     character={character}
-                    colour={characterColour(character.id, characters.map((member) => member.id))}
+                    colour={characterColour(character.id, characters)}
                     outfit={outfits[character.id] ?? null}
                     goal={goals[character.id] ?? null}
                     now={now}

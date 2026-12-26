@@ -6,14 +6,14 @@ import { MouseEvent, ReactNode } from 'react';
 import { ChevronRightIcon } from '@/components/icons';
 
 /** The rows of a page of the door, with a thin line between them. */
-export const ROWS = 'm-0 list-none divide-y divide-line p-0';
+export const ROWS = 'm-0 list-none divide-y-[1.5px] divide-line border-t-[1.5px] border-line p-0';
 
 /** A small heading over a group of rows. */
-export const GROUP_LABEL = 'mt-4 mb-1 px-2 text-sm font-semibold text-muted';
+export const GROUP_LABEL = 'mt-4 mb-0.5 text-note font-semibold text-muted';
 
-/** 60px, 52 on a short screen (brief part 2); its ring inside, since the sheet's edge would clip one outside. */
+/** 58px, 52 on a short screen (brief part 2); its ring inside, since the sheet's edge would clip one outside. */
 const ROW = [
-    'bare-button group flex min-h-15 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-text no-underline',
+    'bare-button group flex min-h-[58px] w-full items-center gap-3.5 rounded-md py-[5px] max-[359px]:gap-2 text-left text-text no-underline',
     '[@media(max-height:699px)]:min-h-13 [@media(max-height:699px)]:py-1',
     'cursor-pointer press focus-ring-inset active:bg-surface-raised',
     'aria-disabled:cursor-not-allowed',
@@ -31,7 +31,7 @@ interface RowWords {
 /** One line high, and each word wraps as a whole: those that would start a second line are not seen. */
 function ListLine({ line }: { line: string }) {
     return (
-        <span className="flex h-[1.5em] flex-wrap overflow-hidden text-sm text-muted" data-list-line="">
+        <span className="flex h-[1.35em] flex-wrap overflow-hidden text-[0.90625rem] leading-[1.35] text-muted max-[359px]:text-sm max-[359px]:leading-[1.35]" data-list-line="">
             {line.split(', ').map((word, index) => (
                 <span key={index} className="max-w-full truncate whitespace-pre">
                     {index > 0 && ', '}
@@ -45,13 +45,13 @@ function ListLine({ line }: { line: string }) {
 function Words({ label, line, whole = false, list = false, off = false, danger = false }: RowWords & { off?: boolean; danger?: boolean }) {
     return (
         <span className="flex min-w-0 flex-1 flex-col">
-            <span className={`font-semibold ${off ? 'text-faint' : danger ? 'text-danger' : ''}`}>{label}</span>{' '}
-            {list && !off ? <ListLine line={line} /> : <span className={`text-sm text-muted ${whole || off ? '[overflow-wrap:anywhere]' : 'truncate'}`}>{line}</span>}
+            <span className={`text-[1.0625rem] leading-[1.3] font-semibold ${off ? 'text-faint' : danger ? 'text-danger' : ''}`}>{label}</span>{' '}
+            {list && !off ? <ListLine line={line} /> : <span className={`text-[0.90625rem] leading-[1.35] text-muted ${whole || off ? '[overflow-wrap:anywhere]' : 'truncate'}`}>{line}</span>}
         </span>
     );
 }
 
-const RowIcon = ({ children }: { children: ReactNode }) => <span className="grid size-6 shrink-0 place-items-center text-muted">{children}</span>;
+const RowIcon = ({ children }: { children: ReactNode }) => <span className="grid w-[34px] shrink-0 place-items-center text-text">{children}</span>;
 const Chevron = () => <ChevronRightIcon size={18} className="shrink-0 text-muted" />;
 
 interface DoorRowProps extends RowWords {
@@ -113,11 +113,11 @@ export function DoorDownload({ id, label, line, href }: RowWords & { id: string;
 
 /** A switch's track and knob: 3:1 when off, the accent when on. */
 const TRACK = [
-    'relative h-6 w-10 shrink-0 rounded-full border border-field-line bg-quiet-fill',
+    'relative h-7 w-[46px] shrink-0 rounded-full border-2 border-field-line bg-quiet-fill',
     'group-aria-checked:border-accent-fill group-aria-checked:bg-accent-fill group-aria-disabled:opacity-55',
     'motion-safe:transition-colors motion-safe:duration-base',
 ].join(' ');
-const KNOB = 'absolute top-0.5 left-0.5 size-4 rounded-full bg-text group-aria-checked:translate-x-4 group-aria-checked:bg-accent-text motion-safe:transition-transform motion-safe:duration-base';
+const KNOB = 'absolute top-[3px] left-[3px] size-[18px] rounded-full bg-text group-aria-checked:translate-x-[18px] group-aria-checked:bg-accent-text motion-safe:transition-transform motion-safe:duration-base';
 
 /** A real switch: the door stays open, and what it does stays in its line. */
 export function DoorSwitch({ id, label, line, whole, on, off = false, whyOff = null, onChange }: RowWords & { id: string; on: boolean; off?: boolean; whyOff?: string | null; onChange(on: boolean): void }) {

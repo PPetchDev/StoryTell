@@ -19,21 +19,34 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 const OF_STORY = 'Zephyrine words for the player about the steppe.';
 const OF_NARA = 'Quillon words for the player about Nara.';
 const AS_NARA = 'Vesperline';
+// Her Signature (.scratch/ink-look/issues/01-signature-and-last-line-api.md), held to the same rule.
+const PIECE_OF_NARA = 'zorblax-hat';
+// The player's own, on the Role and the Persona (03-signature-of-the-player-api.md).
+const PIECE_OF_ROLE = 'zorblax-tail';
+const PIECE_OF_PERSONA = 'zorblax-ribbon';
 
 /**
- * Every file under src/ that may name an Introduction or Introduced as: where it is stored, saved, answered and put on a
+ * Every file under src/ that may name an Introduction, Introduced as or a Signature: where it is stored, saved, answered and put on a
  * card. A prompt builder is never one of them. A file that has to be added here must not build a prompt.
  */
 const MAY_NAME_IT = [
+    'api/chat/dto/chat.response.dto.ts',
+    'api/persona/dto/persona.response.dto.ts',
     'api/story/dto/story.request.dto.ts',
     'api/story/dto/story.response.dto.ts',
     'manager/character-card/card-mapping.ts',
     'manager/character-card/card-writer.ts',
+    'manager/chat/player-signature.ts',
+    'manager/persona/persona.service.ts',
+    'manager/story/latest-chat.ts',
     'manager/story/story.service.ts',
     'migration/1764820000000-Introductions.ts',
     'migration/1764830000000-IntroducedAs.ts',
+    'migration/1764840000000-Signature.ts',
     'migration/index.ts',
+    'model/persona/entities/persona.entity.ts',
     'model/story/entities/character.entity.ts',
+    'model/story/entities/role.entity.ts',
     'model/story/entities/story.entity.ts',
     'model/story/story.service.ts',
 ];
@@ -42,7 +55,7 @@ describe('Introductions: the code', () => {
     it('is named only where it is stored, saved, answered and put on a card, never where a prompt is built', async () => {
         const src = path.resolve(import.meta.dirname, '../src');
         const files = (await readdir(src, { recursive: true })).filter((file) => file.endsWith('.ts'));
-        const naming = await Promise.all(files.map(async (file) => (/introduction|introduced_?as/i.test(await readFile(path.join(src, file), 'utf8')) ? [file.split(path.sep).join('/')] : [])));
+        const naming = await Promise.all(files.map(async (file) => (/introduction|introduced_?as|signature_?(colour|piece)/i.test(await readFile(path.join(src, file), 'utf8')) ? [file.split(path.sep).join('/')] : [])));
         expect(naming.flat().sort()).toEqual(MAY_NAME_IT);
     });
 });
@@ -67,8 +80,10 @@ describe('Introductions (HTTP)', () => {
         ((await t.http.get('/api/stories').expect(200)).body.stories as { id: number; introduction: string }[]).find((story) => story.id === storyId)!;
     const introduce = async (storyId: number, characterId: number) => {
         await t.http.patch(`/api/stories/${storyId}`).send({ introduction: OF_STORY }).expect(200);
-        await t.http.patch(`/api/stories/${storyId}/characters/${characterId}`).send({ introduction: OF_NARA, introducedAs: AS_NARA }).expect(200);
+        await t.http.patch(`/api/stories/${storyId}/characters/${characterId}`).send({ introduction: OF_NARA, introducedAs: AS_NARA, signatureColour: 7, signaturePiece: PIECE_OF_NARA }).expect(200);
+        await signRole(storyId);
     };
+    const signRole = (storyId: number) => t.http.patch(`/api/stories/${storyId}/role`).send({ signatureColour: 6, signaturePiece: PIECE_OF_ROLE }).expect(200);
     /** Nara's Character card as the app exports it. */
     const exported = async (storyId: number, characterId: number) =>
         (
@@ -177,17 +192,29 @@ describe('Introductions (HTTP)', () => {
             if (way === 'come in on a Character card') played = await importCard(await exported(staged.storyId, staged.ids.Nara));
             const storyId = played.id;
             const ids = { Nara: played.characters.find((character) => character.name === 'Nara')!.id };
+            // The player writes as the Role first, then as a Persona, each with a picture to draw a face from.
+            const persona = (await t.http.post('/api/personas').send({ name: 'Eda', description: 'A trader.', ...(introduced && { signatureColour: 5, signaturePiece: PIECE_OF_PERSONA }) }).expect(201)).body as { id: number };
+            // A Character card carries no Signature of the Role: it is the Character's card.
+            if (way === 'come in on a Character card' && introduced) await signRole(storyId);
+            await t.http.put(`/api/stories/${storyId}/role/image`).attach('image', pngImage(), 'ash.png').expect(200);
+            await t.http.put(`/api/personas/${persona.id}/image`).attach('image', pngImage(), 'eda.png').expect(200);
             // They are there to leak, or the check says nothing.
-            const { introduction, introducedAs } = played.characters[0];
-            expect([introduction, introducedAs]).toEqual(introduced ? [OF_NARA, AS_NARA] : ['', '']);
+            const { introduction, introducedAs, signatureColour, signaturePiece } = played.characters[0];
+            expect([introduction, introducedAs, signatureColour, signaturePiece]).toEqual(introduced ? [OF_NARA, AS_NARA, 7, PIECE_OF_NARA] : ['', '', null, null]);
             const story = `/api/stories/${storyId}`;
             const nara = `${story}/characters/${ids.Nara}`;
             const placed = await t.http.post(`${story}/places`).send({ name: 'The camp' }).expect(201);
             const wardrobe = (await t.http.post(`${nara}/wardrobes`).send({ name: 'Travel', words: 'A grey cloak.' })).body as StoryDetail;
             const chatId = await stageChat(t, storyId, true);
             await playTurn(t, storyId, chatId, judgement({ details: { place: 'The camp' } }));
-            const chat = await playTurn(t, storyId, chatId, judgement());
             const chatAt = `${story}/chats/${chatId}`;
+            const worn = await t.http.put(`${chatAt}/identity`).send({ personaId: persona.id }).expect(200);
+            expect(worn.body).toMatchObject(
+                introduced
+                    ? { roleSignatureColour: 6, roleSignaturePiece: PIECE_OF_ROLE, personaSignatures: [{ personaId: persona.id, signatureColour: 5, signaturePiece: PIECE_OF_PERSONA }] }
+                    : { roleSignatureColour: null, roleSignaturePiece: null, personaSignatures: [] },
+            );
+            const chat = await playTurn(t, storyId, chatId, judgement());
             t.gateway.scriptImage('place_picture', picture('camp'));
             for (const [at, body] of [
                 [`${chatAt}/suggestions`, {}],
@@ -204,6 +231,8 @@ describe('Introductions (HTTP)', () => {
                 [`${story}/places/${(placed.body.places as { id: number }[])[0].id}/draw`, { light: 'day' }],
                 [`${nara}/reference-image/candidates`, {}],
                 [`${nara}/expressions/joy/draw`, {}],
+                [`${story}/role/expressions/joy/draw`, {}],
+                [`/api/personas/${persona.id}/expressions/joy/draw`, {}],
                 [`${nara}/wardrobes/${wardrobe.characters?.[0].wardrobes[0]?.id}/draw`, {}],
             ] as const) {
                 await t.http.post(at).send(body);
@@ -220,7 +249,9 @@ describe('Introductions (HTTP)', () => {
         expect([...new Set(withThem.map((call) => call.kind))]).toEqual(
             expect.arrayContaining(['turn', 'judge', 'memory_extraction', 'suggested_replies', 'write_for_me', 'lore_suggestions', 'snapshot_prompt', 'diary_entry', 'story_assistant', 'field_rewrite', 'place_picture', 'reference_image', 'expression_image', 'wardrobe_reference']),
         );
-        for (const { sent } of withThem) expect(sent).not.toMatch(/zephyrine|quillon|vesperline|introduction|introduced_?as/i);
+        // Nara's face, the Role's and the Persona's.
+        expect(withThem.filter((call) => call.kind === 'expression_image')).toHaveLength(3);
+        for (const { sent } of withThem) expect(sent).not.toMatch(/zephyrine|quillon|vesperline|zorblax|introduction|introduced_?as|signature_?(colour|piece)/i);
         expect(withThem).toEqual(without);
     });
 
@@ -236,13 +267,16 @@ describe('Introductions (HTTP)', () => {
             (await client.query(`SELECT * FROM "character" WHERE "id" = $1`, [ids.Nara])).rows[0],
         ];
         try {
+            // The Signature follows them, so it comes down first (its own test: signature.spec.ts).
+            await dataSource.undoLastMigration({ transaction: 'all' });
             const filled = await rows();
             // Introduced as comes down alone first, and only its column goes.
             await dataSource.undoLastMigration({ transaction: 'all' });
             const { introduced_as: introducedAs, ...naraWithout } = filled[1];
             expect(introducedAs).toBe(AS_NARA);
             expect(await rows()).toEqual([filled[0], naraWithout]);
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['IntroducedAs1764830000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['IntroducedAs1764830000000', 'Signature1764840000000']);
+            await dataSource.undoLastMigration({ transaction: 'all' });
             expect(await rows()).toEqual([filled[0], { ...filled[1], introduced_as: '' }]);
             // Code from before it saves a Character without naming the column.
             const { rows: added } = await client.query(`INSERT INTO "character" ("story_id", "position", "name") VALUES ($1, 1, 'Kai') RETURNING "introduced_as"`, [storyId]);
@@ -256,8 +290,8 @@ describe('Introductions (HTTP)', () => {
                 expect(introduction).not.toBe('');
                 expect(row).toEqual(rest);
             }
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Introductions1764820000000', 'IntroducedAs1764830000000']);
-            expect(await rows()).toEqual([{ ...without[0], introduction: '' }, { ...without[1], introduction: '', introduced_as: '' }]);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Introductions1764820000000', 'IntroducedAs1764830000000', 'Signature1764840000000']);
+            expect(await rows()).toEqual([{ ...without[0], introduction: '' }, { ...without[1], introduction: '', introduced_as: '', signature_colour: null, signature_piece: null }]);
         } finally {
             await client.end();
             await dataSource.destroy();

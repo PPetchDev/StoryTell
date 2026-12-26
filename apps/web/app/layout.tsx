@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { Announcer } from '@/components/announcer';
 import { BottomNav } from '@/components/bottom-nav/bottom-nav';
 import { ConnectionBoundary } from '@/components/connection';
-import { LowCreditBanner } from '@/components/low-credit-banner';
 import { SecondTapGuard } from '@/components/second-tap-guard';
 import { ServiceWorkerRegistration } from '@/components/service-worker';
 import { SignInGate } from '@/components/sign-in-gate';
@@ -49,8 +48,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <SignInGate>
                     <ConnectionBoundary>
                         {children}
-                        {/* After the page, so it arrives below what is already there (audit M3). */}
-                        <LowCreditBanner />
                         <BottomNav />
                     </ConnectionBoundary>
                 </SignInGate>

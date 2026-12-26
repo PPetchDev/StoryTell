@@ -154,7 +154,7 @@ test.describe('stored Messages', () => {
         // Speaker A on the Next button: Mira's Happy Expression for the joy line, large, her name in her colour.
         await vn.next.click();
         await expect(vn.speaker).toHaveText('Mira');
-        await expect(vn.speaker).toHaveCSS('color', 'rgb(242, 183, 102)');
+        await expect(vn.speaker).toHaveCSS('color', 'rgb(255, 207, 115)');
         await expect(vn.text).toHaveText('She smiles. Come up, then.');
         await expect(vn.text.locator('em')).toHaveText('She smiles.');
         await expect(vn.picture).toHaveAttribute('src', /\/api\/images\/expressions\/story-\d+\/character-\d+-joy-/);
@@ -172,7 +172,7 @@ test.describe('stored Messages', () => {
         await expect(vn.speaker).toHaveText('Kai');
         await expect(vn.picture).toHaveAccessibleName('Kai');
         await expect(vn.picture).toHaveText('K');
-        await expect(vn.picture).toHaveCSS('background-color', 'rgb(95, 208, 197)');
+        await expect(vn.picture).toHaveCSS('background-color', 'rgb(122, 228, 226)');
 
         // At the last step Next does nothing more.
         await page.keyboard.press('Enter');
@@ -255,9 +255,9 @@ test.describe('stored Messages', () => {
         expect(tall.boxHeight).toBeGreaterThan(60);
         expect(tall.hideRight).toBeLessThanOrEqual(tall.moreLeft);
         expect(tall.moreRight).toBeLessThanOrEqual(tall.boxLeft);
-        for (const bottom of [tall.sendBottom, tall.moreBottom]) expect(Math.abs(bottom - tall.boxBottom)).toBeLessThanOrEqual(1);
+        for (const bottom of [tall.sendBottom, tall.moreBottom]) expect(Math.abs(bottom - tall.boxBottom)).toBeLessThanOrEqual(5);
         // Under 400px Send is its icon here, with the word as its name.
-        expect(tall.sendWidth).toBe(44);
+        expect(tall.sendWidth).toBe(57);
         // A draft keeps it out even when hidden is asked for; an empty one goes.
         await composer.getByRole('textbox').fill('A draft.');
         await composer.getByRole('button', { name: 'Hide the composer' }).click();

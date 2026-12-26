@@ -4,7 +4,7 @@ import { CSSProperties, KeyboardEvent, MouseEvent, RefObject, useEffect, useId, 
 
 import { initialOf } from '@/components/portrait/character-portrait';
 import { DEFAULT_PORTRAIT_CROP } from '@/components/portrait/portrait-image';
-import { characterColour, Portrait, Portraits } from '@/lib/character-colour';
+import { Cast, characterColour, Portrait, Portraits } from '@/lib/character-colour';
 import { BOND_AXES, BOND_AXIS_DASHES, BOND_AXIS_NAMES, BondAxis, BondLevels, bondLine, bondLineDash, UNMEASURED_DASH } from '@/lib/bonds';
 import { Memory, MemoryList, renderUser } from '@/lib/memory';
 import {
@@ -71,8 +71,8 @@ interface MemoryGraphProps {
     portraits?: Portraits;
     /** The Bonds to draw between the people, when "Show Bonds" is on; none draws none. */
     bonds?: readonly GraphBond[];
-    /** The whole cast's ids, for colours, when `list` leaves some out (.scratch/hide-characters-not-met/spec.md). */
-    colourCast?: readonly number[];
+    /** The Story's cast, for colours: it knows their Signatures, and all of them when `list` leaves some out (.scratch/hide-characters-not-met/spec.md). */
+    colourCast?: Cast;
 }
 
 /**
@@ -202,7 +202,7 @@ export function MemoryGraph({ list, memories, selected, onSelect, portraits = {}
     );
     const scale = useRenderedScale(svg, layout.width);
 
-    const colourOf = (person: Person) => (person === 'user' ? 'var(--accent)' : characterColour(person, colourCast ?? castIds));
+    const colourOf = (person: Person) => (person === 'user' ? 'var(--accent)' : characterColour(person, colourCast ?? list.cast));
     const counts = new Map(people.map((person) => [person, 0]));
     for (const linked of about.values()) for (const person of linked) counts.set(person, (counts.get(person) ?? 0) + 1);
 

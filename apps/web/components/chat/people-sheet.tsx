@@ -25,10 +25,9 @@ export function PeopleSheet({ people, onSave, onClose }: PeopleSheetProps) {
     // One person open for editing at a time, by their name.
     const [editing, setEditing] = useState<string | null>(null);
     return (
-        <Sheet label="People met" onClose={onClose}>
-            <div className="grid gap-3 px-1 pb-1" data-people-sheet>
-                <h2 className="m-0 text-lg">People met</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="People met" title="People met" onClose={onClose}>
+            <div className="grid gap-3 pb-1" data-people-sheet>
+                <p className="m-0 text-note text-muted">
                     The named people this Chat's story made up, who are not in the cast, with one line on who they are. The Narrator keeps to their
                     names and roles. They are added as the story names them; you can fix them here.
                 </p>

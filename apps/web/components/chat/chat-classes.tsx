@@ -14,14 +14,14 @@ import { createContext } from 'react';
 export const MessageTabStop = createContext(true);
 
 /**
- * A Message action (✎ Edit, ↺ Again, ▶ Read aloud, ไทย, ⑂ Branch …): a quiet outlined pill, 44px
+ * A Message action (✎ Edit, ↺ Again, ▶ Read aloud, ไทย, ⑂ Branch …): a quiet outlined button, 44px
  * tall (audit H27), its edge 3:1 on the page (H14), with pressed, disabled and busy looks (M25).
  */
 export const ACTION = [
     'bare-button inline-flex items-center gap-1',
-    'min-h-11 px-3',
-    'rounded-full border border-field-line bg-surface',
-    'text-sm font-semibold whitespace-nowrap text-muted',
+    'min-h-11 px-3.5',
+    'rounded-[10px] border-[1.5px] border-field-line bg-surface',
+    'text-md font-semibold whitespace-nowrap text-text',
     'cursor-pointer press focus-ring',
     'aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-text',
     'disabled:cursor-not-allowed disabled:border-line disabled:text-faint',
@@ -31,10 +31,11 @@ export const ACTION = [
 /** The icon inside an ACTION, in the text colour so it reads beside the muted label. */
 export const ACTION_ICON = 'shrink-0 text-text';
 
-/** A Message action as its icon alone, under the newest reply: a 36px ring in a 44px target; its name says the words. */
-export const ACTION_RING = [
-    'bare-button icon-ring grid size-11 shrink-0 place-items-center rounded-full text-text',
-    'cursor-pointer press focus-ring',
+/** A Message action under the newest reply: its icon over its word. */
+export const ACTION_WORD = [
+    'bare-button flex h-[54px] min-w-[62px] shrink-0 flex-col items-center justify-center gap-[3px] rounded-[10px] px-[5px]',
+    'text-sm font-medium whitespace-nowrap text-muted max-[359px]:min-w-[52px] max-[359px]:px-[3px] max-[359px]:text-xs',
+    'cursor-pointer press focus-ring aria-pressed:bg-accent-soft aria-pressed:text-text',
     'disabled:cursor-not-allowed disabled:text-faint',
 ].join(' ');
 
@@ -71,37 +72,33 @@ export const ICON_BUTTON = [
     'disabled:cursor-not-allowed disabled:text-faint aria-disabled:cursor-not-allowed aria-disabled:text-faint',
 ].join(' ');
 
-/** The round accent button at the end of the box row: Send, Continue, Done. */
-export const SEND_BUTTON = [
-    'bare-button grid shrink-0 place-items-center',
-    'size-11 rounded-full bg-accent-fill',
-    'text-accent-text',
-    'cursor-pointer press focus-ring',
-    'disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-muted',
-    'aria-disabled:cursor-not-allowed aria-disabled:bg-surface-raised aria-disabled:text-muted',
-].join(' ');
+/** The key at the end of the box row (Send, Continue, Stop, Done): its icon over its word, and beside it from 1024px. */
+export const ROW_KEY = 'button w-[92px] shrink-0 flex-col gap-px px-1 text-[0.90625rem] leading-[1.2] max-[359px]:w-[84px] lg:w-auto lg:min-w-[9.5rem] lg:flex-row lg:gap-[9px] lg:px-6 lg:text-lg';
 
-/** A text box in a Chat sheet or form: 44px or more, a 3:1 edge (H14), the shared focus ring (M2). */
+/** A notice over the writing box: one line and what to do about it. */
+export const BAND = 'mb-2 flex min-h-11 min-w-0 items-center gap-1 rounded-[10px] border-[1.5px] border-notice-line bg-notice-surface pr-1 pl-[13px] text-md font-medium text-text';
+
+/** A text box in a Chat sheet or form: the pen's frame, whose room is left round it, and the shared focus ring (M2). */
 export const TEXT_BOX = [
-    'block w-full min-w-0 min-h-11 px-3 py-2.5',
-    'rounded-md border border-field-line bg-bg',
-    'font-[inherit] text-base text-text',
+    'mx-[5px] my-1.5 block w-[calc(100%-10px)] min-w-0 min-h-[50px] px-4 py-3',
+    'pen-frame bg-transparent',
+    'font-story text-[1.0625rem] font-normal text-text',
     'focus-ring',
 ].join(' ');
 
-/** A small heading over a group of lines (the Saved replies tray, Suggested reply kinds). */
 /**
  * A band's one way to close it, as a word (brief 2026-12-08-chat, section 6.3): Dismiss, Clear, Hide,
  * Got it. 44px tall; its name for screen readers adds what it closes ("Clear the Cue").
  */
 export const BAND_BUTTON = [
     'bare-button inline-flex min-h-11 shrink-0 items-center px-3',
-    'text-sm font-semibold text-text whitespace-nowrap',
+    'text-md font-semibold text-text whitespace-nowrap underline underline-offset-3',
     'cursor-pointer press focus-ring-inset',
     'disabled:cursor-not-allowed disabled:text-faint',
 ].join(' ');
 
-export const LABEL_CAPS = 'text-xs font-semibold tracking-wide text-muted uppercase';
+/** A small heading over a group of lines (the Saved replies tray, Suggested reply kinds). */
+export const LABEL_CAPS = 'text-sm font-semibold text-muted';
 
 /** A quiet line under the box or in a panel: "Thinking up replies…", "Transcribing…". */
 export const PANEL_NOTE = 'mt-0 mb-1 text-md text-muted';

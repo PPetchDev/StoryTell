@@ -83,6 +83,7 @@ import { exchangeUserText } from './exchange.js';
 import { repliesInScene } from './scene-replies.js';
 import { MissingField, playableStatus } from '../story/playable.js';
 import { WornIdentity, wornIdentity } from './identity.js';
+import { PlayerSignatures, playerSignatures } from './player-signature.js';
 import { fillPlaceholders, resolveOpeningAnswers } from '../story/opening-questions.js';
 import { currentBonds, JudgeManagerService, latestJudged, SettledBackground } from './judge/judge.service.js';
 import { latestExtracted, MemoryExtractionManagerService } from './memory/extraction.service.js';
@@ -210,7 +211,7 @@ export type ChatMessageResponse = MessageResponse & {
 };
 
 /** A Chat as the Chat screen reads it: its Messages plus everything the notice line needs. */
-export interface ChatDetail extends ChatSummary {
+export interface ChatDetail extends ChatSummary, PlayerSignatures {
     /** The Scene the Chat is on; null means free play. */
     currentScene: { id: number; name: string } | null;
     /** The Time of day in the story (spec: "Story clock"); null until the story makes one clear. */
@@ -2934,6 +2935,7 @@ export class ChatManagerService {
             roleImageCrop: story.role.imageCrop ?? null,
             roleImageCutoutPath: story.role.toResponse().imageCutoutPath,
             roleExpressions: story.role.toResponse().expressions,
+            ...playerSignatures(story.role, personas, inChat),
             personaExpressions: personas.flatMap((persona) => {
                 const expressions = persona.toResponse().expressions;
                 return expressions.length > 0 && inChat.has(persona.id) ? [{ personaId: persona.id, expressions }] : [];

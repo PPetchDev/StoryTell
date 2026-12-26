@@ -35,6 +35,18 @@ export interface StampedIdentity {
     name: string;
 }
 
+/** How many of a Chat's last spoken lines are read for Home: who spoke lately, and the last one that says something. */
+const SPOKEN_LINES = 30;
+
+/** A line one of the cast said in a Chat. */
+export interface SpokenLine {
+    chatId: number;
+    characterId: number;
+    /** The name stamped on it when it was written. */
+    speakerName: string;
+    text: string;
+}
+
 /** A part of an AI Message as the parser produces it, before it is stored. */
 export type NewMessagePart =
     | { kind: 'narration'; text: string }
@@ -67,15 +79,39 @@ export class ChatModelService {
     }
 
     /** Each Story's most recently played Chat that is not archived, one per Story that has any. */
-    findNewestPlayedPerStory(): Promise<ChatEntity[]> {
+    findNewestPlayedPerStory(userId: number): Promise<ChatEntity[]> {
         return this.chats
             .createQueryBuilder('chat')
+            .innerJoin('chat.story', 'story', 'story.user_id = :userId', { userId })
             .where('chat.archived_at IS NULL')
             .distinctOn(['chat.story_id'])
             .orderBy('chat.story_id')
             .addOrderBy('chat.last_played_at', 'DESC')
             .addOrderBy('chat.id', 'DESC')
             .getMany();
+    }
+
+    /**
+     * The last `SPOKEN_LINES` lines each given Chat's Characters said, newest first, in one query: from
+     * the replies as they show now, never a version put away, the user's own or a speaker outside the cast.
+     * It walks each Chat back from its newest reply (OFFSET 0 keeps the inner read per reply) and stops there,
+     * so neither a long Chat nor the other Chats make it slower.
+     */
+    findLastSpoken(chatIds: number[]): Promise<SpokenLine[]> {
+        if (chatIds.length === 0) return Promise.resolve([]);
+        return this.dataSource.query(
+            `SELECT c."id" AS "chatId", line."characterId", line."speakerName", line."text"
+             FROM unnest($1::int[]) AS c("id") CROSS JOIN LATERAL (
+                 SELECT said.*, m."position" AS "at"
+                 FROM "message" m CROSS JOIN LATERAL (
+                     SELECT p."character_id" AS "characterId", coalesce(p."speaker_name", '') AS "speakerName", p."text", p."position" AS "part"
+                     FROM "message_part" p WHERE p."message_id" = m."id" AND p."kind" = 'speech' AND p."character_id" IS NOT NULL OFFSET 0
+                 ) said
+                 WHERE m."chat_id" = c."id" AND m."kind" = 'ai'
+                 ORDER BY m."position" DESC, said."part" DESC LIMIT $2
+             ) line ORDER BY c."id", line."at" DESC, line."part" DESC`,
+            [chatIds, SPOKEN_LINES],
+        );
     }
 
     /** The newest Message of each given Chat, with its parts in order. */

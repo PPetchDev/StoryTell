@@ -12,6 +12,7 @@ import {
     PointerEvent,
     ReactNode,
     RefObject,
+    useCallback,
     useEffect,
     useId,
     useLayoutEffect,
@@ -21,11 +22,13 @@ import {
 } from 'react';
 
 import { BookmarkAction, BookmarkedMark } from '@/components/chat/bookmarks';
-import { ACTION, ACTION_ICON, ACTION_RING, MessageTabStop } from '@/components/chat/chat-classes';
+import { useCastLookup } from '@/components/chat/character-profile';
+import { ACTION, ACTION_ICON, ACTION_WORD, MessageTabStop } from '@/components/chat/chat-classes';
 import { createLatePictures, LatePicturesContext } from '@/components/chat/late-pictures';
-import { AiMessageParts, MessageBody, usePicturedLines, UserLine } from '@/components/chat/message-body';
+import { AiMessageParts, MessageBody, UserLine } from '@/components/chat/message-body';
 import { ReadAloudAction, ReadAloudControls, ReadAloudToggle, readingNowOf, useReadAloud } from '@/components/chat/read-aloud';
 import { MessageSnapshots } from '@/components/chat/snapshots';
+import { openThread } from '@/components/chat/speaker-banner';
 import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/chat/thai-reading';
 import { MessageThoughts } from '@/components/chat/message-thoughts';
 import { ReplyCostLine } from '@/components/chat/reply-cost';
@@ -40,8 +43,11 @@ import { BroughtLine, messageLines } from '@/lib/bring-back';
 import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
 import { BannerStage, StageMoments, stageMoments } from '@/lib/stage';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
+import { withPieces } from '@/lib/signature';
+import { ForPieces, hasPicture, pieceHolders } from '@/lib/speaker-banner';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
 import { useThreadNovel, useThreadPictures } from '@/lib/thread-look';
+import { useWideScreen } from '@/lib/use-wide-screen';
 
 function messageLabel(message: Message): string {
     if (message.kind === 'user') return `${message.identityName} said`;
@@ -90,14 +96,14 @@ function EditForm({ message, later, onSave, onCancel }: EditFormProps) {
             }}
         >
             <textarea
-                className="w-full min-w-0 resize-y rounded-sm border border-field-line bg-bg px-2.5 py-2 font-[inherit] text-text"
+                className="mx-[5px] mt-1.5 mb-1 min-w-0 resize-y bg-paper px-4 py-3 font-story text-[length:var(--story-size,1.125rem)] leading-[1.7] text-text pen-frame"
                 aria-label="Message text"
                 value={value}
-                rows={Math.min(12, Math.max(3, value.split('\n').length + 1))}
+                rows={Math.min(10, Math.max(3, value.split('\n').length + 1))}
                 autoFocus
                 onChange={(event) => setValue(event.target.value)}
             />
-            {message.kind === 'ai' && <p className="m-0 text-sm text-muted">Speech goes on `@Name:` lines; a blank line starts narration.</p>}
+            {message.kind === 'ai' && <p className="m-0 text-md text-muted">Speech goes on `@Name:` lines; a blank line starts narration.</p>}
             <div className="toolbar">
                 {later === 0 ? (
                     <button type="submit" className="button" disabled={empty}>
@@ -106,6 +112,7 @@ function EditForm({ message, later, onSave, onCancel }: EditFormProps) {
                 ) : (
                     <ConfirmButton
                         label="Save"
+                        main
                         question={`This discards the ${later === 1 ? 'Message' : `${later} Messages`} after it ${what}.`}
                         confirmLabel="Save and rewind"
                         onConfirm={() => onSave(value)}
@@ -182,14 +189,18 @@ function OverflowActions({
     always = NO_ITEMS,
     gap: gapClass = 'gap-2',
     more: moreClass = ACTION,
+    moreWord,
+    moreIcon = 18,
 }: {
     label: string;
     className: string;
     items: OverflowItem[];
     always?: OverflowItem[];
     gap?: string;
-    /** The ⋯ button's look. */
+    /** The ⋯ button's look, the word under it, and how large its icon is. */
     more?: string;
+    moreWord?: string;
+    moreIcon?: number;
 }) {
     const rowRef = useRef<HTMLDivElement>(null);
     const measureRef = useRef<HTMLDivElement>(null);
@@ -276,12 +287,13 @@ function OverflowActions({
                         aria-expanded={open}
                         onClick={() => setOpen((current) => !current)}
                     >
-                        <MoreIcon size={18} className={ACTION_ICON} />
+                        <MoreIcon size={moreIcon} className={ACTION_ICON} />
+                        {moreWord}
                     </button>
                     {open && (
                         <span
                             ref={menuRef}
-                            className="absolute top-full right-0 z-popover mt-1 flex flex-col items-stretch gap-2 rounded-md border border-line bg-surface p-1.5 whitespace-nowrap shadow-lg shadow-shadow-soft"
+                            className="absolute top-full right-0 z-popover mt-1 flex flex-col items-stretch gap-2 rounded-md border-[1.5px] border-line bg-surface p-1.5 whitespace-nowrap shadow-lg shadow-shadow-soft"
                             role="group"
                             aria-label="More actions"
                             onClick={close}
@@ -300,7 +312,8 @@ function OverflowActions({
                         <Fragment key={item.key}>{item.node}</Fragment>
                     ))}
                     <span className={moreClass}>
-                        <MoreIcon size={18} />
+                        <MoreIcon size={moreIcon} />
+                        {moreWord}
                     </span>
                 </div>
             </div>
@@ -317,24 +330,24 @@ interface VersionSwitchProps {
 }
 
 const VERSION_STEP = [
-    'bare-button grid size-11 place-items-center rounded-full text-text',
+    'bare-button grid h-[54px] w-7 place-items-center rounded-md text-text',
     'cursor-pointer press focus-ring',
     'disabled:cursor-not-allowed disabled:text-faint',
 ].join(' ');
 
-/** ‹ n/m › (.scratch/swipe/spec.md): steps through the newest reply's Reply versions. */
+/** ‹ n/m › (.scratch/swipe/spec.md), in the row of icons with their words: steps through the newest reply's Reply versions. */
 export function VersionSwitch({ versions, onVersion }: VersionSwitchProps) {
     const { current, count } = versions;
     return (
         <span
-            className="inline-flex items-center rounded-full border border-field-line bg-surface text-sm font-semibold text-muted"
+            className="inline-flex items-center text-note font-semibold text-text"
             role="group"
             aria-label="Reply versions"
         >
             <button type="button" className={VERSION_STEP} aria-label="Previous version" disabled={current <= 1} onClick={() => onVersion(current - 1)}>
                 <ChevronLeftIcon size={18} />
             </button>
-            <span className="min-w-9 text-center tabular-nums" aria-label={`Version ${current} of ${count}`}>
+            <span className="min-w-8 text-center tabular-nums" aria-label={`Version ${current} of ${count}`}>
                 {current}/{count}
             </span>
             <button type="button" className={VERSION_STEP} aria-label="Next version" disabled={current >= count} onClick={() => onVersion(current + 1)}>
@@ -377,8 +390,9 @@ function ToStart() {
     return (
         <span ref={place} className="ml-auto flex shrink-0">
             {tall && (
-                <button type="button" className={ACTION_RING} aria-label="To the start of this reply" title="To the start of this reply" onClick={go}>
-                    <ArrowUpIcon size={18} />
+                <button type="button" className={ACTION_WORD} aria-label="To the start of this reply" title="To the start of this reply" onClick={go}>
+                    <ArrowUpIcon size={23} className="text-text" />
+                    To start
                 </button>
             )}
         </span>
@@ -403,11 +417,12 @@ interface ActionRowProps {
 
 /**
  * Under the newest AI Message while no turn is in flight (spec: "Action row"): ‹ n/m › when the reply
- * has versions, Read aloud, ↺ Again (never on the Opening) and Snapshot as icons, then "⋯" with the
- * rest in words, and "To the start of this reply" at the right end. Too narrow for all of them, the
- * icons go into "⋯" from the end.
+ * has versions, Read aloud, ↺ Again (never on the Opening) and Snapshot, each an icon over its word, then "⋯"
+ * with the rest, and "To the start of this reply" at the right end. Too narrow for all of them, they go
+ * into "⋯" from the end.
  */
 function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, versions, read, thai, bookmark }: ActionRowProps) {
+    const wide = useWideScreen();
     const items: OverflowItem[] = [];
     if (versions) items.push({ key: 'versions', node: <VersionSwitch {...versions} /> });
     if (read) items.push({ key: 'read', node: read });
@@ -416,8 +431,9 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
         items.push({
             key: 'again',
             node: (
-                <button type="button" className={ACTION_RING} aria-label="Again" title={`Again: ${title}`} onClick={onAgain}>
-                    <UndoIcon size={18} />
+                <button type="button" className={ACTION_WORD} aria-label="Again" title={`Again: ${title}`} onClick={onAgain}>
+                    <UndoIcon size={23} className="text-text" />
+                    Again
                 </button>
             ),
             menu: (
@@ -428,11 +444,12 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
             ),
         });
     }
-    items.push({
+    const snapshot: OverflowItem = {
         key: 'snapshot',
         node: (
-            <button type="button" className={ACTION_RING} aria-label="Snapshot" title="Snapshot: draw this moment. Asks first." onClick={onSnapshot}>
-                <CameraIcon size={18} />
+            <button type="button" className={ACTION_WORD} aria-label="Snapshot" title="Snapshot: draw this moment. Asks first." onClick={onSnapshot}>
+                <CameraIcon size={23} className="text-text" />
+                Snapshot
             </button>
         ),
         menu: (
@@ -441,8 +458,12 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
                 Snapshot
             </button>
         ),
-    });
+    };
+    // On a phone the versions take its place in the row.
+    const inMenu = versions !== null && !wide;
+    if (!inMenu) items.push(snapshot);
     const always: OverflowItem[] = [
+        ...(inMenu ? [snapshot] : []),
         { key: 'edit', node: <EditAction onEdit={onEdit} /> },
         { key: 'thai', node: thai },
         { key: 'bookmark', node: bookmark },
@@ -450,9 +471,9 @@ function ActionRow({ onAgain, onEdit, onSnapshot, onBranch, onBringBack, version
         { key: 'branch', node: <BranchAction onBranch={onBranch} /> },
     ];
     return (
-        // The rings' own edges line up with the text: each stands 4px inside its target.
-        <div className="mt-2 -mr-1 -ml-1 flex items-center gap-0.5">
-            <OverflowActions label="Message actions" className="flex-1 items-center" gap="gap-0.5" more={ACTION_RING} items={items} always={always} />
+        // Each word stands in the middle of its target: the first one's lines up with the text.
+        <div className="mt-3 -mx-2 flex items-center" data-action-row="">
+            <OverflowActions label="Message actions" className="flex-1 items-center" gap="gap-0" more={ACTION_WORD} moreWord="More" moreIcon={23} items={items} always={always} />
             <ToStart />
         </div>
     );
@@ -511,26 +532,33 @@ interface MessageViewProps {
     pictures: BannerStage | null;
     /** Chat text: Novel, else Bubbles. */
     novel: boolean;
+    /** Its lines that hold their speaker's piece (lib/signature.ts), by place, joined with commas. */
+    pieces: string;
     handlers: RowHandlers;
 }
 
+/**
+ * A Message reaches 20px past its text on each side, on a phone to the screen's edges, and 8px over and
+ * under it: what is drawn there (a picture's sides, a piece, a pen line) is inside its box, which may then
+ * be cut there (KEPT). Its focus ring and a link's outline are drawn inside those edges and over the
+ * pictures, which would cover an outline of its own.
+ */
 const MESSAGE = [
-    'mb-5 rounded-sm',
-    'focus-visible:outline-offset-4',
+    'relative -mx-5 -mt-2 px-5 py-2 outline-none',
+    'after:pointer-events-none after:absolute after:inset-0 after:z-raised after:rounded-sm after:border-2 after:border-transparent',
+    'focus-visible:after:border-accent',
     // A Dashboard or Memory link's Message, outlined (ticket 27); `message-target` is set by script.
-    '[&.message-target]:outline-2 [&.message-target]:outline-offset-2 [&.message-target]:outline-accent',
+    '[&.message-target]:after:border-accent',
 ].join(' ');
 
+/** The room under a Message, with its own 8px: as between its lines; after the player's, more, so the next picture does not stand on their words. */
+const AFTER = { ai: 'mb-1.5', user: 'mb-6' } as const;
+
 /**
- * A Message with a banner on a phone reaches the screen's edges, as the banner does, its text where
- * it always is. Its focus ring and a link's outline are drawn inside those edges and over the
- * banner, which would cover an outline of its own.
+ * Drawn by itself, so a scroll does not draw it again: with a pen line round every picture and balloon, a
+ * long Chat scrolled at half the frames without it. Only while nothing hangs out of it, as the ⋯ menu does.
  */
-const EDGE_TO_EDGE = [
-    'max-lg:relative max-lg:-mx-5 max-lg:px-5 max-lg:focus-visible:outline-none max-lg:[&.message-target]:outline-none',
-    'max-lg:after:pointer-events-none max-lg:after:absolute max-lg:after:inset-0 max-lg:after:z-raised max-lg:after:rounded-sm max-lg:after:border-2 max-lg:after:border-transparent',
-    'max-lg:focus-visible:after:border-accent max-lg:[&.message-target]:after:border-accent',
-].join(' ');
+const KEPT = 'contain-content';
 
 /**
  * A Message that shows its Edit on a tap, while the thread allows taps (`data-can-tap`, set while
@@ -547,7 +575,10 @@ function sameMessage(a: Message, b: Message): boolean {
     if (a.kind === 'ai' && b.kind === 'ai' && (a.thoughts?.length ?? 0) !== (b.thoughts?.length ?? 0)) return false;
     if (a.kind === 'ai' && b.kind === 'ai' && (a.meanwhile?.length ?? 0) !== (b.meanwhile?.length ?? 0)) return false;
     if (a.kind === 'user' || b.kind === 'user') {
-        return a.kind === 'user' && b.kind === 'user' && a.text === b.text && a.identityName === b.identityName;
+        // The Judge gives a face some seconds after the Message is sent.
+        return (
+            a.kind === 'user' && b.kind === 'user' && a.text === b.text && a.identityName === b.identityName && a.personaId === b.personaId && a.face?.emotion === b.face?.emotion && JSON.stringify(a.roll) === JSON.stringify(b.roll)
+        );
     }
     return (
         a.model === b.model &&
@@ -629,6 +660,7 @@ const MessageView = memo(function MessageView({
     cost,
     pictures,
     novel,
+    pieces,
     handlers,
 }: MessageViewProps) {
     const readingNow = useMemo(() => (readPart === null ? null : { partIndex: readPart, paragraph: readParagraph }), [readPart, readParagraph]);
@@ -642,8 +674,6 @@ const MessageView = memo(function MessageView({
         }),
         [thaiShown, thaiBusy, thaiFailed, handlers],
     );
-
-    const hasBanner = usePicturedLines(message.kind === 'ai' ? message.parts : null, pictures).large.length > 0;
 
     const edit = () => handlers.onEdit(message.id);
     const branch = () => handlers.onBranch(message.id);
@@ -681,7 +711,7 @@ const MessageView = memo(function MessageView({
         items.push({ key: 'bookmark', node: <BookmarkAction messageId={message.id} /> });
         items.push({ key: 'bring-back', node: <BringBackAction onBringBack={bringBack} /> });
         items.push({ key: 'branch', node: <BranchAction onBranch={branch} /> });
-        tools = <OverflowActions label="Message tools" className={message.kind === 'user' ? 'mt-1.5 justify-end' : 'mt-1.5'} items={items} />;
+        tools = <OverflowActions label="Message tools" className={message.kind === 'user' ? 'mt-3.5 justify-end' : 'mt-3.5'} items={items} />;
     }
 
     /** A tap shows or hides its Edit, while the thread allows it; the action row's Message has its Edit already. */
@@ -730,7 +760,7 @@ const MessageView = memo(function MessageView({
         <article
             id={messageAnchor(message.id)}
             data-message-id={message.id}
-            className={[MESSAGE, hasBanner && EDGE_TO_EDGE, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
+            className={[MESSAGE, AFTER[message.kind], !withRow && !tapped && !editing && !beingRead && KEPT, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
             aria-label={messageLabel(message)}
             aria-describedby={keysHintId}
             tabIndex={tabStop ? 0 : -1}
@@ -758,17 +788,17 @@ const MessageView = memo(function MessageView({
                     <>
                         {/* The story's closing passage says what it is (.scratch/endings/spec.md). */}
                         {message.kind === 'ai' && message.epilogue && (
-                            <p className="mt-0 mb-1 text-xs font-bold tracking-widest text-muted uppercase" data-epilogue-label>
+                            <p className="mt-0 mb-2 text-sm font-semibold tracking-widest text-muted uppercase" data-epilogue-label>
                                 Epilogue
                             </p>
                         )}
                         {/* A Character wrote first while the user was away (.scratch/reach-outs/spec.md). */}
                         {message.kind === 'ai' && message.reachOut && (
-                            <p className="mt-0 mb-1 text-xs font-semibold text-muted" data-reach-out-label>
-                                {reachOutLabel(message.parts)}
+                            <p className={`mb-3.5 ${BETWEEN_LINES} text-muted`} data-reach-out-label>
+                                <span>{reachOutLabel(message.parts)}</span>
                             </p>
                         )}
-                        <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} />
+                        <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} pieces={pieces} />
                         {/* What each Character thought before it, behind a tap (.scratch/character-minds/spec.md). */}
                         {/* And, with "Show cost per reply" on, what it cost, in the same row (.scratch/cost-view/spec.md). */}
                         {message.kind === 'ai' && <MessageThoughts thoughts={message.thoughts} meanwhile={message.meanwhile} after={cost ? <ReplyCostLine cost={cost} /> : undefined} />}
@@ -1027,10 +1057,10 @@ export interface PendingLine {
 /** "Writing…" with three pulsing dots, where the reply will appear (the thread, the Visual novel view's box). */
 export function WritingLine({ className = '' }: { className?: string }) {
     return (
-        <p className={`flex items-center gap-2 text-md text-muted ${className}`} role="status">
+        <p className={`flex items-center gap-2 text-note text-muted ${className}`} role="status">
             <span className="inline-flex gap-1" aria-hidden="true">
                 {['', '[animation-delay:200ms]', '[animation-delay:400ms]'].map((delay) => (
-                    <i key={delay} className={`size-1.5 rounded-full bg-accent motion-safe:animate-pulse-soft ${delay}`} />
+                    <i key={delay} className={`size-[7px] rounded-full bg-accent motion-safe:animate-pulse-soft ${delay}`} />
                 ))}
             </span>
             Writing…
@@ -1104,6 +1134,8 @@ interface MessageListProps {
     /** The stage at each Message, for the banners; null with Pictures in the Chat off. */
     moments: StageMoments | null;
     novel: boolean;
+    /** Which lines hold a piece, by Message. */
+    pieces: ReadonlyMap<string, string>;
     newReplies: NewReplies | null;
     tapped: number | null;
     /** The Message that is the thread's tab stop. */
@@ -1130,7 +1162,8 @@ function byMessage<T extends { messageId: number | null }>(items: T[]): Map<numb
 /** The place at a Message and the outfits of those who speak in it: what its banners show, and no more. */
 function picturesOf(message: Message, moments: StageMoments | null): BannerStage | null {
     const moment = moments?.at.get(message.id);
-    if (!moment || message.kind !== 'ai') return null;
+    if (!moment) return null;
+    if (message.kind === 'user') return { placePicturePath: moment.placePicturePath, outfits: {} };
     const outfits: Record<number, BannerStage['outfits'][number]> = {};
     for (const part of message.parts) {
         if (part.kind === 'speech' && part.characterId !== null && moment.outfits[part.characterId]) outfits[part.characterId] = moment.outfits[part.characterId];
@@ -1156,6 +1189,7 @@ const MessageList = memo(function MessageList({
     costs,
     moments,
     novel,
+    pieces,
     newReplies,
     tapped,
     tabStop,
@@ -1203,6 +1237,7 @@ const MessageList = memo(function MessageList({
                 cost={costs?.get(message.id) ?? null}
                 pictures={picturesOf(message, moments)}
                 novel={novel}
+                pieces={pieces.get(String(message.id)) ?? ''}
                 handlers={handlers}
             />
             </Fragment>
@@ -1210,14 +1245,15 @@ const MessageList = memo(function MessageList({
     });
 });
 
+/** Words in the middle of a thin line: what stands between two parts of the thread. */
+const BETWEEN_LINES = "mt-0 flex items-center gap-3 text-md font-semibold before:h-[1.5px] before:flex-1 before:bg-accent-line before:content-[''] after:h-[1.5px] after:flex-1 after:bg-accent-line after:content-['']";
+
 /** "3 new replies" above the first reply that came while the user was away. */
 function NewRepliesLine({ count }: { count: number }) {
     const label = newRepliesLabel(count);
     return (
-        <div id={NEW_REPLIES_ID} role="separator" aria-label={label} className="mb-4 flex scroll-mt-2 items-center gap-3 text-sm font-semibold text-text">
-            <span className="h-px flex-1 bg-accent opacity-40" aria-hidden="true" />
+        <div id={NEW_REPLIES_ID} role="separator" aria-label={label} className={`mb-3.5 scroll-mt-2 ${BETWEEN_LINES} text-accent`}>
             <span aria-hidden="true">{label}</span>
-            <span className="h-px flex-1 bg-accent opacity-40" aria-hidden="true" />
         </div>
     );
 }
@@ -1273,6 +1309,35 @@ function useReadMessages(threadRef: RefObject<HTMLElement | null>, contentRef: R
     }, [threadRef, contentRef]);
 }
 
+/** The line being sent and the reply being written, which have no id yet. */
+const SENDING = 'sending';
+const WRITTEN = 'written';
+
+/**
+ * Which lines hold their speaker's piece (lib/signature.ts), by Message, as places joined with commas. The
+ * line being sent and the reply being written are counted where they will be stored, so nothing changes
+ * when they are.
+ */
+function usePieces(shown: readonly Message[], pending: PendingLine | null, written: readonly MessagePart[] | null, picturesOn: boolean): ReadonlyMap<string, string> {
+    const text = useShownText();
+    const character = useCastLookup();
+    const pictured = useCallback((id: number) => picturesOn && hasPicture(character(id)), [picturesOn, character]);
+    const stored = useMemo(() => pieceHolders(shown, text, pictured), [shown, text, pictured]);
+    const coming: ForPieces[] = [];
+    if (pending) coming.push({ id: SENDING, kind: 'user', personaId: pending.personaId });
+    if (written) coming.push({ id: WRITTEN, kind: 'ai', parts: written });
+    // As text, so the list is the same object while a reply is written and nothing in it changes.
+    const keys = [...withPieces([...stored, ...pieceHolders(coming, text, pictured)])].join(' ');
+    return useMemo(() => {
+        const lines = new Map<string, string>();
+        for (const key of keys === '' ? [] : keys.split(' ')) {
+            const [id, line] = key.split(':');
+            lines.set(id, lines.has(id) ? `${lines.get(id)},${line}` : line);
+        }
+        return lines;
+    }, [keys]);
+}
+
 /**
  * The Chat's Messages in order, as their own scroll area between the top bar and the composer.
  * It is one stop in the Tab order (audit H10): Tab lands on one Message, the arrow keys move to
@@ -1287,13 +1352,18 @@ export function ChatThread(props: ChatThreadProps) {
     const picturesOn = useThreadPictures();
     const novel = useThreadNovel();
     const moments = useMemo(() => (picturesOn ? stageMoments(stage, messages.map((message) => message.id)) : null), [picturesOn, stage, messages]);
+    const streaming = writing && replySoFar !== null && replySoFar.length > 0;
+    const pieces = usePieces(shown, pending, streaming ? replySoFar : null, picturesOn);
     const last = shown[shown.length - 1];
     // The newest Message's text is in the key too: an edit replaces it in place, under its id.
     const newest = last ? `${last.id}:${messageText(last)}` : '';
     // A growing reply is followed by the size observer, and only while the user is at the end.
-    const streaming = writing && replySoFar !== null && replySoFar.length > 0;
     const { threadRef, contentRef, late } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt);
     useReadMessages(threadRef, contentRef, props.onRead);
+    // After the scroll is where it opens.
+    useLayoutEffect(() => {
+        if (threadRef.current) openThread(threadRef.current);
+    }, [threadRef]);
     // The stored reply takes the place of this one, and must not bring pictures that this one did not have.
     useLayoutEffect(() => {
         if (replySoFar && replySoFar.length > 0) late.writing(replySoFar);
@@ -1358,9 +1428,11 @@ export function ChatThread(props: ChatThreadProps) {
             </p>
             {/*
              * On a phone the scroller reaches the screen's edges, for the banners; the page's 1rem is given back inside it. On a
-             * desktop, the top bar's and the composer's 720px, with room kept for a scrollbar on both sides, so none moves it.
+             * desktop, the top bar's and the composer's 48rem and the 4px a picture stands out on each side, with room kept for
+             * a scrollbar on both sides, so none moves it. The pictures take their width from this box (.ink-slopes).
              */}
-            <div ref={contentRef} className="px-5 pt-2 lg:px-1 pb-4 lg:mx-auto lg:w-[45rem] lg:max-w-full lg:pt-5">
+            <div ref={contentRef} className="px-5 pt-[18px] pb-4 [container-type:inline-size] lg:mx-auto lg:w-[48.5rem] lg:max-w-[calc(100%-2.5rem)] lg:px-1 lg:pt-6">
+                <div className="ink-slopes">
                 <MessageList
                     shown={shown}
                     cast={cast}
@@ -1373,6 +1445,7 @@ export function ChatThread(props: ChatThreadProps) {
                     costs={costs}
                     moments={moments}
                     novel={novel}
+                    pieces={pieces}
                     newReplies={newReplies}
                     tapped={tapped}
                     tabStop={tabStop}
@@ -1380,18 +1453,19 @@ export function ChatThread(props: ChatThreadProps) {
                     handlers={handlers}
                 />
                 {pending && (
-                    <article className="mb-5" aria-label={`${pending.identityName} said`} aria-busy="true">
-                        <UserLine identityName={pending.identityName} text={pending.text} roll={pending.roll ? 'pending' : null} personaId={pending.personaId} face={pending.face ?? null} />
+                    <article className={`${MESSAGE} ${AFTER.user}`} aria-label={`${pending.identityName} said`} aria-busy="true">
+                        <UserLine identityName={pending.identityName} text={pending.text} roll={pending.roll ? 'pending' : null} personaId={pending.personaId} face={pending.face ?? null} pictures={moments?.now ?? null} piece={pieces.has(SENDING)} />
                     </article>
                 )}
                 {streaming && (
-                    <article className="mb-5" aria-label="AI reply" aria-busy="true">
+                    <article className={`${MESSAGE} ${AFTER.ai}`} aria-label="AI reply" aria-busy="true">
                         <LatePicturesContext.Provider value={null}>
-                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} />
+                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} pieces={pieces.get(WRITTEN)} writing />
                         </LatePicturesContext.Provider>
                     </article>
                 )}
                 {writing && <WritingLine className="mt-0 mb-4" />}
+                </div>
             </div>
         </section>
         </LatePicturesContext.Provider>

@@ -112,15 +112,19 @@ The author's words for the player about a Story (two to four sentences) or a Cha
 _Avoid_: Blurb, summary, description, tagline, Opening (that begins a Chat)
 
 **Introduced as**:
-The name a Character has on the Story page, where the card's own name gives something away; empty means the card's name. The author writes it for the player only: like an Introduction, no prompt ever holds it, and the Chat, the Map and the editor keep the card's name.
+The name a Character has on the Story page and beside their last line on Home, where the card's own name gives something away; empty means the card's name. The author writes it for the player only: like an Introduction, no prompt ever holds it, and the Chat, the Map and the editor keep the card's name.
 _Avoid_: Alias, nickname, display name, stage name
+
+**Signature**:
+What tells a Character's words apart at a glance: a colour (1 to 8) and a piece, a small drawing that holds the corner of their balloon. A Character without a piece has the colour alone; without a colour of their own, they have the one by their place in the cast. A Role and a Persona may have one too, for the user's own words; without a colour theirs stay neutral. No prompt ever holds it.
+_Avoid_: Frame, badge, theme, Character colour (for the whole)
 
 **Story page**:
 What a tap on a Story opens: what it is about and its cast, from their pictures, names and Introductions, from where the user goes on with a Chat or starts a new one. Not the Story's editor, where the author writes it.
 _Avoid_: Story sheet, detail page, Story profile
 
 **Duplicate**:
-Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Introductions, Opening questions, style, Narration voice and Backdrop choice, Role, Characters with their Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, its Hard limits, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
+Making a new Story, "<title> (copy)", from everything the author wrote in another: its text, Introductions, Opening questions, style, Narration voice and Backdrop choice, Role and Characters with their Signatures, Reference images, Portraits, Expressions and Speaking voices, Scenes, Sudden events, Endings, Starting Bonds, its own Lore and its links to Lore sets (the sets themselves are shared, not copied), Documents, its own Saved replies and Replace rules, its Hard limits, and Cover, each image in a file of its own. No Chats or Snapshots come along, so a Cover that is a Snapshot is dropped.
 _Avoid_: Clone, fork, template
 
 ## Playing

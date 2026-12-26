@@ -96,13 +96,13 @@ export function MessageSnapshots({ snapshots, jobs, onOpen, onDismiss }: Message
     const tabStop = useContext(MessageTabStop);
     if (snapshots.length === 0 && jobs.length === 0) return null;
     return (
-        <div className="mt-3 grid gap-2" role="group" aria-label="Snapshots">
+        <div className="mt-4 grid gap-4" role="group" aria-label="Snapshots">
             {snapshots.map((snapshot) => (
                 <button
                     key={snapshot.id}
                     type="button"
                     // Its sides, where a wide screen leaves room beside the picture, in the surface colour.
-                    className="bare-button block w-full cursor-pointer overflow-hidden rounded-md bg-surface-raised press"
+                    className="bare-button block w-full cursor-pointer overflow-hidden border-2 border-ink-line bg-surface-raised press"
                     tabIndex={tabStop ? undefined : -1}
                     onClick={() => onOpen(snapshot)}
                 >
@@ -120,12 +120,12 @@ export function MessageSnapshots({ snapshots, jobs, onOpen, onDismiss }: Message
                 job.status === 'pending' ? (
                     <div
                         key={job.id}
-                        className="relative grid aspect-2/3 w-full max-w-64 place-items-center rounded-md border border-dashed border-field-line p-2 text-center text-sm text-muted"
+                        className="relative grid aspect-2/3 w-full max-w-64 place-items-center border-2 border-dashed border-field-line p-2 text-center text-sm text-muted"
                         role="status"
                         aria-label="Snapshot being made"
                     >
                         {/* Only the fill pulses, and only with motion on (audit M33): the words keep their contrast. */}
-                        <span className="absolute inset-0 rounded-md bg-surface motion-safe:animate-pulse-soft" aria-hidden="true" />
+                        <span className="absolute inset-0 bg-surface motion-safe:animate-pulse-soft" aria-hidden="true" />
                         <span className="relative">Making a Snapshot…</span>
                     </div>
                 ) : (

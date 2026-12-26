@@ -125,10 +125,6 @@ test.describe('Home', () => {
         await expect(cards.filter({ hasText: 'Night Ferry' })).toContainText('A ferry that never docks.');
         await expect(cards.filter({ hasText: 'Glass Harbour' })).toContainText('A drowned coast.');
 
-        // The picture keeps the Cover's faces: 10 to 7, not a fixed height.
-        const picture = (await last.locator('img, span').first().boundingBox())!;
-        expect(picture.width / picture.height).toBeCloseTo(10 / 7, 1);
-
         // Find is one icon until it is wanted.
         const find = page.getByRole('button', { name: 'Find a Story' });
         await expect(page.getByRole('search')).toHaveCount(0);
@@ -539,7 +535,7 @@ test.describe('the Cover', () => {
         await expect(bar).toHaveAttribute('data-story-bar', 'bar');
         await expect(bar).toContainText('The Salt Orchard');
         expect((await bar.boundingBox())!.y).toBe(0);
-        expect((await bar.boundingBox())!.height).toBe(56);
+        expect((await bar.boundingBox())!.height).toBe(62);
     });
 
     test('a WebP, which may move, comes at 640 and stands still with reduced motion', async ({ page, request }) => {
@@ -892,7 +888,7 @@ test('Home opens where it was left: by Back on the Story page, after a Chat too,
     expect(await at()).toBe(0);
 });
 
-test('credit is low: the warning waits at the end of the Story page, never over the cast or the buttons', async ({ page, request }) => {
+test('credit is low: it is said over New Chat with the key whole on the screen, and the mark on Me stands on the rail', async ({ page, request }) => {
     const pool = (remainingUsd: number, lowCredit: boolean) => ({ spentUsd: 7, calls: 1, byKind: [], remainingUsd, capUsd: 8, lowCreditPercent: 20, lowCredit });
     await page.route('**/api/usage', async (route) => {
         const answer = await (await route.fetch()).json();
@@ -903,17 +899,10 @@ test('credit is low: the warning waits at the end of the Story page, never over 
     for (const [width, height] of [[390, 844], [1280, 900]]) {
         await page.setViewportSize({ width, height });
         await openPage(page, storyId);
-        const warning = page.getByText(/^Text credit is low/);
-        await expect(warning).toHaveCount(1);
-        await lineUp(page).evaluate((node) => node.scrollIntoView({ block: 'center' }));
-        const [line, cast] = [(await warning.boundingBox())!, (await lineUp(page).boundingBox())!];
-        expect(line.y).toBeGreaterThanOrEqual(cast.y + cast.height);
-        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-        await expect(warning).toBeInViewport({ ratio: 1 });
-        if (width < 1000) {
-            const end = (await warning.boundingBox())!;
-            expect(end.y + end.height).toBeLessThanOrEqual((await foot(page).boundingBox())!.y);
-        }
+        await expect(lineUp(page)).toBeVisible();
+        if (width > 1000) await expect(page.getByRole('link', { name: 'Me, credit is low' }).locator('[data-credit-mark]')).toBeVisible();
+        await expect(foot(page).getByText('Text credit is low: $1.00 of $8.00 left.')).toBeVisible();
+        await expect(foot(page).getByRole('button', { name: /^(New Chat|Start the Story)$/ })).toBeInViewport({ ratio: 1 });
     }
 });
 

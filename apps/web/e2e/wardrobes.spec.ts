@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import { openCard } from './harness/editor';
+import { scrollByHand } from './harness/second-tap';
 
 /** The fake gateway's control routes, reached through the Next.js /api proxy. */
 const FAKE = '/api/testing/fake-gateway';
@@ -83,6 +84,7 @@ for (const width of [390, 360, 320]) {
                 await expect(section.getByRole('button', { name: 'Add wardrobe' })).toHaveAttribute('aria-disabled', 'true');
 
                 // Remove picture keeps the words; Delete asks first.
+                await scrollByHand(page);
                 await row.getByRole('button', { name: 'Remove picture' }).click();
                 await expect(row.getByRole('img')).toHaveCount(0);
                 await expect(row.getByLabel('Words for the clothing')).toHaveValue('A grey wool coat and boots.');

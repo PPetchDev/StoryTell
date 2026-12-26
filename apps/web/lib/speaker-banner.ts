@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react';
 
 import type { MessagePart, StageSprite } from './chat';
-import { type Emotion, linePicture, outfitPicture, type PictureSource } from './expressions';
+import { type Emotion, type FaceEmotion, type LinePicture, linePicture, outfitPicture, type PictureSource } from './expressions';
+import type { PieceHolder } from './signature';
 import type { PortraitCrop } from './story';
 
 /** Whether there is any picture of a Character. An outfit is drawn from the Reference image, so it never adds one. */
@@ -57,6 +58,46 @@ export function picturedLines(
     return lines;
 }
 
+/** What stands for the player with a face that has no picture, or with none: the same as for a Character on the Story page. */
+const STANDS_IN = ['proud', 'joy'] as const;
+
+/**
+ * The player's picture above a Message of theirs (ticket 04, 2026-12-26): their Expression for its face, or
+ * the nearest one; else the figure of their own picture, then the proud one, then the joy one; last, any
+ * picture there is, whole. Everything else about the picture is the same whatever the face, so a face the
+ * Judge gives later changes the figure alone.
+ */
+export function playerPicture(source: PictureSource, face: FaceEmotion | null): LinePicture {
+    const line = linePicture(source, face);
+    if (line.round.kind === 'expression' || line.cutout) return line;
+    const drawn = STANDS_IN.find((emotion) => source.expressions.some((one) => one.emotion === emotion && one.cutoutPath));
+    if (drawn) return linePicture(source, drawn);
+    return line.whole || source.expressions.length === 0 ? line : linePicture(source, source.expressions[0].emotion);
+}
+
+/** Whose words a Message of the player's are, for its piece: the Role's, or that Persona's. */
+const playerKey = (personaId: number | null | undefined) => (personaId === null || personaId === undefined ? 'role' : `persona-${personaId}`);
+
+/** A Message as far as the pieces go: one stored, the line being sent, or the reply being written. */
+export type ForPieces = { id: number | string } & ({ kind: 'user'; personaId?: number | null } | { kind: 'ai'; parts: readonly MessagePart[] });
+
+/** What finds a line's piece again. A Message of the player's has one line. */
+export const pieceKey = (messageId: number | string, line = 0) => `${messageId}:${line}`;
+
+/**
+ * Every line of a Chat that a piece may hold, in order: the player's Messages, and the balloon under each
+ * large picture. Small pictures come late, so theirs are never counted.
+ */
+export function pieceHolders(messages: readonly ForPieces[], shown: (text: string) => string, pictured: (characterId: number) => boolean): PieceHolder[] {
+    return messages.flatMap((message): PieceHolder[] => {
+        if (message.kind === 'user') return [{ key: pieceKey(message.id), owner: playerKey(message.personaId) }];
+        return picturedLines(message.parts, shown, pictured, () => null).large.map((index) => {
+            const part = message.parts[index];
+            return { key: pieceKey(message.id, index), owner: `character-${part.kind === 'speech' ? part.characterId : null}` };
+        });
+    });
+}
+
 /** The parts that are a Character's first line in the reply, where their name opens the profile while the Chat shows no pictures. */
 export function firstLines(parts: readonly MessagePart[], shown: (text: string) => string): Set<number> {
     const spoken = new Set<number>();
@@ -71,28 +112,30 @@ export function firstLines(parts: readonly MessagePart[], shown: (text: string) 
 
 /**
  * Where a cut-out stands in the banner. The Portrait's square (fractions of the picture's width) is
- * drawn `--face` wide with its middle at 68% of the banner; its top is `--head` down, or higher
- * where the face would end below `--chin`. The banner sets the three for each screen width.
+ * drawn `--face` wide with its middle at `--middle` of the banner, but the whole of it never wider than
+ * `--widest`; its top is `--head` down, or higher where the face would end below `--chin`. The banner sets
+ * them for each side and screen width.
  */
 export function cutoutPlacement({ x, y, size }: PortraitCrop): CSSProperties {
+    const width = `min(var(--face) * ${1 / size}, var(--widest))`;
     return {
-        width: `calc(var(--face) * ${1 / size})`,
-        left: `calc(68cqw - var(--face) * ${(x + size / 2) / size})`,
-        top: `min(var(--head), var(--chin) - var(--face) * ${(y + size) / size})`,
+        width,
+        left: `calc(var(--middle) - ${width} * ${x + size / 2})`,
+        top: `min(var(--head), var(--chin) - ${width} * ${y + size})`,
     };
 }
 
 /**
- * Where a picture with no cut-out lies: over the whole banner, its face in the middle, from its own
- * top. It moves up only as far as a face that would be cut at the banner's foot needs, and sideways
- * only as far as it still covers the banner.
+ * Where a picture with no cut-out lies: over the whole Place, `--room` high, its face in the middle, from
+ * its own top. It moves up only as far as a face that would be cut at the foot needs, and sideways
+ * only as far as it still covers the Place.
  */
 export function wholePlacement({ x, y, size }: PortraitCrop): CSSProperties {
-    const width = `max(var(--face) * ${1 / size}, 100cqw)`;
+    const width = `max(var(--face) * ${1 / size}, var(--wide))`;
     return {
         width,
         minHeight: '100%',
-        left: `clamp(100cqw - ${width}, 50cqw - ${x + size / 2} * ${width}, 0px)`,
-        top: `min(0px, max(var(--tall) - ${y + size} * ${width}, var(--tall) / 2 - ${y + size / 2} * ${width}))`,
+        left: `clamp(var(--wide) - ${width}, var(--wide) / 2 - ${x + size / 2} * ${width}, 0px)`,
+        top: `min(0px, max(var(--room) - ${y + size} * ${width}, var(--room) / 2 - ${y + size / 2} * ${width}))`,
     };
 }

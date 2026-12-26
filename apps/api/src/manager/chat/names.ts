@@ -13,7 +13,7 @@
 const QUOTES = /[\u0022\u0027\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u2032\u2033]/g;
 
 /** A title word is never a name on its own; the given name is the first word after it. */
-const TITLES = new Set([
+export const TITLES: ReadonlySet<string> = new Set([
     'admiral',
     'ambassador',
     'archbishop',

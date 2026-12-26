@@ -9,10 +9,9 @@ import { BroughtLine } from '@/lib/bring-back';
  */
 export function BringBackSheet({ lines, onPick, onClose }: { lines: BroughtLine[]; onPick(line: BroughtLine): void; onClose(): void }) {
     return (
-        <Sheet label="Bring back a line" onClose={onClose}>
-            <div className="grid gap-3 px-1 pb-1">
-                <h2 className="m-0 text-lg">Bring back a line</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">Pick the line you mean. It goes into the Cue for the next reply.</p>
+        <Sheet label="Bring back a line" title="Bring back a line" onClose={onClose}>
+            <div className="grid gap-3 pb-1">
+                <p className="m-0 text-note text-muted">Pick the line you mean. It goes into the Cue for the next reply.</p>
                 <ul className="m-0 grid list-none gap-2 p-0">
                     {lines.map((line, index) => (
                         <li key={index}>

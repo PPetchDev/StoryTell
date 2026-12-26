@@ -1,4 +1,4 @@
-import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 import { chip, expectWay, useWay } from './harness/composer';
 
@@ -87,6 +87,30 @@ test('the Role picture shows its face, picked with Pick the face, which stays af
     await expect(page.getByRole('region', { name: 'Role picture' }).getByRole('img', { name: 'Picture of Rin' })).toBeVisible();
 });
 
+test("a face with no square of its own has the Role picture's, in the picker, on the chip and over the Message", async ({ page, request }) => {
+    const storyId = await storyWithRin(request, page);
+    const story = `/api/stories/${storyId}`;
+    expect((await request.put(`${story}/role/image/crop`, { data: { x: 0.4, y: 0.1, size: 0.25 } })).ok()).toBe(true);
+    expect((await request.put(`${story}/role/expressions/smug`, { multipart: { image: { name: 'smug.png', mimeType: 'image/png', buffer: await picture(page, '#8899ff') } } })).ok()).toBe(true);
+    const chatId = (await (await request.post(`${story}/chats`)).json()).id as number;
+    await page.goto(`/stories/${storyId}/chats/${chatId}`);
+    await useWay(page, 'Your face');
+    /** How many times wider than its circle the picture is drawn: 4, as the square is a quarter of it. */
+    const times = (image: Locator) => image.evaluate((one) => Math.round((one.getBoundingClientRect().width / one.parentElement!.getBoundingClientRect().width) * 10) / 10);
+    const tile = page.getByRole('dialog', { name: 'Your face' }).getByRole('button', { name: 'Smug' });
+    expect(await times(tile.locator('img'))).toBe(4);
+    await tile.tap();
+    expect(await times(chip(page, 'face').locator('img'))).toBe(4);
+    await script(request, 'turn', ['@Mira: So smug.']);
+    await script(request, 'judge', [STAYS]);
+    await script(request, 'memory_extraction', [NO_OPS]);
+    const composer = page.getByRole('form', { name: 'Composer' });
+    await composer.getByRole('textbox').fill('I know.');
+    await composer.getByRole('button', { name: 'Send' }).tap();
+    // The face 112px wide, so the picture four times that.
+    await expect.poll(() => page.locator('[data-player-banner] [data-banner-picture="figure"]').first().evaluate((one) => Math.round(one.getBoundingClientRect().width))).toBe(448);
+});
+
 test("a Persona's card has its Expressions too", async ({ page, request }) => {
     const created = await request.post('/api/personas', { data: { name: 'Rin of the Reef', description: '' } });
     const personaId = (await created.json()).id as number;
@@ -161,9 +185,11 @@ test('the face picker sends a face with the Message, shows it beside the line, a
     await composer.getByRole('button', { name: 'Send' }).tap();
     expect((await sent).postDataJSON()).toMatchObject({ text: 'Hello.', face: 'embarrassment' });
     await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('You are blushing.');
-    await expect(page.locator('[data-your-face="embarrassment"]')).toHaveCount(1);
+    const banner = page.getByRole('article', { name: 'Rin said' }).locator('[data-player-banner]');
+    await expect(banner).toHaveAttribute('data-feeling', 'embarrassment');
+    await expect(banner.locator('[data-banner-picture="figure"][data-shown="true"]')).toHaveAttribute('src', /embarrassment/);
     // Seen, not named (the owner, 2026-12-25).
-    await expect(page.locator('[data-your-face="embarrassment"]')).toHaveText('');
+    await expect(banner).toHaveText('Rin');
     // One send only.
     await expect(picker).toHaveCount(0);
     await expectWay(page, 'Your face', { set: false });

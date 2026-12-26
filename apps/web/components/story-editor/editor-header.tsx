@@ -57,7 +57,7 @@ export function EditorHeader({ title, save, playable, missingCount, onAssistant,
             </Link>
             <div className="flex min-w-0 flex-1 flex-col leading-tight">
                 {/* Two lines before it is cut, and the whole title on hover (audit L8). */}
-                <h1 className="m-0 line-clamp-2 text-base [overflow-wrap:anywhere]" title={title}>
+                <h1 className="m-0 line-clamp-2 text-base [overflow-wrap:anywhere] font-semibold not-italic" title={title}>
                     {title}
                 </h1>
                 <SaveStatus state={save} className="text-sm" />

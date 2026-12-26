@@ -48,10 +48,9 @@ export function CueSheet({ cue, brought = null, canAgain, onSet, onAgain, onClos
         else onSet(text);
     };
     return (
-        <Sheet label="Cue the Narrator" onClose={onClose}>
-            <form className="grid gap-3 px-1 pb-1" onSubmit={submit}>
-                <h2 className="m-0 text-lg">Cue the Narrator</h2>
-                <p id="cue-hint" className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Cue the Narrator" title="Cue the Narrator" onClose={onClose}>
+            <form className="grid gap-3 pb-1" onSubmit={submit}>
+                <p id="cue-hint" className="m-0 text-note text-muted">
                     A few words for the next reply only. It goes with your next Send, Continue or Again, and is never part of the story.
                 </p>
                 <input

@@ -1,9 +1,10 @@
 'use client';
 
-import { PointerEvent, ReactNode, RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { CSSProperties, PointerEvent, ReactNode, RefObject, useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { ChevronLeftIcon, CloseIcon } from '@/components/icons';
+import { InkLine } from '@/components/ink/ink';
 
 const noSubscription = () => () => {};
 
@@ -122,7 +123,7 @@ const ENTER_BACKDROP = 'motion-safe:animate-fade-in';
 const EXIT_BACKDROP = 'motion-safe:animate-fade-out';
 const ENTER_PANEL = 'motion-safe:animate-sheet-in';
 const EXIT_PANEL = 'motion-safe:animate-sheet-out';
-/** A `side` sheet comes from the right edge on a wide screen. */
+/** From 1024px a sheet over a dimmed page comes from the right edge. */
 const ENTER_SIDE = 'lg:motion-safe:animate-panel-in';
 const EXIT_SIDE = 'lg:motion-safe:animate-panel-out';
 
@@ -138,9 +139,9 @@ function playExit(root: HTMLElement | null) {
     ghost.inert = true;
     ghost.style.pointerEvents = 'none';
     ghost.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
-    const panel = ghost.querySelector<HTMLElement>('[role="dialog"]');
+    const panel = ghost.querySelector<HTMLElement>('[data-sheet-frame]');
     if (ghost.classList.contains(ENTER_BACKDROP)) ghost.classList.replace(ENTER_BACKDROP, EXIT_BACKDROP);
-    panel?.removeAttribute('role');
+    ghost.querySelector('[role="dialog"]')?.removeAttribute('role');
     panel?.classList.replace(ENTER_PANEL, EXIT_PANEL);
     panel?.classList.replace(ENTER_SIDE, EXIT_SIDE);
     document.body.appendChild(ghost);
@@ -157,11 +158,11 @@ function useExit(root: RefObject<HTMLElement | null>, onClose: () => void) {
     }, [root, onClose]);
 }
 
-/** How far down the grip must be dragged to close the sheet, in px, or a quarter of its height. */
+/** How far down the head must be dragged to close the sheet, in px, or a quarter of its height. */
 const DRAG_CLOSE_PX = 96;
 
 /**
- * Drag the grip row down to close (audit L1): the panel follows the finger, and a long enough
+ * Drag the sheet's head down to close (audit L1): the panel follows the finger, and a long enough
  * drag closes it, else it springs back. Close and Escape do the same without a drag.
  */
 function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void, sideways = false) {
@@ -170,7 +171,7 @@ function useDragToClose(panel: RefObject<HTMLElement | null>, close: () => void,
 
     const onPointerDown = (event: PointerEvent<HTMLElement>) => {
         if (event.button !== 0 || (event.target as Element).closest('button')) return;
-        // At the side of a wide screen there is no grip: only a sheet from the bottom is dragged down.
+        // Only a sheet from the bottom is dragged down.
         if (sideways && window.matchMedia('(min-width: 1024px)').matches) return;
         start.current = event.clientY;
         moved.current = 0;
@@ -200,43 +201,37 @@ interface SheetTopProps {
     title?: string;
     onClose(): void;
     onBack?(): void;
-    side?: boolean;
     drag: ReturnType<typeof useDragToClose>;
 }
 
-function SheetTop({ title, onClose, onBack, side = false, drag }: SheetTopProps) {
+function SheetTop({ title, onClose, onBack, drag }: SheetTopProps) {
     const close = (
         <button
             type="button"
-            className="bare-button press absolute top-0 -right-2 grid size-11 place-items-center rounded-full text-muted"
+            className="bare-button press focus-ring absolute top-0 -right-2.5 grid size-11 place-items-center rounded-full text-text"
             aria-label="Close"
             onClick={onClose}
         >
-            <CloseIcon size={20} strokeWidth={2} />
+            <CloseIcon size={25} strokeWidth={2} />
         </button>
     );
-    // A title gets a row of its own under the grip, so the two never overlap.
     if (title) {
         return (
-            <div className="flex-none touch-none" {...drag}>
-                <div className={`flex h-5 items-center justify-center ${side ? 'lg:h-3 lg:*:hidden' : ''}`}>
-                    <span className="h-1 w-10 cursor-grab rounded-full bg-field-line" aria-hidden="true" />
-                </div>
-                <div className="relative flex min-h-11 items-center pr-13">
+            <div className="flex-none touch-none pb-1" {...drag}>
+                <div className="relative flex min-h-11 items-center pr-9">
                     {onBack && (
                         <button type="button" className="bare-button press focus-ring -ml-3 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full text-text" aria-label="Back" title="Back" onClick={onBack} data-sheet-back>
-                            <ChevronLeftIcon size={22} strokeWidth={2} />
+                            <ChevronLeftIcon size={24} strokeWidth={2} />
                         </button>
                     )}
-                    <h2 className="m-0 min-w-0 truncate text-base leading-11">{title}</h2>
+                    <h2 className="m-0 min-w-0 truncate pr-1 font-title text-2xl leading-11 max-[359px]:text-xl max-[359px]:leading-11">{title}</h2>
                     {close}
                 </div>
             </div>
         );
     }
     return (
-        <div className="relative flex min-h-10 flex-none touch-none items-center justify-center" {...drag}>
-            <span className="h-1 w-10 cursor-grab rounded-full bg-field-line" aria-hidden="true" />
+        <div className="relative min-h-11 flex-none touch-none" {...drag}>
             {close}
         </div>
     );
@@ -244,7 +239,7 @@ function SheetTop({ title, onClose, onBack, side = false, drag }: SheetTopProps)
 
 interface SheetProps {
     label: string;
-    /** A heading in the grip row, beside Close. */
+    /** A heading in the first row, beside Close. */
     title?: string;
     onClose(): void;
     children: ReactNode;
@@ -255,69 +250,79 @@ interface SheetProps {
     modeless?: boolean;
     /** A page inside the sheet: Back beside its title, and what Escape does there. Close still closes the whole sheet. */
     onBack?(): void;
-    /** From 1024px, a panel at the right edge, as tall as the screen (about 400px wide). */
-    side?: boolean;
 }
 
 /**
- * A panel that slides up from the bottom of the screen over a dimmed page. Tapping the dimmed
- * page, the Close button, Escape or dragging the grip down closes it, with a short slide out
- * (only Close, Escape, the backdrop and the grip play it: a parent that unmounts it just ends it);
+ * A panel over a dimmed page: up from the bottom of a phone's screen, its upper edge slanted with a pen
+ * line along it, and from 1024px at the right, 420px wide and as tall as the screen. Tapping the dimmed
+ * page, the Close button, Escape or dragging its head down closes it, with a short slide out
+ * (only Close, Escape, the backdrop and the drag play it: a parent that unmounts it just ends it);
  * focus moves into it on open and back on close. A `modeless` sheet leaves the page usable instead.
  */
 export function Sheet({ modeless, ...props }: SheetProps) {
     return <OverPage>{modeless ? <ModelessSheet {...props} /> : <ModalSheet {...props} />}</OverPage>;
 }
 
-/** The panel's look, shared by both kinds: it scrolls on its own and never scrolls the page (L2). */
-const PANEL =
-    'w-full max-w-[40rem] overscroll-contain rounded-t-2xl bg-surface px-4 pt-1 pb-[calc(1rem+env(safe-area-inset-bottom))] focus:outline-none';
+/** The panel's look, shared by both kinds: it scrolls on its own and never scrolls the page (L2). Its upper edge is 16px lower at the left. */
+const PANEL = [
+    'ink-sheet min-h-0 w-full overscroll-contain px-4 pt-[26px] pb-[calc(0.875rem+env(safe-area-inset-bottom))] focus:outline-none',
+    '[background:var(--ink-grain)_0_0/128px,var(--bg)] [clip-path:polygon(0_16px,100%_0,100%_100%,0_100%)]',
+].join(' ');
+const FRAME = 'relative flex w-full max-w-[40rem] flex-col';
 
-const SIDE = 'max-h-[92dvh] lg:h-dvh lg:max-h-none lg:max-w-[25rem] lg:rounded-none lg:border-l lg:border-line lg:pt-0';
+/** The pen line along the panel's upper edge; outside the panel, which scrolls and is cut there. */
+const TopEdge = ({ className = '' }: { className?: string }) => (
+    <span className={`pointer-events-none absolute inset-x-0 top-0 block h-0 [container-type:inline-size] ${className}`}>
+        <InkLine from={['0px', '16px']} to={['100cqw', '0px']} over="5px" />
+    </span>
+);
 
-function ModalSheet({ label, title, onClose, onBack, side = false, children }: Omit<SheetProps, 'modeless'>) {
+function ModalSheet({ label, title, onClose, onBack, children }: Omit<SheetProps, 'modeless'>) {
     const root = useRef<HTMLDivElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const close = useExit(root, onClose);
-    const drag = useDragToClose(panel, close, side);
+    const drag = useDragToClose(frame, close, true);
     useModalFocus(panel, onBack ?? close);
 
     return (
-        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center bg-scrim ${side ? 'lg:justify-end' : ''} ${ENTER_BACKDROP}`} onClick={close}>
-            <div
-                ref={panel}
-                className={`${PANEL} overflow-y-auto ${side ? `${SIDE} ${ENTER_SIDE}` : 'max-h-[85dvh]'} ${ENTER_PANEL}`}
-                role="dialog"
-                aria-modal="true"
-                aria-label={label}
-                tabIndex={-1}
-                onClick={(event) => event.stopPropagation()}
-            >
-                <SheetTop title={title} onClose={close} onBack={onBack} side={side} drag={drag} />
-                {children}
+        // Cut, not hidden: a box that can scroll is scrolled by the focus as far as the pen line runs out of it.
+        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center overflow-clip bg-scrim lg:justify-end ${ENTER_BACKDROP}`} onClick={close}>
+            <div ref={frame} className={`${FRAME} max-h-[92dvh] lg:h-dvh lg:max-h-none lg:max-w-[420px] ${ENTER_PANEL} ${ENTER_SIDE}`} data-sheet-frame="" onClick={(event) => event.stopPropagation()}>
+                <div
+                    ref={panel}
+                    className={`${PANEL} overflow-y-auto lg:flex-1 lg:px-[22px] lg:pt-5 lg:[clip-path:none]`}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={label}
+                    tabIndex={-1}
+                >
+                    <SheetTop title={title} onClose={close} onBack={onBack} drag={drag} />
+                    {children}
+                </div>
+                <TopEdge className="lg:hidden" />
+                <InkLine from={['1px', '0px']} to={['1px', '100dvh']} className="max-lg:hidden" style={{ '--dx': '0px' } as CSSProperties} />
             </div>
         </div>
     );
 }
 
-function ModelessSheet({ label, title, onClose, children }: Omit<SheetProps, 'modeless' | 'onBack' | 'side'>) {
+function ModelessSheet({ label, title, onClose, children }: Omit<SheetProps, 'modeless' | 'onBack'>) {
     const root = useRef<HTMLDivElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
     const panel = useRef<HTMLDivElement>(null);
     const close = useExit(root, onClose);
-    const drag = useDragToClose(panel, close);
+    const drag = useDragToClose(frame, close);
     useModelessFocus(panel, close);
 
     return (
-        <div ref={root} className="pointer-events-none fixed inset-x-0 bottom-0 z-sheet flex justify-center">
-            <div
-                ref={panel}
-                className={`${PANEL} pointer-events-auto flex h-(--sheet-half) flex-col overflow-hidden border-t border-line shadow-[0_-10px_40px_var(--shadow-strong)] ${ENTER_PANEL}`}
-                role="dialog"
-                aria-label={label}
-                tabIndex={-1}
-            >
-                <SheetTop title={title} onClose={close} drag={drag} />
-                {children}
+        <div ref={root} className="pointer-events-none fixed inset-x-0 bottom-0 z-sheet flex justify-center overflow-x-clip">
+            <div ref={frame} className={`${FRAME} pointer-events-auto h-(--sheet-half) ${ENTER_PANEL}`} data-sheet-frame="">
+                <div ref={panel} className={`${PANEL} flex flex-1 flex-col overflow-hidden`} role="dialog" aria-label={label} tabIndex={-1}>
+                    <SheetTop title={title} onClose={close} drag={drag} />
+                    {children}
+                </div>
+                <TopEdge />
             </div>
         </div>
     );

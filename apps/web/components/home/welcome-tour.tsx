@@ -48,7 +48,7 @@ export function WelcomeTour({ onClose }: { onClose(): void }) {
         <Sheet label={current.title} onClose={finish}>
             <div className="flex flex-col items-center gap-2 pt-2 text-center">
                 <span className="grid size-14 place-items-center rounded-full bg-accent-soft text-accent">{current.icon}</span>
-                <h2 className="m-0 text-xl">{current.title}</h2>
+                <h2 className="m-0 font-title text-xl">{current.title}</h2>
                 <p className="m-0 max-w-[30rem] text-text">{current.text}</p>
                 <p className="m-0 flex items-center gap-2 text-md text-muted" role="status">
                     <span>
@@ -68,7 +68,7 @@ export function WelcomeTour({ onClose }: { onClose(): void }) {
                         {last ? 'Got it' : 'Next'}
                     </button>
                     {!last && (
-                        <button type="button" className="button w-full bg-transparent font-semibold text-muted hover:text-text active:bg-quiet-fill" onClick={finish}>
+                        <button type="button" className="button button-plain w-full hover:text-text" onClick={finish}>
                             Skip
                         </button>
                     )}

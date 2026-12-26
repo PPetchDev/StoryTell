@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 import { useApiQuery } from '@/components/connection';
+import { PictureCreditBand } from '@/components/low-credit';
 import { PersonaList } from '@/components/personas/persona-list';
 import { ErrorState, Loading } from '@/components/query-state';
 import { STICKY_HEADER } from '@/components/settings/sticky-header';
@@ -48,6 +49,7 @@ export default function PersonasPage() {
                 )}
             </div>
             <Helper />
+            <PictureCreditBand usedUpToo className="mb-4" />
             {personas.status === 'loading' && <Loading label="Loading Personas…" />}
             {personas.status === 'error' && <ErrorState title="Couldn't load your Personas." error={personas.error} onRetry={personas.retry} />}
             {personas.status === 'ready' && <PersonaList initial={personas.data.personas} autosave={autosave} />}

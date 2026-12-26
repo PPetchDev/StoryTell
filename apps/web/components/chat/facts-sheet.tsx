@@ -24,10 +24,9 @@ export function FactsSheet({ facts, onSave, onClose }: FactsSheetProps) {
     // One fact open for editing at a time, by its topic.
     const [editing, setEditing] = useState<string | null>(null);
     return (
-        <Sheet label="Established facts" onClose={onClose}>
-            <div className="grid gap-3 px-1 pb-1" data-facts-sheet>
-                <h2 className="m-0 text-lg">Established facts</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Established facts" title="Established facts" onClose={onClose}>
+            <div className="grid gap-3 pb-1" data-facts-sheet>
+                <p className="m-0 text-note text-muted">
                     What is true in this Chat: numbers, ages, how long, dates, names and who is whose. The Narrator keeps to them. A reply never changes one; what
                     you write here or say in a message does.
                 </p>

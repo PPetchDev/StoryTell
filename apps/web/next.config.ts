@@ -67,6 +67,17 @@ const nextConfig: NextConfig = {
                 source: '/sw.js',
                 headers: [{ key: 'Cache-Control', value: 'no-cache' }],
             },
+            {
+                // The drawn parts of the look (app/styles/ink.css). A changed drawing gets a new folder
+                // number, so these are kept for good, and no key waits for its face on the next page.
+                source: '/ink/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+            },
+            {
+                // The type (app/styles/fonts.css), by the same rule.
+                source: '/fonts/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+            },
         ];
     },
 };

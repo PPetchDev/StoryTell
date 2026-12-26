@@ -80,7 +80,7 @@ function Frame({ storyId, chatId, title, chip, children }: { storyId: string; ch
                 <Link href={back} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text lg:hidden" aria-label="Back to Map">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
-                <h1 className="m-0 min-w-0 flex-1 text-xl [overflow-wrap:anywhere] lg:pl-2">{title}</h1>
+                <h1 className="m-0 min-w-0 flex-1 text-xl [overflow-wrap:anywhere] lg:pl-2 font-semibold not-italic">{title}</h1>
                 <Link href={back} className="bare-button press focus-ring hidden size-11 flex-none place-items-center rounded-full text-muted lg:grid" aria-label="Close">
                     <CloseIcon size={20} strokeWidth={2} />
                 </Link>

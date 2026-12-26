@@ -8,7 +8,7 @@ import type { CastPicture } from '@/lib/story-page';
 
 /** A figure is 1.34 times the stage high, cut off by its lower edge; an arch stands on that edge. */
 const FIGURE = 'top-2.5 aspect-[2/3] h-[calc(var(--stage)*1.34)] origin-[50%_20%]';
-const ARCH = 'bottom-0 origin-bottom overflow-hidden rounded-t-full border-2 border-b-0 border-(--colour)';
+const ARCH = 'bottom-0 origin-bottom overflow-hidden rounded-t-full border-3 border-b-0 border-(--colour) bg-surface-raised';
 const PICTURE_ARCH = 'aspect-[2/3] h-[calc(var(--stage)-1.5rem)]';
 const INITIAL_ARCH = 'h-[calc(var(--stage)-4.5rem)] w-[170px]';
 
@@ -59,10 +59,10 @@ export const StageFigure = memo(function StageFigure({ picture, name, colour, wi
     );
 });
 
-/** The inside of an arch for a Character without a picture: their colour, and their initial in it. */
+/** The inside of an arch for a Character without a picture: their initial, in their colour. */
 export function InitialArch({ name }: { name: string }) {
     return (
-        <span className="grid size-full place-items-center bg-[color-mix(in_srgb,var(--colour)_38%,var(--surface-raised))] font-story text-[5rem] leading-none font-semibold text-(--colour)">
+        <span className="grid size-full place-items-center bg-surface-raised text-[4rem] leading-none font-semibold text-(--colour)">
             {initialOf(name)}
         </span>
     );

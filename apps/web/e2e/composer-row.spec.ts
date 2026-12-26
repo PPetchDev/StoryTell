@@ -338,7 +338,7 @@ test('a card taken over words already typed can be undone, also after a second c
     await expect(undo).toHaveCount(0);
 });
 
-test('the row under the newest reply: icons with their words as names, the rest behind ⋯, and the way to the start of a long reply', async ({ page, request }) => {
+test('the row under the newest reply: icons over their words, the rest behind ⋯, and the way to the start of a long reply', async ({ page, request }) => {
     const { url, api } = await chatWith(request, 'A short one.', LONG);
     await page.goto(url);
     const { thread, reply, goOn } = screen(page);
@@ -349,7 +349,8 @@ test('the row under the newest reply: icons with their words as names, the rest 
         await expect(button).toHaveAccessibleName(name);
         await expect(button).toHaveAttribute('title', /\S/);
         const at = (await button.boundingBox())!;
-        expect([at.width, at.height]).toEqual([44, 44]);
+        expect(at.width).toBeGreaterThanOrEqual(62);
+        expect(at.height).toBe(54);
     }
     await messageAction(row, 'Edit');
     await expect(row.getByRole('group', { name: 'More actions' }).getByRole('button')).toHaveText(['Edit', 'ไทย', /Bookmark/, 'Bring back', 'Branch']);

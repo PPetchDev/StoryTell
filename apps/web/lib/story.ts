@@ -22,6 +22,27 @@ export interface LatestChat {
     id: number;
     /** The Scene the Chat is on; null means free play. */
     sceneName: string | null;
+    /** The last line a Character said in it; null when none has. This and the next two are left out by an older API. */
+    lastLine?: LastLine | null;
+    /** Up to three who spoke last, the speaker first; empty when the speaker has no Cut-out. */
+    figures?: { characterId: number; cutoutPath: string }[];
+    /** The Place the Chat stands at; null without a picture of it. */
+    placePicturePath?: string | null;
+}
+
+/** A Character's last words, for Home (mirrors LastLineDTO). */
+export interface LastLine {
+    characterId: number;
+    /** What they are Introduced as, else the name on the line. */
+    name: string;
+    /** What to show: the short name the Chat has at the start of the line. An older API leaves it out. */
+    shortName?: string;
+    /** Plain, about 200 characters at most; it may hold quote marks of its own. */
+    text: string;
+    /** 1 to 8: their Signature's, else by their place in the cast. */
+    colour: number;
+    /** The key of their Signature's piece (lib/signature.ts). */
+    piece: string | null;
 }
 
 /** A Story as Home's cards read it (mirrors StorySummaryDTO). */
@@ -75,6 +96,9 @@ export interface Role {
     imageCutoutPath?: string | null;
     /** Its Expressions, drawn from its picture or uploaded (.scratch/your-faces/spec.md); left out by an older API. */
     expressions?: Expression[];
+    /** Its Signature (CONTEXT.md), as a Character's; left out by an older API. */
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
 }
 
 /** One of the Role's own sections: a heading and free text, read with the Description. */
@@ -109,6 +133,10 @@ export interface PortraitCrop {
 
 export interface Character {
     id: number;
+    /** Their Signature's colour (CONTEXT.md), 1 to 8; null for the colour by place in the cast, left out by an older API. */
+    signatureColour?: number | null;
+    /** Their Signature's piece, a key of lib/signature.ts; null without one, left out by an older API. */
+    signaturePiece?: string | null;
     name: string;
     /** Their Introduction (CONTEXT.md): one line for the player on the Story page, never read by the AI; left out by an older API. */
     introduction?: string;

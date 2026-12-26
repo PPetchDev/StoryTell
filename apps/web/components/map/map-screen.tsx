@@ -75,7 +75,7 @@ function Frame({
                 <Link href={back} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text lg:hidden" aria-label="Back">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
-                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2">Map</h1>
+                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2 font-semibold not-italic">Map</h1>
                 {toggle}
                 <Link href={back} className="bare-button press focus-ring hidden size-11 flex-none place-items-center rounded-full text-muted lg:grid" aria-label="Close">
                     <CloseIcon size={20} strokeWidth={2} />

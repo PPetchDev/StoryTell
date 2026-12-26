@@ -23,6 +23,13 @@ export const CHARACTER_INTRODUCTION_MAX = 140;
 /** The longest name a Character is introduced as (.scratch/app-rework/issues/06-introduced-as.md). */
 export const INTRODUCED_AS_MAX = 80;
 
+/** A Signature's colour is 1 to this (.scratch/ink-look/spec.md): the web's Character colours, in order. */
+export const SIGNATURE_COLOURS = 8;
+
+/** A Signature's piece is a short key of the web's drawings, such as `witch-hat`; which ones there are, only the web knows. */
+export const SIGNATURE_PIECE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export const SIGNATURE_PIECE_MAX = 40;
+
 /** A square of the Reference image, in fractions of the image's width: left edge, top edge, side. */
 export interface PortraitCrop {
     x: number;
@@ -37,6 +44,10 @@ export interface CharacterResponse {
     introduction: string;
     /** Their name on the Story page, where the card's own gives something away; empty means the card's. No prompt holds it. */
     introducedAs: string;
+    /** Their Signature's colour, 1 to 8 (.scratch/ink-look/spec.md); null for the one by their place in the cast. No prompt holds it. */
+    signatureColour: number | null;
+    /** Their Signature's piece, a key of the web's drawings; null for the colour alone. No prompt holds it. */
+    signaturePiece: string | null;
     appearance: string;
     personality: string;
     voice: string;
@@ -89,6 +100,13 @@ export class CharacterEntity {
     /** Their name on the Story page, never for the model: no prompt may hold it (.scratch/app-rework/issues/06-introduced-as.md). Empty means the card's name. */
     @Column({ name: 'introduced_as', type: 'text', default: '' })
     introducedAs: string;
+
+    /** Their Signature (.scratch/ink-look/spec.md), how the web draws their words and never for the model: no prompt may hold it. Null means none. */
+    @Column({ name: 'signature_colour', type: 'smallint', nullable: true })
+    signatureColour: number | null;
+
+    @Column({ name: 'signature_piece', type: 'text', nullable: true })
+    signaturePiece: string | null;
 
     @Column({ type: 'text', default: '' })
     appearance: string;
@@ -151,6 +169,8 @@ export class CharacterEntity {
             name: this.name,
             introduction: this.introduction,
             introducedAs: this.introducedAs,
+            signatureColour: this.signatureColour ?? null,
+            signaturePiece: this.signaturePiece ?? null,
             appearance: this.appearance,
             personality: this.personality,
             voice: this.voice,

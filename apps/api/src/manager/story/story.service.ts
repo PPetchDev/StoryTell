@@ -36,9 +36,13 @@ import { roleSectionsProblem, tidyRoleSections } from './role-sections.js';
 import { cleanPatterns, compileLorePattern } from '../chat/lore/lore-pattern.js';
 import { ImageNotFoundError, NotSeeThroughError, SnapshotNotFoundError, UnsupportedImageError } from '../../errors/image.errors.js';
 import { ChatModelService } from '../../model/chat/chat.service.js';
+import type { ChatEntity } from '../../model/chat/entities/chat.entity.js';
 import { DocumentModelService } from '../../model/document/document.service.js';
 import { BOND_AXES, BOND_AXIS_NAMES, BondAxis, BondLevels, isBondLevel } from '../../model/ledger/bond-axes.js';
 import { LedgerModelService } from '../../model/ledger/ledger.service.js';
+import { DetailKind } from '../../model/ledger/entities/detail-change.entity.js';
+import { AccountModelService } from '../../model/account/account.service.js';
+import { ReplaceRuleModelService } from '../../model/replace-rule/replace-rule.service.js';
 import { SnapshotModelService } from '../../model/snapshot/snapshot.service.js';
 import { CharacterEntity, PortraitCrop } from '../../model/story/entities/character.entity.js';
 import { LoreEntryEntity, LoreTriggers } from '../../model/story/entities/lore-entry.entity.js';
@@ -70,8 +74,10 @@ import { ImageData } from '../../service/model-gateway/model-gateway.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
 import { parseReply, ReplyPart, speakerOf } from '../chat/turn/reply-parser.js';
 import { storyHook } from '../excerpt.js';
+import { stageKey } from '../chat/stage/stage.service.js';
 import { ReadAloudManagerService } from '../read-aloud/read-aloud.service.js';
 import { VoiceManagerService } from '../voice/voice.service.js';
+import { Figure, LastLine, lastSpoken, placePictureNow } from './latest-chat.js';
 import { cleanOpeningQuestions, fillPlaceholders } from './opening-questions.js';
 import { MAX_CHARACTERS, playableStatus, PlayableStatus } from './playable.js';
 
@@ -82,6 +88,12 @@ export interface LatestChat {
     id: number;
     /** The Scene the Chat is on; null means free play. */
     sceneName: string | null;
+    /** The last thing a Character said in it; null before any did. */
+    lastLine: LastLine | null;
+    /** Up to three Characters, who said it first; empty without a last line or a Cut-out of theirs. */
+    figures: Figure[];
+    /** The picture of the Place it is in; null while there is none. */
+    placePicturePath: string | null;
 }
 
 /** A Story as Home's cards read it (spec: "Lists and Home"). */
@@ -145,6 +157,9 @@ export interface RoleFields {
     stats?: RoleStat[];
     /** The whole list of sections (.scratch/role-sections/spec.md), replacing the one before. */
     sections?: RoleSection[];
+    /** Its Signature, by the rules of a Character's (.scratch/ink-look/issues/03-signature-of-the-player-api.md). */
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
 }
 
 export interface CharacterFields {
@@ -153,6 +168,9 @@ export interface CharacterFields {
     introduction?: string;
     /** Their name on the Story page instead of `name` (.scratch/app-rework/issues/06-introduced-as.md); no prompt holds it. */
     introducedAs?: string;
+    /** Their Signature (.scratch/ink-look/spec.md): a colour, 1 to 8, and a piece's key; null for none. No prompt holds it. */
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
     appearance?: string;
     personality?: string;
     voice?: string;
@@ -311,25 +329,33 @@ export class StoryManagerService {
         private readonly readAloud: ReadAloudManagerService,
         private readonly stageModel: StageModelService,
         private readonly yourFaces: YourFaceModelService,
+        private readonly replaceRules: ReplaceRuleModelService,
+        private readonly accounts: AccountModelService,
     ) {}
 
     async listStories(): Promise<StoryListItem[]> {
-        const [stories, newestChats, newestSnapshots] = await Promise.all([
+        const [stories, { newestChats, spoken, details, pictures }, newestSnapshots, appRules] = await Promise.all([
             this.storyModel.findAllFull(),
-            this.chatModel.findNewestPlayedPerStory(),
+            this.newestPlayed(),
             this.snapshotModel.findNewestPerStory(),
+            this.replaceRules.findByScope(null),
         ]);
         const chatOf = new Map(newestChats.map((chat) => [chat.storyId, chat]));
+        const latestChatOf = (story: StoryEntity, chat: ChatEntity): LatestChat => ({
+            id: chat.id,
+            sceneName: story.scenes.find((scene) => scene.id === chat.currentSceneId)?.name ?? null,
+            ...lastSpoken(story, spoken.filter((line) => line.chatId === chat.id), [...appRules, ...story.replaceRules].filter((rule) => rule.onAi)),
+            placePicturePath: placePictureNow(chat, details.filter((detail) => detail.chatId === chat.id), pictures),
+        });
         const coverOf = new Map(newestSnapshots.map((snapshot) => [snapshot.storyId, snapshot.imagePath]));
         return stories.map((story) => {
             const chat = chatOf.get(story.id);
-            const scene = chat && story.scenes.find((candidate) => candidate.id === chat.currentSceneId);
             const cover = story.cover();
             return {
                 ...story.toSummary(),
                 ...playableStatus(story),
                 lastPlayedAt: chat ? chat.lastPlayedAt.toISOString() : null,
-                latestChat: chat ? { id: chat.id, sceneName: scene?.name ?? null } : null,
+                latestChat: chat ? latestChatOf(story, chat) : null,
                 coverImagePath: cover?.imagePath ?? coverOf.get(story.id) ?? null,
                 coverFocus: cover?.focus ?? null,
                 hook: storyHook(story.setting),
@@ -337,6 +363,26 @@ export class StoryManagerService {
                 asksOpeningQuestions: (story.openingQuestions ?? []).length > 0,
             };
         });
+    }
+
+    /**
+     * Each of the Account's Stories' most recently played Chat, with what Home shows of them: a fixed number
+     * of queries however many there are, beside the reading of the Stories themselves.
+     */
+    private async newestPlayed() {
+        const newestChats = await this.chatModel.findNewestPlayedPerStory(this.accounts.currentId());
+        const chatIds = newestChats.map((chat) => chat.id);
+        const [spoken, { details, pictures }] = await Promise.all([
+            this.chatModel.findLastSpoken(chatIds),
+            this.ledger.placesNowOf(chatIds).then(async (details) => ({
+                details,
+                pictures: await this.stageModel.readyPicturesOf(
+                    newestChats.map((chat) => chat.storyId),
+                    [...new Set(details.filter((detail) => detail.kind === DetailKind.Place).map((place) => stageKey(place.value)))],
+                ),
+            })),
+        ]);
+        return { newestChats, spoken, details, pictures };
     }
 
     async createStory(fields: StoryFields): Promise<StoryDetail> {
@@ -754,7 +800,7 @@ export class StoryManagerService {
             if (problem) throw new InvalidRoleSectionsError(problem);
             story.role.sections = sections;
         }
-        assignSent(story.role, fields, ['name', 'description']);
+        assignSent(story.role, fields, ['name', 'description', 'signatureColour', 'signaturePiece']);
         await this.storyModel.saveRole(story.role);
         return this.saved(storyId);
     }
@@ -1322,6 +1368,8 @@ export class StoryManagerService {
             'name',
             'introduction',
             'introducedAs',
+            'signatureColour',
+            'signaturePiece',
             'appearance',
             'personality',
             'voice',

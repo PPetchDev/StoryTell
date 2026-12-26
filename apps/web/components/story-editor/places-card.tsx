@@ -5,6 +5,7 @@ import { ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
 import { MapIcon } from '@/components/icons';
+import { PictureCreditBand } from '@/components/low-credit';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { isPlaced, onMapLine } from '@/lib/arrange';
 import { preparedForUpload } from '@/lib/cover';
@@ -81,6 +82,7 @@ export function PlacesCard({ storyId, loreNames }: PlacesCardProps) {
                 one, the app uses its name, so its picture shows at once. Day is drawn from the name and how it looks; evening and night are
                 drawn from day. On image credit, {each}. Or upload a picture you made elsewhere, in any light, free.
             </p>
+            <PictureCreditBand usedUpToo className="mb-3" />
             {loadError && <p className="field-error m-0 mb-2">{loadError}</p>}
             {data && (
                 <>

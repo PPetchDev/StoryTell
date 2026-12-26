@@ -16,6 +16,15 @@ export const SEGMENT = [
     'has-checked:bg-accent-fill has-checked:text-accent-text not-has-checked:active:bg-surface-raised',
     'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
 ].join(' ');
+/** The same in a sheet of the Chat: a frame drawn with the pen, the picked one on a yellow plate. */
+const PEN_SEGMENTS = 'mx-[5px] my-1.5 inline-flex gap-1 pen-frame';
+const PEN_SEGMENT = [
+    'relative isolate grid min-h-12 min-w-14 cursor-pointer place-items-center rounded-md font-semibold text-muted has-checked:text-accent-text',
+    "before:absolute before:inset-[3px_4px_6px] before:-z-10 before:rounded-[10px] has-checked:before:bg-accent-fill has-checked:before:content-['']",
+    'has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-accent',
+].join(' ');
+export const segments = (inChat: boolean) => (inChat ? PEN_SEGMENTS : SEGMENTS);
+export const segment = (inChat: boolean) => (inChat ? PEN_SEGMENT : SEGMENT);
 /** The radio itself: invisible over the whole segment, so the segment is what is tapped. */
 export const SEGMENT_INPUT = 'absolute inset-0 m-0 cursor-pointer opacity-0';
 
@@ -23,16 +32,16 @@ export const SEGMENT_INPUT = 'absolute inset-0 m-0 cursor-pointer opacity-0';
 export const EVERY_CHAT = 'For every Chat on this device';
 
 /** The same choice as a row of a sheet: "This Chat" shows it a second way, without the card. */
-export const SETTING_ROW = 'grid justify-items-start gap-2 px-2 py-2.5';
+export const SETTING_ROW = 'grid justify-items-start gap-2 py-2.5';
 
 /** Settings' text size choice (spec: stories 11–12). It applies at once and only on this device. `inChat` shows it as a row of "This Chat". */
 export function TextSizeSetting({ inChat = false }: { inChat?: boolean }) {
     const size = useTextSize();
     const headingId = useId();
     const choice = (
-        <div className={SEGMENTS} role="radiogroup" aria-labelledby={headingId}>
+        <div className={segments(inChat)} role="radiogroup" aria-labelledby={headingId}>
             {TEXT_SIZES.map((option) => (
-                <label key={option.value} className={SEGMENT}>
+                <label key={option.value} className={segment(inChat)}>
                     <input
                         className={SEGMENT_INPUT}
                         type="radio"
@@ -51,8 +60,8 @@ export function TextSizeSetting({ inChat = false }: { inChat?: boolean }) {
         return (
             <div className={SETTING_ROW}>
                 <span className="flex flex-col">
-                    <span id={headingId} className="font-semibold">Text size</span>
-                    <span className="text-sm text-muted">{EVERY_CHAT}</span>
+                    <span id={headingId} className="text-[1.0625rem] leading-[1.3] font-semibold">Text size</span>
+                    <span className="text-[0.90625rem] leading-[1.35] text-muted">{EVERY_CHAT}</span>
                 </span>
                 {choice}
             </div>

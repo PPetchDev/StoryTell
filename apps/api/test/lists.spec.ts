@@ -196,7 +196,7 @@ describe('The Story and Chat lists', () => {
             const storyId = await createPlayableStory();
             const chat = await createChat(storyId);
 
-            expect((await listed(storyId)).latestChat).toEqual({ id: chat.id, sceneName: null });
+            expect((await listed(storyId)).latestChat).toMatchObject({ id: chat.id, sceneName: null });
         });
     });
 

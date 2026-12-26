@@ -9,6 +9,8 @@ interface CharacterPortraitProps {
     portrait?: Portrait;
     /** White initial, for a dark fill such as the user's accent; the Character colours take a dark one. */
     light?: boolean;
+    /** A ring in their colour round the picture, as in a sheet of the Chat. */
+    ring?: boolean;
     /** Sets the size; the frame is round either way. */
     className?: string;
 }
@@ -18,8 +20,8 @@ interface CharacterPortraitProps {
  * Reference image when they have one, else their initial on their Character colour. Beside Chat
  * lines, on the Dashboard and in the Story editor. Decorative: the name is always written beside it.
  */
-export function CharacterPortrait({ name, colour, portrait, light = false, className }: CharacterPortraitProps) {
-    if (portrait) return <PortraitImage portrait={portrait} className={className} />;
+export function CharacterPortrait({ name, colour, portrait, light = false, ring = false, className }: CharacterPortraitProps) {
+    if (portrait) return <PortraitImage portrait={portrait} className={className} ring={ring ? colour : undefined} />;
     return (
         <span
             className={['grid place-items-center rounded-full leading-none font-bold', light ? 'text-accent-text' : 'text-on-character', className]

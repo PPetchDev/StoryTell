@@ -12,8 +12,8 @@ import { LABEL_CAPS } from '@/components/chat/chat-classes';
 /** A Saved reply: two lines of its text at most, 44px or more to tap (audit M34). */
 const LINE = [
     'bare-button line-clamp-2 min-h-11 w-full overflow-hidden',
-    'rounded-md border border-field-line bg-bg px-3 py-2.5',
-    'text-left text-note leading-snug text-text [overflow-wrap:anywhere]',
+    'rounded-[10px] border-[1.5px] border-field-line bg-surface px-3 py-2.5',
+    'text-left font-story text-base leading-snug text-text [overflow-wrap:anywhere]',
     'cursor-pointer press focus-ring active:bg-surface-raised',
     'disabled:cursor-not-allowed disabled:text-muted',
 ].join(' ');
@@ -66,7 +66,7 @@ export function SavedRepliesTray({ head, storyId, lines, draft, locked, onPick, 
 
     return (
         // At most 40% of the screen: the lines scroll, their heading and Hide stay.
-        <section className="mb-1 flex max-h-[40dvh] flex-col rounded-lg border border-line bg-surface px-2.5 py-2" aria-label="Saved replies">
+        <section className="mb-2 flex max-h-[40dvh] flex-col" aria-label="Saved replies">
             {head}
             <div ref={scroller} className={`min-h-0 overflow-y-auto overscroll-contain ${fade}`}>
             {lines.length === 0 && (

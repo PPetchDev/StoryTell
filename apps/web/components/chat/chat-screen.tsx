@@ -98,8 +98,8 @@ function replyAnnouncement(message: Message | undefined): string | null {
  * restyled the whole thread on every change (audit M32).
  */
 export const SCREEN = [
-    // Its whole 48rem on a desktop: centred by its margins in a flex column, it was only as wide as its longest line.
-    'flex min-h-0 flex-1 flex-col lg:w-full',
+    // All of the page on a desktop, for its two bars: what is in them, and the rest, keeps to COLUMN.
+    'flex min-h-0 flex-1 flex-col lg:w-full lg:max-w-none',
     // Pinned to the window's four edges, not `h-dvh` (2026-11-18, on the user's Android phone): after the
     // keyboard closed, the page kept its keyboard-time height and stayed scrolled, so the top bar was
     // gone and half the screen lay empty under the composer. A fixed page can't be scrolled, and its
@@ -805,7 +805,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
 
     return (
         // The user's lines look their Persona's picture up here (.scratch/persona-image/spec.md).
-        <PersonaPictures images={chat.personaImages ?? []} roleImage={chat.roleImagePath ?? null} roleCrop={chat.roleImageCrop ?? null} roleCutout={chat.roleImageCutoutPath ?? null} faces={chat.personaExpressions ?? []} roleFaces={chat.roleExpressions ?? []}>
+        <PersonaPictures images={chat.personaImages ?? []} roleImage={chat.roleImagePath ?? null} roleCrop={chat.roleImageCrop ?? null} roleCutout={chat.roleImageCutoutPath ?? null} faces={chat.personaExpressions ?? []} roleFaces={chat.roleExpressions ?? []} roleSignature={{ signatureColour: chat.roleSignatureColour ?? null, signaturePiece: chat.roleSignaturePiece ?? null }} signatures={chat.personaSignatures ?? []}>
         <main className={SCREEN}>
             <ChatBackdrop picture={backdrop} />
             <ChatTopBar
@@ -948,6 +948,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     onClose={() => setDrawer((current) => ({ ...current, open: false, focus: null }))}
                     onJump={jumpTo}
                     portraits={portraits}
+                    cast={cast}
                     bonds={chat.bonds}
                     sittingOut={chat.sittingOut.filter((characterId) => !unmetIds.includes(characterId))}
                     unmetIds={unmetIds}
@@ -1024,6 +1025,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
 
             <ChatComposer
                 chat={chat}
+                readAsked={player.asked}
                 draft={draft}
                 writing={writing}
                 busy={busy}
@@ -1089,6 +1091,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                     </>
                 }
                 watching={watching}
+                editing={editing !== null}
                 watchBand={<WatchBand control={watch} />}
                 compact={novel}
                 tucked={novel && !writeOpen}

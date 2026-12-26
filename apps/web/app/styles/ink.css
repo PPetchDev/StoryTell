@@ -1,0 +1,357 @@
+/*
+ * Ink, the app's look (brief 2026-12-26-ink-step-1-home-story): the drawn parts. Colours are the tokens
+ * of globals.css; the drawings are in public/ink/1. They are served for good (next.config.ts), so a
+ * changed drawing goes in public/ink/2, and only those of the theme in use are loaded: a url() in a
+ * custom property is asked for where it is used, not where it is written.
+ * What stays here is what utilities can't say (docs/adr/0004-tailwind-css.md): border images, masks and
+ * the angle of a line between two points.
+ */
+@layer base {
+    :root {
+        --ink-ground: url('/ink/1/ground-dark.webp');
+        /* The largest drawing, and the least missed: on a first opening it comes last (html[data-come='all'], lib/theme-script.ts). */
+        --ink-grain: none;
+        --ink-bar-edge: url('/ink/1/rule2-dark.webp');
+        --ink-pen: url('/ink/1/pen-dark.webp');
+        --ink-key-main: url('/ink/1/key-yellow-dark.webp');
+        --ink-face-main: url('/ink/1/face-yellow-dark.webp');
+        --ink-key-two: url('/ink/1/key-two-dark.webp');
+        --ink-face-two: url('/ink/1/face-two-dark.webp');
+        /* The keys' own flat colours, under their drawings. */
+        --ink-key-main-under: #cd850e;
+        --ink-key-two-under: #22165c;
+        --ink-face-two-under: #443398;
+    }
+
+    /* On what is drawn with it, not on the root: from there it would be inherited, and every element of an open Chat styled anew. */
+    :root[data-come='all'] :is(.ink-bar, .ink-bar-under, .ink-rail, .ink-sheet),
+    :root[data-come='all'] body::before,
+    :root[data-come='all'] .balloon::after {
+        --ink-grain: url('/ink/1/grain.webp');
+    }
+
+    :root[data-theme='light'] {
+        --ink-ground: url('/ink/1/ground-light.webp');
+        --ink-bar-edge: url('/ink/1/rule2-light.webp');
+        --ink-pen: url('/ink/1/pen-light.webp');
+        --ink-key-main: url('/ink/1/key-yellow-light.webp');
+        --ink-face-main: url('/ink/1/face-yellow-light.webp');
+        --ink-key-two: url('/ink/1/key-two-light.webp');
+        --ink-face-two: url('/ink/1/face-two-light.webp');
+        --ink-key-main-under: #de9815;
+        --ink-key-two-under: #c5b2df;
+        --ink-face-two-under: #fefefc;
+    }
+
+    /*
+     * The painted ground, behind every page and still while it scrolls. One fixed element, because a
+     * fixed background is slow on an iPhone; as high as the largest viewport, so it does not grow when
+     * the browser's bar goes.
+     */
+    body::before {
+        content: '';
+        position: fixed;
+        inset: 0 0 auto;
+        height: 100lvh;
+        z-index: -1;
+        pointer-events: none;
+        background:
+            var(--ink-grain) 0 0 / 128px,
+            var(--ink-ground) 50% 50% / cover,
+            var(--bg);
+    }
+
+    @media print {
+        body::before {
+            display: none;
+        }
+    }
+}
+
+@layer components {
+    /* A bar at the screen's edge: its fill, and two pen lines where it meets the page. */
+    .ink-bar {
+        background:
+            var(--ink-bar-edge) 50% -2px / 106% 15px no-repeat,
+            var(--ink-grain) 0 0 / 128px,
+            var(--bar);
+    }
+
+    /* The same with the page under it: the bar at the top of the Story page. */
+    .ink-bar-under {
+        background:
+            var(--ink-bar-edge) 50% 100% / 106% 15px no-repeat,
+            var(--ink-grain) 0 0 / 128px,
+            var(--bar);
+    }
+
+    /* The side rail: a bar without the pen lines, which its own line at the right edge stands for. */
+    @media (min-width: 1024px) {
+        .ink-rail {
+            background:
+                var(--ink-grain) 0 0 / 128px,
+                var(--bar);
+        }
+    }
+
+    /*
+     * A yellow plate under a chosen thing (the current tab, a filter, Back on the Cover): the key's face
+     * without its line and lower edge. It fills the element, whose own box is never less than the plate.
+     */
+    .ink-plate {
+        position: relative;
+        isolation: isolate;
+        color: var(--accent-text);
+    }
+
+    .ink-plate::before {
+        content: '';
+        position: absolute;
+        inset: 2px 3px;
+        z-index: -1;
+        border: 0 solid;
+        border-radius: 10px;
+        /* A flat plate under the drawing, as under a .button; the drawing leaves room below for the key's lower edge. */
+        background: var(--accent-fill);
+        border-image: var(--ink-face-main) 60 fill / 17px / 2px 3px 7px stretch;
+    }
+
+    .ink-plate-two {
+        color: var(--text);
+    }
+
+    .ink-plate-two::before {
+        background: var(--ink-face-two-under);
+        border-image-source: var(--ink-face-two);
+    }
+
+    /*
+     * A pen line from (--x1, --y1) to (--x2, --y2), in lengths of the box it lies in (cqw and cqh when
+     * that is a size container). It runs --over past both ends. The drawing is a mask, so the line takes
+     * any colour: --line-ink, else the ink of the theme. Without masks it is a straight one.
+     */
+    .ink-line {
+        --dx: calc(var(--x2) - var(--x1));
+        --dy: calc(var(--y2) - var(--y1));
+        position: absolute;
+        left: var(--x1);
+        top: var(--y1);
+        width: calc(hypot(var(--dx), var(--dy)) + 2 * var(--over, 9px));
+        height: 2.5px;
+        margin-top: -1.25px;
+        transform-origin: 0 50%;
+        transform: rotate(atan2(var(--dy), var(--dx))) translateX(calc(-1 * var(--over, 9px)));
+        background: var(--line-ink, var(--ink-line));
+        pointer-events: none;
+    }
+
+    @supports (mask-image: url('')) or (-webkit-mask-image: url('')) {
+        .ink-line {
+            --thick: var(--line-thick, 8px);
+            height: var(--thick);
+            /* The drawn line runs a little above the middle of its box. */
+            margin-top: calc(var(--thick) * -0.45);
+            transform-origin: 0 45%;
+            -webkit-mask: url('/ink/1/rule-light.webp') 0 0 / 100% 100% no-repeat;
+            mask: url('/ink/1/rule-light.webp') 0 0 / 100% 100% no-repeat;
+        }
+    }
+
+    /*
+     * Round all Messages of a thread, inside their size container: how wide a picture is (20px past the words
+     * on each side, 4px from 1024px), and the length and the angle of the pen lines at its edge, which rises
+     * 12px, and at its foot, 10px. As registered properties they are worked out here once and handed down;
+     * for each line by itself they were a third of the styling of a scroll. It has no box of its own.
+     */
+    .ink-slopes {
+        display: contents;
+        --wide: calc(100cqw + 40px);
+        --edge-length: hypot(var(--wide), 12px);
+        --edge-tilt: atan2(12px, var(--wide));
+        --foot-length: hypot(var(--wide), 10px);
+        --foot-tilt: atan2(10px, var(--wide));
+    }
+
+    @media (min-width: 1024px) {
+        .ink-slopes {
+            --wide: calc(100cqw + 8px);
+        }
+    }
+
+    /* A frame drawn with a pen, with nothing in it: a card of words on the ground. */
+    .ink-frame {
+        position: relative;
+        padding: 1.25rem;
+    }
+
+    .ink-frame::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border: 2.5px solid var(--frame-ink, var(--ink-line));
+        border-radius: 22px;
+    }
+
+    /* A text box with the pen's frame. Its edge is drawn, so the box keeps no border of its own. */
+    .field .ink-field {
+        @apply pen-frame;
+        min-height: 3.125rem;
+        padding: 0.25rem 1.125rem;
+        background: none;
+    }
+
+    /*
+     * A Character's words on paper. --balloon-ink is the line's colour. The paper is always the light
+     * one inside .on-paper (globals.css), whatever the theme.
+     */
+    .balloon {
+        position: relative;
+        isolation: isolate;
+        display: block;
+        padding: 15px 16px 14px;
+        color: var(--text);
+    }
+
+    .balloon::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: 40px 40px 40px 54px / 29px 29px 29px 37px;
+        background:
+            var(--ink-grain) 0 0 / 128px,
+            var(--paper);
+        box-shadow: inset -5px -6px 0 var(--paper-shade);
+    }
+
+    .balloon::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border: 2.5px solid var(--balloon-ink);
+        border-radius: 22px;
+    }
+
+    /* The corner a piece holds is a tight one. */
+    .balloon[data-piece='left']::after {
+        border-top-left-radius: 7px;
+    }
+
+    .balloon[data-piece='right']::after {
+        border-top-right-radius: 7px;
+    }
+
+    @supports (-webkit-mask-box-image: url('') 1) {
+        .ink-frame::before {
+            inset: -5.3px;
+            border: 0;
+            border-radius: 0;
+            background: var(--frame-ink, var(--ink-line));
+            -webkit-mask-box-image: url('/ink/1/mine-light.webp') 98 124 103 131 / 32.7px 41.3px 34.3px 43.7px stretch;
+        }
+
+        .balloon::before {
+            inset: -4.7px;
+            border: 0;
+            border-radius: 0;
+            background: var(--balloon-ink);
+            -webkit-mask-box-image: url('/ink/1/balloon-light.webp') 95 129 100 129 / 31.7px 43px 33.3px 43px stretch;
+        }
+
+        .balloon[data-piece='left']::before {
+            -webkit-mask-box-image-source: url('/ink/1/balloon-hold-l.webp');
+        }
+
+        .balloon[data-piece='right']::before {
+            -webkit-mask-box-image-source: url('/ink/1/balloon-hold-r.webp');
+        }
+    }
+
+    /* The balloon's tail: the paper's colour, and over it the line. It leans to the right, to the speaker. */
+    .balloon-tail {
+        position: absolute;
+        z-index: 1;
+        top: -32px;
+        left: 58%;
+        width: 55.3px;
+        height: 39.3px;
+        pointer-events: none;
+    }
+
+    .balloon-tail::before,
+    .balloon-tail::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: var(--paper);
+        -webkit-mask: url('/ink/1/tail-fill.webp') 0 0 / 100% 100% no-repeat;
+        mask: url('/ink/1/tail-fill.webp') 0 0 / 100% 100% no-repeat;
+    }
+
+    .balloon-tail::after {
+        background: var(--balloon-ink);
+        -webkit-mask-image: url('/ink/1/tail-line.webp');
+        mask-image: url('/ink/1/tail-line.webp');
+    }
+
+}
+
+/* The pen's frame round a box of words. It runs 6.8px out over the box, which keeps no border of its own. */
+@utility pen-frame {
+    border: 0 solid;
+    border-radius: 14px;
+    border-image: var(--ink-pen) 98 84 101 71 / 29px 25px 30px 21px / 6.8px stretch;
+}
+
+/* Words on a brush stroke, over a picture. The stroke is dark in both themes, so the words are light. */
+@utility ink-label {
+    isolation: isolate;
+    color: var(--on-picture-text);
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border: 0 solid;
+        /*
+         * A flat plate of the stroke's colour under the drawing, whose cuts let a hairline through. Its place is
+         * the padding, not a gradient's: the first gradient drawn held the scroll of a Chat for a fifth of a second.
+         */
+        padding: 5px calc(var(--label-end, 78px) * 0.9) 5px calc(var(--label-start, 22px) * 0.6);
+        background: var(--accent-text) content-box;
+        border-image: url('/ink/1/ink-label.webp') 0 150 0 40 fill / 0 var(--label-end, 78px) 0 var(--label-start, 22px) stretch;
+    }
+}
+
+@property --wide {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+@property --edge-length {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+@property --foot-length {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
+@property --edge-tilt {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 0deg;
+}
+
+@property --foot-tilt {
+    syntax: '<angle>';
+    inherits: true;
+    initial-value: 0deg;
+}

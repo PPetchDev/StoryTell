@@ -10,12 +10,11 @@ import { ErrorState } from '@/components/query-state';
 import { Sheet, useModalFocus } from '@/components/sheet/sheet';
 import { CharacterView } from '@/components/story-page/character-view';
 import { LineUp } from '@/components/story-page/line-up';
-import { StoryPageCover } from '@/components/story-page/story-cover';
+import { CoverFrame, StoryPageCover } from '@/components/story-page/story-cover';
 import { StoryFoot } from '@/components/story-page/story-foot';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { chatApi, ChatListResponse } from '@/lib/chat';
 import { useCoverShape, useLikelyCoverShape } from '@/lib/cover-shape';
-import { coverGradient } from '@/lib/home';
 import { goingBackTo, useReturnPlace } from '@/lib/page-return';
 import { placePicturePath, placePictureUrl } from '@/lib/map';
 import type { Places } from '@/lib/places';
@@ -27,11 +26,16 @@ import { useWideScreen } from '@/lib/use-wide-screen';
 
 const backToHome = () => goingBackTo('/');
 
-/** On a phone the page runs to the screen's edges, under the clock: it takes back `.page`'s padding. */
-const PAGE = 'wide max-lg:-mx-4 max-lg:-mt-[max(1.5rem,env(safe-area-inset-top))]';
-const TITLE = 'm-0 font-story text-[1.625rem] leading-tight font-semibold [overflow-wrap:anywhere] max-[340px]:text-[1.4375rem] lg:text-[2.5rem]';
+/**
+ * Below 1024px the page runs to the screen's edges, under the clock: it takes back `.page`'s padding, and
+ * its width, so on a tablet the Cover and its two plates reach the sides. What is read keeps the column.
+ */
+const PAGE = 'wide max-lg:-mx-4 max-lg:-mt-[max(1.5rem,env(safe-area-inset-top))] max-lg:[.page:has(>&)]:max-w-none';
+/** The page's own column, on a tablet. */
+const COLUMN = 'max-lg:mx-auto max-lg:max-w-[40rem]';
+const TITLE = 'm-0 font-title text-[1.625rem] leading-[1.15] [overflow-wrap:anywhere] max-[340px]:text-[1.4375rem] lg:text-[2.5rem]';
 /** Beside the Cover from 1024px. */
-const COLUMNS = 'lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-center lg:gap-x-11';
+const COLUMNS = 'lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-11';
 
 /**
  * The Story page (CONTEXT.md; brief 2026-12-24-app-rework-step-3-home-story-page): what the Story is
@@ -69,10 +73,8 @@ export function StoryPageLoading({ storyId }: { storyId: number }) {
         <main className={PAGE}>
             <TopLine past={false} title="" />
             <div role="status" aria-label="Loading the Story…" className={COLUMNS}>
-                <div className="overflow-hidden lg:rounded-xl" style={{ background: coverGradient(storyId) }}>
-                    <div className="mx-auto w-full max-w-[480px]" style={{ aspectRatio: shape }} suppressHydrationWarning />
-                </div>
-                <div aria-hidden="true" className="grid gap-3 px-4 pt-5 motion-safe:animate-pulse-soft">
+                <CoverFrame storyId={storyId} shape={shape} />
+                <div aria-hidden="true" className={`${COLUMN} grid gap-3 px-4 pt-2.5 motion-safe:animate-pulse-soft lg:px-0`}>
                     <div className="h-7 w-3/5 rounded-sm bg-surface-raised" />
                     {['w-full', 'w-full', 'w-4/5'].map((width, line) => (
                         <div key={line} className={`h-4 rounded-sm bg-surface-raised ${width}`} />
@@ -83,11 +85,15 @@ export function StoryPageLoading({ storyId }: { storyId: number }) {
     );
 }
 
-/** A round button on the Cover: a plate dark enough for any picture, the same in both themes. */
-const CHIP = 'bare-button press focus-ring pointer-events-auto grid size-11 flex-none cursor-pointer place-items-center rounded-full';
+/** Back and ⋯ in the bar, and ⋯ beside the buttons from 1024px. */
+const ICON = 'bare-button press focus-ring pointer-events-auto grid size-11 flex-none cursor-pointer place-items-center rounded-full text-text';
+/** On the Cover: a yellow plate that comes from the side of the screen, its inner edge slanted. */
+const PLATE = 'bare-button press focus-ring-inset ink-plate pointer-events-auto grid h-[46px] text-accent-text w-[52px] flex-none cursor-pointer place-items-center';
+const PLATE_LEFT = `${PLATE} before:-left-2 before:[clip-path:polygon(0_-4px,calc(100%+4px)_-4px,calc(100%-5px)_calc(100%+8px),0_calc(100%+8px))]`;
+const PLATE_RIGHT = `${PLATE} before:-right-2 before:[clip-path:polygon(-4px_-4px,100%_-4px,100%_calc(100%+8px),5px_calc(100%+8px))]`;
 
 /**
- * Back and ⋯ on a phone: chips on the Cover, and once it is scrolled past, a bar with the title. It
+ * Back and ⋯ on a phone: plates on the Cover, and once it is scrolled past, a bar with the title. It
  * takes no height of its own, so the Cover starts at the top of the screen.
  */
 function TopLine({ past, title, more }: { past: boolean; title: string; more?: ReactNode }) {
@@ -95,13 +101,13 @@ function TopLine({ past, title, more }: { past: boolean; title: string; more?: R
         <div className="pointer-events-none sticky top-0 z-nav h-0 lg:hidden">
             <div
                 data-story-bar={past ? 'bar' : 'chips'}
-                className={`flex h-[calc(56px+env(safe-area-inset-top))] items-center gap-1 px-2 pt-[env(safe-area-inset-top)] ${past ? 'pointer-events-auto border-b border-line bg-bg' : 'justify-between'}`}
+                className={`flex overflow-x-clip ${past ? 'pointer-events-auto ink-bar-under h-[calc(62px+env(safe-area-inset-top))] items-center gap-1 px-2 pt-[env(safe-area-inset-top)] pb-1.5' : 'justify-between pt-[calc(14px+env(safe-area-inset-top))]'}`}
             >
-                <Link href="/" onClick={backToHome} className={`${CHIP} ${past ? 'text-text' : 'bg-picture-badge text-viewer-text'}`} aria-label="Back to Stories" title="Back to Stories">
-                    <ChevronLeftIcon size={22} strokeWidth={2} />
+                <Link href="/" onClick={backToHome} className={past ? ICON : PLATE_LEFT} aria-label="Back to Stories" title="Back to Stories">
+                    <ChevronLeftIcon size={26} strokeWidth={2} />
                 </Link>
                 {past && (
-                    <p aria-hidden="true" className="m-0 min-w-0 flex-1 truncate text-base font-semibold">
+                    <p aria-hidden="true" className="m-0 min-w-0 flex-1 truncate text-[1.0625rem] font-semibold">
                         {title}
                     </p>
                 )}
@@ -141,7 +147,7 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
         const node = cover.current;
         if (!node) return;
         // Past once only the bar's own height of it is left.
-        const seen = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting), { rootMargin: '-56px 0px 0px 0px' });
+        const seen = new IntersectionObserver(([entry]) => setPast(!entry.isIntersecting), { rootMargin: '-62px 0px 0px 0px' });
         seen.observe(node);
         return () => seen.disconnect();
     }, []);
@@ -169,8 +175,8 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
     };
 
     const more = (className: string) => (
-        <button type="button" className={`${CHIP} ${className}`} aria-label="More" title="More" aria-haspopup="dialog" onClick={() => setMenu(true)}>
-            <MoreIcon size={22} />
+        <button type="button" className={className} aria-label="More" title="More" aria-haspopup="dialog" onClick={() => setMenu(true)}>
+            <MoreIcon size={26} />
         </button>
     );
     const foot = (
@@ -211,7 +217,7 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
 
     return (
         <main className={PAGE}>
-            <TopLine past={past} title={title} more={more(past ? 'text-text' : 'bg-picture-badge text-viewer-text')} />
+            <TopLine past={past} title={title} more={more(past ? ICON : PLATE_RIGHT)} />
             <nav className="breadcrumbs max-lg:hidden" aria-label="Breadcrumb">
                 <Link href="/" onClick={backToHome}>
                     <ArrowLeftIcon size={18} />
@@ -222,10 +228,10 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
                 <div ref={cover}>
                     <StoryPageCover storyId={story.id} cover={story.cover} shape={shape} />
                 </div>
-                <div className="min-w-0 px-4 pt-5 lg:px-0 lg:pt-0">
+                <div className={`${COLUMN} min-w-0 px-4 pt-2.5 lg:px-0 lg:pt-0`}>
                     <h1 className={TITLE}>{title}</h1>
                     {(story.introduction ?? '').trim() !== '' && (
-                        <p className="mt-2 mb-0 max-w-[40rem] font-story text-[1.0625rem] leading-relaxed whitespace-pre-line text-muted [overflow-wrap:anywhere] lg:mt-3 lg:text-lg" data-introduction="">
+                        <p className="mt-2 mb-0 max-w-[40rem] font-story text-lg leading-[1.7] whitespace-pre-line text-text [overflow-wrap:anywhere] lg:text-[1.1875rem]" data-introduction="">
                             {story.introduction!.trim()}
                         </p>
                     )}
@@ -243,7 +249,7 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
                             <div className="mt-5 flex items-end gap-2">
                                 <div className="min-w-0 flex-1 max-w-[30rem]">{foot}</div>
                                 <div className="relative">
-                                    {more('text-text hover:bg-surface-raised')}
+                                    {more(`${ICON} mb-1.5 hover:bg-surface-raised`)}
                                     {menu && <MenuUnder onClose={closeMenu}>{menuRows}</MenuUnder>}
                                 </div>
                             </div>
@@ -254,11 +260,11 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
             </div>
             {!wide && foot}
             {cast.length > 0 && (
-                <div className="mt-7 lg:mt-9">
+                <div className={`${COLUMN} mt-7 lg:mt-9`}>
                     <LineUp cast={cast} placeUrl={placeUrl} wide={wide} openId={character.openId} onOpen={character.open} />
                 </div>
             )}
-            {!wide && <div className="mt-7 px-4">{rows}</div>}
+            {!wide && <div className={`${COLUMN} mt-7 px-4`}>{rows}</div>}
             {character.openId !== null && <CharacterView cast={cast} id={character.openId} placeUrl={placeUrl} onTurn={character.turn} onClose={character.close} />}
             {menu && !wide && (
                 <Sheet label="More" title="More" onClose={closeMenu}>
@@ -293,15 +299,15 @@ function MenuUnder({ onClose, children }: { onClose(): void; children: ReactNode
 const MENU_ROW =
     'flex min-h-12 w-full cursor-pointer flex-col items-start justify-center rounded-lg px-2 py-1.5 text-left font-semibold text-text no-underline press focus-ring-inset active:bg-quiet-fill disabled:cursor-progress disabled:text-muted';
 
-const ROW = 'flex min-h-14 items-center gap-3 border-t border-line py-2 text-text no-underline [-webkit-tap-highlight-color:transparent] focus-ring-inset hover:bg-surface active:bg-surface-raised';
+const ROW = 'flex min-h-[62px] items-center gap-3 border-t border-line py-2 text-text no-underline [-webkit-tap-highlight-color:transparent] focus-ring-inset hover:bg-surface active:bg-surface';
 
 /** All Chats and Pictures, each only when there is something behind it. */
 function Rows({ storyId, chatsText, snapshots }: { storyId: number; chatsText: string | null; snapshots: number | 'loading' | 'error' }) {
     const row = (href: string, label: string, line: string | null) => (
         <Link href={href} className={ROW}>
             <span className="flex min-w-0 flex-1 flex-col">
-                <strong className="font-semibold">{label}</strong>
-                {line && <span className="text-md text-muted">{line}</span>}
+                <strong className="text-[1.0625rem] leading-snug font-semibold">{label}</strong>
+                {line && <span className="text-[0.90625rem] leading-snug text-muted">{line}</span>}
             </span>
             <ChevronRightIcon className="flex-none text-muted" />
         </Link>

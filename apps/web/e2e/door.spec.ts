@@ -55,7 +55,7 @@ test('the bar is Back, the title over where and when, and the book; the time is 
     for (const width of [320, 360, 390, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         const edges = (await bar.boundingBox())!;
-        expect(edges.height).toBeLessThanOrEqual(56);
+        expect(edges.height).toBeLessThanOrEqual(62);
         for (const control of [bar.getByRole('link', { name: 'Back to the Story' }), book(page)]) {
             const box = (await control.boundingBox())!;
             expect(box.width).toBeGreaterThanOrEqual(44);
@@ -102,7 +102,7 @@ test('the door is one screen at 390 with no scrolling: the Characters with their
     const box = (await sheet.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
-    for (const row of await sheet.locator('[data-door-row]').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(60);
+    for (const row of await sheet.locator('[data-door-row]').all()) expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(58);
     await expect(sheet.getByRole('group', { name: 'How the story is shown' })).toBeInViewport({ ratio: 1 });
 
     // A shorter phone: lower rows, still 44px or more.
@@ -113,7 +113,7 @@ test('the door is one screen at 390 with no scrolling: the Characters with their
     // From 1024px, a panel at the right edge, as tall as the screen.
     await page.setViewportSize({ width: 1280, height: 800 });
     const panel = (await sheet.boundingBox())!;
-    expect(Math.round(panel.width)).toBe(400);
+    expect(Math.round(panel.width)).toBe(420);
     expect(Math.round(panel.x + panel.width)).toBe(1280);
     expect(Math.round(panel.height)).toBe(800);
 
@@ -180,6 +180,8 @@ test('Back from the Map, the pictures, How they feel and the Book is the Chat at
     const { storyId, chatId } = await playedChat(request);
     await page.goto(`/stories/${storyId}/chats/${chatId}`);
     const thread = page.getByRole('region', { name: 'Messages' });
+    // Opened at its end, it is read to its end: else the last visit would open at what is new.
+    await expect.poll(() => page.evaluate((id) => localStorage.getItem(`storytell:reading:${id}`), chatId)).not.toBeNull();
     const target = page.getByText('Line 4 of reply 2 tells of the rain.');
     await target.evaluate((element) => element.scrollIntoView({ block: 'start' }));
     const at = async () => Math.round((await target.boundingBox())!.y);
@@ -282,7 +284,7 @@ test.describe('a fast double tap', () => {
             page.on('request', (sent) => {
                 if (sent.method() !== 'GET') writes.push(`${sent.method()} ${sent.url()}`);
             });
-            const looks = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => !key.includes(':reading:')).sort()));
+            const looks = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([key]) => !key.includes(':reading:') && key !== 'storytell.come').sort()));
             const dialog = page.getByRole('dialog');
 
             /** Two taps on the same spot, as a hurried thumb makes them, then time for the second to do its harm. */
@@ -397,12 +399,12 @@ test('what is inside a row is read whole at 320, words that do not fit left out;
     // A shorter Place: at 320 the weather goes, not the end of its word.
     await page.route(new RegExp(`/api/stories/${storyId}/chats/${chatId}$`), async (route) => {
         const chat = await (await route.fetch()).json();
-        await route.fulfill({ json: { ...chat, place: "Rin's Lakeside Cottage", timeOfDay: 'morning', weather: 'clear' } });
+        await route.fulfill({ json: { ...chat, place: "Rin's Lakeside Cottage", timeOfDay: 'morning', weather: 'clear and cold' } });
     });
     await page.setViewportSize({ width: 320, height: 640 });
     await page.reload();
     const where = (await openDoor(page)).locator('[data-door-row="where"]');
-    await expect(where).toHaveText("Where you are Rin's Lakeside Cottage, morning, clear");
+    await expect(where).toHaveText("Where you are Rin's Lakeside Cottage, morning, clear and cold");
     const seen = await where.locator('[data-list-line]').evaluate((line) => [...line.children].filter((word) => word.getBoundingClientRect().top < line.getBoundingClientRect().bottom - 2).map((word) => word.textContent));
     expect(seen).toEqual(["Rin's Lakeside Cottage", ', morning']);
 });

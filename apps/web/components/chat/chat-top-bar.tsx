@@ -26,12 +26,13 @@ const BAR_ICON = [
     'cursor-pointer press focus-ring active:bg-surface-raised disabled:cursor-default disabled:text-faint',
 ].join(' ');
 
-/** At most 56px; half-way into the page's side padding on a phone; the page colour, so a Backdrop shows behind the Messages only. */
-const BAR = `flex max-h-14 max-lg:-mx-4 max-lg:px-2 min-h-12 shrink-0 items-center gap-1 border-b border-line bg-bg py-1 ${COLUMN}`;
+/** From side to side, 62px with the pen's lines along its foot; the Backdrop shows behind the Messages only. */
+const BAR = 'ink-bar-under shrink-0 max-lg:-mx-4';
+const BAR_ROW = `flex h-[62px] items-center gap-1 px-2 pb-1.5 lg:px-0 ${COLUMN}`;
 
 const BackToStory = ({ storyId }: { storyId: number }) => (
     <Link href={storyPageHref(storyId)} className={BAR_ICON} aria-label="Back to the Story" title="Back to the Story">
-        <ChevronLeftIcon size={22} strokeWidth={2} />
+        <ChevronLeftIcon size={24} strokeWidth={2} />
     </Link>
 );
 
@@ -72,10 +73,10 @@ function BarTitle({ chat, lineId, titleId }: { chat: Chat; titleId?: string; lin
     const { where, time } = barLine(chat);
     return (
         <>
-            <h1 id={titleId} className="m-0 truncate text-note font-bold">
+            <h1 id={titleId} className="m-0 truncate text-[1.0625rem] leading-[1.25] font-semibold not-italic">
                 {chat.title}
             </h1>
-            <p id={lineId} className="m-0 flex text-xs text-muted" data-bar-line>
+            <p id={lineId} className="m-0 flex text-md leading-[1.3] text-muted" data-bar-line>
                 <Where where={where} />
                 {time && <span className="shrink-0 whitespace-pre">, {time}</span>}
             </p>
@@ -87,11 +88,13 @@ function BarTitle({ chat, lineId, titleId }: { chat: Chat; titleId?: string; lin
 export function ChatBarLoading({ storyId, chat }: { storyId: number; chat: Chat | null }) {
     return (
         <header className={BAR}>
-            <BackToStory storyId={storyId} />
-            <div className="flex min-w-0 flex-1 flex-col leading-tight">{chat && <BarTitle chat={chat} />}</div>
-            <button type="button" className={BAR_ICON} aria-label="About this Chat" disabled>
-                <ChaptersIcon size={22} />
-            </button>
+            <div className={BAR_ROW}>
+                <BackToStory storyId={storyId} />
+                <div className="flex min-w-0 flex-1 flex-col">{chat && <BarTitle chat={chat} />}</div>
+                <button type="button" className={BAR_ICON} aria-label="About this Chat" disabled>
+                    <ChaptersIcon size={25} />
+                </button>
+            </div>
         </header>
     );
 }
@@ -150,6 +153,7 @@ export function ChatTopBar({ onNotebookSaved, onKeepPlace, ...door }: ChatTopBar
     return (
         <>
             <header className={BAR}>
+                <div className={BAR_ROW}>
                 <BackToStory storyId={chat.storyId} />
                 <div className="relative flex min-w-0 flex-1 flex-col rounded-md leading-tight" title={`${chat.title}\n${Object.values(barLine(chat)).filter(Boolean).join(', ')}`}>
                     <BarTitle chat={chat} titleId={titleId} lineId={lineId} />
@@ -165,8 +169,9 @@ export function ChatTopBar({ onNotebookSaved, onKeepPlace, ...door }: ChatTopBar
                     />
                 </div>
                 <button ref={book} type="button" className={BAR_ICON} aria-label="About this Chat" title="About this Chat" aria-haspopup="dialog" aria-expanded={isOpen} onClick={open} data-chat-door>
-                    <ChaptersIcon size={22} />
+                    <ChaptersIcon size={25} />
                 </button>
+                </div>
             </header>
 
             {isOpen && (

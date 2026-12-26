@@ -227,7 +227,7 @@ export function WatchBand({ control }: WatchBandProps) {
     if (running && watch) {
         const at = Math.min(watch.done + 1, watch.replies);
         return (
-            <div className="flex min-w-0 items-center gap-2 rounded-md bg-accent-soft pl-3 text-sm" role="group" aria-label="Watch" data-band="watch">
+            <div className="flex min-w-0 items-center gap-2 rounded-[10px] bg-accent-soft pl-3 text-md" role="group" aria-label="Watch" data-band="watch">
                 <EyeIcon size={16} className="shrink-0 text-rewrite-text" />
                 <span className="min-w-0 flex-1 truncate" aria-live="polite">
                     <span className="font-semibold text-rewrite-text">Watching</span> · {at} of {watch.replies}
@@ -258,7 +258,7 @@ export function WatchBand({ control }: WatchBandProps) {
     }
     if (!notice) return null;
     return (
-        <div className="flex min-w-0 items-center gap-1 rounded-md bg-accent-soft pl-3 text-sm" data-band="watch-ended">
+        <div className="flex min-w-0 items-center gap-1 rounded-[10px] bg-accent-soft pl-3 text-md" data-band="watch-ended">
             <EyeIcon size={16} className="shrink-0 text-rewrite-text" />
             <p className="m-0 min-w-0 flex-1 truncate" title={notice}>
                 {notice}
@@ -325,10 +325,9 @@ export function WatchSheet({ storyId, chatId, identityName, onStart, onClose }: 
     };
 
     return (
-        <Sheet label="Watch the story" onClose={onClose}>
-            <form className="grid gap-3 px-1 pb-1" onSubmit={(event) => void submit(event)}>
-                <h2 className="m-0 text-lg">Watch the story</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Watch the story" title="Watch the story" onClose={onClose}>
+            <form className="grid gap-3 pb-1" onSubmit={(event) => void submit(event)}>
+                <p className="m-0 text-note text-muted">
                     The Characters play on by themselves while {identityName} stays in the background. Stop at any time, or just write to step back in.
                 </p>
                 <fieldset className="m-0 grid gap-1.5 border-0 p-0">

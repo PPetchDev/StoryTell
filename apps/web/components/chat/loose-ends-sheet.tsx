@@ -51,10 +51,9 @@ export function LooseEndsSheet({ looseEnds, onSave, onClose }: LooseEndsSheetPro
         />
     );
     return (
-        <Sheet label="Loose ends" onClose={onClose}>
-            <div className="grid gap-3 px-1 pb-1" data-loose-ends-sheet>
-                <h2 className="m-0 text-lg">Loose ends</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Loose ends" title="Loose ends" onClose={onClose}>
+            <div className="grid gap-3 pb-1" data-loose-ends-sheet>
+                <p className="m-0 text-note text-muted">
                     The promises, plans and unanswered questions of this Chat that belong to no Bond. The Narrator reads the open ones every turn, and
                     never closes one itself. They are added as the story makes them; you can mark, fix or delete them here.
                 </p>

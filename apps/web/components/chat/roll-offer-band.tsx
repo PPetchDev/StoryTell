@@ -24,7 +24,7 @@ interface RollOfferBandProps {
 export function RollOfferBand({ offer, target, busy, onTake, onDismiss }: RollOfferBandProps) {
     const stat = offer.stat ? `${signedStat(offer.stat.bonus)} ${offer.stat.name}` : null;
     return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-md bg-accent-soft pl-3 text-sm" role="group" aria-label="Roll offer" data-band="roll-offer">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 rounded-[10px] bg-accent-soft pl-3 text-md" role="group" aria-label="Roll offer" data-band="roll-offer">
             <p className="m-0 flex min-w-0 flex-[1_1_9rem] items-center gap-1.5 py-1.5">
                 <DiceIcon size={16} className="shrink-0 text-rewrite-text" />
                 <span className="min-w-0 [overflow-wrap:anywhere]">

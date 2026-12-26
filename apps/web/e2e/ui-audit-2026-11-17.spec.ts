@@ -47,25 +47,20 @@ test('H1: the door fits a 360px phone, its rows and switches inside the screen',
     }
 });
 
-test('H2: text credit below zero reads "used up", once, and the Usage page leaves the banner out', async ({ page, request }) => {
+test('H2: text credit below zero reads "used up", once, on Me and in the Chat', async ({ page, request }) => {
     await textUsedUp(page);
-    await page.goto('/settings');
-    const banner = page.getByRole('status').filter({ hasText: 'credit is used up' });
-    await expect(banner.locator('strong')).toHaveText('Text credit is used up, so you can read but not send.');
-    await expect(banner).not.toContainText('$-0.01');
-    // One 44px line, not a block over the page.
-    expect((await banner.getByRole('paragraph').boundingBox())!.height).toBeLessThanOrEqual(48);
+    await page.goto('/me');
+    const usage = page.getByRole('link', { name: /^Usage/ });
+    await expect(usage).toContainText('Text credit is used up, so you can read but not send.');
+    await expect(usage).not.toContainText('$-0.01');
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Me, credit is used up' })).toBeVisible();
 
-    await page.goto('/usage');
-    await expect(page.getByRole('heading', { name: 'Usage', level: 1 })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'credit is used up' })).toHaveCount(0);
-
-    // In a Chat the composer says it; the line over the story doesn't say it again.
+    // In a Chat the composer says it, once.
     const { storyId, chatId } = await createChat(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(page.getByText('Boots off, keeper.')).toBeVisible();
-        await expect(page.getByRole('status').filter({ hasText: 'Text credit is used up, so you can read but not send.' }).locator('strong')).toHaveCount(0);
+        await expect(page.getByText('Text credit is used up, so you can read but not send.')).toHaveCount(1);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

@@ -5,7 +5,8 @@
 // v2: the new app icon (icon-192 is cached for the offline page).
 // v3: offline.html no longer says the app runs on a home PC (live runs on a server).
 // v4: offline.html says "Storytell can't be reached right now." first, owner steps below.
-const CACHE = 'storytell-shell-v4';
+// v5: offline.html in the new look's colours.
+const CACHE = 'storytell-shell-v5';
 const OFFLINE_URL = '/offline.html';
 const OFFLINE_ASSETS = [OFFLINE_URL, '/icons/icon-192.png'];
 

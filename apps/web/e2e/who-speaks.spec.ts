@@ -169,8 +169,9 @@ for (const text of ['novel', 'bubbles'] as const) {
         await expect(small).toHaveCount(3);
         // Kai's last line draws the file he already has: no picture of the same face.
         await expect(above(11)).toHaveCount(0);
-        // Right under a small picture: no round one in novel text, and in bubbles still the way to the profile.
-        await expect(line(ON).getByRole('button', { name: 'Profile of Nara' })).toHaveCount(text === 'novel' ? 0 : 1);
+        // Right under a small picture: a balloon, without a round picture or a piece.
+        await expect(line(ON)).toHaveClass(/balloon/);
+        await expect(line(ON).locator('button, img')).toHaveCount(0);
 
         // The same reply opened anew has them all from the first paint, and grows no more.
         await page.addInitScript(() => {
@@ -314,9 +315,9 @@ test('every line starts with who speaks, with the pictures on and off; what is s
         for (const line of read) expect(line.starts.startsWith(`${line.name}: `), line.starts).toBe(true);
         // Thai is marked on the words alone.
         expect(read.at(-1)!.lang).toBe('ฉันไม่ได้โกรธนะ กอดอก');
-        // A line with a round picture is 40px at least, and none is made higher than the 44px of a target.
+        // A line with a round picture is as high as it at least, and none is made higher than the 44px of a target.
         const short = read.find((line) => line.starts.endsWith('Boots off.'))!;
-        if (pictures === 'on') expect(short.high).toBe(40);
+        if (pictures === 'on') expect(short.high).toBe(36);
         else {
             // One line of words, no higher for the name that is a button in the line beside.
             expect(short.high).toBeCloseTo(read[1].high, 1);

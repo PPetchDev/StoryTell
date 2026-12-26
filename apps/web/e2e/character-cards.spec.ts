@@ -4,6 +4,7 @@ import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
 import { cardFixture, cardFixtureJson, chunkTypes, jsonFile, pngCard, pngImage, v2Card } from '../../api/test/harness/card-files';
 import { openCard } from './harness/editor';
+import { scrollByHand } from './harness/second-tap';
 
 // Character cards (CONTEXT.md: "Character card") on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -191,6 +192,7 @@ test('the preview shows the card and what stays behind, and the chosen greeting 
     await expect(panel.getByText('Works best with slow-burn openings.')).toBeVisible();
     const leftOut = panel.getByRole('list', { name: "Won't come along" });
     await expect(leftOut).toBeHidden();
+    await scrollByHand(page);
     await panel.getByText("Won't come along", { exact: true }).tap();
     await expect(leftOut).toContainText("The card's system prompt (Storytell writes its own).");
 

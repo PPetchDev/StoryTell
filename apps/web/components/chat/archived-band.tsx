@@ -12,7 +12,7 @@ interface ArchivedBandProps {
  */
 export function ArchivedBand({ busy, onUnarchive }: ArchivedBandProps) {
     return (
-        <div className="flex min-w-0 items-center gap-2 rounded-md bg-surface-raised pl-3 text-sm" role="group" aria-label="Archived Chat" data-band="archived">
+        <div className="flex min-w-0 items-center gap-2 rounded-[10px] bg-surface-raised pl-3 text-md" role="group" aria-label="Archived Chat" data-band="archived">
             <p className="m-0 min-w-0 flex-1 py-1.5 text-muted">
                 Archived<span className="sr-only">: this Chat is out of the Chat list. Sending a message brings it back.</span>
             </p>

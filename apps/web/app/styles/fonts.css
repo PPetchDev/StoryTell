@@ -1,0 +1,175 @@
+/*
+ * The app's two typefaces, served by the app itself (brief 2026-12-26-ink-step-1-home-story, section 3), under
+ * the SIL Open Font License (the texts are in public/fonts/1). Kanit is the interface, and in 800 italic the
+ * titles; Sarabun is what is read. Each weight is in three parts, and a browser asks only for the part and the
+ * weight a page has letters of. Without hints, which only old Windows text drawing uses: half the size.
+ *
+ * On a device's first opening they wait until the scripts are here, and are asked for while the app asks its
+ * API, when the line has nothing else to do (html[data-come], lib/theme-script.ts). A changed file gets a new
+ * folder number: they are kept for good (next.config.ts).
+ */
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-regular-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-regular-thai.woff2') format('woff2');
+    unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-regular-ext.woff2') format('woff2');
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-036F, U+1E00-1EFF, U+2015, U+2020-2021, U+2030;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-medium-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-medium-thai.woff2') format('woff2');
+    unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-medium-ext.woff2') format('woff2');
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-036F, U+1E00-1EFF, U+2015, U+2020-2021, U+2030;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-semibold-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-semibold-thai.woff2') format('woff2');
+    unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 600;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/kanit-semibold-ext.woff2') format('woff2');
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-036F, U+1E00-1EFF, U+2015, U+2020-2021, U+2030;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 800;
+    font-style: italic;
+    font-display: swap;
+    src: url('/fonts/1/kanit-extrabolditalic-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 800;
+    font-style: italic;
+    font-display: swap;
+    src: url('/fonts/1/kanit-extrabolditalic-thai.woff2') format('woff2');
+    unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Kanit';
+    font-weight: 800;
+    font-style: italic;
+    font-display: swap;
+    src: url('/fonts/1/kanit-extrabolditalic-ext.woff2') format('woff2');
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-036F, U+1E00-1EFF, U+2015, U+2020-2021, U+2030;
+}
+
+@font-face {
+    font-family: 'Sarabun';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/sarabun-regular-latin.woff2') format('woff2');
+    unicode-range: U+0020-007E, U+00A0-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2010-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Sarabun';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/sarabun-regular-thai.woff2') format('woff2');
+    unicode-range: U+0E00-0E7F, U+200B-200D, U+25CC;
+}
+
+@font-face {
+    font-family: 'Sarabun';
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+    src: url('/fonts/1/sarabun-regular-ext.woff2') format('woff2');
+    unicode-range: U+0100-0130, U+0132-0151, U+0154-02C5, U+02C7-02D9, U+02DB, U+02DD-036F, U+1E00-1EFF, U+2015, U+2020-2021, U+2030;
+}
+
+/* What stands in until they come: the phone's own letters at their size, so that nothing moves when they do. */
+@font-face {
+    font-family: 'Kanit stand-in';
+    src: local('Arial'), local('Roboto');
+    size-adjust: 103.07%;
+    ascent-override: 106.73%;
+    descent-override: 38.32%;
+    line-gap-override: 0%;
+}
+
+@font-face {
+    font-family: 'Sarabun stand-in';
+    src: local('Arial'), local('Roboto');
+    size-adjust: 97.21%;
+    ascent-override: 109.87%;
+    descent-override: 23.87%;
+    line-gap-override: 0%;
+}
+
+@layer base {
+    :root {
+        --type-sans: 'Kanit stand-in';
+        --type-story: 'Sarabun stand-in';
+    }
+
+    :root[data-come] {
+        --type-sans: 'Kanit', 'Kanit stand-in';
+        --type-story: 'Sarabun', 'Sarabun stand-in';
+    }
+}

@@ -58,11 +58,10 @@ export function ItemsSheet({ items, characters, unmet = false, onSave, onClose }
         />
     );
     return (
-        <Sheet label="Items" onClose={onClose}>
+        <Sheet label="Items" title="Items" onClose={onClose}>
             <UnmetContext.Provider value={unmet}>
-            <div className="grid gap-3 px-1 pb-1" data-items-sheet>
-                <h2 className="m-0 text-lg">Items</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+            <div className="grid gap-3 pb-1" data-items-sheet>
+                <p className="m-0 text-note text-muted">
                     The things that matter in this Chat, who has each and how it came to them. The Narrator keeps to them. They change as the story shows them
                     change hands; you can fix them here.
                 </p>

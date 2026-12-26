@@ -127,7 +127,7 @@ export function TerrainEditor({ storyId, saved, onSave }: TerrainEditorProps) {
                 <Link href={`/stories/${storyId}/map`} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text" aria-label="Back to the Map">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
-                <h1 className="m-0 min-w-0 flex-1 truncate text-xl">Terrain</h1>
+                <h1 className="m-0 min-w-0 flex-1 truncate text-xl font-semibold not-italic">Terrain</h1>
             </header>
 
             <div className="my-3 flex flex-wrap items-center gap-2">

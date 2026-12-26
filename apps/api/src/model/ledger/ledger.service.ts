@@ -454,6 +454,16 @@ export class LedgerModelService {
         return this.detailChanges.find({ where: { chatId }, order: { id: 'ASC' } });
     }
 
+    /** The newest Place and look of each given Chat, in one query (.scratch/ink-look/issues/01-signature-and-last-line-api.md). */
+    placesNowOf(chatIds: number[]): Promise<Array<{ chatId: number; kind: DetailKind.Place | DetailKind.Look; value: string }>> {
+        if (chatIds.length === 0) return Promise.resolve([]);
+        return this.dataSource.query(
+            `SELECT DISTINCT ON ("chat_id", "kind") "chat_id" AS "chatId", "kind", "value" FROM "detail_change"
+             WHERE "chat_id" = ANY($1) AND "kind" IN ('place', 'look') ORDER BY "chat_id", "kind", "id" DESC`,
+            [chatIds],
+        );
+    }
+
     /**
      * The user's own Now note for one Character (.scratch/growing-cards/spec.md): a detail record tied
      * to no Message, so no rewind takes it away; "" clears the note. It is the newest record, so it is

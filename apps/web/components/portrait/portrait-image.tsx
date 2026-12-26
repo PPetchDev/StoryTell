@@ -33,6 +33,7 @@ export function PortraitImage({
     className,
     alt,
     imageData,
+    ring,
 }: {
     portrait: Portrait;
     className?: string;
@@ -40,11 +41,13 @@ export function PortraitImage({
     alt?: string;
     /** A data attribute for the image itself, which tests read (`data-persona-picture`). */
     imageData?: string;
+    /** The colour of a ring round it, 2.5px inside its size. */
+    ring?: string;
 }) {
     const { src } = portrait;
     const placed = portraitPlacement(portrait.crop ?? DEFAULT_PORTRAIT_CROP);
     return (
-        <span className={['relative block overflow-hidden rounded-full bg-surface-raised', className].filter(Boolean).join(' ')} aria-hidden={alt ? undefined : true}>
+        <span className={['relative block overflow-hidden rounded-full bg-surface-raised', className].filter(Boolean).join(' ')} style={ring ? { border: `2.5px solid ${ring}` } : undefined} aria-hidden={alt ? undefined : true}>
             {/* eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder */}
             {/* The whole image, scaled and shifted so the square fills the frame. */}
             <img className="absolute h-auto max-w-none" src={src} alt={alt ?? ''} style={placed} draggable={false} {...(imageData ? { [`data-${imageData}`]: '' } : {})} />

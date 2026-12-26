@@ -187,11 +187,19 @@ export class StoryModelService {
                 }),
             );
             await manager.save(
-                manager.create(RoleEntity, { storyId: story.id, name: source.role.name, description: source.role.description, stats: source.role.stats ?? [], sections: source.role.sections ?? [] }),
+                manager.create(RoleEntity, {
+                    storyId: story.id,
+                    name: source.role.name,
+                    description: source.role.description,
+                    stats: source.role.stats ?? [],
+                    sections: source.role.sections ?? [],
+                    signatureColour: source.role.signatureColour,
+                    signaturePiece: source.role.signaturePiece,
+                }),
             );
             const characterIds = new Map<number, number>();
             for (const character of source.characters) {
-                const { name, introduction, introducedAs, appearance, personality, voice, exampleLines, background, secrets, arcDirections, speakingVoice, dubVoice } = character;
+                const { name, introduction, introducedAs, signatureColour, signaturePiece, appearance, personality, voice, exampleLines, background, secrets, arcDirections, speakingVoice, dubVoice } = character;
                 const copy = await manager.save(
                     manager.create(CharacterEntity, {
                         storyId: story.id,
@@ -199,6 +207,8 @@ export class StoryModelService {
                         name,
                         introduction,
                         introducedAs,
+                        signatureColour,
+                        signaturePiece,
                         appearance,
                         personality,
                         voice,

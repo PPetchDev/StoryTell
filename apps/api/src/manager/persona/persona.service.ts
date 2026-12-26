@@ -11,6 +11,12 @@ import { EmptyPersonaNameError, PersonaNotFoundError } from '../../errors/person
 import { PersonaEntity, PersonaResponse } from '../../model/persona/entities/persona.entity.js';
 import { PersonaModelService } from '../../model/persona/persona.service.js';
 
+/** Its Signature (.scratch/ink-look/issues/03-signature-of-the-player-api.md); null clears a half. */
+interface SignatureFields {
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
+}
+
 /**
  * Personas (spec: "Personas: create, read, update, delete"). Renaming or deleting one never
  * touches the names stamped on User Messages; deleting a worn one falls its Chats back to
@@ -34,17 +40,19 @@ export class PersonaManagerService {
         return (await this.find(id)).toResponse();
     }
 
-    async create(fields: { name: string; description?: string }): Promise<PersonaResponse> {
+    async create(fields: { name: string; description?: string } & SignatureFields): Promise<PersonaResponse> {
         const name = requireName(fields.name);
-        const persona = await this.personaModel.save({ name, description: fields.description?.trim() ?? '' });
+        const persona = await this.personaModel.save({ name, description: fields.description?.trim() ?? '', signatureColour: fields.signatureColour ?? null, signaturePiece: fields.signaturePiece ?? null });
         return persona.toResponse();
     }
 
     /** Only the fields sent change. */
-    async update(id: number, fields: { name?: string; description?: string }): Promise<PersonaResponse> {
+    async update(id: number, fields: { name?: string; description?: string } & SignatureFields): Promise<PersonaResponse> {
         const persona = await this.find(id);
         if (fields.name !== undefined) persona.name = requireName(fields.name);
         if (fields.description !== undefined) persona.description = fields.description.trim();
+        if (fields.signatureColour !== undefined) persona.signatureColour = fields.signatureColour;
+        if (fields.signaturePiece !== undefined) persona.signaturePiece = fields.signaturePiece;
         return (await this.personaModel.save(persona)).toResponse();
     }
 

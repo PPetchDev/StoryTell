@@ -129,8 +129,8 @@ test('the composer is one row that grows, Enter on the phone is a new line, and 
         // It grows to about five lines, then scrolls.
         await box.fill(Array.from({ length: 12 }, (_, n) => `Line ${n + 1}`).join('\n'));
         const tall = (await box.boundingBox())!.height;
-        // Five lines of 22px, and what one row has round its one line.
-        expect((tall - (oneRow - 22)) / 22).toBeCloseTo(5, 1);
+        // Five lines of 1.45 times 17px, and the 12px over and under them.
+        expect(tall).toBeCloseTo(5 * 24.65 + 24, 0);
         expect(await box.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
         await box.fill('Where is\nthe lamp room?');
 

@@ -3,6 +3,7 @@
 import { ChangeEvent, KeyboardEvent, PointerEvent, useEffect, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
+import { PictureCreditBand } from '@/components/low-credit';
 import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { focusAt, preparedForUpload } from '@/lib/cover';
@@ -114,6 +115,7 @@ export function CoverSheet({ story, commit, onClose }: CoverSheetProps) {
         <Sheet label="Cover" title="Cover" onClose={onClose}>
             <div className="grid gap-3 pb-2">
                 <p className="hint mt-0">The picture on this Story&apos;s card on Home.</p>
+                <PictureCreditBand usedUpToo />
 
                 {cover ? (
                     <FocusPicker

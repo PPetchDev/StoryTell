@@ -33,7 +33,7 @@ async function createChat(request: APIRequestContext, memories = 0): Promise<{ s
 }
 
 /** Answers /api/usage with the image pool low, `delayMs` late, so the page is drawn before the warning arrives. */
-async function lowImageCredit(page: Page, delayMs: number): Promise<void> {
+async function lowCredit(page: Page, which: 'text' | 'image', delayMs: number): Promise<void> {
     const pool = (remainingUsd: number, lowCredit: boolean) => ({
         spentUsd: 8 - remainingUsd,
         calls: 3,
@@ -45,7 +45,7 @@ async function lowImageCredit(page: Page, delayMs: number): Promise<void> {
     });
     await page.route('**/api/usage', async (route) => {
         await new Promise((resolve) => setTimeout(resolve, delayMs));
-        await route.fulfill({ json: { month: '2026-11', pools: { text: pool(6, false), image: pool(1, true) } } });
+        await route.fulfill({ json: { month: '2026-11', pools: { text: pool(which === 'text' ? 1 : 6, which === 'text'), image: pool(which === 'image' ? 1 : 6, which === 'image') } } });
     });
 }
 
@@ -55,30 +55,26 @@ async function topOf(page: Page, locator: ReturnType<Page['getByRole']>): Promis
     return box!.y;
 }
 
-test('M3: the low-credit banner arrives at the foot of a page, above the bottom nav, and pushes nothing down', async ({ page }) => {
-    await lowImageCredit(page, 1_500);
+test('M3: low credit is a mark on Me, which arrives after the page and pushes nothing down', async ({ page }) => {
+    await lowCredit(page, 'image', 1_500);
     await page.goto('/settings');
     const heading = page.getByRole('heading', { name: 'Settings', level: 1 });
     await expect(heading).toBeVisible();
     const before = await topOf(page, heading);
 
-    const banner = page.getByRole('status').filter({ hasText: 'credit is low' });
-    await expect(banner.getByRole('paragraph').locator('strong')).toHaveText(['Picture and voice credit is low: $1.00 of $8.00 left.']);
+    // Brief 2026-12-26-ink-step-2-chat, section 8: no page has the banner any more.
+    const me = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Me, credit is low' });
+    await expect(me.locator('[data-credit-mark]')).toBeVisible();
     expect(await topOf(page, heading)).toBe(before);
-
-    // It sits over the page, just above the nav, until Hide puts it away.
-    const bannerBox = (await banner.boundingBox())!;
-    const navBox = (await page.getByRole('navigation', { name: 'Main' }).boundingBox())!;
-    expect(bannerBox.y + bannerBox.height).toBeLessThanOrEqual(navBox.y + 1);
-    expect(bannerBox.y).toBeLessThan(844);
-    await banner.getByRole('button', { name: 'Hide the credit warning' }).tap();
-    await expect(banner.getByRole('paragraph')).toHaveCount(0);
+    await expect(page.getByText('Picture and voice credit is low')).toHaveCount(0);
+    await me.tap();
+    await expect(page.getByRole('link', { name: /^Usage/ })).toContainText('Picture and voice credit is low: $1.00 of $8.00 left.');
 });
 
 test('M3: on the Chat screen the low-credit line is one band in the footer, never over the story, and Hide puts it away', async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     try {
-        await lowImageCredit(page, 1_500);
+        await lowCredit(page, 'text', 1_500);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         const menu = book(page);
         await expect(menu).toBeVisible();
@@ -90,7 +86,7 @@ test('M3: on the Chat screen the low-credit line is one band in the footer, neve
         const composer = page.getByRole('form', { name: 'Composer' });
         // The footer's notice slot, just above the Composer form.
         const line = page.locator('footer').filter({ has: composer }).getByRole('status').filter({ hasText: 'Credit is low' });
-        await expect(line).toContainText('Picture and voice credit is low: $1.00 of $8.00 left.');
+        await expect(line).toContainText('Text credit is low: $1.00 of $8.00 left.');
         await expect(line.getByRole('link', { name: 'See usage' })).toBeVisible();
         const band = (await line.locator('[data-band="credit"]').boundingBox())!;
         expect(band.height).toBeGreaterThanOrEqual(44);

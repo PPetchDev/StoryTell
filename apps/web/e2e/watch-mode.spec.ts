@@ -174,7 +174,7 @@ for (const width of [360, 320]) {
                 const box = await sheet.getByRole('radio', { name }).locator('..').boundingBox();
                 expect(box!.x).toBeGreaterThanOrEqual(0);
                 expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-                expect(box!.height).toBeGreaterThanOrEqual(44);
+                expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
             }
             await noSidewaysScroll(page, width);
             await sheet.getByRole('button', { name: 'Start watching' }).tap();

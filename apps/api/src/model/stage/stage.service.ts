@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 
 import type { PlaceRoom } from './room-layout.js';
 import { OutfitSpriteEntity, PlaceFloor, PlaceLook, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
@@ -53,6 +53,12 @@ export class StageModelService {
     /** The place's drawn clear pictures, in any light: never one in a weather, which is no base and no stand-in. */
     readyPlaces(storyId: number, placeKey: string): Promise<PlacePictureEntity[]> {
         return this.places.find({ where: { storyId, placeKey, weather: 'clear', status: 'ready' }, order: { id: 'ASC' } });
+    }
+
+    /** The drawn pictures of these places in these Stories, in every light and weather, oldest first. */
+    async readyPicturesOf(storyIds: number[], placeKeys: string[]): Promise<PlacePictureEntity[]> {
+        if (storyIds.length === 0 || placeKeys.length === 0) return [];
+        return this.places.find({ where: { storyId: In(storyIds), placeKey: In(placeKeys), status: 'ready' }, order: { id: 'ASC' } });
     }
 
     /** The place's drawn picture in a light, clear unless a look is given. */

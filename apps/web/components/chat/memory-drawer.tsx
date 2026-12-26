@@ -18,7 +18,7 @@ import { ConfirmButton } from '@/components/story-editor/fields';
 import { SaveStatus } from '@/components/story-editor/save-status';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { bondLevelsInWords } from '@/lib/bonds';
-import { Portraits } from '@/lib/character-colour';
+import { Cast, Portraits } from '@/lib/character-colour';
 import type { ChatBond } from '@/lib/chat';
 import { devicePreference } from '@/lib/device-preference';
 import { beliefApi, LOCKED_WARNING, Memory, memoryApi, MemoryList, renderUser } from '@/lib/memory';
@@ -409,6 +409,8 @@ export interface MemoryDrawerProps {
     onJump(messageId: number): void;
     /** The Characters' Portraits, for the Memory graph's people. */
     portraits?: Portraits;
+    /** The Story's cast, for the graph's colours; without it, by place in the Memories' own list. */
+    cast?: Cast;
     /** The Chat's current Bonds, which "Show Bonds" draws in the graph. */
     bonds?: readonly ChatBond[];
     /** The Characters sitting out, whose Bonds are not drawn. */
@@ -440,7 +442,7 @@ const PANEL = [
  * leave, the Chat behind is inert, and focus goes back to what opened it. From 1024px it docks
  * beside the Chat as a complementary panel, and the Chat stays in use.
  */
-export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose, onJump, portraits, bonds = [], sittingOut = [], unmetIds = [] }: MemoryDrawerProps) {
+export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose, onJump, portraits, cast = [], bonds = [], sittingOut = [], unmetIds = [] }: MemoryDrawerProps) {
     const { reportUnreachable } = useConnection();
     const autosave = useAutosave();
     const docked = useDocked();
@@ -761,7 +763,7 @@ export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose,
                                     onSelect={select}
                                     portraits={portraits}
                                     bonds={graphBonds(list)}
-                                    colourCast={list.cast.map((character) => character.id)}
+                                    colourCast={cast.length > 0 ? cast : list.cast}
                                 />
                                 {unmetIds.length > 0 && <NotMetYet as="p" className="m-0" />}
                                 <div ref={pickRef} className="scroll-mb-4">

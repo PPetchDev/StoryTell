@@ -14,6 +14,8 @@
 
 @import './styles/memory.css';
 @import './styles/book.css';
+@import './styles/fonts.css';
+@import './styles/ink.css';
 
 /* `light:` styles an element for the light theme, which the head script marks on <html>. */
 @custom-variant light (&:where([data-theme='light'], [data-theme='light'] *));
@@ -100,6 +102,13 @@
     --color-viewer-panel-text: var(--viewer-panel-text);
     --color-viewer-press: var(--viewer-press);
     --color-picture-badge: var(--picture-badge);
+    --color-bar: var(--bar);
+    --color-paper: var(--paper);
+    --color-ink-line: var(--ink-line);
+    --color-character-player: var(--character-player);
+    --color-mark-on-accent: var(--mark-on-accent);
+    --color-stage-shade-top: var(--stage-shade-top);
+    --color-stage-shade-foot: var(--stage-shade-foot);
 }
 
 /*
@@ -140,8 +149,12 @@
     --text-3xl: 2rem;
     --text-3xl--line-height: 1.25;
 
-    /* The story's serif: the Book, and a speaker's name on their banner. No file is loaded; each device shows the first it has. */
-    --font-story: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Noto Serif Thai', 'Noto Serif', serif;
+    /*
+     * Type (app/styles/fonts.css): the interface, what is read, and titles, whose class also sets the weight and
+     * the slant the one title file has.
+     */
+    --font-sans: var(--type-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --font-story: var(--type-story), var(--type-sans), system-ui, sans-serif;
 
     /* Motion: an exit is quicker than its entrance. Each keyframe is guarded by motion-reduce: at the use. */
     --animate-sheet-in: sheet-in 180ms cubic-bezier(0.2, 0, 0, 1);
@@ -208,55 +221,55 @@
 
 /* public/offline.html repeats some of these tokens and the .page and .button rules inline. Keep them in step. */
 :root {
-    --bg: #16131f;
-    --surface: #221d30;
-    --text: #ece8f6;
+    --bg: #1d1356;
+    --surface: #2b1f73;
+    --text: #fff0f4;
     /* Friendly UI ticket 12: raised from #a59cbd so muted text clears 4.5:1 with room on every surface. */
-    --muted: #b4abcb;
+    --muted: #cdbbe8;
     /* Disabled text and icons: dimmer than --muted, still 4.5:1 on the page and the surface. */
-    --faint: #8e85a8;
-    --accent: #8f73ff;
-    --accent-text: #ffffff;
-    /* The fill under --accent-text (buttons, the send button, selected segments): --accent itself is
-       too light for white text, and stays the colour of accent text and icons on the dark surfaces. */
-    --accent-fill: #7357ec;
+    --faint: #b9abdf;
+    --accent: #ffdf47;
+    --accent-text: #1d1356;
+    /* The fill under --accent-text (buttons, the send button, selected segments): yellow with dark text
+       in both themes, while --accent is the colour of accent text, icons and rings on the page. */
+    --accent-fill: #ffdc49;
     /* Friendly UI: a raised surface, hairlines, a soft accent tint, and the danger and warning colours. */
-    --surface-raised: #2c2540;
-    --line: #3a3150;
+    --surface-raised: #3a2d8c;
+    --line: #4f419f;
     /* Audit H14: the edge of an input, select or text box, 3:1 or more on the page, the surface and the raised surface. */
-    --field-line: #7a6f9b;
-    --accent-soft: rgba(143, 115, 255, 0.18);
-    --accent-line: rgba(143, 115, 255, 0.35);
-    --danger: #ff7a8a;
+    --field-line: #a99bea;
+    --accent-soft: rgba(255, 223, 71, 0.16);
+    --accent-line: rgba(255, 223, 71, 0.45);
+    --danger: #ff9aa6;
     /* The danger button: a dark red fill with light text, quieter than the accent button. */
-    --danger-soft: #5a1f2b;
-    --danger-text: #ffd5db;
-    --warning: #ffc46b;
+    --danger-soft: #7a1f45;
+    --danger-text: #ffe3e8;
+    --warning: #ffd073;
     /* Friendly UI ticket 09: what still needs filling in, as a box, a line and a soft tint. */
-    --warning-surface: #3a2a12;
-    --warning-line: #8a6326;
-    --warning-soft: rgba(255, 180, 84, 0.14);
+    --warning-surface: #4b3350;
+    --warning-line: #b98a45;
+    --warning-soft: rgba(255, 208, 115, 0.14);
     /*
      * Chat looks ticket 01: every other colour of the app, named by its role. apps/web/scripts/contrast-check.mjs
      * keeps a copy of these values for both themes and checks every text pair; keep the two in step.
      */
-    --quiet-fill: #3a3150;
+    --quiet-fill: #40338f;
     --ok-surface: #1f4d3a;
     --ok-text: #9be7c4;
-    --banner-surface: #4a2a12;
+    --banner-surface: #5b3230;
     --banner-line: #b8742a;
-    --caution-text: #f3b26b;
-    --error-text: #f3b26b;
-    --notice-surface: #2d2742;
-    --notice-line: #4a4068;
+    --caution-text: #ffc48a;
+    --error-text: #ffb3a6;
+    --notice-surface: #33277f;
+    --notice-line: #5c4fb3;
     --rollback-surface: #23313a;
     --rollback-line: #3d5a68;
     --toast-surface: #2b3a2e;
     --toast-line: #4a7a52;
-    --event: #d9c48a;
+    --event: #ead79a;
     --confirm-warning-text: #f0c9a0;
     --earlier-text: #e0b36a;
-    --rewrite-text: #c7b6ff;
+    --rewrite-text: #d6c5ff;
     --snapshot-failed-surface: #3a2b2e;
     --snapshot-failed-line: #7a4a52;
     --status-ok-surface: #15301f;
@@ -265,14 +278,14 @@
     --status-toggle-text: #ffe2b8;
     --status-item-tint: rgba(0, 0, 0, 0.2);
     /* A chip on the Cover banner, over the picture. */
-    --picture-chip: rgba(22, 19, 31, 0.78);
+    --picture-chip: rgba(29, 19, 86, 0.82);
     /* The name plate on a banner in the thread: denser than a chip, so every Character colour reads on it over any picture. */
-    --name-plate: rgba(22, 19, 31, 0.86);
+    --name-plate: rgba(29, 19, 86, 0.88);
     /* Text on a picture's dark scrim: the scrim is the same in both themes, so these are too. */
-    --on-picture-text: #ece8f6;
+    --on-picture-text: #fff0f4;
     --on-picture-warning: #ffc46b;
     /* Behind a sheet or a dialog. */
-    --scrim: rgba(5, 3, 12, 0.6);
+    --scrim: rgba(9, 4, 38, 0.66);
     --shadow-soft: rgb(0 0 0 / 0.18);
     --shadow: rgba(0, 0, 0, 0.4);
     --shadow-strong: rgba(0, 0, 0, 0.55);
@@ -280,16 +293,22 @@
      * Character colours (spec: "Character colour"), picked by a Character's place in the cast, and
      * the colour of an initial drawn on one. lib/character-colour.ts answers these as var(...).
      */
-    --character-1: #f2b766;
-    --character-2: #5fd0c5;
-    --character-3: #f08aa8;
-    --character-4: #8fc7ff;
-    --character-5: #b5e07a;
-    --character-6: #d6a8ff;
-    --character-7: #ffa07a;
-    --character-8: #7fe0a0;
-    --character-neutral: #c4bdd6;
-    --on-character: #16131f;
+    --character-1: #ffcf73;
+    --character-2: #7ae4e2;
+    --character-3: #ff9fc6;
+    --character-4: #a0ccff;
+    --character-5: #8fdf8c;
+    --character-6: #cdb6ff;
+    --character-7: #ff9d96;
+    --character-8: #ffb98a;
+    --character-neutral: #d3cbf7;
+    /* The player, where their Signature has no colour: the pen's own white, and its black in the light theme. */
+    --character-player: #ffffff;
+    --on-character: #1d1356;
+    /* A mark on the yellow plate, and the shade beside the front Character on the Story page: the same in both themes. */
+    --mark-on-accent: #a81c28;
+    --stage-shade-top: rgba(16, 9, 52, 0.28);
+    --stage-shade-foot: rgba(16, 9, 52, 0.62);
     /*
      * Bond axes (.scratch/bond-axes/spec.md): one colour each on the Bond chart and the Memory graph's
      * Bond lines, taken from the Character palette so each theme's contrast-checked values apply.
@@ -304,7 +323,7 @@
      * 0.83 is the least that keeps the muted text and every Character colour at 4.5:1 over a white
      * picture (0.94 hid the picture, 2026-11-21).
      */
-    --backdrop-dim: rgba(22, 19, 31, 0.83);
+    --backdrop-dim: rgba(29, 19, 86, 0.86);
     /*
      * Audit L5: the Snapshot viewer's black stage and what sits on it, and the scrim under a badge on
      * a picture. Pictures keep their colours, so these are the same in both themes (no light values).
@@ -321,6 +340,12 @@
     --sheet-half: 50dvh;
     /* The side rail's width on a wide screen; nothing on a phone, where the nav is a bottom bar. */
     --rail-width: 0px;
+    /* The bottom bar on a phone, without the safe area under it; the page's spacer is as high. */
+    --bar-height: 74px;
+    --bar: #150c42;
+    --paper: #30237c;
+    --paper-shade: #241963;
+    --ink-line: #ffe3ea;
     color-scheme: dark;
 }
 
@@ -328,45 +353,47 @@
  * Chat looks ticket 02: the light theme. The root layout's inline script sets data-theme on <html>
  * from the Theme setting before the first paint. Every colour token is overridden here; the contrast
  * check (apps/web/scripts/contrast-check.mjs light --fail) holds the same values and gates them.
+ * `.on-paper` is a piece of light paper in either theme: what is in it takes the light values.
  */
+.on-paper,
 :root[data-theme='light'] {
-    --bg: #f6f4fa;
+    --bg: #ffe6ec;
     --surface: #ffffff;
-    --text: #15111e;
-    --muted: #4a4360;
-    --faint: #6c6486;
+    --text: #110a38;
+    --muted: #4f3a7d;
+    --faint: #6b5496;
     --accent: #5b3fd9;
-    --accent-text: #ffffff;
-    --accent-fill: #6a4ff0;
-    --surface-raised: #ece8f4;
-    --line: #d9d2e6;
-    --field-line: #857c9c;
-    --accent-soft: rgba(106, 79, 240, 0.12);
-    --accent-line: rgba(106, 79, 240, 0.4);
+    --accent-text: #1d1356;
+    --accent-fill: #ffdc49;
+    --surface-raised: #f6dde8;
+    --line: #e6c3d3;
+    --field-line: #80659f;
+    --accent-soft: rgba(91, 63, 217, 0.12);
+    --accent-line: rgba(91, 63, 217, 0.45);
     --danger: #b3243a;
-    --danger-soft: #fbe1e5;
+    --danger-soft: #ffd9df;
     --danger-text: #8a1428;
-    --warning: #8a5a00;
-    --warning-surface: #fdf1db;
+    --warning: #7a4800;
+    --warning-surface: #fff0d0;
     --warning-line: #d9a548;
-    --warning-soft: rgba(217, 150, 40, 0.14);
-    --quiet-fill: #e6e1f0;
+    --warning-soft: rgba(217, 150, 40, 0.16);
+    --quiet-fill: #f1d8e5;
     --ok-surface: #dcf2e5;
     --ok-text: #1b5e3b;
-    --banner-surface: #fdeedb;
+    --banner-surface: #fde9d0;
     --banner-line: #d9a05c;
-    --caution-text: #8a4b00;
-    --error-text: #a33a0c;
-    --notice-surface: #ebe7f7;
-    --notice-line: #cbc2e8;
+    --caution-text: #8a4300;
+    --error-text: #a0280f;
+    --notice-surface: #fff3f6;
+    --notice-line: #e0bbce;
     --rollback-surface: #e2eef3;
     --rollback-line: #a7c5d2;
     --toast-surface: #e3f2e5;
     --toast-line: #9ac8a2;
-    --event: #735400;
+    --event: #6b4d00;
     --confirm-warning-text: #8a4510;
     --earlier-text: #8a5a00;
-    --rewrite-text: #5b3fd9;
+    --rewrite-text: #5a35a8;
     --snapshot-failed-surface: #fbe7ea;
     --snapshot-failed-line: #dfa4ae;
     --status-ok-surface: #e1f4e7;
@@ -376,21 +403,27 @@
     --status-item-tint: rgba(0, 0, 0, 0.05);
     --picture-chip: rgba(255, 255, 255, 0.88);
     --name-plate: rgba(255, 255, 255, 0.92);
-    --scrim: rgba(20, 14, 40, 0.4);
+    --scrim: rgba(29, 19, 86, 0.5);
     --shadow-soft: rgb(30 20 60 / 0.12);
     --shadow: rgba(30, 20, 60, 0.18);
     --shadow-strong: rgba(30, 20, 60, 0.25);
-    --character-1: #7a5000;
-    --character-2: #0b645e;
-    --character-3: #b02c58;
-    --character-4: #1f5fa6;
-    --character-5: #41610e;
-    --character-6: #7a3dc2;
-    --character-7: #9c3a14;
-    --character-8: #126a38;
-    --character-neutral: #5c5670;
+    --character-1: #7a4800;
+    --character-2: #0f6470;
+    --character-3: #9c2463;
+    --character-4: #174aa6;
+    --character-5: #1c6a38;
+    --character-6: #5a35a8;
+    --character-7: #a81c28;
+    --character-8: #8f4212;
+    --character-neutral: #4d437f;
+    --character-player: #17151f;
     --on-character: #ffffff;
-    --backdrop-dim: rgba(246, 244, 250, 0.9);
+    --backdrop-dim: rgba(255, 230, 236, 0.92);
+    --on-picture-text: #fff0f4;
+    --bar: #ffdfe7;
+    --paper: #fffdfc;
+    --paper-shade: #ebe1f3;
+    --ink-line: #1d1356;
     color-scheme: light;
 }
 
@@ -487,6 +520,36 @@
     }
 }
 
+/*
+ * A header that sticks, flat over the painted ground from side to side of the screen, so it reads as a
+ * bar and not as a patch. Where the browser can tell, it comes only as the page scrolls under it.
+ */
+@utility bg-across {
+    background-color: var(--bg);
+    box-shadow: 0 0 0 100vmax var(--bg);
+    clip-path: inset(0 -100vmax);
+
+    @supports (animation-timeline: scroll()) {
+        animation: bg-across linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 2rem;
+    }
+}
+
+@keyframes bg-across {
+    from {
+        background-color: transparent;
+        box-shadow: 0 0 0 100vmax transparent;
+    }
+}
+
+/* A title: Kanit's 800 italic, its size and line height set beside it. */
+@utility font-title {
+    font-family: var(--font-sans);
+    font-weight: 800;
+    font-style: italic;
+}
+
 /* Press feedback (audit M1): a darker fill under the finger, and on hover where there is one. */
 @utility press {
     -webkit-tap-highlight-color: transparent;
@@ -509,15 +572,14 @@
     html,
     body {
         min-height: 100%;
-        background: var(--bg);
         color: var(--text);
-        font-family:
-            system-ui,
-            -apple-system,
-            'Segoe UI',
-            Roboto,
-            sans-serif;
+        font-family: var(--font-sans);
         line-height: 1.5;
+    }
+
+    /* Under the painted ground (styles/ink.css), and all there is until it has come. */
+    html {
+        background: var(--bg);
     }
 
     /*
@@ -557,15 +619,14 @@
 
     /* Preflight makes headings plain text; the page title keeps its size and weight. */
     h1 {
-        font-size: 1.75rem;
-        font-weight: 700;
+        font: italic 800 2.125rem / 1.1 var(--font-sans);
         margin: 0 0 1rem;
     }
 
     /* After the rule above, so it wins on a desktop (it came first before, and never applied). */
     @media (min-width: 1024px) {
         h1 {
-            font-size: 2rem;
+            font-size: 2.75rem;
             margin-bottom: 1.25rem;
         }
     }
@@ -663,36 +724,67 @@
     }
 
     /*
-     * Buttons: at least 44px each way (audit H22, H23), a darker fill on hover and press (M1), the
-     * focus ring (M2), and a not-allowed cursor when disabled, a progress one only while busy (L4).
+     * Buttons: a drawn key (brief 2026-12-26-ink-step-1-home-story, section 4), the lower edge with its
+     * line and over it the face, which goes down on the edge while pressed, at once. At least 44px each
+     * way (audit H22, H23), darker under a pointer (M1), a not-allowed cursor when disabled, a progress
+     * one only while busy (L4).
      */
     .button {
+        --key: var(--ink-key-main);
+        --key-under: var(--ink-key-main-under);
+        --face: var(--ink-face-main);
+        --face-under: var(--accent-fill);
+        --edge: 20px;
+        --drop: 4px;
+        --pad: 0.5rem;
+        position: relative;
+        isolation: isolate;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 0.5rem;
-        min-height: 2.75rem;
+        min-height: 3.5625rem;
         min-width: 2.75rem;
         font: inherit;
+        font-size: 1.1875rem;
         font-weight: 600;
-        line-height: 1.5;
+        line-height: 1.25;
         text-align: center;
         text-decoration: none;
-        background: var(--accent-fill);
         color: var(--accent-text);
+        background: none;
         border: 0;
-        border-radius: 999px;
-        padding: 0.625rem 1.5rem;
+        border-radius: 14px;
+        padding: var(--pad) 1.25rem calc(var(--pad) + 5px);
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-        .button {
-            transition:
-                filter var(--duration-fast),
-                background-color var(--duration-fast);
-        }
+    /*
+     * The face, and under it the key. Each drawing is cut in nine, and on a screen of 1.5 or 2.6 dots a
+     * pixel the cuts let what is under them through: a flat plate of the same colour lies there, a little
+     * smaller than the drawing, which runs out over it.
+     */
+    .button::before {
+        content: '';
+        position: absolute;
+        inset: 3px 4px 9px 3px;
+        z-index: -1;
+        border: 0 solid;
+        border-radius: 11px;
+        background: var(--face-under);
+        border-image: var(--face) 60 fill / var(--edge) / 3px 4px 9px 3px stretch;
+    }
+
+    .button::after {
+        content: '';
+        position: absolute;
+        inset: 2px;
+        z-index: -2;
+        border: 0 solid;
+        border-radius: 12px;
+        background: var(--key-under);
+        border-image: var(--key) 60 fill / var(--edge) / 2px stretch;
     }
 
     @media (hover: hover) {
@@ -701,60 +793,100 @@
         }
     }
 
-    .button:active:not(:disabled, [aria-disabled='true']) {
-        filter: brightness(0.85);
+    /* A key drawn inside a link (Continue in Home's balloon) goes down with the link. */
+    .button:active:not(:disabled, [aria-disabled='true']),
+    :is(a, button):active > .button {
+        padding-block: calc(var(--pad) + var(--drop)) calc(var(--pad) + 5px - var(--drop));
+    }
+
+    .button:active:not(:disabled, [aria-disabled='true'])::before,
+    :is(a, button):active > .button::before {
+        transform: translateY(var(--drop));
     }
 
     .button:focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 2px;
+        outline: 3px solid var(--accent);
+        outline-offset: 3px;
     }
 
-    /* Disabled: a raised fill with muted text, not a fade, so its label still reads (ticket 12). */
-    .button:disabled,
-    .button[aria-disabled='true'] {
-        background: var(--surface-raised);
-        color: var(--muted);
-        cursor: not-allowed;
-    }
-
-    .button[aria-busy='true'] {
-        cursor: progress;
-    }
-
+    /* The second choice beside the yellow one. */
     .button-quiet {
-        background: var(--quiet-fill);
+        --key: var(--ink-key-two);
+        --key-under: var(--ink-key-two-under);
+        --face: var(--ink-face-two);
+        --face-under: var(--ink-face-two-under);
         color: var(--text);
-        padding: 0.375rem 0.875rem;
-        font-weight: 500;
     }
 
-    /* Destructive actions: the danger fill, quieter than the accent button, and always asking first. */
+    /* Destructive actions: plain and red, quieter than a key, and always asking first. */
     .button-danger {
         background: var(--danger-soft);
         color: var(--danger-text);
-        font-weight: 500;
+        padding-block: var(--pad);
+    }
+
+    /* Words alone, for the least of several choices. */
+    .button-plain {
+        color: var(--muted);
+        padding-block: var(--pad);
+    }
+
+    .button-danger::before,
+    .button-danger::after,
+    .button-plain::before,
+    .button-plain::after {
+        content: none;
     }
 
     /*
-     * A compact button in a dense row: 32px to look at, with the 44px hit-area around it (H22).
-     * Its neighbours keep 8px away (.toolbar's gap).
+     * Disabled: a flat plate without its line; the label still reads (ticket 12). Not the drawn face at
+     * 60%: in the light theme that is white, and on a white card nothing was left of the button.
      */
-    .button-small {
-        position: relative;
-        min-height: 2rem;
-        min-width: 2rem;
-        padding: 0.25rem 0.75rem;
-        font-size: 0.8125rem;
+    .button:disabled,
+    .button[aria-disabled='true'] {
+        background: none;
+        color: var(--faint);
+        cursor: not-allowed;
     }
 
-    .button-small::before {
+    .button:disabled::before,
+    .button[aria-disabled='true']::before {
         content: '';
-        position: absolute;
-        inset: 50% auto auto 50%;
-        width: max(100%, 2.75rem);
-        height: max(100%, 2.75rem);
-        transform: translate(-50%, -50%);
+        inset: 1px 2px 7px 1px;
+        border-image-source: none;
+        border-radius: 14px;
+        background: var(--surface-raised);
+    }
+
+    .button:disabled::after,
+    .button[aria-disabled='true']::after {
+        content: none;
+    }
+
+    /* Busy: the key without its face, down for as long as it takes. After disabled, which it often is too. */
+    .button[aria-busy='true'] {
+        --key: var(--ink-key-two);
+        --key-under: var(--ink-key-two-under);
+        color: var(--text);
+        cursor: progress;
+    }
+
+    .button[aria-busy='true']::before {
+        content: none;
+    }
+
+    .button[aria-busy='true']::after {
+        content: '';
+    }
+
+    /* A compact key in a dense row: 44px tall. Its neighbours keep 8px away (.toolbar's gap). */
+    .button-small {
+        --edge: 14px;
+        --drop: 3px;
+        --pad: 0.25rem;
+        min-height: 2.75rem;
+        padding-inline: 0.875rem;
+        font-size: 0.9375rem;
     }
 
     .banner {

@@ -38,12 +38,12 @@ test('Home: "Continue" is one short line on its button, and no New Story button 
         const last = page.getByRole('region', { name: 'Last played' });
         const label = last.getByRole('link', { name: 'Continue', exact: true });
         await expect(label).toBeVisible();
-        // One line: a button with an icon beside its word is no taller than a 44px button plus its padding.
-        expect((await label.boundingBox())!.height).toBeLessThanOrEqual(48);
+        // One line: no taller than a key is (globals.css, .button), and the icon stands beside the word.
+        expect((await label.locator('svg').evaluate((icon) => icon.closest('.button')!.getBoundingClientRect().height))).toBeLessThanOrEqual(57);
         await expect(last).toContainText(/played just now/i);
         // New Story lives on Make now; the Continue button is the only filled one.
         await expect(page.getByRole('button', { name: 'New Story' })).toHaveCount(0);
-        await expect(label).toHaveClass(/button/);
+        await expect(last.locator('.button')).toHaveCount(1);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

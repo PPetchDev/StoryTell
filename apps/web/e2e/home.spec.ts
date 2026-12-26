@@ -64,7 +64,8 @@ test('Continue on Home opens the newest-played Chat in one tap, and the Chat scr
         await page.goto('/');
         const last = page.getByRole('region', { name: 'Last played' });
         await expect(last).toContainText('The Lighthouse');
-        await expect(last).toContainText('The lamp room, played just now');
+        await expect(last).toContainText('The lamp room');
+        await expect(last).toContainText('The Lighthouse, played just now');
 
         await page.getByRole('link', { name: 'Continue', exact: true }).click();
 

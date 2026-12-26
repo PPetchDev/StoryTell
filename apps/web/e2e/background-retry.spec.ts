@@ -79,7 +79,7 @@ test('when the retry fails too, one plain notice names everything that failed, a
 
         const notice = page.getByRole('status').filter({ hasText: "Couldn't" });
         await expect(notice).toHaveText(
-            "Couldn't save the Memories, feelings and Scene from that reply. Couldn't make the Snapshot. Sending waits until it's saved. Retry",
+            "Couldn't save the Memories, feelings and Scene from that reply. Couldn't make the Snapshot. Sending waits until it's saved.Retry",
         );
         await expect(notice).toHaveCount(1);
         await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(1);

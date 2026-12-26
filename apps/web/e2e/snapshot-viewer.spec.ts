@@ -79,6 +79,8 @@ test('in a Chat, a Snapshot opens full screen, a swipe left shows the next one, 
         await expect(shown).toHaveCSS('object-fit', 'contain');
         await expect(viewer).toHaveCSS('background-color', 'rgb(0, 0, 0)');
 
+        // The tapped spot takes no touch for half a second (lib/second-tap.ts).
+        await expect(page.locator('[data-tap-shield]')).toHaveCount(0);
         await swipe(page, -200, 0);
         await expect(shown).toHaveAttribute('src', second);
         await expect(viewer).toContainText('2 / 2');

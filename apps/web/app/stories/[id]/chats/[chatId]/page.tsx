@@ -38,7 +38,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string; cha
         );
     }
     // Without the Story every speaker gets the neutral colour; the Chat still reads.
-    const cast = story.status === 'ready' ? story.data.characters.map((character) => character.id) : [];
+    const cast = story.status === 'ready' ? story.data.characters : [];
     // Each Character's Reference image goes beside their lines; without one, their initial does.
     const portraits = story.status === 'ready' ? portraitsOf(story.data.characters) : {};
     // The Scenes give the current one's goal, and the Chapters; without them only its name shows.

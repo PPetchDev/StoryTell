@@ -4,7 +4,7 @@ import { useId } from 'react';
 
 import { setThreadNovel, setThreadPictures, useThreadNovel, useThreadPictures } from '@/lib/thread-look';
 
-import { EVERY_CHAT, SEGMENT, SEGMENT_INPUT, SEGMENTS, SETTING_ROW } from './text-size-setting';
+import { EVERY_CHAT, segment, SEGMENT_INPUT, segments, SETTING_ROW } from './text-size-setting';
 
 interface TwoWaysProps {
     title: string;
@@ -21,9 +21,9 @@ interface TwoWaysProps {
 function TwoWays({ title, note, name, options, value, onChange, inChat }: TwoWaysProps) {
     const headingId = useId();
     const choice = (
-        <div className={SEGMENTS} role="radiogroup" aria-labelledby={headingId}>
+        <div className={segments(inChat)} role="radiogroup" aria-labelledby={headingId}>
             {options.map((label, index) => (
-                <label key={label} className={`${SEGMENT} px-3.5`}>
+                <label key={label} className={`${segment(inChat)} px-3.5`}>
                     <input className={SEGMENT_INPUT} type="radio" name={name} value={label} aria-label={label} checked={value === (index === 0)} onChange={() => onChange(index === 0)} />
                     <span aria-hidden="true">{label}</span>
                 </label>
@@ -34,8 +34,8 @@ function TwoWays({ title, note, name, options, value, onChange, inChat }: TwoWay
         return (
             <div className={SETTING_ROW}>
                 <span className="flex flex-col">
-                    <span id={headingId} className="font-semibold">{title}</span>
-                    <span className="text-sm text-muted">{EVERY_CHAT}</span>
+                    <span id={headingId} className="text-[1.0625rem] leading-[1.3] font-semibold">{title}</span>
+                    <span className="text-[0.90625rem] leading-[1.35] text-muted">{EVERY_CHAT}</span>
                 </span>
                 {choice}
             </div>

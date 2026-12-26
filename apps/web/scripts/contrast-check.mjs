@@ -15,43 +15,43 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DARK = {
-    '--bg': '#16131f',
-    '--surface': '#221d30',
-    '--text': '#ece8f6',
-    '--muted': '#b4abcb',
-    '--faint': '#8e85a8',
-    '--accent': '#8f73ff',
-    '--accent-text': '#ffffff',
-    '--accent-fill': '#7357ec',
-    '--surface-raised': '#2c2540',
-    '--line': '#3a3150',
-    '--field-line': '#7a6f9b',
-    '--accent-soft': 'rgba(143, 115, 255, 0.18)',
-    '--accent-line': 'rgba(143, 115, 255, 0.35)',
-    '--danger': '#ff7a8a',
-    '--danger-soft': '#5a1f2b',
-    '--danger-text': '#ffd5db',
-    '--warning': '#ffc46b',
-    '--warning-surface': '#3a2a12',
-    '--warning-line': '#8a6326',
-    '--warning-soft': 'rgba(255, 180, 84, 0.14)',
-    '--quiet-fill': '#3a3150',
+    '--bg': '#1d1356',
+    '--surface': '#2b1f73',
+    '--text': '#fff0f4',
+    '--muted': '#cdbbe8',
+    '--faint': '#b9abdf',
+    '--accent': '#ffdf47',
+    '--accent-text': '#1d1356',
+    '--accent-fill': '#ffdc49',
+    '--surface-raised': '#3a2d8c',
+    '--line': '#4f419f',
+    '--field-line': '#a99bea',
+    '--accent-soft': 'rgba(255, 223, 71, 0.16)',
+    '--accent-line': 'rgba(255, 223, 71, 0.45)',
+    '--danger': '#ff9aa6',
+    '--danger-soft': '#7a1f45',
+    '--danger-text': '#ffe3e8',
+    '--warning': '#ffd073',
+    '--warning-surface': '#4b3350',
+    '--warning-line': '#b98a45',
+    '--warning-soft': 'rgba(255, 208, 115, 0.14)',
+    '--quiet-fill': '#40338f',
     '--ok-surface': '#1f4d3a',
     '--ok-text': '#9be7c4',
-    '--banner-surface': '#4a2a12',
+    '--banner-surface': '#5b3230',
     '--banner-line': '#b8742a',
-    '--caution-text': '#f3b26b',
-    '--error-text': '#f3b26b',
-    '--notice-surface': '#2d2742',
-    '--notice-line': '#4a4068',
+    '--caution-text': '#ffc48a',
+    '--error-text': '#ffb3a6',
+    '--notice-surface': '#33277f',
+    '--notice-line': '#5c4fb3',
     '--rollback-surface': '#23313a',
     '--rollback-line': '#3d5a68',
     '--toast-surface': '#2b3a2e',
     '--toast-line': '#4a7a52',
-    '--event': '#d9c48a',
+    '--event': '#ead79a',
     '--confirm-warning-text': '#f0c9a0',
     '--earlier-text': '#e0b36a',
-    '--rewrite-text': '#c7b6ff',
+    '--rewrite-text': '#d6c5ff',
     '--snapshot-failed-surface': '#3a2b2e',
     '--snapshot-failed-line': '#7a4a52',
     '--status-ok-surface': '#15301f',
@@ -59,25 +59,25 @@ const DARK = {
     '--status-ok-text': '#bfeccc',
     '--status-toggle-text': '#ffe2b8',
     '--status-item-tint': 'rgba(0, 0, 0, 0.2)',
-    '--picture-chip': 'rgba(22, 19, 31, 0.78)',
-    '--name-plate': 'rgba(22, 19, 31, 0.86)',
-    '--on-picture-text': '#ece8f6',
+    '--picture-chip': 'rgba(29, 19, 86, 0.82)',
+    '--name-plate': 'rgba(29, 19, 86, 0.88)',
+    '--on-picture-text': '#fff0f4',
     '--on-picture-warning': '#ffc46b',
-    '--scrim': 'rgba(5, 3, 12, 0.6)',
+    '--scrim': 'rgba(9, 4, 38, 0.66)',
     '--shadow-soft': 'rgb(0 0 0 / 0.18)',
     '--shadow': 'rgba(0, 0, 0, 0.4)',
     '--shadow-strong': 'rgba(0, 0, 0, 0.55)',
-    '--character-1': '#f2b766',
-    '--character-2': '#5fd0c5',
-    '--character-3': '#f08aa8',
-    '--character-4': '#8fc7ff',
-    '--character-5': '#b5e07a',
-    '--character-6': '#d6a8ff',
-    '--character-7': '#ffa07a',
-    '--character-8': '#7fe0a0',
-    '--character-neutral': '#c4bdd6',
-    '--on-character': '#16131f',
-    '--backdrop-dim': 'rgba(22, 19, 31, 0.83)',
+    '--character-1': '#ffcf73',
+    '--character-2': '#7ae4e2',
+    '--character-3': '#ff9fc6',
+    '--character-4': '#a0ccff',
+    '--character-5': '#8fdf8c',
+    '--character-6': '#cdb6ff',
+    '--character-7': '#ff9d96',
+    '--character-8': '#ffb98a',
+    '--character-neutral': '#d3cbf7',
+    '--on-character': '#1d1356',
+    '--backdrop-dim': 'rgba(29, 19, 86, 0.86)',
     // Audit L5: the Snapshot viewer and a badge's scrim on a picture, the same in both themes.
     '--viewer-stage': '#000000',
     '--viewer-text': '#ffffff',
@@ -87,46 +87,54 @@ const DARK = {
     '--viewer-panel-text': '#dddddd',
     '--viewer-press': 'rgba(255, 255, 255, 0.14)',
     '--picture-badge': 'rgba(0, 0, 0, 0.78)',
+    '--bar': '#150c42',
+    '--paper': '#30237c',
+    '--paper-shade': '#241963',
+    '--ink-line': '#ffe3ea',
+    '--character-player': '#ffffff',
+    '--mark-on-accent': '#a81c28',
+    '--stage-shade-top': 'rgba(16, 9, 52, 0.28)',
+    '--stage-shade-foot': 'rgba(16, 9, 52, 0.62)',
 };
 // What `:root[data-theme='light']` overrides; every other token keeps its dark value.
 const LIGHT_OVERRIDES = {
-    '--bg': '#f6f4fa',
+    '--bg': '#ffe6ec',
     '--surface': '#ffffff',
-    '--text': '#15111e',
-    '--muted': '#4a4360',
-    '--faint': '#6c6486',
+    '--text': '#110a38',
+    '--muted': '#4f3a7d',
+    '--faint': '#6b5496',
     '--accent': '#5b3fd9',
-    '--accent-text': '#ffffff',
-    '--accent-fill': '#6a4ff0',
-    '--surface-raised': '#ece8f4',
-    '--line': '#d9d2e6',
-    '--field-line': '#857c9c',
-    '--accent-soft': 'rgba(106, 79, 240, 0.12)',
-    '--accent-line': 'rgba(106, 79, 240, 0.4)',
+    '--accent-text': '#1d1356',
+    '--accent-fill': '#ffdc49',
+    '--surface-raised': '#f6dde8',
+    '--line': '#e6c3d3',
+    '--field-line': '#80659f',
+    '--accent-soft': 'rgba(91, 63, 217, 0.12)',
+    '--accent-line': 'rgba(91, 63, 217, 0.45)',
     '--danger': '#b3243a',
-    '--danger-soft': '#fbe1e5',
+    '--danger-soft': '#ffd9df',
     '--danger-text': '#8a1428',
-    '--warning': '#8a5a00',
-    '--warning-surface': '#fdf1db',
+    '--warning': '#7a4800',
+    '--warning-surface': '#fff0d0',
     '--warning-line': '#d9a548',
-    '--warning-soft': 'rgba(217, 150, 40, 0.14)',
-    '--quiet-fill': '#e6e1f0',
+    '--warning-soft': 'rgba(217, 150, 40, 0.16)',
+    '--quiet-fill': '#f1d8e5',
     '--ok-surface': '#dcf2e5',
     '--ok-text': '#1b5e3b',
-    '--banner-surface': '#fdeedb',
+    '--banner-surface': '#fde9d0',
     '--banner-line': '#d9a05c',
-    '--caution-text': '#8a4b00',
-    '--error-text': '#a33a0c',
-    '--notice-surface': '#ebe7f7',
-    '--notice-line': '#cbc2e8',
+    '--caution-text': '#8a4300',
+    '--error-text': '#a0280f',
+    '--notice-surface': '#fff3f6',
+    '--notice-line': '#e0bbce',
     '--rollback-surface': '#e2eef3',
     '--rollback-line': '#a7c5d2',
     '--toast-surface': '#e3f2e5',
     '--toast-line': '#9ac8a2',
-    '--event': '#735400',
+    '--event': '#6b4d00',
     '--confirm-warning-text': '#8a4510',
     '--earlier-text': '#8a5a00',
-    '--rewrite-text': '#5b3fd9',
+    '--rewrite-text': '#5a35a8',
     '--snapshot-failed-surface': '#fbe7ea',
     '--snapshot-failed-line': '#dfa4ae',
     '--status-ok-surface': '#e1f4e7',
@@ -136,22 +144,28 @@ const LIGHT_OVERRIDES = {
     '--status-item-tint': 'rgba(0, 0, 0, 0.05)',
     '--picture-chip': 'rgba(255, 255, 255, 0.88)',
     '--name-plate': 'rgba(255, 255, 255, 0.92)',
-    '--scrim': 'rgba(20, 14, 40, 0.4)',
+    '--scrim': 'rgba(29, 19, 86, 0.5)',
     '--shadow-soft': 'rgb(30 20 60 / 0.12)',
     '--shadow': 'rgba(30, 20, 60, 0.18)',
     '--shadow-strong': 'rgba(30, 20, 60, 0.25)',
     // Darker versions of the dark set's hues, for a light page.
-    '--character-1': '#7a5000',
-    '--character-2': '#0b645e',
-    '--character-3': '#b02c58',
-    '--character-4': '#1f5fa6',
-    '--character-5': '#41610e',
-    '--character-6': '#7a3dc2',
-    '--character-7': '#9c3a14',
-    '--character-8': '#126a38',
-    '--character-neutral': '#5c5670',
+    '--character-1': '#7a4800',
+    '--character-2': '#0f6470',
+    '--character-3': '#9c2463',
+    '--character-4': '#174aa6',
+    '--character-5': '#1c6a38',
+    '--character-6': '#5a35a8',
+    '--character-7': '#a81c28',
+    '--character-8': '#8f4212',
+    '--character-neutral': '#4d437f',
     '--on-character': '#ffffff',
-    '--backdrop-dim': 'rgba(246, 244, 250, 0.9)',
+    '--backdrop-dim': 'rgba(255, 230, 236, 0.92)',
+    '--on-picture-text': '#fff0f4',
+    '--bar': '#ffdfe7',
+    '--paper': '#fffdfc',
+    '--paper-shade': '#ebe1f3',
+    '--ink-line': '#1d1356',
+    '--character-player': '#17151f',
 };
 const THEMES = { dark: DARK, light: { ...DARK, ...LIGHT_OVERRIDES } };
 
@@ -187,7 +201,7 @@ for (const [name, value] of Object.entries(T)) {
         drift++;
     }
 }
-const COLOURLESS = new Set(['--sheet-half', '--rail-width']);
+const COLOURLESS = new Set(['--sheet-half', '--rail-width', '--bar-height']);
 for (const name of Object.keys(sheet)) {
     if (!(name in T) && !COLOURLESS.has(name) && /#|rgb|hsl/.test(sheet[name])) {
         console.log(`DRIFT ${name}: in globals.css, not in the table`);
@@ -324,8 +338,7 @@ pair('Focus ring accent on raised surface', '--accent', SR, 3);
 pair('Checked chip text on accent tint over page', '--text', ['--bg', '--accent-soft']);
 pair('Checked chip text on accent tint over surface', '--text', ['--surface', '--accent-soft']);
 // Disabled states
-pair('Disabled primary button on page', '--muted', SR);
-pair('Disabled quiet button on surface', '--muted', SR);
+pair('Disabled button: its label on its flat plate', '--faint', SR);
 pair('Disabled menu item on surface', '--faint', SF);
 pair('Disabled menu item sub-line on surface', '--faint', SF);
 pair('Disabled Add button on surface', '--faint', SF);
@@ -358,6 +371,20 @@ for (const [shade, under] of [['white', '#ffffff'], ['black', '#000000']]) {
     pair(`Feeling on the name plate over a ${shade} picture`, '--text', plate);
     for (const c of CHARACTER) pair(`Name in ${c} on the name plate over a ${shade} picture`, c, plate);
 }
+
+// Ink (brief 2026-12-26-ink-step-1-home-story): the bars, and a Character's words on paper, whose light
+// values also stand on the light paper of Home's balloon in the dark theme.
+for (const c of ['--text', '--muted', '--warning', '--error-text']) pair(`${c} on a bar`, c, ['--bar']);
+for (const c of ['--text', '--muted', '--character-player', ...CHARACTER]) {
+    pair(`${c} on paper`, c, ['--paper']);
+    pair(`${c} on the paper's shade`, c, ['--paper-shade']);
+}
+pair('Hand-drawn line on page', '--ink-line', BG, 3);
+// Step 2, the Chat: names, narration and the player on the ground; the credit mark is a dot, not text.
+for (const c of ['--character-player', ...CHARACTER, '--muted', '--accent']) pair(`${c} on the Chat's ground`, c, BG);
+pair('Accent on a bar', '--accent', ['--bar'], 3);
+pair('Credit mark on a bar', '--warning', ['--bar'], 3);
+pair('Credit mark on the yellow plate', '--mark-on-accent', ['--accent-fill'], 3);
 
 // --- Run -----------------------------------------------------------------------------------------
 const fail = process.argv.includes('--fail');

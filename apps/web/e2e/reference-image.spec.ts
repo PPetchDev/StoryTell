@@ -210,6 +210,8 @@ test('the chat picture sheet stays on top of the Expression tiles on a wide scre
             const panel = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Chat picture of Mira"]')!;
             const grid = document.querySelector<HTMLElement>('ul[aria-label="Everyday feelings"]')!;
             window.scrollBy(0, grid.getBoundingClientRect().top - window.innerHeight / 2);
+            // Moved over the middle of the page, where the tiles are: it opens at the right.
+            (panel.closest('[data-sheet-frame]') as HTMLElement).style.marginRight = '20rem';
             const box = panel.getBoundingClientRect();
             return [...document.querySelectorAll<HTMLElement>('span.rounded-full.overflow-hidden')]
                 .filter((round) => !panel.contains(round))

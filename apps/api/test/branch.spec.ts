@@ -26,6 +26,7 @@ interface Message {
     id: number;
     kind: 'user' | 'ai';
     text?: string;
+    face?: { emotion: string; by: string } | null;
     parts?: Part[];
     judge?: { status: Status; error: string | null } | null;
     memory?: { status: Status; error: string | null } | null;
@@ -299,6 +300,22 @@ describe('Branch', () => {
                 ],
                 scene: 'Arrival',
             });
+        });
+
+        it('keeps the face of each of the user\'s Messages, and who chose it', async () => {
+            const story = await createStory();
+            const chat = await createChat(story.id);
+            const played = await twoTurns(story.id, chat.id);
+            const [first, second] = played.messages.filter((message) => message.kind === 'user');
+            await sql(`UPDATE "message" SET "face" = 'joy', "face_by" = 'user' WHERE "id" = $1`, [first.id]);
+            await sql(`UPDATE "message" SET "face" = 'annoyed', "face_by" = 'judge' WHERE "id" = $1`, [second.id]);
+
+            const made = await branched(story.id, chat.id, played.messages.at(-1)!.id);
+
+            expect(made.messages.filter((message) => message.kind === 'user').map((message) => message.face)).toEqual([
+                { emotion: 'joy', by: 'user' },
+                { emotion: 'annoyed', by: 'judge' },
+            ]);
         });
 
         it('leaves the source exactly as it was, last played time included, and heads the Chat list', async () => {

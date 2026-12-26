@@ -11,6 +11,7 @@ import {
     IsInt,
     IsOptional,
     IsString,
+    Matches,
     Max,
     MaxLength,
     ValidateNested,
@@ -37,7 +38,7 @@ import { BOND_AXES, BOND_AXIS_RANGE } from '../../../model/ledger/bond-axes.js';
 import type { BondAxis } from '../../../model/ledger/bond-axes.js';
 import { LORE_GROUP_MAX, LORE_SECONDARY_MODES, LORE_TIMED_MAX } from '../../../model/story/entities/lore-entry.entity.js';
 import type { LoreSecondaryMode } from '../../../model/story/entities/lore-entry.entity.js';
-import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX } from '../../../model/story/entities/character.entity.js';
+import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX, SIGNATURE_COLOURS, SIGNATURE_PIECE, SIGNATURE_PIECE_MAX } from '../../../model/story/entities/character.entity.js';
 import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, STORY_INTRODUCTION_MAX, Tense } from '../../../model/story/entities/story.entity.js';
 import { GaugeDirection, SUDDEN_EVENT_TURNS } from '../../../model/story/entities/sudden-event.entity.js';
 
@@ -186,7 +187,35 @@ export class RoleSectionRequestDTO {
     text: string;
 }
 
-export class RoleRequestBodyDTO implements RoleFields {
+/** The Signature of a Character, a Role or a Persona: the same rules for all three. */
+export class SignatureRequestDTO {
+    @ApiPropertyOptional({
+        type: Number,
+        nullable: true,
+        minimum: 1,
+        maximum: SIGNATURE_COLOURS,
+        description: "The Signature's colour (.scratch/ink-look/spec.md). No prompt holds it; null means none: a Character then has the colour by their place in the cast.",
+    })
+    @IsOptional()
+    @IsInt()
+    @Min(1)
+    @Max(SIGNATURE_COLOURS)
+    signatureColour?: number | null;
+
+    @ApiPropertyOptional({
+        type: String,
+        nullable: true,
+        maxLength: SIGNATURE_PIECE_MAX,
+        description: "The Signature's piece: a key of the web's drawings, such as `witch-hat`. No prompt holds it; null means none.",
+    })
+    @IsOptional()
+    @IsString()
+    @MaxLength(SIGNATURE_PIECE_MAX)
+    @Matches(SIGNATURE_PIECE)
+    signaturePiece?: string | null;
+}
+
+export class RoleRequestBodyDTO extends SignatureRequestDTO implements RoleFields {
     @ApiPropertyOptional({ description: 'The name of the part the user plays.' })
     @IsOptional()
     @IsString()
@@ -219,7 +248,7 @@ export class RoleRequestBodyDTO implements RoleFields {
     sections?: RoleSectionRequestDTO[];
 }
 
-export class CharacterRequestBodyDTO implements CharacterFields {
+export class CharacterRequestBodyDTO extends SignatureRequestDTO implements CharacterFields {
     @ApiPropertyOptional()
     @IsOptional()
     @IsString()

@@ -25,10 +25,9 @@ interface ConditionsSheetProps {
 export function ConditionsSheet({ conditions, characters, onSave, onClose }: ConditionsSheetProps) {
     const people: Array<{ characterId: number | null; name: string }> = [{ characterId: null, name: 'You' }, ...characters.map((character) => ({ characterId: character.id, name: character.name }))];
     return (
-        <Sheet label="Conditions" onClose={onClose}>
-            <div className="grid gap-3 px-1 pb-1" data-conditions-sheet>
-                <h2 className="m-0 text-lg">Conditions</h2>
-                <p className="-mt-1 mb-0 text-md text-muted">
+        <Sheet label="Conditions" title="Conditions" onClose={onClose}>
+            <div className="grid gap-3 pb-1" data-conditions-sheet>
+                <p className="m-0 text-note text-muted">
                     How each of you is right now in body or senses: hurt, soaked, drunk, tied up. The Narrator keeps to them until the story ends them. They
                     change as the story shows them; you can fix them here.
                 </p>

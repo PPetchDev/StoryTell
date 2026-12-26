@@ -14,6 +14,9 @@ export interface Persona {
     imageCrop?: PortraitCrop | null;
     /** Its Expressions, drawn from its picture or uploaded (.scratch/your-faces/spec.md); left out by an older API. */
     expressions?: Expression[];
+    /** Its Signature (CONTEXT.md), as a Character's; left out by an older API. */
+    signatureColour?: number | null;
+    signaturePiece?: string | null;
     createdAt: string;
     updatedAt: string;
 }

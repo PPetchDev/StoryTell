@@ -133,6 +133,9 @@ export function writeCard(story: StoryResponse, character: Character): CardDefin
                     ...(character.introduction ? { introduction: u(character.introduction) } : {}),
                     // The same, and a name: as written, like the card's own.
                     ...(character.introducedAs ? { introducedAs: character.introducedAs } : {}),
+                    // Their Signature (.scratch/ink-look/spec.md), each half only when set.
+                    ...(character.signatureColour ? { signatureColour: character.signatureColour } : {}),
+                    ...(character.signaturePiece ? { signaturePiece: character.signaturePiece } : {}),
                     appearance: u(character.appearance),
                     personality: u(character.personality),
                     voice: u(character.voice),

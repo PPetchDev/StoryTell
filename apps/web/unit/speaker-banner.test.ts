@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ChatStage, MessagePart, StageSprite } from '../lib/chat';
 import type { Emotion } from '../lib/expressions';
-import { firstLines, hasPicture, picturedLines, pictureFile } from '../lib/speaker-banner';
+import { firstLines, hasPicture, picturedLines, pictureFile, playerPicture } from '../lib/speaker-banner';
 import { stageAt, stageMoments } from '../lib/stage';
 
 const asStored = (text: string) => text;
@@ -80,6 +80,41 @@ describe('which lines have a picture', () => {
         expect(hasPicture(none)).toBe(false);
         expect(hasPicture({ ...none, referenceImagePath: 'a.png' })).toBe(true);
         expect(hasPicture({ ...none, expressions: [{ emotion: 'joy', imagePath: 'b.png', crop: null, outdated: false, cutoutPath: null }] })).toBe(true);
+    });
+});
+
+describe('the picture of the player', () => {
+    const face = (emotion: 'joy' | 'proud' | 'sadness' | 'smug', cut = true) => ({ emotion, imagePath: `${emotion}.png`, crop: null, outdated: false, cutoutPath: cut ? `${emotion}-cut.png` : null });
+    const source = (expressions: ReturnType<typeof face>[], referenceImagePath: string | null = 'own.png', referenceCutoutPath: string | null = null) => ({ referenceImagePath, referenceCutoutPath, portraitCrop: null, expressions });
+    const whole = (...args: Parameters<typeof playerPicture>) => playerPicture(...args).whole?.split('/').at(-1);
+
+    it('is the face of the Message, or the nearest one', () => {
+        expect(whole(source([face('joy'), face('sadness')]), 'sadness')).toBe('sadness-cut.png');
+        expect(whole(source([face('joy')]), 'smug')).toBe('joy-cut.png');
+    });
+
+    it('is without a face their own figure, then the proud one, then the joy one', () => {
+        expect(whole(source([face('joy'), face('proud')], 'own.png', 'own-cut.png'), null)).toBe('own-cut.png');
+        expect(whole(source([face('joy'), face('proud')]), null)).toBe('proud-cut.png');
+        expect(whole(source([face('joy'), face('sadness')]), null)).toBe('joy-cut.png');
+    });
+
+    it('has the square of their own picture for a face without one of its own', () => {
+        const own = { x: 0.38, y: 0.1, size: 0.24 }, its = { x: 0.3, y: 0.2, size: 0.3 };
+        const lucifer = { ...source([face('smug'), { ...face('joy'), crop: its as never }]), portraitCrop: own };
+        expect(playerPicture(lucifer, 'smug').round).toMatchObject({ crop: own });
+        expect(playerPicture(lucifer, 'joy').round).toMatchObject({ crop: its });
+    });
+
+    it('stands in the same way for a face that has no picture', () => {
+        expect(whole(source([face('proud'), face('sadness')]), 'tired' as never)).toBe('proud-cut.png');
+    });
+
+    it('is the whole picture where there is no figure at all', () => {
+        expect(playerPicture(source([face('proud', false)]), null)).toMatchObject({ cutout: false });
+        expect(whole(source([]), null)).toBe('own.png');
+        expect(whole(source([face('sadness', false)], null), null)).toBe('sadness.png');
+        expect(playerPicture(source([], null), null).whole).toBeNull();
     });
 });
 

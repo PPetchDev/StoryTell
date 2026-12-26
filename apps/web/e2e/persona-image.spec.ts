@@ -38,7 +38,7 @@ async function createChat(request: APIRequestContext): Promise<{ storyId: number
 
 const personaOf = async (request: APIRequestContext, personaId: number) => (await request.get(`/api/personas/${personaId}`)).json();
 
-test("a Persona's picture is added on the Personas page, shows beside the user's lines in a Chat that wears it, and goes when removed", async ({ page, request }) => {
+test("a Persona's picture is added on the Personas page, shows above the user's lines in a Chat that wears it, and goes when removed", async ({ page, request }) => {
     const { storyId, chatId } = await createChat(request);
     const persona = await (await request.post('/api/personas', { data: { name: 'Rin of the Reef', description: 'A wrecker turned keeper.' } })).json();
     await request.delete('/api/testing/fake-gateway');
@@ -75,17 +75,12 @@ test("a Persona's picture is added on the Personas page, shows beside the user's
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Mind the oil.');
         const mine = page.getByRole('article', { name: 'Rin of the Reef said' });
-        const beside = mine.locator('[data-persona-picture]');
-        await expect(beside).toBeVisible();
-        await expect.poll(() => beside.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
-        expect(await beside.getAttribute('src')).toBe(`/api/images/${imagePath}?w=320`);
-        // Round and the size of a Character's picture beside a line: the round frame, which shows the picture's
-        // face square (.scratch/your-faces/spec.md), so the whole picture inside it is larger.
-        const box = (await beside.locator('xpath=..').boundingBox())!;
-        expect(Math.round(box.width)).toBe(36);
-        expect(Math.round(box.height)).toBe(36);
+        // Large above it, as a Character's (.scratch/ink-look/issues/04-look-chat-web.md).
+        const above = mine.locator('[data-player-banner] [data-banner-picture="figure"][data-shown="true"]');
+        await expect(above).toHaveAttribute('src', `/api/images/${imagePath}?w=1280`);
+        expect((await mine.locator('[data-player-banner]').boundingBox())!.height).toBe(240);
 
-        // Removed on the Personas page: the file is gone, and the Chat shows the initial again.
+        // Removed on the Personas page: the file is gone, and the Chat shows the drawn frame.
         await page.goto('/personas');
         await card.getByRole('button', { name: 'Remove picture of Rin of the Reef' }).tap();
         await page.getByRole('group', { name: 'Remove the picture?' }).getByRole('button', { name: 'Remove' }).tap();
@@ -96,7 +91,8 @@ test("a Persona's picture is added on the Personas page, shows beside the user's
 
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         await expect(mine).toContainText('I follow her up.');
-        await expect(mine.locator('[data-persona-picture]')).toHaveCount(0);
+        await expect(mine.locator('[data-player-banner]')).toHaveCount(0);
+        await expect(mine.locator('[data-player-frame]')).toHaveCount(1);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
         await request.delete(`/api/personas/${persona.id}`);

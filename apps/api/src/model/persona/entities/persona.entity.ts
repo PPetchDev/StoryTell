@@ -16,6 +16,9 @@ export interface PersonaResponse {
     imageCrop: PortraitCrop | null;
     /** Its Expressions (.scratch/your-faces/spec.md), in the order of the emotions; empty without. */
     expressions: ExpressionResponse[];
+    /** Its Signature (.scratch/ink-look/spec.md): a colour, 1 to 8, and a piece's key; null for none. No prompt holds it. */
+    signatureColour: number | null;
+    signaturePiece: string | null;
     createdAt: string;
     updatedAt: string;
 }
@@ -48,6 +51,13 @@ export class PersonaEntity {
     @Column({ name: 'image_crop', type: 'jsonb', nullable: true })
     imageCrop: PortraitCrop | null;
 
+    /** Its Signature (.scratch/ink-look/spec.md), how the web draws the player's words and never for the model: no prompt may hold it. Null means none. */
+    @Column({ name: 'signature_colour', type: 'smallint', nullable: true })
+    signatureColour: number | null;
+
+    @Column({ name: 'signature_piece', type: 'text', nullable: true })
+    signaturePiece: string | null;
+
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;
 
@@ -68,6 +78,8 @@ export class PersonaEntity {
             expressions: [...(this.expressions ?? [])]
                 .sort((a, b) => FACE_EMOTIONS.indexOf(a.emotion) - FACE_EMOTIONS.indexOf(b.emotion))
                 .map((expression) => expression.toResponse(this.imagePath ?? null)),
+            signatureColour: this.signatureColour ?? null,
+            signaturePiece: this.signaturePiece ?? null,
             createdAt: this.createdAt.toISOString(),
             updatedAt: this.updatedAt.toISOString(),
         };

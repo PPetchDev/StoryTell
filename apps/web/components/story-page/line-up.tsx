@@ -3,6 +3,7 @@
 import { CSSProperties, KeyboardEvent, MouseEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { announce } from '@/components/announcer';
+import { InkLine } from '@/components/ink/ink';
 import { PlaceBehind, StageFigure } from '@/components/story-page/figure';
 import { type CastMember, castWords } from '@/lib/story-page';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -13,7 +14,7 @@ const SWIPE_FROM = 4;
 const SETTLED_MS = 140;
 
 // Its size never depends on what is in it, so a swipe lays out nothing but the stage itself.
-const STAGE = 'relative isolate h-(--stage) overflow-hidden [--stage:clamp(320px,52dvh,440px)] [contain:strict] [container-type:size]';
+const STAGE = 'relative isolate h-(--stage) overflow-hidden [--stage:clamp(320px,52dvh,440px)] [contain:strict] [container-type:size] [--place-top:56px] max-[340px]:[--place-top:45px]';
 const BUTTON = 'bare-button cursor-pointer [-webkit-tap-highlight-color:transparent] focus-ring-inset';
 
 interface LineUpProps {
@@ -64,17 +65,43 @@ export function LineUp({ cast, placeUrl, wide, openId, onOpen }: LineUpProps) {
     const stage: StageProps = { cast, front, onFront: setFront, onOpen, show };
     return (
         <section aria-labelledby="cast-heading" data-line-up={swipes ? 'swipe' : cast.length === 1 ? 'alone' : 'together'}>
-            <h2 id="cast-heading" className="m-0 mb-2 px-4 font-story text-xl lg:px-0 lg:text-2xl">
+            <h2 id="cast-heading" className="m-0 mb-2 px-4 font-title text-[1.5625rem] leading-[1.15] lg:px-0">
                 Characters
             </h2>
-            <div className={STAGE} data-stage="" role="group" aria-label="Characters">
-                <PlaceBehind placeUrl={placeUrl} colour={member.colour} className="absolute inset-x-0 top-14 bottom-0 max-[340px]:top-[45px] lg:rounded-b-xl" />
-                {/* Its colour changes at once: fading it repainted the stage during the swipe, and 6% of the frames came late. */}
-                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: member.colour }} />
-                {swipes ? <SwipeStage {...stage} /> : <TogetherStage {...stage} wide={wide} />}
+            <div className="relative overflow-x-clip [container-type:inline-size]">
+                <div className={STAGE} data-stage="" role="group" aria-label="Characters">
+                    <PlaceBehind placeUrl={placeUrl} colour={member.colour} className="absolute inset-x-0 top-(--place-top) bottom-0" />
+                    {swipes && <Shade />}
+                    <InkLine from={['0px', 'var(--place-top)']} to={['100cqw', 'var(--place-top)']} over="7px" style={inkOf(member)} />
+                    {swipes ? <SwipeStage {...stage} /> : <TogetherStage {...stage} wide={wide} />}
+                    {/* Over the figures at the sides and under the one in front (see paint). None of it moves. */}
+                    {swipes && SIDES.map(([top, bottom]) => <InkLine key={top} from={[top, 'var(--place-top)']} to={[bottom, '100cqh']} className="z-9" style={inkOf(member)} />)}
+                </div>
+                <InkLine from={['0px', '100%']} to={['100cqw', '100%']} over="7px" className="z-raised" style={{ ...inkOf(member), '--dy': '0px' } as CSSProperties} />
             </div>
             <Caption cast={cast} front={front} />
         </section>
+    );
+}
+
+/** The line's colour changes at once: fading it repainted the stage during the swipe, and 6% of the frames came late. */
+const inkOf = (member: CastMember) => ({ '--line-ink': member.colour }) as CSSProperties;
+
+/** Where the two slanted lines beside the front Character start at the top, and end. */
+const SIDES = [
+    ['28cqw', '19cqw'],
+    ['80cqw', '71cqw'],
+] as const;
+
+/** The Place in shade beside the two lines, behind every figure. It never moves. */
+function Shade() {
+    const [[leftTop, leftFoot], [rightTop, rightFoot]] = SIDES;
+    const place = 'pointer-events-none absolute inset-x-0 top-(--place-top) bottom-0 bg-linear-to-b from-stage-shade-top to-stage-shade-foot';
+    return (
+        <>
+            <span aria-hidden="true" className={place} style={{ clipPath: `polygon(0 0, ${leftTop} 0, ${leftFoot} 100%, 0 100%)` }} />
+            <span aria-hidden="true" className={place} style={{ clipPath: `polygon(${rightTop} 0, 100% 0, 100% 100%, ${rightFoot} 100%)` }} />
+        </>
     );
 }
 
@@ -152,7 +179,8 @@ function SwipeStage({ cast, front, onFront, onOpen, show }: StageProps) {
                 visibility: seen ? 'visible' : 'hidden',
                 transform: `translate(-50%) translate3d(${away * step}px, ${back * 22}px, 0) scale(${1 - back * 0.1})`,
                 filter: back === 0 ? '' : `brightness(${1 - back * 0.5})`,
-                zIndex: String(10 - Math.round(Math.abs(away) * 2)),
+                // The one in front over the slanted lines (9), the others under them.
+                zIndex: String(index === nearest ? 10 : 8 - Math.round(Math.abs(away))),
             } as const;
             const before = (painted.current[index] ??= {});
             for (const key of ['visibility', 'transform', 'filter', 'zIndex'] as const) {
@@ -370,19 +398,19 @@ function TogetherStage({ cast, front, onFront, onOpen, show, wide }: StageProps 
 /** The front Character's name and line. Every caption is laid in the one place, so it is as high as the longest and nothing below moves. */
 function Caption({ cast, front }: { cast: readonly CastMember[]; front: number }) {
     return (
-        <div className="px-6 pt-4 text-center">
-            <div className="mx-auto grid max-w-[34rem]" data-caption="">
+        <div className="px-4 pt-3 lg:px-0">
+            <div className="grid max-w-[40rem]" data-caption="">
                 {cast.map((member, index) => (
                     <div key={member.id} className={`[grid-area:1/1] ${index === front ? '' : 'invisible'}`} aria-hidden={index === front ? undefined : true}>
-                        <p className="m-0 font-story text-[1.625rem] leading-tight font-semibold [overflow-wrap:anywhere]" style={{ color: member.colour }}>
+                        <p className="m-0 font-title text-[1.5625rem] leading-[1.15] [overflow-wrap:anywhere]" style={{ color: member.colour }}>
                             {member.name}
                         </p>
-                        {member.introduction && <p className="mt-1 mb-0 font-story text-[1.0625rem] leading-normal text-text [overflow-wrap:anywhere]">{member.introduction}</p>}
+                        {member.introduction && <p className="mt-1 mb-0 font-story text-lg leading-[1.7] text-text [overflow-wrap:anywhere]">{member.introduction}</p>}
                     </div>
                 ))}
             </div>
             {cast.length > 1 && (
-                <p className="mt-2 mb-0 h-5 text-sm text-muted [contain:strict]" data-count="">
+                <p className="mt-1.5 mb-0 h-[1.375rem] text-[0.90625rem] text-muted [contain:strict]" data-count="">
                     {front + 1} of {cast.length}
                 </p>
             )}

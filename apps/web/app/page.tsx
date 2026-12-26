@@ -15,8 +15,8 @@ import { StorySummary } from '@/lib/story';
 import { useTourSeen } from '@/lib/welcome-tour';
 
 const ROW = [
-    'flex min-h-14 max-w-[40rem] items-center gap-3 rounded-xl border border-line bg-surface px-4 py-2 text-text no-underline',
-    '[-webkit-tap-highlight-color:transparent] hover:bg-surface-raised active:bg-surface-raised',
+    'flex min-h-[62px] max-w-[40rem] items-center gap-3 border-y border-line py-2 text-text no-underline',
+    '[-webkit-tap-highlight-color:transparent] focus-ring-inset hover:bg-surface active:bg-surface',
 ].join(' ');
 
 /**
@@ -39,20 +39,20 @@ export default function HomePage() {
 
     return (
         <main className="wide">
-            <div className="page-header mb-1">
+            <div className="page-header mb-1 min-h-12 max-lg:mt-[calc(max(0.625rem,env(safe-area-inset-top))-max(1.5rem,env(safe-area-inset-top)))] lg:mb-3">
                 <h1>Stories</h1>
                 {list && list.length >= FIND_FROM && (
                     // A second tap closes it and forgets what it was set to.
                     <button
                         type="button"
-                        className="bare-button press focus-ring -my-1 grid size-11 cursor-pointer place-items-center rounded-full text-text aria-expanded:bg-accent-soft"
+                        className={`bare-button press focus-ring -my-1 -mr-2 grid size-12 cursor-pointer place-items-center rounded-lg text-text ${finding ? 'ink-plate ink-plate-two' : ''}`}
                         aria-label="Find a Story"
                         title="Find a Story"
                         aria-expanded={finding !== null}
                         aria-controls={finding !== null ? FIND_ID : undefined}
                         onClick={() => setFinding(finding === null ? NOTHING_SOUGHT : null)}
                     >
-                        <SearchIcon size={22} />
+                        <SearchIcon size={27} />
                     </button>
                 )}
             </div>
@@ -63,17 +63,17 @@ export default function HomePage() {
             {stories.status === 'error' && <ErrorState title="Couldn't load your Stories." error={stories.error} onRetry={stories.retry} />}
             {list &&
                 (list.length === 0 ? (
-                    <section className="card max-w-[40rem]" aria-labelledby="first-story-heading">
-                        <h2 id="first-story-heading">Make your first Story</h2>
-                        <p className="mt-0">
+                    <section className="ink-frame mx-[5px] mt-1.5 max-w-[40rem]" aria-labelledby="first-story-heading">
+                        <h2 id="first-story-heading" className="m-0 font-title text-[1.5625rem] leading-[1.15]">Make your first Story</h2>
+                        <p className="mt-2 mb-4 font-story text-lg leading-[1.7]">
                             Write one line about who, where and what is about to happen. The AI drafts the rest, and you can change
                             everything.
                         </p>
                         <Link href="/make" className="button w-full">
                             Make a Story
                         </Link>
-                        <p className="mt-3 mb-0">
-                            <Link href="/make" className="inline-flex min-h-11 items-center">
+                        <p className="mt-2 mb-0 text-center">
+                            <Link href="/make" className="inline-flex min-h-11 items-center text-text underline-offset-4">
                                 Or bring in a Character card
                             </Link>
                         </p>
@@ -81,17 +81,17 @@ export default function HomePage() {
                 ) : (
                     <>
                         {/* While Find is open every Story is in the list below, this one too. */}
-                        {continuable && !finding && <ContinueStory story={continuable} />}
+                        {continuable && !finding && <ContinueStory story={continuable} alone={list.length === 1} />}
                         {(list.length > 1 || !continuable || finding) && (
                             <>
-                                <p className="muted mt-0 mb-3 text-md">Tap a Story to see its cast and play.</p>
+                                <p className="muted mt-0 mb-3 text-base">Tap a Story to see its cast and play.</p>
                                 <StoryGrid stories={list} above={continuable?.id ?? null} finding={finding} onFinding={setFinding} />
                             </>
                         )}
-                        <Link href="/gallery" className={`${ROW} mt-5`}>
+                        <Link href="/gallery" className={`${ROW} mt-6`}>
                             <span className="flex min-w-0 flex-1 flex-col">
-                                <strong>Pictures from your Chats</strong>
-                                <span className="text-md text-muted">Snapshots you saved while playing.</span>
+                                <strong className="text-[1.0625rem] leading-snug font-semibold">Pictures from your Chats</strong>
+                                <span className="text-[0.90625rem] leading-snug text-muted">Snapshots you saved while playing.</span>
                             </span>
                             <ChevronRightIcon className="flex-none text-muted" />
                         </Link>

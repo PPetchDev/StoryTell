@@ -4,12 +4,10 @@ import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 
 import { PlayIcon } from '@/components/icons';
+import { TextCreditBand } from '@/components/low-credit';
 import { editHref, firstMissingLine } from '@/lib/home';
 import type { Story } from '@/lib/story';
 import { asIntroduced } from '@/lib/story-page';
-
-/** The second choice beside the filled one: an accent outline. */
-const OUTLINE = 'button border border-accent bg-transparent px-5 text-text disabled:border-line disabled:text-muted';
 
 interface StoryFootProps {
     story: Story;
@@ -47,7 +45,7 @@ export function StoryFoot({ wide, ...props }: StoryFootProps) {
         );
     }
     return (
-        <div ref={foot} className="fixed inset-x-0 bottom-0 z-nav border-t border-line bg-bg px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))]" data-story-foot="">
+        <div ref={foot} className="fixed inset-x-0 bottom-0 z-nav ink-bar px-4 pt-[17px] pb-[calc(9px+env(safe-area-inset-bottom))]" data-story-foot="">
             <div className="mx-auto max-w-[38rem]">
                 <Actions {...props} />
             </div>
@@ -64,28 +62,29 @@ function Actions({ story, latestChatId, starting, error, onStart }: Omit<StoryFo
     );
     return (
         <>
+            {story.playable && <TextCreditBand className="mb-2" />}
             {error && (
-                <p role="alert" className="mt-0 mb-2 text-md text-error-text">
+                <p role="alert" className="mt-0 mb-1.5 text-[0.90625rem] leading-snug text-error-text">
                     {error}
                 </p>
             )}
             {!story.playable ? (
                 <>
-                    {missing && <p className="mt-0 mb-2 text-md text-warning [overflow-wrap:anywhere]">{missing}</p>}
+                    {missing && <p className="mt-0 mb-1.5 text-[0.90625rem] leading-snug font-semibold text-warning [overflow-wrap:anywhere]">{missing}</p>}
                     <Link href={editHref(story)} className="button w-full">
                         Finish the Story
                     </Link>
                 </>
             ) : latestChatId !== null ? (
-                <div className="flex gap-2.5">
+                <div className="flex gap-3">
                     <Link href={`/stories/${story.id}/chats/${latestChatId}`} className="button min-w-0 flex-1">
-                        <PlayIcon size={18} className="flex-none" /> Continue
+                        <PlayIcon size={26} className="flex-none" /> Continue
                     </Link>
-                    {start('New Chat', `${OUTLINE} flex-none`)}
+                    {start('New Chat', 'button button-quiet flex-none')}
                 </div>
             ) : (
                 <>
-                    <p className="mt-0 mb-2 text-md text-muted">
+                    <p className="mt-0 mb-1.5 text-[0.90625rem] leading-snug text-muted">
                         {/* One line on the narrowest phones, where two hid the title. */}
                         <span className="max-[359px]:hidden">Starts from the Opening. </span>
                         Each reply uses a little credit.

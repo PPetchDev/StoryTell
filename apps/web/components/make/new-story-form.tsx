@@ -6,6 +6,7 @@ import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { announce } from '@/components/announcer';
 import { useConnection } from '@/components/connection';
 import { CardImport } from '@/components/home/card-import';
+import { TextCreditBand } from '@/components/low-credit';
 import { ApiUnreachableError } from '@/lib/api';
 import { CARD_FILE_TYPES, FROM_CARD_PARAM } from '@/lib/character-card';
 import { storyApi } from '@/lib/story';
@@ -136,6 +137,7 @@ export function NewStoryForm({ onMadeAfterCancel }: { onMadeAfterCancel(): void 
                             Drafting… this takes a little while.
                         </p>
                     )}
+                    <TextCreditBand className="mb-3" />
                     <button
                         type="button"
                         className="button w-full"

@@ -4,14 +4,16 @@ import Link from 'next/link';
 import { FormEvent, ReactNode, RefObject, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 
-import { BAND_BUTTON, COLUMN, ICON_BUTTON, LABEL_CAPS, PANEL_NOTE, SHORT_HIDDEN } from '@/components/chat/chat-classes';
+import { BAND, BAND_BUTTON, COLUMN, ICON_BUTTON, LABEL_CAPS, PANEL_NOTE, ROW_KEY, SHORT_HIDDEN } from '@/components/chat/chat-classes';
 import { ActionGlyph, CueGlyph, MicGlyph, SavedGlyph, SendGlyph, SuggestGlyph } from '@/components/chat/chat-glyphs';
-import { ChatCreditBand } from '@/components/low-credit-banner';
+import { ChatCreditBand, PictureCreditBand, usePictureCreditLow } from '@/components/low-credit';
 import { useConnection } from '@/components/connection';
+import { useShortName } from '@/components/chat/character-profile';
 import { FaceSheet } from '@/components/chat/face-picker';
+import { usePersonaPictureCrop } from '@/components/chat/persona-pictures';
 import { MoreWay, MoreWaysSheet, NextSpeakers } from '@/components/chat/more-ways-sheet';
 import { NextChip, NextChips } from '@/components/chat/next-chips';
-import { ArrowUpIcon, ChevronDownIcon, DiceIcon, FaceIcon, PencilIcon, PeopleIcon, PlayIcon, PlusIcon, StopIcon, UndoIcon } from '@/components/icons';
+import { ArrowUpIcon, ChevronDownIcon, DiceIcon, FaceIcon, PencilIcon, PeopleIcon, PlayIcon, PlusIcon, StopIcon } from '@/components/icons';
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { EMOTION_LABEL, Expression, FaceEmotion } from '@/lib/expressions';
 import { ApiUnreachableError } from '@/lib/api';
@@ -19,7 +21,6 @@ import { backgroundNotice, Chat, chatApi, SuggestedReply, RollStat, signedStat }
 import { insertSavedReply, SavedReply, TraySavedReply } from '@/lib/saved-replies';
 import { useFadeBelow } from '@/lib/scroll-fade';
 import { referenceImageUrl } from '@/lib/story';
-import { useThreadNovel } from '@/lib/thread-look';
 import { dictationNote, hasDictationStatus, RecordingBar, useDictation } from './dictation';
 import { SavedRepliesTray } from './saved-replies-tray';
 
@@ -40,6 +41,8 @@ interface NoticesProps {
     chat: Chat;
     /** How many of the Chat's Snapshots failed, their automatic retry too. */
     failedSnapshots: number;
+    /** Read aloud was tapped in this Chat. */
+    readAsked: boolean;
     /** Reruns everything that failed in the background. */
     onRetryBackground(): void;
     retrying: boolean;
@@ -75,7 +78,7 @@ function useDismissableDrift(chat: Chat): [Chat['drift'], () => void] {
 }
 
 /** What stands between the user and the next turn, if anything: each in a region of its own, mounted throughout. */
-function Notices({ chat, failedSnapshots, onRetryBackground, retrying }: NoticesProps) {
+function Notices({ chat, failedSnapshots, readAsked, onRetryBackground, retrying }: NoticesProps) {
     // One notice, in plain words, for everything that didn't save; one Retry reruns all of it.
     const failed = backgroundNotice(chat, failedSnapshots);
     const [drift, dismissDrift] = useDismissableDrift(chat);
@@ -85,14 +88,16 @@ function Notices({ chat, failedSnapshots, onRetryBackground, retrying }: Notices
             <Status>
                 <ChatCreditBand textOut={chat.textCreditOut} />
             </Status>
+            {/* Read aloud has no room of its own to say it in: a tap on it brings the band here. */}
+            <Status>{readAsked && <PictureCreditBand hides className="mb-2" />}</Status>
             <Status>
                 {failed && (
-                    <p className="notice">
-                        {failed}{' '}
-                        <button type="button" className="button button-quiet" disabled={retrying} onClick={onRetryBackground}>
+                    <div className={BAND}>
+                        <p className="m-0 min-w-0 flex-1 py-2.5 leading-[1.35]">{failed}</p>
+                        <button type="button" className={BAND_BUTTON} disabled={retrying} onClick={onRetryBackground}>
                             {retrying ? 'Retrying…' : 'Retry'}
                         </button>
-                    </p>
+                    </div>
                 )}
             </Status>
             <Status>
@@ -289,7 +294,6 @@ function SuggestionCards({
     onSend(text: string): void;
     onHide(): void;
 }) {
-    const novel = useThreadNovel();
     const list = useRef<HTMLUListElement>(null);
     const fade = useFadeBelow(list);
     if (suggestions.status !== 'ready') return null;
@@ -300,19 +304,19 @@ function SuggestionCards({
             <PanelHead title="Suggested replies" hideLabel="Hide the Suggested replies" onHide={onHide} />
             <ul ref={list} className={`m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto overscroll-contain p-0 ${fade}`} aria-label="Suggested replies">
                 {suggestions.replies.map((reply) => (
-                    <li key={reply.kind} className="flex shrink-0 overflow-hidden rounded-lg border border-field-line bg-surface">
+                    <li key={reply.kind} className="flex shrink-0 overflow-hidden rounded-[10px] border-[1.5px] border-field-line bg-surface">
                         <button
                             type="button"
-                            className="bare-button flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col gap-0.5 px-3 py-2 text-left text-note leading-snug text-text press focus-ring-inset active:bg-surface-raised"
+                            className="bare-button flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col px-3 pt-2 pb-2.5 text-left text-text press focus-ring-inset active:bg-surface-raised"
                             onClick={() => onPick(reply.text, ownWords)}
                         >
                             <span className={LABEL_CAPS}>{SUGGESTION_KIND_LABEL[reply.kind]}</span>
-                            <span className={`[overflow-wrap:anywhere] ${novel ? 'font-story text-base' : ''}`}>{reply.text}</span>
+                            <span className="font-story text-[1.0625rem] leading-[1.55] [overflow-wrap:anywhere]">{reply.text}</span>
                         </button>
                         {!ownWords && (
                             <button
                                 type="button"
-                                className="bare-button grid w-11 shrink-0 cursor-pointer place-items-center border-l border-line bg-surface text-accent press focus-ring-inset disabled:cursor-not-allowed disabled:text-faint"
+                                className="bare-button grid w-11 shrink-0 cursor-pointer place-items-center border-l-[1.5px] border-line bg-surface text-accent press focus-ring-inset disabled:cursor-not-allowed disabled:text-faint"
                                 aria-label={`Send: ${reply.text}`}
                                 title="Send this now"
                                 disabled={cantSend}
@@ -332,7 +336,7 @@ function SuggestionCards({
 function PanelHead({ title, hideLabel, onHide }: { title: string; hideLabel: string; onHide(): void }) {
     return (
         <div className="flex shrink-0 items-center justify-between">
-            <h2 className="m-0 text-sm font-semibold text-text">{title}</h2>
+            <h2 className="m-0 text-note font-semibold text-text">{title}</h2>
             <button type="button" className={`${BAND_BUTTON} -mr-3`} aria-label={hideLabel} onClick={onHide}>
                 Hide
             </button>
@@ -430,25 +434,9 @@ function enterSends(): boolean {
 /** A pointer press that leaves focus where it was: the box keeps it, and a phone keeps its keyboard up. */
 const keepFocus = (event: { preventDefault(): void }) => event.preventDefault();
 
-/** The send slot (brief 2026-12-08-chat, section 8.2): a word pill, 44px tall, its icon before the word. */
-const SEND_PILL = [
-    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4',
-    'bg-accent-fill text-sm font-semibold text-accent-text',
-    'cursor-pointer press focus-ring',
-    // Dimmed, it keeps its place and its word.
-    'disabled:cursor-not-allowed disabled:bg-surface-raised disabled:text-muted',
-].join(' ');
-
-/** In the Visual novel view, where ⌄ stands in the row too, a phone's pill is its icon, its word for screen readers. */
-const COMPACT_PILL = 'max-[399px]:w-11 max-[399px]:justify-center max-[399px]:px-0';
+/** In the Visual novel view, where ⌄ stands in the row too, a phone's key is its icon, its word for screen readers. */
+const COMPACT_KEY = 'max-[399px]:w-[57px]';
 const COMPACT_WORD = 'max-[399px]:sr-only';
-
-/** ■ Stop, in the send slot while a reply is written: quieter, so it reads as "end", not "go". */
-const STOP_PILL = [
-    'bare-button inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-4',
-    'bg-surface-raised inset-ring inset-ring-muted text-sm font-semibold text-text',
-    'cursor-pointer press focus-ring',
-].join(' ');
 
 /**
  * The longest name the box's placeholder says ("Write as Petch…"): a longer one was cut off with no
@@ -471,12 +459,12 @@ function useNarrow(): boolean {
     );
 }
 
-/** The box: one row, 44px and fully round, that grows to about five lines, then scrolls; 1rem text keeps a phone from zooming in. */
+/** The box in the pen's frame: one row that grows to five, then scrolls; text of 1rem or more keeps a phone from zooming in. */
 const BOX = [
-    'block min-h-11 w-full min-w-0 resize-none overflow-y-auto',
-    'max-h-[calc(5*1.375em_+_1.25rem_+_2px)]',
-    'rounded-[1.375rem] border border-field-line bg-surface py-2.5 pl-4',
-    'font-[inherit] text-base leading-[1.375] text-text focus-ring',
+    'block min-h-[50px] w-full min-w-0 resize-none overflow-y-auto',
+    'max-h-[calc(5*1.45em_+_1.5rem)] py-3 pl-4',
+    // Its fill says that it is being written in: the frame round it is the pen's.
+    'bg-transparent font-story text-[1.0625rem] leading-[1.45] text-text outline-none',
     // The placeholder stays on its one line: the box is sized by its text, so a wrapped placeholder was cut in half.
     'placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap',
 ].join(' ');
@@ -495,6 +483,8 @@ interface ChatComposerProps {
     snapshotError: string | null;
     /** The Chat's failed Snapshots, for the background notice. */
     failedSnapshots: number;
+    /** Read aloud was tapped in this Chat, so its credit is being spent. */
+    readAsked: boolean;
     onDraft(text: string): void;
     /** Sends the box's text, or `text` in its place: a Suggested reply's arrow. */
     onSend(text?: string): void;
@@ -541,6 +531,8 @@ interface ChatComposerProps {
      * ▶, Suggest, Write, the Cue and the Roll wait.
      */
     watching?: boolean;
+    /** A Message is being edited: its Save is the yellow key then, and this one the second. */
+    editing?: boolean;
     /** Watch's band: how far it has got and Stop, or how it ended; nothing without one. */
     watchBand?: ReactNode;
 }
@@ -560,6 +552,7 @@ export function ChatComposer({
     rollback,
     snapshotError,
     failedSnapshots,
+    readAsked,
     onDraft,
     onSend,
     onContinue,
@@ -582,6 +575,7 @@ export function ChatComposer({
     rollOfferBand,
     watching = false,
     watchBand,
+    editing = false,
 }: ChatComposerProps) {
     const dictation = useDictation(chat.storyId, chat.id, draft, onDraft);
     const box = useAutoGrow(draft, !dictation.recording);
@@ -728,7 +722,9 @@ export function ChatComposer({
     const cancelWait = panel === 'writer' ? writer.cancel : panel === 'suggestions' ? suggestions.close : null;
 
     // What is set for the next message, one chip each.
+    const shortName = useShortName();
     const nextSpeaker = speakers.nudge === null ? undefined : speakers.characters.find((character) => character.id === speakers.nudge);
+    const ownCrop = usePersonaPictureCrop(chat.personaId);
     const facePicture = face ? faces.find((one) => one.emotion === face) : undefined;
     const chips: NextChip[] = [];
     if (cue !== null) chips.push({ key: 'cue', label: 'Cue for the next reply', icon: <CueGlyph size={16} />, words: `Cue: ${cue}`, title: cue, onOpen: onCue, clearLabel: 'Clear the Cue', onClear: onClearCue });
@@ -747,19 +743,20 @@ export function ChatComposer({
         chips.push({
             key: 'face',
             label: 'Your face for your next message',
-            icon: facePicture ? <PortraitImage portrait={{ src: referenceImageUrl(facePicture.imagePath), crop: facePicture.crop }} className="size-6" /> : <FaceIcon size={16} />,
+            icon: facePicture ? <PortraitImage portrait={{ src: referenceImageUrl(facePicture.imagePath), crop: facePicture.crop ?? ownCrop }} className="size-6" /> : <FaceIcon size={16} />,
             words: EMOTION_LABEL[face],
             onOpen: () => setSheet('face'),
             clearLabel: 'No face',
             onClear: () => onFace(null),
         });
     }
-    if (nextSpeaker) chips.push({ key: 'speaker', label: 'Who speaks next', icon: <PeopleIcon size={16} />, words: `${nextSpeaker.name} next`, clearLabel: `Take back ${nextSpeaker.name}`, onClear: () => speakers.onNudge(null) });
+    if (nextSpeaker) chips.push({ key: 'speaker', label: 'Who speaks next', icon: <PeopleIcon size={16} />, words: `${shortName(nextSpeaker)} next`, title: `${nextSpeaker.name} next`, clearLabel: `Take back ${nextSpeaker.name}`, onClear: () => speakers.onNudge(null) });
 
     // Why a tool behind `+` can't be used now, in words; null while it can.
     const blockedWhy = !chat.playable ? 'The Story has empty fields' : blocked ? 'Text credit is used up' : null;
     const turnWhy = writing || writingForMe ? 'Wait for the current write to finish' : dictating ? 'Wait for the dictation to finish' : null;
     const anyWhy = blockedWhy ?? turnWhy ?? (busy ? 'Wait for the current write to finish' : watching ? 'Watch is running' : null);
+    const pictureCreditLow = usePictureCreditLow();
     const ways: MoreWay[] = [
         {
             key: 'write',
@@ -781,7 +778,7 @@ export function ChatComposer({
                       key: 'dictate',
                       icon: <MicGlyph />,
                       name: 'Dictate',
-                      line: 'Speak instead of typing. Uses credit',
+                      line: `Speak instead of typing. ${pictureCreditLow ?? 'Uses credit'}`,
                       whyNot: chat.imageCreditOut ? 'Venice credit is used up' : (turnWhy ?? (busy ? 'Wait for the current write to finish' : null)),
                       onTap: () => {
                           // First, and inside the tap: a phone gives the microphone to nothing else.
@@ -873,11 +870,13 @@ export function ChatComposer({
     // Put away while reading in the novel view, unless something is under way in it.
     const underWay = draft.trim() !== '' || panel !== 'suggestions' || suggestions.shown.status !== 'closed' || sheet !== null || chips.length > 0 || writingForMe || dictating;
     const away = tucked && !underWay;
+    /** ⚡ stands in the empty box while it can be used. */
+    const suggests = empty && !writing && !chat.textCreditOut;
     return (
         <footer
             ref={footerRef}
-            // Edge to edge on a phone (the user, 2026-11-20): inside the page's 16px sides, the Backdrop showed beside it.
-            className={`shrink-0 max-lg:-mx-4 max-lg:px-4 ${away ? 'pb-[env(safe-area-inset-bottom)]' : 'border-t border-line pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]'} bg-bg ${COLUMN}`}
+            // From side to side, as the top bar; what is in it keeps to the Chat's column.
+            className={`shrink-0 max-lg:-mx-4 ${away ? 'pb-[env(safe-area-inset-bottom)]' : 'ink-bar pt-3.5 pb-[max(9px,env(safe-area-inset-bottom))] lg:pt-4 lg:pb-[max(11px,env(safe-area-inset-bottom))]'}`}
             data-tucked={away ? '' : undefined}
             onFocus={(event) => {
                 ownsFocus.current = footerRef.current?.contains(event.target as Node) ?? false;
@@ -888,8 +887,9 @@ export function ChatComposer({
                 if (!footerRef.current?.contains(event.relatedTarget as Node | null)) setFocusWithin(false);
             }}
         >
-            <Status>{rollback && <p className="notice border-rollback-line bg-rollback-surface">{rollback}</p>}</Status>
-            <Notices chat={chat} failedSnapshots={failedSnapshots} onRetryBackground={onRetryBackground} retrying={busy} />
+            <div className={`max-lg:px-3 ${COLUMN}`}>
+            <Status>{rollback && <p className={`${BAND} mt-0 border-rollback-line bg-rollback-surface py-2.5 pr-3`}>{rollback}</p>}</Status>
+            <Notices chat={chat} failedSnapshots={failedSnapshots} readAsked={readAsked} onRetryBackground={onRetryBackground} retrying={busy} />
             {error && (
                 <p role="alert" className="turn-error">
                     {error}
@@ -897,12 +897,12 @@ export function ChatComposer({
             )}
             <Status>
                 {chat.awaitingReply && !writing && (
-                    <p className="notice">
-                        The last turn failed. Your message is kept.{' '}
-                        <button type="button" className="button button-quiet" disabled={blocked} onClick={onRetry}>
+                    <div className={BAND}>
+                        <p className="m-0 min-w-0 flex-1 py-2.5 leading-[1.35]">The last turn failed. Your message is kept.</p>
+                        <button type="button" className={BAND_BUTTON} disabled={blocked} onClick={onRetry}>
                             Retry
                         </button>
-                    </p>
+                    </div>
                 )}
             </Status>
             {snapshotError && (
@@ -914,7 +914,7 @@ export function ChatComposer({
             <form className="flex flex-col" onSubmit={send} aria-label="Composer" hidden={away}>
                 {/* The first-Chat hint (brief 2026-12-08-chat, section 8.5): only until the Chat has a User Message. */}
                 {!chat.messages.some((message) => message.kind === 'user') && (
-                    <p className={`mt-0 mb-2 text-sm leading-snug text-faint ${SHORT_HIDDEN}`} data-hint="first-chat">
+                    <p className={`mt-0 mb-2 text-md leading-snug text-muted ${SHORT_HIDDEN}`} data-hint="first-chat">
                         Write what you do or say as {chat.identityName}, then Send. Or tap Continue to let the story go on.{' '}
                         <span role="img" aria-label="The lightning button" className="inline-block align-[-0.15em]">
                             <SuggestGlyph size={14} />
@@ -979,17 +979,16 @@ export function ChatComposer({
                 </div>
                 {/* The way back from Write for me, or from a card over words already typed, only while the box holds exactly what came; puts the draft back, empty included. */}
                 {writer.offered && (
-                    <div className="flex min-w-0 items-center justify-between gap-2 rounded-md bg-accent-soft pl-3 mb-1 text-sm" data-band="undo">
-                        <span className="min-w-0 truncate font-semibold text-rewrite-text">{writer.offered === 'writer' ? 'Written for you' : 'Your words were replaced'}</span>
+                    <div className={BAND} data-band="undo">
+                        <span className="min-w-0 flex-1 truncate">{writer.offered === 'writer' ? 'Written for you' : 'Your words were replaced'}</span>
                         <button
                             type="button"
-                            className="bare-button inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-md text-text press focus-ring"
+                            className={BAND_BUTTON}
                             onClick={() => {
                                 writer.restore();
                                 refocus();
                             }}
                         >
-                            <UndoIcon size={16} />
                             Undo
                         </button>
                     </div>
@@ -1001,26 +1000,26 @@ export function ChatComposer({
                     </label>
                 )}
                 {/*
-                 * The one row: `+`, the box with ⚡ inside it, and Continue, Send or Stop, each 44px, so the composer
-                 * is 65px high with nothing set. `+` and the button stay at the box's last line as it grows. On a phone
-                 * the row reaches 8px from the screen's edges. While recording, the recording bar takes all of it.
+                 * The one row: `+`, the box with ⚡ inside it, and Continue, Send or Stop. `+` and the key stay at the
+                 * box's last line as it grows. On a phone the row reaches the screen's edges, but for 4px before `+`
+                 * and 8px after the key. While recording, the recording bar takes all of it.
                  */}
                 {dictation.recording ? (
-                    <div className="rounded-[1.375rem] border border-field-line bg-surface px-1 max-lg:-mx-2" data-band="box">
+                    <div className="max-lg:-mr-1 max-lg:-ml-2" data-band="box">
                         <RecordingBar dictation={dictation} />
                     </div>
                 ) : (
-                    <div className="flex min-w-0 items-end gap-1 max-lg:-mx-2" data-band="box">
+                    <div className="flex min-w-0 items-end gap-1 max-lg:-mr-1 max-lg:-ml-2" data-band="box">
                         {compact && onTuck && (
                             // Back to reading (.scratch/novel-reading/spec.md).
-                            <button type="button" className={ICON_BUTTON} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
+                            <button type="button" className={`${ICON_BUTTON} mb-1.5`} aria-label="Hide the composer" title="Hide the composer" onClick={onTuck}>
                                 <ChevronDownIcon size={20} />
                             </button>
                         )}
                         <button
                             ref={plusRef}
                             type="button"
-                            className={`${ICON_BUTTON} text-text`}
+                            className={`${ICON_BUTTON} mb-1.5 text-text`}
                             aria-label="More ways to answer"
                             title="More ways to answer"
                             aria-haspopup="dialog"
@@ -1033,13 +1032,13 @@ export function ChatComposer({
                                 setSheet('more');
                             }}
                         >
-                            <PlusIcon size={22} />
+                            <PlusIcon size={27} />
                         </button>
-                        <div className="relative mr-1 min-w-0 flex-1">
+                        <div className={`relative mr-[9px] mb-[5px] ml-[3px] min-w-0 flex-1 pen-frame has-[textarea:focus]:bg-paper ${empty ? '' : 'bg-paper'}`}>
                             <textarea
                                 ref={box}
                                 id={boxId}
-                                className={`${BOX} ${empty && !writing ? 'pr-11' : 'pr-4'}`}
+                                className={`${BOX} ${suggests ? 'pr-[47px]' : 'pr-2'}`}
                                 aria-label={`Write as ${chat.identityName}`}
                                 placeholder={
                                     chat.textCreditOut
@@ -1065,10 +1064,10 @@ export function ChatComposer({
                                 }}
                             />
                             {/* Spec: "Suggested replies". Asks only when tapped, so they never spend credit unasked. */}
-                            {empty && !writing && (
+                            {suggests && (
                                 <button
                                     type="button"
-                                    className={`${ICON_BUTTON} absolute right-0 bottom-0`}
+                                    className={`${ICON_BUTTON} absolute right-[3px] bottom-[3px] text-text`}
                                     aria-label="Suggest replies"
                                     title="Suggest replies: the AI offers a few. Uses a little text credit."
                                     aria-pressed={suggestions.shown.status !== 'closed'}
@@ -1080,22 +1079,22 @@ export function ChatComposer({
                                         void suggestions.toggle();
                                     }}
                                 >
-                                    <SuggestGlyph size={20} />
+                                    <SuggestGlyph size={22} />
                                 </button>
                             )}
                         </div>
                         {/* The send slot: a pill with its word, at the box's end, at its foot when the text grows (brief 2026-12-08-chat, 8.2). */}
                         {writing ? (
                             // Spec: streaming replies. Ends the reply; the API keeps nothing of it.
-                            <button type="button" className={`${STOP_PILL} ${compact ? COMPACT_PILL : ''}`} title="Stop the reply" onPointerDown={keepFocus} onClick={onStop}>
-                                <StopIcon size={18} />
+                            <button type="button" className={`${ROW_KEY} button-quiet ${compact ? COMPACT_KEY : ''}`} title="Stop the reply" onPointerDown={keepFocus} onClick={onStop}>
+                                <StopIcon size={19} />
                                 <span className={compact ? COMPACT_WORD : ''}>Stop</span>
                             </button>
                         ) : empty ? (
                             // Spec: "Continue". Refused while a User Message awaits its reply: Retry is the way on.
                             <button
                                 type="button"
-                                className={`${SEND_PILL} ${compact ? COMPACT_PILL : ''}`}
+                                className={`${ROW_KEY} ${editing ? 'button-quiet' : ''} ${compact ? COMPACT_KEY : ''}`}
                                 title="Let the story go on. Uses a little text credit."
                                 disabled={busy || blocked || chat.awaitingReply || writingForMe || dictating || watching}
                                 onPointerDown={keepFocus}
@@ -1104,13 +1103,13 @@ export function ChatComposer({
                                     onContinue();
                                 }}
                             >
-                                <PlayIcon size={18} />
+                                <PlayIcon size={19} />
                                 <span className={compact ? COMPACT_WORD : ''}>Continue</span>
                             </button>
                         ) : (
                             <button
                                 type="submit"
-                                className={`${SEND_PILL} ${compact ? COMPACT_PILL : ''}`}
+                                className={`${ROW_KEY} ${editing ? 'button-quiet' : ''} ${compact ? COMPACT_KEY : ''}`}
                                 title="Send your message. Uses a little text credit."
                                 disabled={cantSend}
                                 onPointerDown={keepFocus}
@@ -1122,6 +1121,7 @@ export function ChatComposer({
                     </div>
                 )}
             </form>
+            </div>
             {sheet === 'more' && (
                 <MoreWaysSheet
                     ways={ways}
@@ -1139,6 +1139,7 @@ export function ChatComposer({
                     face={face}
                     onFace={onFace}
                     faces={faces}
+                    crop={ownCrop}
                     name={chat.identityName}
                     // Where a worn identity's pictures are added (page 8).
                     addHref={chat.personaId === null ? `/stories/${chat.storyId}?tab=role` : '/personas'}

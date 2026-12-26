@@ -2,7 +2,7 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ACTION, ACTION_ICON, ACTION_RING, Spinner } from '@/components/chat/chat-classes';
+import { ACTION, ACTION_ICON, ACTION_WORD, Spinner } from '@/components/chat/chat-classes';
 import { PauseIcon, PlayIcon, SpeakerIcon, StopIcon } from '@/components/icons';
 import { readAloudApi, readAloudError, SpeechItem } from '@/lib/read-aloud';
 
@@ -21,6 +21,10 @@ export interface PlayerView {
 }
 
 export interface ReadAloudPlayer extends PlayerView {
+    /** Read aloud was tapped in this Chat: from then on the composer says that its credit is low. */
+    asked: boolean;
+    /** A tap on Read aloud: `play`, and `unlock` after it, since the stop in it would cut the silent clip off. */
+    ask(messageId: number, from?: number | ((items: SpeechItem[]) => number)): void;
     /**
      * Reads a Message from its first item (or `from`: an item index, or a pick from the queue once it is
      * read, as the Visual novel view's ▶ does for the step on show), stopping any other first.
@@ -63,6 +67,7 @@ interface Run {
  */
 export function useReadAloudPlayer(storyId: number, chatId: number): ReadAloudPlayer {
     const [view, setView] = useState<PlayerView>(IDLE);
+    const [asked, setAsked] = useState(false);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const runRef = useRef<Run | null>(null);
     const urlRef = useRef<string | null>(null);
@@ -216,6 +221,15 @@ export function useReadAloudPlayer(storyId: number, chatId: number): ReadAloudPl
         if (!unlockedRef.current) prime();
     }, []);
 
+    const ask = useCallback<ReadAloudPlayer['ask']>(
+        (messageId, from) => {
+            setAsked(true);
+            play(messageId, from);
+            unlock();
+        },
+        [play, unlock],
+    );
+
     // Leaving the Chat screen stops the reading, and nothing starts one afterwards.
     useEffect(() => {
         aliveRef.current = true;
@@ -225,7 +239,7 @@ export function useReadAloudPlayer(storyId: number, chatId: number): ReadAloudPl
         };
     }, [stop]);
 
-    return useMemo(() => ({ ...view, play, pause, resume, stop, unlock }), [view, play, pause, resume, stop, unlock]);
+    return useMemo(() => ({ ...view, asked, ask, play, pause, resume, stop, unlock }), [view, asked, ask, play, pause, resume, stop, unlock]);
 }
 
 const PlayerContext = createContext<ReadAloudPlayer | null>(null);
@@ -256,11 +270,7 @@ export function ReadAloudAction({ messageId }: { messageId: number }) {
         <button
             type="button"
             className={ACTION}
-            onClick={() => {
-                // Unlocked after play() has stopped any reading, so the stop doesn't cut the silent clip off.
-                player.play(messageId);
-                player.unlock();
-            }}
+            onClick={() => player.ask(messageId)}
         >
             <PlayIcon size={16} className={ACTION_ICON} />
             Read aloud
@@ -268,7 +278,7 @@ export function ReadAloudAction({ messageId }: { messageId: number }) {
     );
 }
 
-/** Read aloud as an icon, in the row under the newest reply: pressed while that reply is read, when a tap stops it. */
+/** Read aloud as an icon over its word, in the row under the newest reply: pressed while that reply is read, when a tap stops it. */
 export function ReadAloudToggle({ messageId }: { messageId: number }) {
     const player = useReadAloud();
     if (!player) return null;
@@ -276,17 +286,17 @@ export function ReadAloudToggle({ messageId }: { messageId: number }) {
     return (
         <button
             type="button"
-            className={ACTION_RING}
+            className={ACTION_WORD}
             aria-label="Read aloud"
             title={reading ? 'Stop reading aloud' : 'Read aloud'}
             aria-pressed={reading}
             onClick={() => {
-                if (reading) return player.stop();
-                player.play(messageId);
-                player.unlock();
+                if (reading) player.stop();
+                else player.ask(messageId);
             }}
         >
-            <SpeakerIcon size={18} />
+            <SpeakerIcon size={23} className="text-text" />
+            Read aloud
         </button>
     );
 }

@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { CSSProperties, useEffect, useId, useState, useSyncExternalStore } from 'react';
 
 import { bondsLine, metOnly } from '@/components/chat/dashboard';
 import { NotMetYet } from '@/components/chat/not-met-yet';
+import { InkLine } from '@/components/ink/ink';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { apiFetch } from '@/lib/api';
 import { Cast, characterColour, Portraits } from '@/lib/character-colour';
@@ -28,7 +29,7 @@ function useWide(): boolean {
     );
 }
 
-const H3 = 'mt-0 mb-2 text-sm font-semibold tracking-wide text-muted uppercase';
+const H3 = 'mt-0 mb-0.5 text-note font-semibold text-muted';
 
 /**
  * The Dashboard at a glance, in the room right of the Chat on a wide screen (docs/ui-audit-2026-11-13.md,
@@ -63,43 +64,47 @@ export function ChatGlance({ chat, cast, portraits, onKeepPlace }: { chat: Chat;
     if (!wide) return null;
     return (
         <aside
-            className="chat-glance fixed inset-y-0 right-0 hidden w-[18rem] overflow-y-auto overscroll-contain border-l border-line bg-[color-mix(in_srgb,var(--surface)_30%,var(--bg))] px-5 pt-6 pb-8 min-[80rem]:block"
+            className="chat-glance fixed inset-y-0 right-0 ink-rail hidden w-[18rem] min-[80rem]:block"
             aria-labelledby={headingId}
         >
-            <h2 id={headingId} className="mt-0 mb-4 text-lg font-bold">
+            {/* Its left edge, which stays while the panel scrolls. */}
+            <InkLine from={['3px', '0px']} to={['3px', '100dvh']} style={{ '--dx': '0px' } as CSSProperties} />
+            <div className="h-full overflow-y-auto overscroll-contain pt-[22px] pr-5 pb-8 pl-6">
+            <h2 id={headingId} className="mt-0 mb-3 font-title text-[1.375rem] leading-[1.2]">
                 At a glance
             </h2>
             {!dashboard ? (
                 <p className="m-0 text-sm text-muted">Loading…</p>
             ) : (
                 <>
-                    <section className="mb-5" aria-labelledby={sceneId}>
+                    <section className="mb-[18px]" aria-labelledby={sceneId}>
                         <h3 id={sceneId} className={H3}>
                             Where the story is
                         </h3>
-                        <p className="m-0 [overflow-wrap:anywhere]">{dashboard.scene.current ? dashboard.scene.current.name : 'Free play'}</p>
+                        <p className="m-0 font-semibold [overflow-wrap:anywhere]">{dashboard.scene.current ? dashboard.scene.current.name : 'Free play'}</p>
                         {/* The Place and the Weather (.scratch/info-box/spec.md), from the Chat itself, once the story has them. */}
                         {(chat.place || chat.weather) && (
-                            <p className="m-0 mt-1 text-sm text-muted [overflow-wrap:anywhere]">{[chat.place, chat.weather].filter(Boolean).join(' · ')}</p>
+                            <p className="m-0 text-note text-muted [overflow-wrap:anywhere]">{[chat.place, chat.weather].filter(Boolean).join(' · ')}</p>
                         )}
                     </section>
-                    <section className="mb-5" aria-labelledby={feelingsId}>
+                    <section className="mb-3.5" aria-labelledby={feelingsId}>
                         <h3 id={feelingsId} className={H3}>
                             How the Characters feel
                         </h3>
                         {updating && <p className="mt-0 mb-2 text-sm text-muted">Updating after the last reply…</p>}
-                        <ul className="m-0 grid list-none gap-3 p-0">
+                        <ul className="m-0 list-none divide-y-[1.5px] divide-line p-0">
                             {metOnly(dashboard.characters, shownCast(chat, dashboard.characters).unmetIds).map((character) => (
-                                <li key={character.id} className="flex items-start gap-2.5">
+                                <li key={character.id} className="flex min-h-14 items-center gap-3.5 py-[5px]">
                                     <CharacterPortrait
                                         name={character.name}
                                         colour={characterColour(character.id, cast)}
                                         portrait={portraits[character.id]}
-                                        className="size-8 flex-none text-sm"
+                                        className="size-10 flex-none text-base"
+                                        ring
                                     />
                                     <span className="grid min-w-0">
-                                        <strong className="text-md [overflow-wrap:anywhere]">{character.name}</strong>
-                                        <span className="text-sm text-muted [overflow-wrap:anywhere]">{bondsLine(character)}</span>
+                                        <strong className="leading-[1.3] font-semibold [overflow-wrap:anywhere]">{character.name}</strong>
+                                        <span className="text-md leading-[1.35] text-muted [overflow-wrap:anywhere]">{bondsLine(character)}</span>
                                         {chat.outfits.some((entry) => entry.characterId === character.id) && (
                                             <span className="text-sm text-muted [overflow-wrap:anywhere]">
                                                 Wearing: {chat.outfits.find((entry) => entry.characterId === character.id)!.outfit}
@@ -116,6 +121,7 @@ export function ChatGlance({ chat, cast, portraits, onKeepPlace }: { chat: Chat;
                     </Link>
                 </>
             )}
+            </div>
         </aside>
     );
 }

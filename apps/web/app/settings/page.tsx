@@ -492,7 +492,7 @@ export default function SettingsPage() {
 
     return (
         <main>
-            <div className="sticky top-0 z-sticky mb-2 bg-bg">
+            <div className="sticky top-0 z-sticky mb-2 bg-across">
                 <div className="page-header mb-0 py-2">
                     <h1>Settings</h1>
                     {settings.status === 'ready' && (

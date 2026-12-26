@@ -11,7 +11,7 @@ import { Chat } from '@/lib/chat';
 import { PersonaList } from '@/lib/persona';
 
 /** A form that is a page of the door (Rename, Author's note, Who's in this Chat): the sheet's head names it. */
-const SHEET_FORM = 'grid gap-3 px-1 pb-1';
+const SHEET_FORM = 'grid gap-3 pb-1';
 const SHEET_HINT = 'm-0 text-md text-muted';
 
 /**
@@ -39,11 +39,11 @@ export function IdentitySwap({
     }
     return (
         // The row holds a picker, so the row itself is not a tap target.
-        <label className="flex w-full flex-col items-start px-2 py-2.5 text-text">
+        <label className="flex w-full flex-col items-start py-2.5 text-text">
             <span className="font-semibold">Playing as</span>
             {/* 44px tall, its edge 3:1 (audit M34, H14). */}
             <select
-                className="mt-1.5 min-h-11 w-full rounded-sm border border-field-line bg-bg px-2.5 py-2 font-[inherit] text-text focus-ring"
+                className="mt-1.5 min-h-11 w-full rounded-[10px] border-[1.5px] border-field-line bg-surface px-2.5 py-2 font-[inherit] text-text focus-ring"
                 value={chat.personaId ?? ''}
                 disabled={disabled}
                 onChange={(event) =>
@@ -204,7 +204,8 @@ export function WhosInForm({
                                 name={character.name}
                                 colour={characterColour(character.id, cast)}
                                 portrait={portraits[character.id]}
-                                className="size-9 shrink-0 text-base"
+                                ring
+                                className="size-10 shrink-0 text-base"
                             />
                             <span id={nameId} className="min-w-0 flex-1 truncate font-semibold" title={character.name}>
                                 {character.name}

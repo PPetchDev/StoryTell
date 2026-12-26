@@ -24,7 +24,7 @@ async function photo(page: Page): Promise<Buffer> {
     return Buffer.from(dataUrl.split(',')[1], 'base64');
 }
 
-test("the Role's picture is added on the Role tab and shows beside the user's lines written as the Role", async ({ page, request }) => {
+test("the Role's picture is added on the Role tab and shows above the user's lines written as the Role", async ({ page, request }) => {
     const created = await request.post('/api/stories', { data: { title: 'The Moonwood', setting: 'A silver forest.', opening: '@Mira: Who goes there?' } });
     expect(created.ok()).toBe(true);
     const storyId = (await created.json()).id as number;
@@ -60,19 +60,19 @@ test("the Role's picture is added on the Role tab and shows beside the user's li
         await composer.getByRole('textbox', { name: 'Write as Rin' }).fill('I wave.');
         await composer.getByRole('button', { name: 'Send' }).tap();
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('A fox?');
-        const beside = page.getByRole('article', { name: 'Rin said' }).locator('[data-persona-picture]');
-        await expect(beside).toBeVisible();
-        await expect.poll(() => beside.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+        // The figure alone, since the picture is cut out.
+        const mine = page.getByRole('article', { name: 'Rin said' });
+        await expect(mine.locator('[data-player-banner] [data-banner-picture="figure"][data-shown="true"]')).toHaveAttribute('src', /role-images\/story-\d+\/picture-cutout-/);
 
-        // Removed on the Role tab: the initial is back in the Chat.
+        // Removed on the Role tab: the drawn frame is back in the Chat.
         await page.goto(`/stories/${storyId}`);
         await page.getByRole('tab', { name: /^Role/ }).tap();
         await card.getByRole('button', { name: 'Remove picture of Rin' }).tap();
         await page.getByRole('group', { name: 'Remove the picture?' }).getByRole('button', { name: 'Remove' }).tap();
         await expect(card.getByRole('img')).toHaveCount(0);
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        await expect(page.getByRole('article', { name: 'Rin said' })).toBeVisible();
-        await expect(page.getByRole('article', { name: 'Rin said' }).locator('[data-persona-picture]')).toHaveCount(0);
+        await expect(mine.locator('[data-player-frame]')).toBeVisible();
+        await expect(mine.locator('[data-player-banner]')).toHaveCount(0);
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }

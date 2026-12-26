@@ -65,7 +65,7 @@ export interface CastFace {
     round: { src: string; crop: PortraitCrop | null } | null;
 }
 
-type Pictured = Pick<Character, 'id' | 'name' | 'introducedAs' | 'introduction' | 'referenceImagePath' | 'referenceCutoutPath' | 'portraitCrop' | 'expressions'>;
+type Pictured = Pick<Character, 'id' | 'name' | 'introducedAs' | 'introduction' | 'signatureColour' | 'referenceImagePath' | 'referenceCutoutPath' | 'portraitCrop' | 'expressions'>;
 
 /** A Character's faces to look at: never one of an intimate scene, not even its name. */
 function facesOf(character: Pictured, usual: CastPicture): CastFace[] {
@@ -123,13 +123,12 @@ export function asIntroduced(text: string, characters: ReadonlyArray<Pick<Charac
 
 /** The whole cast in the Story's own order, met or not. */
 export function castOf(characters: readonly Pictured[]): CastMember[] {
-    const ids = characters.map((character) => character.id);
     return characters.map((character, index) => {
         return {
             id: character.id,
             name: introducedName(character) || character.name.trim() || `Character ${index + 1}`,
             introduction: (character.introduction ?? '').trim(),
-            colour: characterColour(character.id, ids),
+            colour: characterColour(character.id, characters),
             picture: stagePictureOf(character),
             crop: character.portraitCrop,
             faces: facesOf(character, pictureOf(character)),

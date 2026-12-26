@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { WelcomeTour } from '@/components/home/welcome-tour';
 import { ChevronRightIcon } from '@/components/icons';
+import { useLowCredit } from '@/components/low-credit';
 import { setTourSeen } from '@/lib/welcome-tour';
 
 const ROW = [
@@ -22,6 +23,7 @@ const ROWS = [
 /** Me (brief home-make-me, section 7): the pages about the person, and the welcome tour again. */
 export default function MePage() {
     const [touring, setTouring] = useState(false);
+    const credit = useLowCredit().lines;
     // Back to not seen, and open at step 1 on the spot; closing it marks it seen again.
     const showTour = () => {
         setTourSeen(false);
@@ -39,7 +41,11 @@ export default function MePage() {
                         <Link href={row.href} className={ROW}>
                             <span className="flex min-w-0 flex-1 flex-col">
                                 <strong>{row.title}</strong>
-                                <span className="text-md text-muted">{row.sub}</span>
+                                {row.href === '/usage' && credit.length > 0 ? (
+                                    <span className="text-md font-semibold text-warning">{credit.map((line) => line.text).join(' ')}</span>
+                                ) : (
+                                    <span className="text-md text-muted">{row.sub}</span>
+                                )}
                             </span>
                             <ChevronRightIcon className="flex-none text-muted" />
                         </Link>

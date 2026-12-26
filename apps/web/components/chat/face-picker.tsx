@@ -7,7 +7,7 @@ import { EMOTION_GRID, TILE_LABEL, tileLabel } from '@/components/portrait/emoti
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { Sheet } from '@/components/sheet/sheet';
 import { EMOTION_LABEL, EVERYDAY_EMOTIONS, Expression, FaceEmotion, INTIMATE_EMOTIONS } from '@/lib/expressions';
-import { referenceImageUrl } from '@/lib/story';
+import { type PortraitCrop, referenceImageUrl } from '@/lib/story';
 
 interface FaceSheetProps {
     /** The face picked for the Message about to be sent, or null. */
@@ -15,6 +15,8 @@ interface FaceSheetProps {
     onFace(next: FaceEmotion | null): void;
     /** The worn Role's or Persona's Expressions: each face shows its picture where it has one. */
     faces: Expression[];
+    /** The square of their own picture, for a face without one of its own. */
+    crop: PortraitCrop | null;
     /** Whose face: the worn identity's name. */
     name: string;
     /** Where the pictures are added: the Story's Role tab, or Personas when a Persona is worn. */
@@ -29,7 +31,7 @@ interface FaceSheetProps {
  * as they send the next Message. The Narrator is told it, so the Characters can see it; it shows
  * beside the line. It goes with one send, like the Roll.
  */
-export function FaceSheet({ face, onFace, faces, name, addHref, addWhere, onClose }: FaceSheetProps) {
+export function FaceSheet({ face, onFace, faces, crop, name, addHref, addWhere, onClose }: FaceSheetProps) {
     const byEmotion = new Map(faces.map((one) => [one.emotion, one]));
     // With no picture at all, the tiles are plain words: 13 identical dashed circles told nothing (page 8).
     const noPictures = faces.length === 0;
@@ -52,7 +54,7 @@ export function FaceSheet({ face, onFace, faces, name, addHref, addWhere, onClos
                     onClick={() => choose(emotion)}
                 >
                     {noPictures ? null : expression ? (
-                        <PortraitImage portrait={{ src: referenceImageUrl(expression.imagePath), crop: expression.crop }} className="size-12 flex-none" />
+                        <PortraitImage portrait={{ src: referenceImageUrl(expression.imagePath), crop: expression.crop ?? crop }} className="size-12 flex-none" />
                     ) : (
                         <span className="grid size-12 flex-none place-items-center rounded-full border border-dashed border-faint text-muted" aria-hidden="true">
                             <FaceIcon size={20} />

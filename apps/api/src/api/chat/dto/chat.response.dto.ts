@@ -17,6 +17,7 @@ import {
 import { ChatSummary, TimeOfDay, TIMES_OF_DAY } from '../../../model/chat/entities/chat.entity.js';
 import { EMOTIONS } from '../../../model/story/emotion.js';
 import type { Emotion } from '../../../model/story/emotion.js';
+import { SIGNATURE_COLOURS } from '../../../model/story/entities/character.entity.js';
 import { BackgroundCallResponse, BackgroundStatus, MemoriesUsed, MessageRoll, ReplyVersionsResponse } from '../../../model/chat/entities/message.entity.js';
 import { GaugeDirection } from '../../../model/story/entities/sudden-event.entity.js';
 import type { SuddenEventView } from '../../../manager/chat/sudden-event/sudden-event.js';
@@ -160,6 +161,18 @@ export class ChatPersonaImageDTO {
 
     @ApiProperty({ type: () => PortraitCropDTO, nullable: true, description: "Its face square (.scratch/your-faces/spec.md); null uses the default." })
     crop: PortraitCropDTO | null;
+}
+
+/** A Persona's Signature in a Chat (.scratch/ink-look/issues/03-signature-of-the-player-api.md): at least one half is set. */
+export class ChatPersonaSignatureDTO {
+    @ApiProperty()
+    personaId: number;
+
+    @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: SIGNATURE_COLOURS, description: "Its Signature's colour (.scratch/ink-look/spec.md); null for none." })
+    signatureColour: number | null;
+
+    @ApiProperty({ type: String, nullable: true, description: "Its Signature's piece, a key of the web's drawings; null for none." })
+    signaturePiece: string | null;
 }
 
 /** The Ending a Chat reached, as the Chat screen shows it (.scratch/endings/spec.md). */
@@ -770,6 +783,18 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
 
     @ApiProperty({ type: () => [ChatPersonaExpressionsDTO], description: "The Expressions of the Personas in this Chat that have any (.scratch/your-faces/spec.md)." })
     personaExpressions: ChatPersonaExpressionsDTO[];
+
+    @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: SIGNATURE_COLOURS, description: "The Role's Signature's colour (.scratch/ink-look/spec.md); null for none." })
+    roleSignatureColour: number | null;
+
+    @ApiProperty({ type: String, nullable: true, description: "The Role's Signature's piece, a key of the web's drawings; null for none." })
+    roleSignaturePiece: string | null;
+
+    @ApiProperty({
+        type: () => [ChatPersonaSignatureDTO],
+        description: 'The Signatures of the Personas in this Chat, the worn one and those its User Messages were written as, that have a colour or a piece; one without a picture too.',
+    })
+    personaSignatures: ChatPersonaSignatureDTO[];
 
     @ApiProperty({ description: "The Story's Role's name, which the swap offers beside the Personas, its placeholders filled with this Chat's answers." })
     roleName: string;

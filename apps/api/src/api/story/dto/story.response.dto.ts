@@ -4,12 +4,13 @@ import { MissingField } from '../../../manager/story/playable.js';
 import { READ_ALOUD_LANGUAGES } from '../../../model/story/entities/story.entity.js';
 import type { ReadAloudLanguage } from '../../../model/story/entities/story.entity.js';
 import { LatestChat, StoryDetail, StoryListItem } from '../../../manager/story/story.service.js';
+import type { Figure, LastLine } from '../../../manager/story/latest-chat.js';
 import { DOCUMENT_SOURCES, DocumentSummary } from '../../../model/document/entities/document.entity.js';
 import type { DocumentSource } from '../../../model/document/entities/document.entity.js';
 import { FACE_EMOTIONS } from '../../../model/story/emotion.js';
 import type { FaceEmotion } from '../../../model/story/emotion.js';
 import type { ExpressionFrames, ExpressionFramesBox, ExpressionResponse } from '../../../model/story/entities/character-expression.entity.js';
-import { CharacterResponse, PortraitCrop } from '../../../model/story/entities/character.entity.js';
+import { CharacterResponse, PortraitCrop, SIGNATURE_COLOURS } from '../../../model/story/entities/character.entity.js';
 import { RoleResponse, RoleSection, RoleStat } from '../../../model/story/entities/role.entity.js';
 import { SavedReplyDTO } from '../../saved-reply/dto/saved-reply.response.dto.js';
 import { ReplaceRuleDTO } from '../../replace-rule/dto/replace-rule.response.dto.js';
@@ -66,12 +67,49 @@ export class StoryCoverDTO implements StoryCover {
     characterId: number | null;
 }
 
+export class LastLineDTO implements LastLine {
+    @ApiProperty({ description: 'The Character who said it.' })
+    characterId: number;
+
+    @ApiProperty({ description: 'Their name for the player: Introduced as when there is one, else the name on the line in the Chat.' })
+    name: string;
+
+    @ApiProperty({ description: 'What the Chat calls them at the start of a line, or Introduced as cut the same way; the whole name when another of the cast would be called the same.' })
+    shortName: string;
+
+    @ApiProperty({ description: 'What they said, plain, without stage directions, cut to about 200 characters.' })
+    text: string;
+
+    @ApiProperty({ minimum: 1, maximum: SIGNATURE_COLOURS, description: "Their Signature's colour, else the one by their place in the cast." })
+    colour: number;
+
+    @ApiProperty({ type: String, nullable: true, description: "Their Signature's piece; null for none." })
+    piece: string | null;
+}
+
+export class FigureDTO implements Figure {
+    @ApiProperty({ description: 'Character id.' })
+    characterId: number;
+
+    @ApiProperty({ description: 'Their Cut-out, relative to the image folder.' })
+    cutoutPath: string;
+}
+
 export class LatestChatDTO implements LatestChat {
     @ApiProperty({ description: 'Chat id.' })
     id: number;
 
     @ApiProperty({ type: String, nullable: true, description: 'The Scene the Chat is on; null for free play.' })
     sceneName: string | null;
+
+    @ApiProperty({ type: LastLineDTO, nullable: true, description: 'The last thing a Character said in it, as the Chat shows it; null before any did.' })
+    lastLine: LastLineDTO | null;
+
+    @ApiProperty({ type: [FigureDTO], description: 'Up to three Characters with a Cut-out: who said the last line, then those who spoke most recently before. Empty without a last line, or a Cut-out of who said it.' })
+    figures: FigureDTO[];
+
+    @ApiProperty({ type: String, nullable: true, description: 'The picture of the Place it is in, relative to the image folder; null while there is none.' })
+    placePicturePath: string | null;
 }
 
 export class StorySummaryDTO implements StoryListItem {
@@ -218,6 +256,12 @@ export class RoleDTO implements RoleResponse {
 
     @ApiProperty({ type: () => [ExpressionDTO], description: 'Its Expressions, drawn from its picture or uploaded (.scratch/your-faces/spec.md); empty without.' })
     expressions: ExpressionDTO[];
+
+    @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: SIGNATURE_COLOURS, description: "Its Signature's colour (.scratch/ink-look/spec.md); null for none." })
+    signatureColour: number | null;
+
+    @ApiProperty({ type: String, nullable: true, description: "Its Signature's piece, a key of the web's drawings; null for none." })
+    signaturePiece: string | null;
 }
 
 export class PortraitCropDTO implements PortraitCrop {
@@ -296,6 +340,12 @@ export class CharacterDTO implements CharacterResponse {
 
     @ApiProperty({ description: "Their name on the Story page, where the card's own gives something away (.scratch/app-rework/issues/06-introduced-as.md); empty means `name`." })
     introducedAs: string;
+
+    @ApiProperty({ type: Number, nullable: true, minimum: 1, maximum: SIGNATURE_COLOURS, description: "Their Signature's colour (.scratch/ink-look/spec.md); null for the one by their place in the cast." })
+    signatureColour: number | null;
+
+    @ApiProperty({ type: String, nullable: true, description: "Their Signature's piece, a key of the web's drawings; null for the colour alone." })
+    signaturePiece: string | null;
 
     @ApiProperty()
     appearance: string;

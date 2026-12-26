@@ -59,7 +59,7 @@ const NAV_BUTTON = [
 const CHIP = 'm-0 rounded-full border px-2.5 py-0.5 text-sm font-semibold';
 
 /** The words in the box, in the story's size. */
-const STEP_TEXT = 'm-0 text-[length:var(--story-size,1.0625rem)] leading-[1.55] whitespace-pre-wrap';
+const STEP_TEXT = 'm-0 font-story text-[length:var(--story-size,1.125rem)] leading-[1.55] whitespace-pre-wrap';
 
 /** A move the Chat screen asks of the view: to the newest reply's first step (↺ Again, a version), or the Opening's (Reset). */
 export interface NovelRequest {
@@ -365,7 +365,7 @@ export function NovelView(props: NovelViewProps) {
     );
 
     return (
-        <section className="flex min-h-0 flex-1 flex-col" style={storySize} aria-label="Visual novel view">
+        <section className={`flex min-h-0 flex-1 flex-col ${COLUMN}`} style={storySize} aria-label="Visual novel view">
             <p id={keysId} hidden>
                 Next: Space, Enter or the right arrow, or a tap. Back: the left arrow.
             </p>
@@ -857,8 +857,7 @@ function StepTools({ step, withRow, newestAi, isLast, blocked, onReadAloud, onAg
                             items.findIndex(
                                 (item) => item.partIndex === partIndex && (paragraph === null || item.paragraph === paragraph),
                             );
-                        player.play(messageId, from);
-                        player.unlock();
+                        player.ask(messageId, from);
                     }}
                 >
                     <PlayIcon size={18} />

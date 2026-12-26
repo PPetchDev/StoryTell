@@ -2,7 +2,7 @@ import { maxLength } from 'class-validator';
 
 import { InvalidGreetingError } from '../../errors/character-card.errors.js';
 import { LORE_GROUP_MAX, LORE_TIMED_MAX, LoreSecondaryMode, LoreTriggers } from '../../model/story/entities/lore-entry.entity.js';
-import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX } from '../../model/story/entities/character.entity.js';
+import { CHARACTER_INTRODUCTION_MAX, INTRODUCED_AS_MAX, SIGNATURE_COLOURS, SIGNATURE_PIECE, SIGNATURE_PIECE_MAX } from '../../model/story/entities/character.entity.js';
 import { Backdrop, Balance, Company, Difficulty, Pacing, Pov, ReplyLength, Tense } from '../../model/story/entities/story.entity.js';
 import { cleanPatterns, compileLorePattern } from '../chat/lore/lore-pattern.js';
 import type { OpeningQuestion } from '../../model/story/entities/story.entity.js';
@@ -56,6 +56,9 @@ export interface StorytellBlock {
         introduction: string;
         /** Empty when the card has none (.scratch/app-rework/issues/06-introduced-as.md). */
         introducedAs: string;
+        /** Their Signature (.scratch/ink-look/spec.md), as written: checked by the mapping. Absent = none. */
+        signatureColour?: unknown;
+        signaturePiece?: unknown;
         appearance: string;
         personality: string;
         voice: string;
@@ -109,6 +112,8 @@ export function storytellBlock(card: CardData): StorytellBlock | null {
         character: {
             introduction: str(character.introduction),
             introducedAs: str(character.introducedAs),
+            signatureColour: character.signatureColour,
+            signaturePiece: character.signaturePiece,
             appearance: str(character.appearance),
             personality: str(character.personality),
             voice: str(character.voice),
@@ -256,6 +261,15 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
     };
     const narrationVoice = voiceFrom(block?.style.narrationVoice, 'Narration voice');
     const speakingVoice = voiceFrom(block?.character.speakingVoice, 'Speaking voice');
+    /** Half of the Signature, when it is one Storytell can keep. */
+    const signature = <T>(value: unknown, label: string, usable: (value: unknown) => value is T): T | null => {
+        if (value === undefined || value === null) return null;
+        if (usable(value)) return value;
+        looksOut.push(`The Signature ${label} "${String(value)}" (not one Storytell can use).`);
+        return null;
+    };
+    const signatureColour = signature(block?.character.signatureColour, 'colour', (value): value is number => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= SIGNATURE_COLOURS);
+    const signaturePiece = signature(block?.character.signaturePiece, 'piece', (value): value is string => typeof value === 'string' && value.length <= SIGNATURE_PIECE_MAX && SIGNATURE_PIECE.test(value));
     let backdrop = Backdrop.None;
     const wanted = block?.style.backdrop;
     if (wanted !== undefined && wanted !== null) {
@@ -313,6 +327,8 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
               name: characterName,
               introduction: introduction(block.character.introduction),
               introducedAs: introducedAs(block.character.introducedAs),
+              signatureColour,
+              signaturePiece,
               appearance: field('Appearance', block.character.appearance),
               personality: field('Personality', block.character.personality),
               voice: field('Voice', block.character.voice),
@@ -326,6 +342,8 @@ export function mapCard(card: CardData, choices: CardChoices, knownVoice: (voice
               name: characterName,
               introduction: '',
               introducedAs: '',
+              signatureColour: null,
+              signaturePiece: null,
               appearance: '',
               personality: field('Personality', card.personality),
               voice: '',
