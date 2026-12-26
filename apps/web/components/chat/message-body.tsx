@@ -419,7 +419,7 @@ export function AiMessageParts({
                     <Fragment key={index}>
                         {pictures && size && (
                             <SpeakerBanner
-                                size={size}
+                                again={size === 'small'}
                                 characterId={part.characterId!}
                                 name={part.speakerName}
                                 emotion={part.emotion}

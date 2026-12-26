@@ -4,8 +4,9 @@ import { campChat } from './harness/camp';
 import { readAsBubbles } from './harness/device';
 
 // Every line says at its start who speaks, and a Character who shows a new feeling later in a reply
-// has a new, smaller picture there. The feelings come some seconds after the reply is written, while
-// it is being read: what is on the screen must not move for them.
+// has a new picture there, as tall as the first ("small" in lib/speaker-banner.ts). The feelings come
+// some seconds after the reply is written, while it is being read: what is on the screen must not
+// move for them.
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -268,10 +269,12 @@ test('both sizes are fixed: before the pictures load, after, and when they are n
     const { large, small, thread } = screen(page);
     const sizes = () =>
         thread.evaluate((el) => {
+            // The Messages alone: "1 new reply" stands among them only when the last visit left before the end.
+            const all = [...el.querySelectorAll('article')].reduce((sum, one) => sum + one.getBoundingClientRect().height, 0);
             const tall = (selector: string) => [...new Set([...el.querySelectorAll(selector)].map((one) => one.getBoundingClientRect().height))];
-            return { large: tall('[data-banner]'), small: tall('[data-new-face]'), sideways: el.scrollWidth - el.clientWidth, all: el.scrollHeight };
+            return { large: tall('[data-banner]'), small: tall('[data-new-face]'), sideways: el.scrollWidth - el.clientWidth, all };
         });
-    for (const [width, big, little] of [[320, 196, 148], [390, 196, 148], [1280, 245, 185]] as const) {
+    for (const [width, tall] of [[320, 240], [390, 240], [1280, 300]] as const) {
         await page.setViewportSize({ width, height: 844 });
         const heights: number[] = [];
         for (const way of ['held', 'loaded', 'not found'] as const) {
@@ -284,10 +287,10 @@ test('both sizes are fixed: before the pictures load, after, and when they are n
             if (way === 'loaded') await expect(small.last().locator('[data-banner-picture="figure"]')).toHaveAttribute('data-shown', 'true');
             else await page.waitForTimeout(300);
             const { all, ...now } = await sizes();
-            expect(now, `${width}px, ${way}`).toEqual({ large: [big], small: [little], sideways: 0 });
+            expect(now, `${width}px, ${way}`).toEqual({ large: [tall], small: [tall], sideways: 0 });
             heights.push(all);
         }
-        console.log(`sizes at ${width}: ${big} and ${little}, thread ${heights.join(', ')}px`);
+        console.log(`sizes at ${width}: ${tall}, thread ${heights.join(', ')}px`);
         expect(new Set(heights).size).toBe(1);
     }
 });

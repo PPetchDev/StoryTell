@@ -13,16 +13,12 @@ import { type PortraitCrop, referenceImageUrl } from '@/lib/story';
 const BANNER = 'relative h-(--tall) shrink-0 overflow-hidden -mx-5 lg:-mx-1 lg:rounded-t-xl [container-type:inline-size]';
 
 /**
- * The two sizes, both fixed. Large, at a first line: 196px on a phone, edge to edge, and 245px at
- * `lg`, the column wide. Small, at a new feeling: 148px and 185px. Both have the same room above the
- * place, so a hat or a pair of ears stands out over it (the owner likes that better, 2026-12-25). The
- * thread's text sits 20px (4px at `lg`) inside the edges. `--face` is the width the Portrait's square
- * is drawn at (lib/speaker-banner.ts).
+ * One size for all of them (the owner, 2026-12-26): 240px on a phone, edge to edge, and 300px at `lg`,
+ * the column wide. The room above the place lets a hat or a pair of ears stand out over it (the owner,
+ * 2026-12-25). The thread's text sits 20px (4px at `lg`) inside the edges. `--face` is the width the
+ * Portrait's square is drawn at, and `--chin` the lowest a face may end (lib/speaker-banner.ts).
  */
-const SIZE = {
-    large: '[--tall:196px] [--above:28px] [--face:112px] [--head:4px] [--chin:150px] lg:[--tall:245px] lg:[--above:35px] lg:[--face:140px] lg:[--head:5px] lg:[--chin:187px]',
-    small: '[--tall:148px] [--above:28px] [--face:104px] [--head:4px] [--chin:142px] lg:[--tall:185px] lg:[--above:35px] lg:[--face:130px] lg:[--head:5px] lg:[--chin:177px]',
-};
+const SIZE = '[--tall:240px] [--above:28px] [--face:112px] [--head:4px] [--chin:190px] lg:[--tall:300px] lg:[--above:35px] lg:[--face:140px] lg:[--head:5px] lg:[--chin:237px]';
 
 /** The name plate: at least 44px tall, growing upward from the banner's foot. */
 const PLATE = 'absolute bottom-3.5 left-4 flex min-h-11 max-w-[46%] flex-col justify-center rounded-[10px] bg-name-plate px-3 py-1.5 text-left';
@@ -148,13 +144,13 @@ export function RoundFace({ src, crop }: { src: string; crop: PortraitCrop | nul
 
 /**
  * The picture above a Character's line: them, in the feeling of that line and the clothes they wear,
- * standing in the place they are. Large at their first line in a reply, with their name on a plate
- * that opens their profile; small where they show a new feeling later in it. The feeling is seen, never
+ * standing in the place they are. At their first line in a reply it has their name on a plate that
+ * opens their profile; where they show a new feeling later in it, the picture alone. The feeling is seen, never
  * named (the owner, 2026-12-25). A tap anywhere else on it is a tap on the Message. Its height never
  * changes, so nothing under it moves when a picture or a feeling arrives.
  */
 export function SpeakerBanner({
-    size = 'large',
+    again = false,
     characterId,
     name,
     emotion,
@@ -163,7 +159,8 @@ export function SpeakerBanner({
     sprites,
     near,
 }: {
-    size?: 'large' | 'small';
+    /** A new feeling later in the reply: no plate, since the name starts the line right under it. */
+    again?: boolean;
     characterId: number;
     name: string;
     emotion: Emotion | null;
@@ -189,12 +186,12 @@ export function SpeakerBanner({
 
     const words = <span className="line-clamp-2 font-story text-[1.1875rem] leading-[1.2] font-semibold text-(--speaker-colour) [overflow-wrap:anywhere]">{name}</span>;
     return (
-        <div className={`${BANNER} ${SIZE[size]}`} style={{ '--speaker-colour': colour } as CSSProperties} {...{ [size === 'small' ? 'data-new-face' : 'data-banner']: characterId }} data-feeling={emotion ?? undefined}>
+        <div className={`${BANNER} ${SIZE}`} style={{ '--speaker-colour': colour } as CSSProperties} {...{ [again ? 'data-new-face' : 'data-banner']: characterId }} data-feeling={emotion ?? undefined}>
             <div className="absolute inset-x-0 top-(--above) bottom-0 overflow-hidden border-b-2 border-(--speaker-colour) bg-[color-mix(in_srgb,var(--speaker-colour)_26%,var(--surface-raised))] lg:rounded-t-xl">
                 <Pictures wanted={place} className="inset-0 size-full object-cover" data="place" near={near} />
             </div>
             <Pictures wanted={figure} className="h-auto object-cover object-top" data="figure" near={near} />
-            {size === 'small' ? null : openProfile ? (
+            {again ? null : openProfile ? (
                 <button type="button" className={`bare-button press focus-ring ${PLATE}`} aria-label={`Profile of ${name}`} tabIndex={tabStop ? undefined : -1} onClick={openProfile} data-name-plate="">
                     {words}
                 </button>

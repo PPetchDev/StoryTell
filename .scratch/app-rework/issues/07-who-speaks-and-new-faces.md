@@ -1,6 +1,6 @@
 # 07 Who speaks, on every line; a new picture for a new feeling (web)
 
-Status: Hana PASS (2026-12-26), build 5; waits for the owner's word to go live
+Status: resolved (on live 2026-12-26, 611163e)
 Type: AFK
 Blocked by: nothing; the brief is `2026-12-25-who-speaks-new-faces-brief.md` in Shared\UI Design\briefs
 
@@ -43,3 +43,9 @@ To look at: in the WebKit engine a tap on Send does not send, on the code of liv
 **2026-12-25, the owner (seq 9944): "ย่อให้สั้น"** (make it short), to Rin's question about the full name at the start of each line. Rin: a line starts with what the Character is called: the nickname in quotes, else the given name after any title (`lib/short-name.ts`). Two in one cast who would be called the same keep their whole names, and so does anyone who is not of the cast. The plate on the large picture, the profile, what is stored and every prompt keep the whole name. Build 5: `C:\Users\titiw\OpenBot\Shared\who-speaks-build-5-2026-12-25\`.
 
 **2026-12-26, Hana on build 5 (seq 9952): PASS.** The 35 real names are right. Next round: the API does not know a nickname in a tag (`@June:` for Juniper "June" Verdane), so such a line would have no colour and no picture; it has not happened in a real Chat.
+
+**2026-12-26, on live (Hana, seq 9996).** Chat 9: 130 changes of feeling, 111 new pictures. The other 19 are lines in an outfit drawn in one feeling only (Aurelie 16, Isolde 3), so there is no other face to show. To look at: on the first opening of a Moonfox Chat the last picture had its place but no figure after about 4 seconds; the second time it was whole.
+
+**2026-12-26, the owner (seq 9999): "ขนาดมันไม่เท่ากันอ่ะ แล้วก็เพิ่มความยาวกว่านี้หน่อยสิ"** (they are not the same size; and make them a bit longer), with a phone screenshot of a first picture and a new-feeling one. Rin: one size for every picture, 240 px on a phone (196 and 148 before) and 300 px at `lg` (245 and 185); the faces are as large as in the first picture before, and may stand up to 40 px lower, so more of the body shows. The width was the whole screen already. The plate stays on the first picture alone. Build 1: `C:\Users\titiw\OpenBot\Shared\same-size-build-1-2026-12-26\`.
+
+**2026-12-26, Hana on same-size build 1 (seq 10022): PASS.** One height at five widths; late feelings 0 px; Chat 9 as heavy as before (7.75 MB, 24.02 in all) and about 10% longer; Seraphiel's halo is whole in every feeling, the tips of her wings are still cut. Next round (Airi): `e2e/story-map-arrange.spec.ts:314` fails now and then, on the code of live too (11 of 12): probably its click falls in the 60 ms after a drop in which `arrange-screen.tsx` takes none. The test at `who-speaks.spec.ts:264` is still named "both sizes".

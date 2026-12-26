@@ -194,7 +194,7 @@ test('a banner stands above a first line only; its plate opens the profile, and 
     await expect(opening.locator('[data-banner]')).toContainText('Nara');
     await expect(banners.first().locator('[data-banner-picture="place"]')).toHaveAttribute('data-shown', 'true');
 
-    // Edge to edge, 196px tall, the text where it always was, and nothing to scroll sideways.
+    // Edge to edge, 240px tall, the text where it always was, and nothing to scroll sideways.
     for (const width of [390, 320]) {
         await page.setViewportSize({ width, height: 844 });
         const at = await banners.first().evaluate((banner) => {
@@ -203,7 +203,7 @@ test('a banner stands above a first line only; its plate opens the profile, and 
             const text = banner.parentElement!.firstElementChild!.getBoundingClientRect();
             return { left: box.left, width: box.width, height: box.height, text: text.left, sideways: thread.scrollWidth - thread.clientWidth, page: document.documentElement.scrollWidth - window.innerWidth };
         });
-        expect(at).toEqual({ left: 0, width, height: 196, text: 20, sideways: 0, page: 0 });
+        expect(at).toEqual({ left: 0, width, height: 240, text: 20, sideways: 0, page: 0 });
     }
     await page.setViewportSize({ width: 390, height: 844 });
 
