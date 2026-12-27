@@ -21,6 +21,8 @@ describe('a Signature', () => {
 
     it('answers the drawing of a piece it knows, and null for one it does not', () => {
         expect(pieceOf('quill')).toMatchObject({ src: '/ink/2/pieces/quill.webp', width: 50.3 });
+        // Drawn again since: at a new address, or a phone keeps the old one.
+        expect(pieceOf('fox-tail')).toMatchObject({ src: '/ink/3/pieces/fox-tail.webp', width: 57 });
         for (const key of ['witch-hat', 'ribbon-clasp', 'cat-tail', 'sunflower', 'water-drip', 'fox-tail', 'royal-seal', 'fan', 'amethyst-lantern', 'lily-shield']) expect(existsSync(`public${pieceOf(key)!.src}`), key).toBe(true);
         for (const none of [null, undefined, '', 'crown', 'constructor']) expect(pieceOf(none)).toBeNull();
     });

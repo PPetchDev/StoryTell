@@ -11,6 +11,8 @@ interface PieceDrawing {
     top: number;
     /** It comes far enough over the paper that the words keep clear of it. */
     deep?: boolean;
+    /** The folder of /ink/ its drawing is in, for one drawn again: browsers keep a drawing for good (next.config.ts). */
+    folder?: number;
 }
 
 const PIECES: Readonly<Record<string, PieceDrawing>> = {
@@ -22,9 +24,9 @@ const PIECES: Readonly<Record<string, PieceDrawing>> = {
     'water-drip': { width: 65.3, height: 42.7, left: -3.5, top: -4.7 },
     'royal-seal': { width: 58, height: 59.3, left: -14.7, top: -11.9, deep: true },
     fan: { width: 61.7, height: 66.3, left: -17.5, top: -21.8 },
-    'amethyst-lantern': { width: 37.3, height: 58, left: -16.9, top: -9.5, deep: true },
+    'amethyst-lantern': { width: 37.3, height: 54, left: -16.9, top: -9.5, deep: true, folder: 3 },
     'lily-shield': { width: 59, height: 53.3, left: -6.7, top: -15.4, deep: true },
-    'fox-tail': { width: 50, height: 58.7, left: -15.1, top: -19.8 },
+    'fox-tail': { width: 57, height: 56.7, left: -5.8, top: -17.7, folder: 3 },
 };
 
 export interface Piece extends PieceDrawing {
@@ -34,7 +36,8 @@ export interface Piece extends PieceDrawing {
 /** The drawing of a piece; null for none, and for one a newer API knows and this app does not. */
 export function pieceOf(key: string | null | undefined): Piece | null {
     if (!key || !Object.hasOwn(PIECES, key)) return null;
-    return { ...PIECES[key], src: `/ink/2/pieces/${key}.webp` };
+    const drawing = PIECES[key];
+    return { ...drawing, src: `/ink/${drawing.folder ?? 2}/pieces/${key}.webp` };
 }
 
 /** A balloon or a Message of the player's that a piece may hold, in the order of the thread. */
