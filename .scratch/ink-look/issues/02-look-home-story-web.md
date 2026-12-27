@@ -15,7 +15,7 @@ The brief is the "done looks like" (its section 9). Where spec.md differs from t
 
 **2026-12-26, Hana on step 1, build 2 (seq 10172): FAIL.** To mend before the Chat is checked:
 
-1. Words lost in the last line (API, `excerpt.ts`): `*I* will, little one.` shows "will, little one."; about 50 of live's 1,275 replies. Haru.
+1. Words lost in the last line (API, `excerpt.ts`): `*I* mend it, not you.` shows "mend it, not you."; about 50 of live's 1,275 replies. Haru.
 2. Double quotation marks where the line has its own (`continue-story.tsx`); 31 replies.
 3. 320 x 640: the bottom nav covers 15 to 39 px of Continue on Home.
 4. First opening on a slow line: Continue at 4.2 s, live 3.1 s; probably the fonts.

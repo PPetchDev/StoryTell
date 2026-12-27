@@ -117,6 +117,9 @@ for (const state of STATES) {
         await credit(page, 'image', state);
         await opened(page, `/stories/${storyId}?tab=characters`);
         await says(page.getByRole('region', { name: 'Characters', exact: true }), PICTURE[state]);
+        await opened(page, `/stories/${storyId}?tab=role`);
+        await expect(page.getByRole('region', { name: 'Role picture' })).toBeVisible();
+        await says(page.locator('#editor-panel'), PICTURE[state]);
         await opened(page, `/stories/${storyId}?tab=style`);
         await says(await openCard(page, 'Places'), PICTURE[state]);
         await opened(page, `/stories/${storyId}`);

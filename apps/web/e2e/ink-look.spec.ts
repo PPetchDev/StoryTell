@@ -212,7 +212,7 @@ test('the last line from the API itself: every word said, one pair of quotes, by
         await page.goto('/');
         await expect(last(page).locator('.balloon')).toContainText('Nara: “Stay a while.”');
         for (const [said, shown] of [
-            ['@Nara: *I* will, little one.', 'Nara: “I will, little one.”'],
+            ['@Nara: *I* mend it, not you.', 'Nara: “I mend it, not you.”'],
             ['@Kai: “Mend the net first.”\n\nThe wind drops.', 'Kai: “Mend the net first.”'],
         ]) {
             await request.post(`${fake}/text`, { data: { kind: 'turn', replies: [{ text: said, model: 'glm-5.3' }] } });

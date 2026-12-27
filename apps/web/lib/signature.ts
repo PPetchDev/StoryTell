@@ -14,17 +14,17 @@ interface PieceDrawing {
 }
 
 const PIECES: Readonly<Record<string, PieceDrawing>> = {
-    'witch-hat': { width: 62, height: 50, left: -17.1, top: -20.8 },
+    'witch-hat': { width: 60, height: 52.3, left: -8.2, top: -19.3 },
     'ribbon-clasp': { width: 57.3, height: 45.3, left: -14.6, top: -1.8, deep: true },
-    'cat-tail': { width: 77.3, height: 70.3, left: -10.8, top: -9.2, deep: true },
-    sunflower: { width: 66.7, height: 58, left: -10.1, top: -13.4 },
-    quill: { width: 59.3, height: 57, left: -4.3, top: -10.2 },
-    'water-drip': { width: 56, height: 60.3, left: -8, top: -9 },
-    'royal-seal': { width: 44.3, height: 66.7, left: -15, top: -11.4, deep: true },
-    fan: { width: 63.3, height: 43.7, left: -17.5, top: -24.2 },
-    'amethyst-lantern': { width: 35, height: 56, left: -12.7, top: -3.4, deep: true },
-    'lily-shield': { width: 55, height: 43.3, left: -16.6, top: -7.4, deep: true },
-    'fox-tail': { width: 38.3, height: 56.3, left: -19.9, top: -16.8 },
+    'cat-tail': { width: 55, height: 63, left: -12.6, top: -12.3, deep: true },
+    sunflower: { width: 61, height: 63, left: -9, top: -17 },
+    quill: { width: 50.3, height: 58.7, left: -11.7, top: -16.4 },
+    'water-drip': { width: 65.3, height: 42.7, left: -3.5, top: -4.7 },
+    'royal-seal': { width: 58, height: 59.3, left: -14.7, top: -11.9, deep: true },
+    fan: { width: 61.7, height: 66.3, left: -17.5, top: -21.8 },
+    'amethyst-lantern': { width: 37.3, height: 58, left: -16.9, top: -9.5, deep: true },
+    'lily-shield': { width: 59, height: 53.3, left: -6.7, top: -15.4, deep: true },
+    'fox-tail': { width: 50, height: 58.7, left: -15.1, top: -19.8 },
 };
 
 export interface Piece extends PieceDrawing {
@@ -34,7 +34,7 @@ export interface Piece extends PieceDrawing {
 /** The drawing of a piece; null for none, and for one a newer API knows and this app does not. */
 export function pieceOf(key: string | null | undefined): Piece | null {
     if (!key || !Object.hasOwn(PIECES, key)) return null;
-    return { ...PIECES[key], src: `/ink/1/pieces/${key}.webp` };
+    return { ...PIECES[key], src: `/ink/2/pieces/${key}.webp` };
 }
 
 /** A balloon or a Message of the player's that a piece may hold, in the order of the thread. */

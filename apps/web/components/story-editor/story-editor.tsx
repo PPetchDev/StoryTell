@@ -995,6 +995,8 @@ export function StoryEditor({ initial }: { initial: Story }) {
                                 />
                             </section>
                         )}
+                        {/* The Role's cut-out and faces are drawn on picture credit, as a Character's are. */}
+                        {tab === 'role' && <PictureCreditBand usedUpToo className="mb-4" />}
                         {tab === 'role' && (
                             <RolePicture
                                 storyId={storyId}

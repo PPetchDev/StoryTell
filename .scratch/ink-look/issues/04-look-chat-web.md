@@ -41,3 +41,7 @@ And four new pieces in `handoff\pieces\`, sizes and offsets in the review: `roya
    - Make and the Story page's New Chat or Start: low text credit is said there.
    - Home, Me and Settings: no band; the mark on Me stays.
 4. `story-authoring.spec.ts:74` did not know the Role's Signature. Mended by Rin.
+
+**2026-12-27, live as `678a29a`** (Hana: PASS on build 4, seq 10293; the owner's order, seq 10277). The balloon's line was not what slowed long Chats: all pictures were painted at once, their outlines worked out again, and two Thai fonts came late. After it (Rin): the Role tab says the picture credit too, above its picture; not on live yet.
+
+**2026-12-27, the pieces drawn again** (the owner, seq 10329: "เอาชุดใหม่"). The ten of The Silver Fox are the ChatGPT set 2 (`Shared\UI Design\screens\ink-chatgpt-2026-12-26\handoff\pieces.md`), in `/ink/2/pieces/`, since `/ink/1/` is kept for good by browsers. Same names, so nothing on live's data changes. `ribbon-clasp`, which nobody has, is still the old hand.
