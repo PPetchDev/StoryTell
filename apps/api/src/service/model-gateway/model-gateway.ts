@@ -74,6 +74,15 @@ export abstract class ModelGateway {
     abstract remainingCredit(): Promise<RemainingCredit>;
 
     /**
+     * Whether text credit is known and used up, asked as a turn is let in. The real gateway answers by the
+     * last known balance where that one leaves room, and reads the new one beside the turn.
+     */
+    async textCreditOut(): Promise<boolean> {
+        const { remainingUsd } = (await this.remainingCredit()).text;
+        return remainingUsd !== null && remainingUsd <= 0;
+    }
+
+    /**
      * What one cut-out costs now, for the editor's button: nothing with the app's own background
      * remover (.scratch/own-cutout/spec.md), else Venice's price. Makes no call.
      */

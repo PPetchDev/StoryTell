@@ -6,7 +6,7 @@ import { useSmallPictures } from '@/components/chat/late-pictures';
 import { usePlayerSignature, usePlayerSource } from '@/components/chat/persona-pictures';
 import { PlayerBanner, Side, sideOf, SpeakerBanner, useNear } from '@/components/chat/speaker-banner';
 import { DiceIcon } from '@/components/icons';
-import { BalloonParts, PieceDrawing } from '@/components/ink/ink';
+import { BalloonParts } from '@/components/ink/ink';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Cast, castPosition, characterColour, Portraits } from '@/lib/character-colour';
 import { Message, MessagePart, MessageRoll, ROLL_OUTCOME_LABELS, signedStat } from '@/lib/chat';
@@ -108,7 +108,7 @@ interface LineBalloonProps {
     colour: string;
     /** Their picture is right above it, and its tail points up to them. */
     pictured: boolean;
-    /** The speaker's piece, where this line holds one: at the corner away from them. */
+    /** The speaker's piece, which comes with their picture alone: at the corner away from them. */
     piece: Piece | null;
     reading?: boolean;
     /** Its tail and its piece are drawn: near the view (`useNear`). Neither takes any room of its own. */
@@ -116,10 +116,11 @@ interface LineBalloonProps {
     children: ReactNode;
 }
 
-function LineBalloon({ side, colour, pictured, piece, reading = false, near, children, ...rest }: LineBalloonProps & HTMLAttributes<HTMLDivElement>) {
+function LineBalloon({ side, colour, pictured, piece: own, reading = false, near, children, ...rest }: LineBalloonProps & HTMLAttributes<HTMLDivElement>) {
     const { place, tail } = BALLOON_AT[side];
     const corner = side === 'right' ? 'left' : 'right';
-    // Only a piece that comes far over the paper takes room from the words; a mirrored one always does.
+    const piece = pictured ? own : null;
+    // Decided by the picture, not by `near`, so the words lie as they will from the start. Only a piece that comes far over the paper takes room from the words; a mirrored one always does.
     const room = piece && (corner === 'right' ? { paddingRight: 30 } : piece.deep ? { paddingLeft: 30 } : null);
     return (
         <div
@@ -150,20 +151,17 @@ interface UserLineProps {
     face?: FaceEmotion | null;
     /** The place at that Message; null for no pictures. */
     pictures?: BannerStage | null;
-    /** It holds the player's piece (lib/signature.ts). */
-    piece?: boolean;
 }
 
 /**
  * What the user wrote, under the identity they wore (ticket 04): their picture and a balloon, as a
  * Character's first line. Without a picture, their words in a frame drawn with a pen, at the right.
  */
-export function UserLine({ identityName, text, roll = null, personaId = null, face = null, pictures = null, piece = false }: UserLineProps) {
+export function UserLine({ identityName, text, roll = null, personaId = null, face = null, pictures = null }: UserLineProps) {
     const root = useRef<HTMLDivElement>(null);
     const source = usePlayerPictured(personaId, pictures);
     const near = useNear(root, source !== null);
-    const { colour, piece: drawing } = usePlayerSignature(personaId);
-    const held = piece ? drawing : null;
+    const { colour, piece } = usePlayerSignature(personaId);
     const words = (
         <p className={WORDS} lang={langOf(text)}>
             <span className={SPEAKER} lang={langOf(identityName)}>
@@ -177,7 +175,7 @@ export function UserLine({ identityName, text, roll = null, personaId = null, fa
             {source && pictures ? (
                 <>
                     <PlayerBanner source={source} face={face} name={identityName} colour={colour} placePicturePath={pictures.placePicturePath} near={near} />
-                    <LineBalloon side="middle" colour={colour} pictured piece={held} near={near}>
+                    <LineBalloon side="middle" colour={colour} pictured piece={piece} near={near}>
                         {words}
                     </LineBalloon>
                 </>
@@ -187,7 +185,6 @@ export function UserLine({ identityName, text, roll = null, personaId = null, fa
                     style={{ '--speaker-colour': colour } as CSSProperties}
                     data-player-frame=""
                 >
-                    {held && <PieceDrawing piece={held} side="right" />}
                     {words}
                 </div>
             )}
@@ -369,8 +366,6 @@ interface MessageBodyProps {
     pictures?: BannerStage | null;
     /** Reads like a novel ("Chat text"); left out, as chat bubbles. */
     novel?: boolean;
-    /** Its lines that hold their speaker's piece, by place, joined with commas (lib/signature.ts). */
-    pieces?: string;
 }
 
 /** Where Read aloud is in a Message: a part, and for narration its paragraph as split below. */
@@ -383,11 +378,11 @@ export interface ReadingNow {
  * A Message's story text (spec: "Message rendering"; brief 2026-12-26-ink-step-2-chat), as novel text or as
  * chat bubbles: an AI Message as its parts in order, a User Message under the user's own picture.
  */
-export function MessageBody({ message, cast, portraits = {}, readingNow = null, pictures = null, novel = false, pieces = '' }: MessageBodyProps) {
+export function MessageBody({ message, cast, portraits = {}, readingNow = null, pictures = null, novel = false }: MessageBodyProps) {
     if (message.kind === 'user') {
-        return <UserLine identityName={message.identityName} text={message.text} roll={message.roll} personaId={message.personaId} face={message.face?.emotion ?? null} pictures={pictures} piece={pieces !== ''} />;
+        return <UserLine identityName={message.identityName} text={message.text} roll={message.roll} personaId={message.personaId} face={message.face?.emotion ?? null} pictures={pictures} />;
     }
-    return <AiMessageParts parts={message.parts} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} pieces={pieces} />;
+    return <AiMessageParts parts={message.parts} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} />;
 }
 
 const NO_PARTS: MessagePart[] = [];
@@ -422,7 +417,6 @@ export function AiMessageParts({
     readingNow = null,
     pictures = null,
     novel = false,
-    pieces = '',
     writing = false,
 }: {
     parts: MessagePart[];
@@ -431,7 +425,6 @@ export function AiMessageParts({
     readingNow?: ReadingNow | null;
     pictures?: BannerStage | null;
     novel?: boolean;
-    pieces?: string;
     /** It is being written: a caret stands at the end. */
     writing?: boolean;
 }) {
@@ -445,7 +438,6 @@ export function AiMessageParts({
     // A Chat with its pictures off has no faces either, and the name of a first line opens the profile; the Opening preview has round ones.
     const bare = useInChat() && !pictures;
     const opening = bare ? firstLines(parts, shown) : null;
-    const held = pieces === '' ? [] : pieces.split(',').map(Number);
     const PlainLine = novel ? NovelSpeech : BubbleSpeech;
     return (
         <div ref={root} className={`flex flex-col gap-3.5 ${STORY}`} data-parts="">
@@ -491,7 +483,7 @@ export function AiMessageParts({
                             {...line}
                             side={side}
                             pictured={size !== null}
-                            piece={size === 'large' && held.includes(index) ? pieceOf(cast.find((member) => member.id === part.characterId)?.signaturePiece) : null}
+                            piece={pieceOf(cast.find((member) => member.id === part.characterId)?.signaturePiece)}
                             // A button like the label of a picture, so drawn near the view alone; it takes the room of the name.
                             nameOpens={near && size !== 'large'}
                             near={near}

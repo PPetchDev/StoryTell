@@ -48,6 +48,9 @@ async function camp(page: Page, request: APIRequestContext) {
     madeStories.push(made.storyId);
     // No place and no outfit to draw: what comes late is the feelings.
     await request.patch(made.chat, { data: { dressStage: false } });
+    // Each has a piece: Nara's lies far over the paper, Kai's holds the right corner, so both take room from the words.
+    const { characters } = await (await request.get(`/api/stories/${made.storyId}`)).json();
+    for (const [index, signaturePiece] of ['cat-tail', 'sunflower'].entries()) expect((await request.patch(`/api/stories/${made.storyId}/characters/${characters[index].id}`, { data: { signaturePiece } })).ok()).toBe(true);
     return { ...made, url: `/stories/${made.storyId}/chats/${made.chatId}` };
 }
 
@@ -139,6 +142,7 @@ for (const text of ['novel', 'bubbles'] as const) {
         await bring(line(ON), 280);
         // Already the balloon, without what a picture brings.
         await expect(line(ON)).toHaveClass(/balloon/);
+        await expect(line(ON)).not.toHaveAttribute('data-piece');
         await expect(line(ON).locator('.balloon-tail, img')).toHaveCount(0);
         const watched = await watchView(page);
         // Taps as they come: the guard against a double tap covers no spot for a picture that goes in elsewhere.
@@ -170,10 +174,12 @@ for (const text of ['novel', 'bubbles'] as const) {
         await expect(small).toHaveCount(3);
         // Kai's last line draws the file he already has: no picture of the same face.
         await expect(above(11)).toHaveCount(0);
-        // Right under a small picture: the same balloon with a tail, without a piece.
+        // Right under a small picture: the same balloon, with a tail and its speaker's piece, as under a large one.
         await expect(line(ON)).toHaveClass(/balloon/);
         await expect(line(ON).locator('.balloon-tail')).toHaveCount(1);
-        await expect(line(ON).locator('img')).toHaveCount(0);
+        await expect(line(ON).locator('[data-piece-drawn]')).toHaveCount(1);
+        for (const picture of await reply.locator('[data-banner], [data-new-face]').all()) await expect(picture.locator('xpath=following-sibling::*[1]')).toHaveAttribute('data-piece', /left|right/);
+        await expect(reply.locator('[data-piece]')).toHaveCount(await reply.locator('[data-banner], [data-new-face]').count());
 
         // The same reply opened anew has them all from the first paint, and grows no more.
         await page.addInitScript(() => {

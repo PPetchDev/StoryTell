@@ -85,6 +85,10 @@ export class CappedModelGateway extends ModelGateway {
         return this.inner.remainingCredit();
     }
 
+    textCreditOut(): Promise<boolean> {
+        return this.inner.textCreditOut();
+    }
+
     cutoutPriceUsd(): number {
         return this.inner.cutoutPriceUsd();
     }

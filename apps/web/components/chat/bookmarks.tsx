@@ -25,11 +25,25 @@ export interface ChatBookmarks {
 
 const BookmarksContext = createContext<ChatBookmarks | null>(null);
 
+/**
+ * Each Chat's as last read, while the app is open. A mark takes a line of its own under its Message: with these it
+ * stands from the first drawing on, so a Chat come back to does not move under the reader once the list is in.
+ */
+const lastRead = new Map<number, Bookmark[]>();
+
 /** The Bookmarks of one Chat, read on opening it and kept as the user marks. */
 export function useChatBookmarks(storyId: number, chatId: number): ChatBookmarks {
     const { reportUnreachable } = useConnection();
-    const [list, setList] = useState<Bookmark[]>([]);
-    const [loaded, setLoaded] = useState(false);
+    const [list, setList] = useState<Bookmark[]>(() => lastRead.get(chatId) ?? []);
+    const [loaded, setLoaded] = useState(() => lastRead.has(chatId));
+    const read = useCallback(
+        (bookmarks: Bookmark[]) => {
+            lastRead.set(chatId, bookmarks);
+            setList(bookmarks);
+            setLoaded(true);
+        },
+        [chatId],
+    );
     const marked = useMemo(() => new Set(list.map((bookmark) => bookmark.messageId)), [list]);
     /** What each toggle in flight wants, so a double tap ends where the last tap left it. */
     const [pending, setPending] = useState<Map<number, boolean>>(new Map());
@@ -39,15 +53,13 @@ export function useChatBookmarks(storyId: number, chatId: number): ChatBookmarks
         const asked = ++latest.current;
         chatSearchApi.bookmarks(storyId, chatId).then(
             (bookmarks) => {
-                if (asked !== latest.current) return;
-                setList(bookmarks);
-                setLoaded(true);
+                if (asked === latest.current) read(bookmarks);
             },
             (caught: unknown) => {
                 if (caught instanceof ApiUnreachableError) reportUnreachable();
             },
         );
-    }, [storyId, chatId, reportUnreachable]);
+    }, [storyId, chatId, reportUnreachable, read]);
 
     useEffect(refresh, [refresh]);
 
@@ -60,10 +72,7 @@ export function useChatBookmarks(storyId: number, chatId: number): ChatBookmarks
             announce(on ? 'Bookmarked.' : 'Bookmark removed.');
             chatSearchApi.setBookmark(storyId, chatId, messageId, on).then(
                 (bookmarks) => {
-                    if (asked === latest.current) {
-                        setList(bookmarks);
-                        setLoaded(true);
-                    }
+                    if (asked === latest.current) read(bookmarks);
                 },
                 (caught: unknown) => {
                     if (caught instanceof ApiUnreachableError) reportUnreachable();
@@ -80,7 +89,7 @@ export function useChatBookmarks(storyId: number, chatId: number): ChatBookmarks
                 }),
             );
         },
-        [storyId, chatId, reportUnreachable, refresh],
+        [storyId, chatId, reportUnreachable, refresh, read],
     );
 
     return useMemo(

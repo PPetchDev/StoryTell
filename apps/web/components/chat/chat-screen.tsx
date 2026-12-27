@@ -23,6 +23,7 @@ import { PeopleSheet } from '@/components/chat/people-sheet';
 import { LooseEndsSheet } from '@/components/chat/loose-ends-sheet';
 import { ConditionsSheet } from '@/components/chat/conditions-sheet';
 import { MemoryDrawer } from '@/components/chat/memory-drawer';
+import { bringMessage } from '@/components/chat/near-messages';
 import { NovelRequest, NovelView } from '@/components/chat/novel-view';
 import { PersonaPictures } from '@/components/chat/persona-pictures';
 import { ChaptersSheet } from '@/components/chat/chapters-sheet';
@@ -475,7 +476,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             showThreadAt(messageId, true);
             return;
         }
-        const target = document.getElementById(`message-${messageId}`);
+        const target = bringMessage(messageId);
         if (!target) return;
         window.history.replaceState(null, '', `#message-${messageId}`);
         for (const marked of document.querySelectorAll('.message-target')) marked.classList.remove('message-target');

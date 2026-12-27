@@ -12,11 +12,11 @@ import {
     PointerEvent,
     ReactNode,
     RefObject,
-    useCallback,
     useEffect,
     useId,
     useLayoutEffect,
     useMemo,
+    useReducer,
     useRef,
     useState,
 } from 'react';
@@ -26,11 +26,13 @@ import { useCastLookup } from '@/components/chat/character-profile';
 import { ACTION, ACTION_ICON, ACTION_WORD, MessageTabStop } from '@/components/chat/chat-classes';
 import { createLatePictures, LatePicturesContext } from '@/components/chat/late-pictures';
 import { AiMessageParts, MessageBody, UserLine } from '@/components/chat/message-body';
+import { usePlayerPictures } from '@/components/chat/persona-pictures';
 import { ReadAloudAction, ReadAloudControls, ReadAloudToggle, readingNowOf, useReadAloud } from '@/components/chat/read-aloud';
 import { MessageSnapshots } from '@/components/chat/snapshots';
 import { openThread } from '@/components/chat/speaker-banner';
 import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/chat/thai-reading';
 import { MessageThoughts } from '@/components/chat/message-thoughts';
+import { allArticles, articlesOf, bringMessage, createNearMessages, firstUnder, NearMessages, ROOM_PX, ThreadPlace } from '@/components/chat/near-messages';
 import { ReplyCostLine } from '@/components/chat/reply-cost';
 import { RevealedSecretCards } from '@/components/chat/secret-reveals';
 import { useShownText } from '@/components/chat/shown-text';
@@ -42,11 +44,11 @@ import { Cast, Portraits } from '@/lib/character-colour';
 import { forgetLostEdit, lostEditOf } from '@/lib/unsent-text';
 import { ChatStage, isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
 import { BroughtLine, messageLines } from '@/lib/bring-back';
+import { guessHeight, ThreadLook } from '@/lib/message-height';
 import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
 import { BannerStage, StageMoments, stageMoments } from '@/lib/stage';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
-import { withPieces } from '@/lib/signature';
-import { ForPieces, hasPicture, pieceHolders } from '@/lib/speaker-banner';
+import { hasPicture } from '@/lib/speaker-banner';
 import type { Telling } from '@/lib/telling';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
 import { useThreadNovel, useThreadPictures } from '@/lib/thread-look';
@@ -535,8 +537,8 @@ interface MessageViewProps {
     pictures: BannerStage | null;
     /** Chat text: Novel, else Bubbles. */
     novel: boolean;
-    /** Its lines that hold their speaker's piece (lib/signature.ts), by place, joined with commas. */
-    pieces: string;
+    /** Whether what is in it stands now, or its box alone. */
+    near: NearMessages;
     handlers: RowHandlers;
 }
 
@@ -546,8 +548,9 @@ interface MessageViewProps {
  * be cut there (KEPT). Its focus ring and a link's outline are drawn inside those edges and over the
  * pictures, which would cover an outline of its own.
  */
+const MESSAGE_BOX = 'relative -mx-5 -mt-2 px-5 py-2 outline-none';
 const MESSAGE = [
-    'relative -mx-5 -mt-2 px-5 py-2 outline-none',
+    MESSAGE_BOX,
     'after:pointer-events-none after:absolute after:inset-0 after:z-raised after:rounded-sm after:border-2 after:border-transparent',
     'focus-visible:after:border-accent',
     // A Dashboard or Memory link's Message, outlined (ticket 27); `message-target` is set by script.
@@ -562,6 +565,9 @@ const AFTER = { ai: 'mb-1.5', user: 'mb-6' } as const;
  * long Chat scrolled at half the frames without it. Only while nothing hangs out of it, as the ⋯ menu does.
  */
 const KEPT = 'contain-content';
+
+/** Far from the view a Message is its box alone (near-messages.ts), its height set on it. A long Chat has hundreds, so they have no more styles than that. */
+const BOX = `${MESSAGE_BOX} contain-strict`;
 
 /**
  * A Message that shows its Edit on a tap, while the thread allows taps (`data-can-tap`, set while
@@ -628,11 +634,19 @@ function moveBetweenMessages(event: KeyboardEvent<HTMLElement>): boolean {
     const step = keys[event.key];
     const thread = event.currentTarget.closest('[data-thread]');
     if (!step || !thread) return false;
-    const all = [...thread.querySelectorAll<HTMLElement>('article[data-message-id]')];
+    const all = allArticles(thread);
     const target = all[step(all, all.indexOf(event.currentTarget))];
     event.preventDefault();
-    target?.focus();
+    if (target) bringMessage(Number(target.dataset.messageId))?.focus();
     return true;
+}
+
+/** The words of a Message whose box stands alone, for the browser's own search: it opens the box where it finds them (near-messages.ts). */
+function WordsToFind({ message }: { message: Message }) {
+    const shown = useShownText();
+    const words = message.kind === 'user' ? `${message.identityName}: ${message.text}` : message.parts.map((part) => (part.kind === 'speech' ? `${part.speakerName}: ${shown(part.text)}` : shown(part.text))).join('\n');
+    // Set by hand: React knows `hidden` as on or off alone.
+    return <div ref={(element) => element?.setAttribute('hidden', 'until-found')}>{words}</div>;
 }
 
 /**
@@ -663,9 +677,15 @@ const MessageView = memo(function MessageView({
     cost,
     pictures,
     novel,
-    pieces,
+    near,
     handlers,
 }: MessageViewProps) {
+    const standing = near.standing(message.id);
+    const [, redraw] = useReducer((count: number) => count + 1, 0);
+    // Not useSyncExternalStore: that listens some time after the first drawing, and a change made before then came too late to hold the view.
+    useLayoutEffect(() => near.subscribe(message.id, redraw), [near, message.id]);
+    // What it is drawn from changed: as a box it may be of another height now.
+    useLayoutEffect(() => near.changed(message.id), [near, message, snapshots, jobs, cost, pictures, novel, thaiShown, thaiBusy, thaiFailed]);
     const readingNow = useMemo(() => (readPart === null ? null : { partIndex: readPart, paragraph: readParagraph }), [readPart, readParagraph]);
     const readings = useMemo<ThaiReadings>(
         () => ({
@@ -759,12 +779,68 @@ const MessageView = memo(function MessageView({
         }
     };
     const self = () => document.getElementById(messageAnchor(message.id));
+    const whole = standing.as === 'whole';
+    const inside = () => (
+        <MessageTabStop.Provider value={tabStop}>
+            {editing ? (
+                <EditForm
+                    message={message}
+                    later={later}
+                    onSave={(text) => {
+                        handlers.onSave(message, text);
+                        refocus(self);
+                    }}
+                    onCancel={() => {
+                        forgetLostEdit(message.id);
+                        handlers.onCancelEdit();
+                        refocus(self);
+                    }}
+                />
+            ) : (
+                <>
+                    {/* The story's closing passage says what it is (.scratch/endings/spec.md). */}
+                    {message.kind === 'ai' && message.epilogue && (
+                        <p className="mt-0 mb-2 text-sm font-semibold tracking-widest text-muted uppercase" data-epilogue-label>
+                            Epilogue
+                        </p>
+                    )}
+                    {/* A Character wrote first while the user was away (.scratch/reach-outs/spec.md). */}
+                    {message.kind === 'ai' && message.reachOut && (
+                        <p className={`mb-3.5 ${BETWEEN_LINES} text-muted`} data-reach-out-label>
+                            <span>{reachOutLabel(message.parts)}</span>
+                        </p>
+                    )}
+                    <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} />
+                    {/* What each Character thought before it, behind a tap (.scratch/character-minds/spec.md). */}
+                    {/* And, with "Show cost per reply" on, what it cost, in the same row (.scratch/cost-view/spec.md). */}
+                    {message.kind === 'ai' && <MessageThoughts thoughts={message.thoughts} meanwhile={message.meanwhile} after={cost ? <ReplyCostLine cost={cost} /> : undefined} />}
+                    {/* A Secret this reply told the user (.scratch/secret-reveals/spec.md). */}
+                    {message.kind === 'ai' && <RevealedSecretCards messageId={message.id} />}
+                </>
+            )}
+            {/* Its Thai reading, or why one failed: under the story text, above the Snapshots. */}
+            {!editing && <ThaiReadingBlock message={message} readings={readings} />}
+            {message.kind === 'ai' && (
+                <MessageSnapshots snapshots={snapshots} jobs={jobs} onOpen={handlers.onOpenSnapshot} onDismiss={handlers.onDismissSnapshot} />
+            )}
+            {/* A bookmarked Message says so, so the marks show while scrolling (.scratch/chat-search/spec.md). */}
+            {!editing && <BookmarkedMark messageId={message.id} end={message.kind === 'user'} />}
+            {!editing && tools}
+            {/* Read aloud's Pause, Resume and Stop while it is being read, whether or not its tools show. */}
+            {!editing && message.kind === 'ai' && beingRead && <ReadAloudControls messageId={message.id} />}
+        </MessageTabStop.Provider>
+    );
     return (
         <article
             id={messageAnchor(message.id)}
             data-message-id={message.id}
             data-reply={message.kind === 'ai' ? '' : undefined}
-            className={[MESSAGE, AFTER[message.kind], !withRow && !tapped && !editing && !beingRead && KEPT, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
+            className={
+                whole
+                    ? [MESSAGE, AFTER[message.kind], !withRow && !tapped && !editing && !beingRead && KEPT, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')
+                    : `${BOX} ${AFTER[message.kind]}`
+            }
+            style={whole ? undefined : { height: standing.height }}
             aria-label={messageLabel(message)}
             aria-describedby={keysHintId}
             tabIndex={tabStop ? 0 : -1}
@@ -774,54 +850,16 @@ const MessageView = memo(function MessageView({
             onPointerUp={swipeEnd}
             onPointerCancel={() => (swipeRef.current = null)}
         >
-            <MessageTabStop.Provider value={tabStop}>
-                {editing ? (
-                    <EditForm
-                        message={message}
-                        later={later}
-                        onSave={(text) => {
-                            handlers.onSave(message, text);
-                            refocus(self);
-                        }}
-                        onCancel={() => {
-                            forgetLostEdit(message.id);
-                            handlers.onCancelEdit();
-                            refocus(self);
-                        }}
-                    />
-                ) : (
-                    <>
-                        {/* The story's closing passage says what it is (.scratch/endings/spec.md). */}
-                        {message.kind === 'ai' && message.epilogue && (
-                            <p className="mt-0 mb-2 text-sm font-semibold tracking-widest text-muted uppercase" data-epilogue-label>
-                                Epilogue
-                            </p>
-                        )}
-                        {/* A Character wrote first while the user was away (.scratch/reach-outs/spec.md). */}
-                        {message.kind === 'ai' && message.reachOut && (
-                            <p className={`mb-3.5 ${BETWEEN_LINES} text-muted`} data-reach-out-label>
-                                <span>{reachOutLabel(message.parts)}</span>
-                            </p>
-                        )}
-                        <MessageBody message={message} cast={cast} portraits={portraits} readingNow={readingNow} pictures={pictures} novel={novel} pieces={pieces} />
-                        {/* What each Character thought before it, behind a tap (.scratch/character-minds/spec.md). */}
-                        {/* And, with "Show cost per reply" on, what it cost, in the same row (.scratch/cost-view/spec.md). */}
-                        {message.kind === 'ai' && <MessageThoughts thoughts={message.thoughts} meanwhile={message.meanwhile} after={cost ? <ReplyCostLine cost={cost} /> : undefined} />}
-                        {/* A Secret this reply told the user (.scratch/secret-reveals/spec.md). */}
-                        {message.kind === 'ai' && <RevealedSecretCards messageId={message.id} />}
-                    </>
-                )}
-                {/* Its Thai reading, or why one failed: under the story text, above the Snapshots. */}
-                {!editing && <ThaiReadingBlock message={message} readings={readings} />}
-                {message.kind === 'ai' && (
-                    <MessageSnapshots snapshots={snapshots} jobs={jobs} onOpen={handlers.onOpenSnapshot} onDismiss={handlers.onDismissSnapshot} />
-                )}
-                {/* A bookmarked Message says so, so the marks show while scrolling (.scratch/chat-search/spec.md). */}
-                {!editing && <BookmarkedMark messageId={message.id} end={message.kind === 'user'} />}
-                {!editing && tools}
-                {/* Read aloud's Pause, Resume and Stop while it is being read, whether or not its tools show. */}
-                {!editing && message.kind === 'ai' && beingRead && <ReadAloudControls messageId={message.id} />}
-            </MessageTabStop.Provider>
+            {whole ? (
+                inside()
+            ) : standing.as === 'trying' ? (
+                // As the Message itself would hold it: read once for its height, and never seen.
+                <div className="-mx-5 -my-2 flow-root px-5 py-2" data-trying="">
+                    {inside()}
+                </div>
+            ) : (
+                standing.known && <WordsToFind message={message} />
+            )}
         </article>
     );
 }, sameRow);
@@ -857,14 +895,18 @@ function replyStart(content: HTMLElement): number | null {
     return reply ? reply.getBoundingClientRect().top - content.getBoundingClientRect().top : null;
 }
 
-/** The first thing in the thread's view, as a way to ask where it stands on the screen: a block of a reply, or the foot of a Message none of whose blocks are. */
+/** The first thing in the thread's view, as a way to ask where it stands on the screen: a block of a reply, or an edge of a Message none of whose blocks are. */
 function firstInView(thread: HTMLElement): (() => number) | null {
     const { top } = thread.getBoundingClientRect();
     const inView = (element: Element) => element.getBoundingClientRect().bottom > top;
-    const article = [...thread.querySelectorAll('article[data-message-id]')].find(inView);
+    const articles = articlesOf(thread);
+    const article = articles[firstUnder(articles, top)];
     if (!article) return null;
     const block = [...article.querySelectorAll('[data-parts] > *')].find(inView);
-    return () => (block ? block.getBoundingClientRect().top : article.getBoundingClientRect().bottom);
+    if (block) return () => block.getBoundingClientRect().top;
+    // One that begins in the view, as where a link leads to, stays where it begins.
+    const edge = article.getBoundingClientRect().top >= top - 1 ? 'top' : 'bottom';
+    return () => article.getBoundingClientRect()[edge];
 }
 
 /** How close to the end, in pixels, still counts as reading at the end. */
@@ -915,7 +957,7 @@ const BY_HAND_MS = 1_500;
  * kept as tall as that view needs, and no taller: that room goes as the user scrolls off it, or anything makes
  * it out of date. Another width, height or text size places the reply again, until the user has scrolled.
  */
-function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, openAt: OpenAt | null, telling: Telling | null) {
+function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, openAt: OpenAt | null, telling: Telling | null, nearMessages: (place: ThreadPlace) => NearMessages, guess: () => (messageId: number) => number) {
     const threadRef = useRef<HTMLElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const atEndRef = useRef(true);
@@ -975,27 +1017,37 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             },
         };
     });
-    const [late] = useState(() =>
-        createLatePictures({
-            thread: () => threadRef.current,
-            atEnd: () => atEndRef.current,
-            keep: (change) => {
-                const thread = threadRef.current;
-                if (!thread) return change();
-                const where = firstInView(thread);
-                const before = where?.() ?? 0;
-                change();
-                const moved = where ? where() - before : 0;
-                // Never written where nothing moved: it would stop a fling.
-                if (Math.abs(moved) > 0.01) {
-                    thread.scrollTop += moved;
-                    if (atEndRef.current || heldRef.current) placedRef.current = thread.scrollTop;
-                }
-                if (heldRef.current && contentRef.current) heldRef.current.start = replyStart(contentRef.current);
-                keptRef.current = { content: thread.scrollHeight, view: thread.clientHeight };
-            },
-        }),
-    );
+    /** A thread is scrolled by whole pixels of the screen: what was left over the last time, and where the thread stood then. */
+    const owedRef = useRef({ px: 0, top: -1 });
+    /** Makes a change with the first line in view held where it is on the screen. */
+    const [keep] = useState(() => (change: () => void) => {
+        const thread = threadRef.current;
+        if (!thread) return change();
+        // Scrolled up a moment ago, and the browser has not told of it yet: the end is left (onScroll), whatever the change moves.
+        if (thread.scrollTop < placedRef.current - 1) atEndRef.current = false;
+        const where = firstInView(thread);
+        const owed = owedRef.current.top === thread.scrollTop ? owedRef.current.px : 0;
+        const before = (where?.() ?? 0) - owed;
+        change();
+        const moved = where ? where() - before : 0;
+        // Never written where nothing moved: it would stop a fling.
+        if (Math.abs(moved) > 0.01) {
+            thread.scrollTop += moved;
+            const left = where!() - before;
+            owedRef.current = { px: Math.abs(left) < 1 ? left : 0, top: thread.scrollTop };
+            if (atEndRef.current || heldRef.current) placedRef.current = thread.scrollTop;
+        }
+        if (heldRef.current && contentRef.current) heldRef.current.start = replyStart(contentRef.current);
+        keptRef.current = { content: thread.scrollHeight, view: thread.clientHeight };
+    });
+    const [late] = useState(() => createLatePictures({ thread: () => threadRef.current, atEnd: () => atEndRef.current, keep }));
+    const busyRef = useRef(false);
+    const [near] = useState(() => nearMessages({ thread: () => threadRef.current, keep, busy: () => busyRef.current }));
+    const guessRef = useRef(guess);
+    useLayoutEffect(() => {
+        busyRef.current = writing || telling !== null;
+        guessRef.current = guess;
+    });
 
     // A turn starts and the thread goes to its end: nothing on the screen stays where it is.
     useLayoutEffect(() => {
@@ -1101,6 +1153,7 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
                 else if (own) held.placed = false;
             }
             if (!held || held.told) view.trim();
+            restSoon();
             const fromEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
             const slack = own ? AT_END_SLACK_BY_HAND : AT_END_SLACK;
             if (fromEnd <= slack) {
@@ -1120,12 +1173,28 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             if (atEndRef.current && !touching && !heldRef.current) toEnd();
         };
         const inner = content.querySelector<HTMLElement>('[data-thread-inner]')!;
-        const look = () => `${thread.clientWidth} ${thread.clientHeight} ${thread.style.getPropertyValue('--story-size')}`;
+        const lines = () => `${thread.clientWidth} ${thread.style.getPropertyValue('--story-size')}`;
+        const look = () => `${lines()} ${thread.clientHeight}`;
         let looked = look();
+        let lined = lines();
+        /** What is being read, and where it stands on the screen, as the thread last rested. */
+        let reading: { where: () => number; at: number } | null = null;
+        let resting = 0;
+        const rest = () => {
+            const where = firstInView(thread);
+            reading = where && { where, at: where() - thread.getBoundingClientRect().top };
+        };
+        const restSoon = () => {
+            window.clearTimeout(resting);
+            resting = window.setTimeout(rest, 150);
+        };
         let tall = inner.offsetHeight;
         const observer = new ResizeObserver(() => {
             const held = heldRef.current;
             const other = look() !== looked;
+            const otherLines = lines() !== lined;
+            lined = lines();
+            if (otherLines) near.guess(guessRef.current());
             const shorter = inner.offsetHeight < tall;
             looked = look();
             tall = inner.offsetHeight;
@@ -1147,9 +1216,14 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             else if (other || shorter) content.style.minHeight = '';
             else view.trim();
             if (atEndRef.current && !touching && !heldRef.current) toEnd();
+            // The phone was turned, or the text is of another size: what was being read stays where it was.
+            else if (otherLines && !heldRef.current && reading) thread.scrollTop += reading.where() - thread.getBoundingClientRect().top - reading.at;
+            near.look();
             late.resized();
         });
         const unfollow = late.follow();
+        const unwatch = near.follow();
+        restSoon();
         const passive = { passive: true } as const;
         thread.addEventListener('scroll', onScroll, passive);
         thread.addEventListener('touchstart', onTouchStart, passive);
@@ -1171,11 +1245,13 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             thread.removeEventListener('wheel', byHand);
             thread.removeEventListener('keydown', byHand);
             observer.disconnect();
+            window.clearTimeout(resting);
             unfollow();
+            unwatch();
         };
-    }, [late, view]);
+    }, [late, near, view]);
 
-    return { threadRef, contentRef, late };
+    return { threadRef, contentRef, late, near };
 }
 
 /** Where the thread opens instead of its end: a Message, outlined when a link led there. */
@@ -1291,8 +1367,7 @@ interface MessageListProps {
     /** The stage at each Message, for the banners; null with Pictures in the Chat off. */
     moments: StageMoments | null;
     novel: boolean;
-    /** Which lines hold a piece, by Message. */
-    pieces: ReadonlyMap<string, string>;
+    near: NearMessages;
     newReplies: NewReplies | null;
     tapped: number | null;
     /** The Message that is the thread's tab stop. */
@@ -1346,7 +1421,7 @@ const MessageList = memo(function MessageList({
     costs,
     moments,
     novel,
-    pieces,
+    near,
     newReplies,
     tapped,
     tabStop,
@@ -1361,7 +1436,21 @@ const MessageList = memo(function MessageList({
     const snapshotsOf = useMemo(() => byMessage(snapshots.snapshots), [snapshots.snapshots]);
     const jobsOf = useMemo(() => byMessage(snapshots.jobs), [snapshots.jobs]);
 
+    const toCome = near.toCome();
+    const [, redraw] = useReducer((count: number) => count + 1, 0);
+    useLayoutEffect(() => near.onCome(redraw), [near]);
+    let room = 0;
+
     return shown.map((message, index) => {
+        // Boxes that are still to come are one room, under the last of them.
+        if (toCome.has(message.id)) {
+            room += ROOM_PX;
+            const more = index + 1 < shown.length && toCome.has(shown[index + 1].id);
+            if (more) return null;
+            const height = room;
+            room = 0;
+            return <div key={`room-${message.id}`} style={{ height }} />;
+        }
         const isEditing = editing === message.id;
         const withRow = canEdit && message === newestAiMessage;
         const isTapped = canEdit && !withRow && tapped === message.id;
@@ -1394,7 +1483,7 @@ const MessageList = memo(function MessageList({
                 cost={costs?.get(message.id) ?? null}
                 pictures={picturesOf(message, moments)}
                 novel={novel}
-                pieces={pieces.get(String(message.id)) ?? ''}
+                near={near}
                 handlers={handlers}
             />
             </Fragment>
@@ -1466,34 +1555,10 @@ function useReadMessages(threadRef: RefObject<HTMLElement | null>, contentRef: R
     }, [threadRef, contentRef]);
 }
 
-/** The line being sent and the reply being written, which have no id yet. */
-const SENDING = 'sending';
-const WRITTEN = 'written';
-
-/**
- * Which lines hold their speaker's piece (lib/signature.ts), by Message, as places joined with commas. The
- * line being sent and the reply being written are counted where they will be stored, so nothing changes
- * when they are.
- */
-function usePieces(shown: readonly Message[], pending: PendingLine | null, written: readonly MessagePart[] | null, picturesOn: boolean): ReadonlyMap<string, string> {
-    const text = useShownText();
-    const character = useCastLookup();
-    const pictured = useCallback((id: number) => picturesOn && hasPicture(character(id)), [picturesOn, character]);
-    const stored = useMemo(() => pieceHolders(shown, text, pictured), [shown, text, pictured]);
-    const coming: ForPieces[] = [];
-    if (pending) coming.push({ id: SENDING, kind: 'user', personaId: pending.personaId });
-    if (written) coming.push({ id: WRITTEN, kind: 'ai', parts: written });
-    // As text, so the list is the same object while a reply is written and nothing in it changes.
-    const keys = [...withPieces([...stored, ...pieceHolders(coming, text, pictured)])].join(' ');
-    return useMemo(() => {
-        const lines = new Map<string, string>();
-        for (const key of keys === '' ? [] : keys.split(' ')) {
-            const [id, line] = key.split(':');
-            lines.set(id, lines.has(id) ? `${lines.get(id)},${line}` : line);
-        }
-        return lines;
-    }, [keys]);
-}
+/** From where the thread's column has one width, that of its lines of text there, and what stands beside them on a phone. */
+const WIDE_PX = 1024;
+const WIDE_COLUMN_PX = 672;
+const NARROW_SIDES_PX = 40;
 
 /**
  * The Chat's Messages in order, as their own scroll area between the top bar and the composer.
@@ -1518,12 +1583,27 @@ export function ChatThread(props: ChatThreadProps) {
     const picturesOn = useThreadPictures();
     const novel = useThreadNovel();
     const moments = useMemo(() => (picturesOn ? stageMoments(stage, messages.map((message) => message.id)) : null), [picturesOn, stage, messages]);
-    const pieces = usePieces(shown, pending, streaming ? replySoFar : null, picturesOn);
     const last = shown[shown.length - 1];
     // The newest Message's text is in the key too: an edit replaces it in place, under its id.
     const newest = last ? `${last.id}:${messageText(last)}` : '';
     // A growing reply is followed by the size observer, and only while the user is at the end.
-    const { threadRef, contentRef, late } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt, telling);
+    const size = STORY_TEXT_SIZE[useTextSize()];
+    const character = useCastLookup();
+    const playerPictured = usePlayerPictures();
+    /** How high each Message will be, about, in the thread as it is now. */
+    const guess = () => {
+        const wide = window.innerWidth >= WIDE_PX;
+        const look: ThreadLook = { width: wide ? WIDE_COLUMN_PX : window.innerWidth - NARROW_SIDES_PX, size: parseFloat(size) * 16, wide, pictured: picturesOn ? (id) => hasPicture(character(id)) : null, player: playerPictured };
+        const byId = new Map(shown.map((message) => [message.id, message]));
+        return (id: number) => (byId.has(id) ? guessHeight(byId.get(id)!, look) : 0);
+    };
+    const { threadRef, contentRef, late, near } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt, telling, (place) => {
+        const ids = shown.map((message) => message.id);
+        const named = /^#message-(\d+)$/.exec(window.location.hash);
+        const target = [openAt?.messageId, named ? Number(named[1]) : null, newReplies?.firstId].find((id) => typeof id === 'number' && ids.includes(id));
+        return createNearMessages(place, ids, target === undefined ? ids.length - 1 : ids.indexOf(target!), guess(), window.innerHeight);
+    }, guess);
+    useLayoutEffect(() => near.inOrder(shown.map((message) => message.id)), [near, shown]);
     useTelling(threadRef, telling, `${streaming}:${newest}`, !streaming, (told) => props.onTold?.(told));
     useReadMessages(threadRef, contentRef, props.onRead);
     // After the scroll is where it opens.
@@ -1534,7 +1614,7 @@ export function ChatThread(props: ChatThreadProps) {
     useLayoutEffect(() => {
         if (replySoFar && replySoFar.length > 0) late.writing(replySoFar);
     }, [replySoFar, late]);
-    const storySize = { '--story-size': STORY_TEXT_SIZE[useTextSize()] } as CSSProperties;
+    const storySize = { '--story-size': size } as CSSProperties;
     const [tapped, setTapped] = useTappedMessage(canEdit);
     const keysHintId = useId();
 
@@ -1613,7 +1693,7 @@ export function ChatThread(props: ChatThreadProps) {
                     costs={costs}
                     moments={moments}
                     novel={novel}
-                    pieces={pieces}
+                    near={near}
                     newReplies={newReplies}
                     tapped={tapped}
                     tabStop={tabStop}
@@ -1622,13 +1702,13 @@ export function ChatThread(props: ChatThreadProps) {
                 />
                 {pending && (
                     <article className={`${MESSAGE} ${AFTER.user}`} aria-label={`${pending.identityName} said`} aria-busy="true">
-                        <UserLine identityName={pending.identityName} text={pending.text} roll={pending.roll ? 'pending' : null} personaId={pending.personaId} face={pending.face ?? null} pictures={moments?.now ?? null} piece={pieces.has(SENDING)} />
+                        <UserLine identityName={pending.identityName} text={pending.text} roll={pending.roll ? 'pending' : null} personaId={pending.personaId} face={pending.face ?? null} pictures={moments?.now ?? null} />
                     </article>
                 )}
                 {streaming && (
                     <article className={`${MESSAGE} ${AFTER.ai}`} aria-label="AI reply" aria-busy="true" data-reply="">
                         <LatePicturesContext.Provider value={null}>
-                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} pieces={pieces.get(WRITTEN)} writing={!telling} />
+                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} writing={!telling} />
                         </LatePicturesContext.Provider>
                     </article>
                 )}

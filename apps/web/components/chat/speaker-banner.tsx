@@ -176,7 +176,12 @@ function watchNear(thread: Element, element: Element, tell: () => void): () => v
     };
 }
 
-/** The threads that are on the page: a Message that comes now is one just sent or written, or shown anew. */
+function nearView(element: Element, view: DOMRect): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    return bottom > view.top - NEAR_PX && top < view.bottom + NEAR_PX;
+}
+
+/** The threads that are on the page: a Message that comes near the view now has its pictures at once. */
 const open = new WeakSet<Element>();
 
 /**
@@ -185,10 +190,7 @@ const open = new WeakSet<Element>();
  */
 export function openThread(thread: Element) {
     const view = thread.getBoundingClientRect();
-    for (const [element, tell] of watches.get(thread)?.tell ?? []) {
-        const { top, bottom } = element.getBoundingClientRect();
-        if (bottom > view.top - NEAR_PX && top < view.bottom + NEAR_PX) tell();
-    }
+    for (const [element, tell] of watches.get(thread)?.tell ?? []) if (nearView(element, view)) tell();
     open.add(thread);
 }
 
@@ -204,7 +206,7 @@ export function useNear(reply: RefObject<HTMLElement | null>, on: boolean): bool
         const element = reply.current;
         const thread = element?.closest('[data-thread]');
         if (!on || near || !element || !thread) return;
-        if (open.has(thread)) {
+        if (open.has(thread) && nearView(element, thread.getBoundingClientRect())) {
             setNear(true);
             return;
         }

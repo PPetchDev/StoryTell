@@ -108,6 +108,19 @@ for (const [text, width] of [
     });
 }
 
+test('the player has their piece on every Message, one after another', async ({ page, request }) => {
+    const { url, chat } = await chatWith(page, request, { joy: '#ffc46b' });
+    for (const text of ['I sit.', 'I stay.', 'I sleep.']) {
+        await scriptTurn(request, 'The fire burns on.', judged('joy', []));
+        expect((await request.post(`${chat}/messages`, { data: { text } })).ok()).toBe(true);
+        await expect.poll(async () => (await (await request.get(chat)).json()).messages.at(-1).judge.status).toBe('done');
+    }
+    await page.goto(url);
+    await expect(mine(page)).toHaveCount(3);
+    await expect(mine(page).locator('.balloon[data-piece="right"]')).toHaveCount(3);
+    await expect(mine(page).locator('[data-piece-drawn][src*="fox-tail"]')).toHaveCount(3);
+});
+
 test('without a picture the player has the drawn frame, and with the pictures off no face', async ({ page, request }) => {
     const { url, chat, story } = await chatWith(page, request, null);
     await scriptTurn(request, '@Nara: Sit.', judged('neutral', ['joy']));
@@ -116,6 +129,8 @@ test('without a picture the player has the drawn frame, and with the pictures of
     const frame = mine(page).locator('[data-player-frame]');
     await expect(frame).toHaveText('Ash: I sit.');
     await expect(mine(page).locator('[data-player-banner]')).toHaveCount(0);
+    // The piece comes with a picture alone.
+    await expect(mine(page).locator('img')).toHaveCount(0);
     await expect(frame.getByText('Ash:')).toHaveCSS('color', 'rgb(255, 255, 255)');
     // As wide as its words, at the right.
     const [box, thread] = [(await frame.boundingBox())!, (await mine(page).boundingBox())!];
@@ -132,15 +147,15 @@ test('without a picture the player has the drawn frame, and with the pictures of
     await page.reload();
     await expect(frame).toHaveText('Ash: I sit.');
     await expect(frame.getByText('Ash:')).toHaveCSS('color', 'rgb(160, 204, 255)');
-    await expect(mine(page).locator('img:not([data-piece-drawn])')).toHaveCount(0);
+    await expect(page.locator('[data-thread] article img')).toHaveCount(0);
+    await expect(page.locator('[data-thread] [data-piece]')).toHaveCount(0);
 });
 
-test('a Character keeps a side, a colour and a piece, and comes again without the piece', async ({ page, request }) => {
+test('a Character keeps a side and a colour, and has their piece under every picture and nowhere else', async ({ page, request }) => {
     const { url, chat } = await chatWith(page, request, null);
     await scriptTurn(request, '@Nara: One.\n\n@Kai: Two.\n\n@Nara: Three.\n\n@Tam: Four.', judged('neutral', ['neutral', 'neutral', 'neutral']));
     expect((await request.post(`${chat}/messages`, { data: { text: 'I sit.' } })).ok()).toBe(true);
     await page.goto(url);
-    // Her line in the Opening is the first that may hold her piece.
     const first = page.getByRole('article', { name: 'Opening' }).getByRole('group', { name: 'Nara' });
     await expect(first).toHaveAttribute('data-piece', 'left');
     await expect(first.locator('[data-piece-drawn]')).toHaveAttribute('src', /witch-hat/);
@@ -151,7 +166,11 @@ test('a Character keeps a side, a colour and a piece, and comes again without th
     await expect(reply(page).locator('.balloon-tail')).toHaveCount(2);
     await expect(balloons.nth(2)).toHaveText('Nara: Three.');
     await expect(balloons.nth(2).locator('.balloon-tail, img')).toHaveCount(0);
-    await expect(reply(page).locator('[data-piece-drawn]')).toHaveCount(0);
+    // Close as it is to the one in the Opening, her first line here has it again; her next one, with no picture, does not; Kai has none of his own.
+    await expect(balloons.nth(0)).toHaveAttribute('data-piece', 'left');
+    await expect(balloons.nth(0).locator('[data-piece-drawn]')).toHaveAttribute('src', /witch-hat/);
+    await expect(reply(page).locator('[data-piece]')).toHaveCount(1);
+    await expect(reply(page).locator('[data-piece-drawn]')).toHaveCount(1);
     // Nara, the first of the cast, on the right: her label at the left; Kai the other way round.
     const [nara, kai] = await Promise.all([0, 1].map(async (index) => (await reply(page).locator('[data-name-plate]').nth(index).boundingBox())!));
     expect(nara.x).toBe(10);

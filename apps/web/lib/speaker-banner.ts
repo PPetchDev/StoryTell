@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 
 import type { MessagePart, StageSprite } from './chat';
 import { type Emotion, type FaceEmotion, type LinePicture, linePicture, outfitPicture, type PictureSource } from './expressions';
-import type { PieceHolder } from './signature';
 import type { PortraitCrop } from './story';
 
 /** Whether there is any picture of a Character. An outfit is drawn from the Reference image, so it never adds one. */
@@ -73,29 +72,6 @@ export function playerPicture(source: PictureSource, face: FaceEmotion | null): 
     const drawn = STANDS_IN.find((emotion) => source.expressions.some((one) => one.emotion === emotion && one.cutoutPath));
     if (drawn) return linePicture(source, drawn);
     return line.whole || source.expressions.length === 0 ? line : linePicture(source, source.expressions[0].emotion);
-}
-
-/** Whose words a Message of the player's are, for its piece: the Role's, or that Persona's. */
-const playerKey = (personaId: number | null | undefined) => (personaId === null || personaId === undefined ? 'role' : `persona-${personaId}`);
-
-/** A Message as far as the pieces go: one stored, the line being sent, or the reply being written. */
-export type ForPieces = { id: number | string } & ({ kind: 'user'; personaId?: number | null } | { kind: 'ai'; parts: readonly MessagePart[] });
-
-/** What finds a line's piece again. A Message of the player's has one line. */
-export const pieceKey = (messageId: number | string, line = 0) => `${messageId}:${line}`;
-
-/**
- * Every line of a Chat that a piece may hold, in order: the player's Messages, and the balloon under each
- * large picture. Small pictures come late, so theirs are never counted.
- */
-export function pieceHolders(messages: readonly ForPieces[], shown: (text: string) => string, pictured: (characterId: number) => boolean): PieceHolder[] {
-    return messages.flatMap((message): PieceHolder[] => {
-        if (message.kind === 'user') return [{ key: pieceKey(message.id), owner: playerKey(message.personaId) }];
-        return picturedLines(message.parts, shown, pictured, () => null).large.map((index) => {
-            const part = message.parts[index];
-            return { key: pieceKey(message.id, index), owner: `character-${part.kind === 'speech' ? part.characterId : null}` };
-        });
-    });
 }
 
 /** The parts that are a Character's first line in the reply, where their name opens the profile while the Chat shows no pictures. */

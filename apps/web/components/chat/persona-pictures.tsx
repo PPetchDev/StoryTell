@@ -125,6 +125,12 @@ export function usePlayerSource(personaId: number | null | undefined): PictureSo
     return { referenceImagePath, referenceCutoutPath, portraitCrop, expressions };
 }
 
+/** Whether the Role (null) or a Persona has any picture, asked for many lines at once. */
+export function usePlayerPictures(): (personaId: number | null | undefined) => boolean {
+    const pictures = useContext(PersonaPicturesContext);
+    return (id) => (id === null || id === undefined ? pictures.role !== null || pictures.roleFaces.length > 0 : id in pictures.personas || (pictures.personaFaces[id]?.length ?? 0) > 0);
+}
+
 /** The colour and the piece of a line's writer. */
 export function usePlayerSignature(personaId: number | null | undefined): { colour: string; piece: Piece | null } {
     const pictures = useContext(PersonaPicturesContext);

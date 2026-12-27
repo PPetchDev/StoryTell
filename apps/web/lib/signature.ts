@@ -1,6 +1,7 @@
 /*
  * A Character's Signature (CONTEXT.md): the colour and the piece that tell their words apart at a
- * glance. The drawings are files of the app, so a new piece comes with a release.
+ * glance. The drawings are files of the app, so a new piece comes with a release. In the Chat every balloon
+ * under a picture holds its speaker's piece, and no other does (.scratch/ink-look/issues/05-a-piece-under-every-picture.md).
  */
 
 interface PieceDrawing {
@@ -38,33 +39,4 @@ export function pieceOf(key: string | null | undefined): Piece | null {
     if (!key || !Object.hasOwn(PIECES, key)) return null;
     const drawing = PIECES[key];
     return { ...drawing, src: `/ink/${drawing.folder ?? 2}/pieces/${key}.webp` };
-}
-
-/** A balloon or a Message of the player's that a piece may hold, in the order of the thread. */
-export interface PieceHolder {
-    /** What finds it again: the Message, and the line in it. */
-    key: string;
-    /** Whose words they are. */
-    owner: string;
-}
-
-/** How many others must stand between two pieces of the same owner. */
-const APART = 8;
-
-/**
- * Which of them have their owner's piece (brief 2026-12-26-ink-step-2-chat, section 4): the first of each
- * owner, and one with at least eight others between it and that owner's last piece. Counted from the
- * start, so a newer line never changes an older one, and by who speaks alone, never by a feeling: it is
- * known while the reply is written, and nothing comes or goes later.
- */
-export function withPieces(holders: readonly PieceHolder[]): ReadonlySet<string> {
-    const last = new Map<string, number>();
-    const keys = new Set<string>();
-    for (const [index, { key, owner }] of holders.entries()) {
-        const before = last.get(owner);
-        if (before !== undefined && index - before <= APART) continue;
-        last.set(owner, index);
-        keys.add(key);
-    }
-    return keys;
 }

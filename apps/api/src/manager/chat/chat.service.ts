@@ -2885,7 +2885,7 @@ export class ChatManagerService {
         this.requirePlayable(story);
         // Both checks read only, so they run together; credit out is still told before the cap, as it was when they ran in turn.
         // Before anything is saved, so a refused send leaves the Chat as it was (.scratch/accounts/spec.md).
-        const [creditOut, underCap] = await Promise.allSettled([this.textCreditOut(), this.spendCap.assertUnderCap()]);
+        const [creditOut, underCap] = await Promise.allSettled([this.gateway.textCreditOut(), this.spendCap.assertUnderCap()]);
         if (creditOut.status === 'rejected') throw creditOut.reason;
         if (creditOut.value) throw new OutOfCreditError('text');
         if (underCap.status === 'rejected') throw underCap.reason;

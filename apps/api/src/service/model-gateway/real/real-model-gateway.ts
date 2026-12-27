@@ -70,6 +70,7 @@ import {
 import { defaultSleep, SleepFn } from './http.js';
 import { OpenRouterChatRequest, OpenRouterChatResult, SamplerRefusedError, TextBill } from './openrouter-client.js';
 import { SCENE_DECISION_MODELS } from './decision-models.js';
+import { KnownCredit } from './known-credit.js';
 import { NANOGPT_HOST, NanoGptTextClient } from './nanogpt-text-client.js';
 import { TextHost } from './text-hosts.js';
 import { OwnCutoutUnavailableError, SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
@@ -214,6 +215,10 @@ export class RealModelGateway extends ModelGateway {
     private readonly outUntil = new Map<TextHost['name'], number>();
     /** Each host's last balance reading, reused for `creditCacheMs`; a reading in flight is shared. */
     private readonly hostCredit = new Map<TextHost['name'], { readAt: number; reading: Promise<CreditBalance> }>();
+    /** What each host's last told balance still leaves, for the turn that does not wait for a new one. */
+    private readonly knownCredit = new KnownCredit();
+    /** Each host whose balance is being read beside a turn already let in. */
+    private readonly readBeside = new Map<TextHost['name'], Promise<CreditBalance>>();
     /** Each host passed over for a balance at or below zero, and until when that is not logged again. */
     private readonly usedUpLoggedUntil = new Map<TextHost['name'], number>();
     private readonly catalogue: ImageCatalogue;
@@ -380,10 +385,12 @@ export class RealModelGateway extends ModelGateway {
 
     /**
      * Whether a host's balance reads at or below zero, so a call passes it over for `next` without
-     * asking it. An unknown balance never does. Logged once per host per `outOfCreditSkipMs` while
+     * asking it. An unknown balance never does. While a turn's balance is read beside it, its calls go
+     * by the one that let it in (`textCreditOut`). Logged once per host per `outOfCreditSkipMs` while
      * it stays used up, and again after a reading above zero.
      */
     private async readsUsedUp(what: string, host: TextHost, next: TextHost): Promise<boolean> {
+        if (this.readBeside.has(host.name) && this.hasRoom(host)) return false;
         const { remainingUsd } = await this.creditOf(host);
         if (remainingUsd === null || remainingUsd > 0) {
             this.usedUpLoggedUntil.delete(host.name);
@@ -402,14 +409,35 @@ export class RealModelGateway extends ModelGateway {
     private creditOf(host: TextHost): Promise<CreditBalance> {
         const cached = this.hostCredit.get(host.name);
         if (cached && this.now() - cached.readAt < this.creditCacheMs) return cached.reading;
-        const reading = this.readCredit('text', () => host.credit());
-        const entry = { readAt: this.now(), reading };
+        const readAt = this.now();
+        const keep = this.knownCredit.begin(host.name, readAt);
+        const reading = this.readCredit('text', () => host.credit()).then((balance) => {
+            keep(balance);
+            return balance;
+        });
+        const entry = { readAt, reading };
         this.hostCredit.set(host.name, entry);
         // Only a provider error is read as unknown; anything else fails this call and is read again next time.
         reading.catch(() => {
             if (this.hostCredit.get(host.name) === entry) this.hostCredit.delete(host.name);
         });
         return reading;
+    }
+
+    /** Whether a host's last known balance lets a turn in unread; never after the host refused for credit. */
+    private hasRoom(host: TextHost): boolean {
+        return !this.isOutOfCredit(host) && this.knownCredit.hasRoom(host.name, this.now());
+    }
+
+    /** Reads a host's balance again, once it is due, while the turn goes on. */
+    private readAgainBeside(host: TextHost): void {
+        const reading = this.creditOf(host);
+        if (this.readBeside.get(host.name) === reading) return;
+        this.readBeside.set(host.name, reading);
+        const done = () => {
+            if (this.readBeside.get(host.name) === reading) this.readBeside.delete(host.name);
+        };
+        reading.then(done, done);
     }
 
     private rememberOutOfCredit(host: TextHost): void {
@@ -608,7 +636,7 @@ export class RealModelGateway extends ModelGateway {
                 const { answers, inputTokens } = await client.decisions(model.id, request.state, model.questions);
                 const probability = model.probability(answers);
                 if (!Number.isFinite(probability)) throw new ProviderOutageError(`${model.name} gave no probability`);
-                await this.deps.usage.record({
+                await this.recordUsage({
                     kind: request.kind,
                     pool: 'text',
                     model: model.name,
@@ -630,9 +658,15 @@ export class RealModelGateway extends ModelGateway {
         throw new ProviderOutageError(`No decision model answered ${request.kind}: ${failures.join('; ')}`);
     }
 
+    /** Every UsageRecord goes through here, so the known balances count what was spent since they were read. */
+    private recordUsage(record: NewUsageRecord): Promise<void> {
+        this.knownCredit.count(record);
+        return this.deps.usage.record(record);
+    }
+
     /** One text-pool UsageRecord for what a call billed, naming the host (and its own model, if it has one) that answered. */
     private recordText(request: TextCompletionRequest, modelName: string, bill: TextBill, host: TextHost, endpoint?: string): Promise<void> {
-        return this.deps.usage.record({
+        return this.recordUsage({
             kind: request.kind,
             pool: 'text',
             model: host.ownModel ?? modelName,
@@ -698,7 +732,7 @@ export class RealModelGateway extends ModelGateway {
         const { result, host } = answered;
         // Whole billionths of a dollar: a search is about $0.000005.
         const costUsd = result.costUsd ?? Math.round(result.promptTokens * model.priceUsdPerMillion * 1e3) / 1e9;
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'text',
             model: modelName,
@@ -729,7 +763,7 @@ export class RealModelGateway extends ModelGateway {
             return undefined;
         }
         const { vectors, promptTokens, costUsd } = answered;
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'text',
             model: EMBEDDING_MODEL,
@@ -753,7 +787,7 @@ export class RealModelGateway extends ModelGateway {
     ): Promise<EmbeddingResult> {
         this.logger.warn(`${request.kind}: answered by the app's own bge-m3, as no embedding host could (${reason}).`);
         const { vectors, promptTokens } = await backup.embed(request.inputs);
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'text',
             model: EMBEDDING_MODEL,
@@ -824,7 +858,7 @@ export class RealModelGateway extends ModelGateway {
             referenceImages: request.referenceImages,
             ...(plan.size === '2K' ? { resolution: '2K' as const } : {}),
         });
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'image',
             model: plan.spec.id,
@@ -842,7 +876,7 @@ export class RealModelGateway extends ModelGateway {
 
     /** A draw that costs no money in Usage ($0) under its own host: the Alibaba plan's Credits, the NanoGPT subscription or ModelScope's free quota pay for it. */
     private async recordFreeDraw(request: ImageGenerationRequest, model: string, host: string): Promise<void> {
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'image',
             model,
@@ -914,7 +948,7 @@ export class RealModelGateway extends ModelGateway {
         const image = own ? await own.removeBackground(source) : await this.deps.venice.removeBackground(source);
         const costUsd = own ? 0 : IMAGE_CUTOUT_PRICE_USD;
         const model = soft ? SOFT_CUTOUT_MODEL : own ? OWN_CUTOUT_MODEL : IMAGE_CUTOUT_MODEL;
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'image',
             model,
@@ -943,7 +977,7 @@ export class RealModelGateway extends ModelGateway {
         // Whole millionths of a dollar, so 13 s records as 0.0013.
         const costUsd = Math.round(seconds * model.priceUsdPerSecond * 1e6) / 1e6;
 
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'image',
             model: modelName,
@@ -983,7 +1017,7 @@ export class RealModelGateway extends ModelGateway {
             costUsd = Math.round(characters * priceUsdPerMillion) / 1e6;
         }
 
-        await this.deps.usage.record({
+        await this.recordUsage({
             kind: request.kind,
             pool: 'image',
             model: modelName,
@@ -1034,6 +1068,27 @@ export class RealModelGateway extends ModelGateway {
         const credit = { text, image };
         this.creditCache = { readAt: now, credit };
         return structuredClone(credit);
+    }
+
+    /**
+     * The gate of a Send (.scratch/speed/issues/06-the-balance-at-send.md). The first host that can serve
+     * lets the turn in by its last known balance, read again beside it for the next one. A balance never
+     * read, too old, unknown or near zero is waited for, as `remainingCredit` waits.
+     */
+    async textCreditOut(): Promise<boolean> {
+        const hosts = this.deps.textHosts;
+        for (let at = 0; ; at++) {
+            const host = hosts[at];
+            const last = at === hosts.length - 1;
+            if (!last && this.isOutOfCredit(host)) continue;
+            if (this.hasRoom(host)) {
+                this.readAgainBeside(host);
+                return false;
+            }
+            const { remainingUsd } = await this.creditOf(host);
+            const out = remainingUsd !== null && remainingUsd <= 0;
+            if (!out || last) return out;
+        }
     }
 
     /**

@@ -565,7 +565,7 @@
 
 @layer base {
     /* A folded card's body, and anything else marked hidden, stays hidden whatever its own display. */
-    [hidden] {
+    [hidden]:not([hidden='until-found']) {
         display: none !important;
     }
 
