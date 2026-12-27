@@ -10,7 +10,7 @@ import { SecretRevealsProvider } from '@/components/chat/secret-reveals';
 import { useOpenProfile, useProfileChat, useProfileGoals, useProfileLately, useProfileNow, useProfileOutfits, useProfileSecrets, useProfileUnmet } from '@/components/chat/character-profile';
 import { diaryEntrySeen, markDiaryEntrySeen } from '@/lib/diary-seen';
 import { ChatComposer } from '@/components/chat/chat-composer';
-import { ChatThread, OpenAt, PendingLine } from '@/components/chat/chat-thread';
+import { ChatThread, OpenAt, PendingLine, Rewinding } from '@/components/chat/chat-thread';
 import { ChatTopBar } from '@/components/chat/chat-top-bar';
 import { ChatTour } from '@/components/chat/chat-tour';
 import { ChatGlance } from '@/components/chat/chat-glance';
@@ -50,6 +50,7 @@ import { useReplyCosts } from '@/lib/reply-cost';
 import { useProgressWatch } from '@/lib/progress-watch';
 import { useStageWatch } from '@/lib/stage-watch';
 import { RoleStat, Scene, Story } from '@/lib/story';
+import { Telling, waitedFor } from '@/lib/telling';
 
 import { announce } from '@/components/announcer';
 import { COLUMN } from '@/components/chat/chat-classes';
@@ -162,11 +163,13 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [writing, setWriting] = useState(false);
     /** The reply so far while a turn streams; null before its first words and once it settles. */
     const [replySoFar, setReplySoFar] = useState<MessagePart[] | null>(null);
+    /** The reply just waited for, checked and stored, while the thread tells it (lib/telling.ts). */
+    const [telling, setTelling] = useState<Telling | null>(null);
     /** Stops the turn being written. */
     const stopRef = useRef<AbortController | null>(null);
     const [busy, setBusy] = useState(false);
     /** Watch (.scratch/watch-mode/spec.md): the story playing on by itself, run by the API; each reply it adds re-reads the Chat. */
-    const watch = useWatch(initial.storyId, initial.id, setChat, (next) => readNewReply(next));
+    const watch = useWatch(initial.storyId, initial.id, setChat, (next) => readNewReply(next), chat.checkReplies ? () => setTelling({ tools: false }) : undefined);
     const watching = watch.running;
     const [watchSheet, setWatchSheet] = useState(false);
     /**
@@ -244,6 +247,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const [snapshotSheet, setSnapshotSheet] = useState<{ hint: string; messageId?: number } | null>(null);
     /** The reply ↺ Again is replacing, hidden from the thread while the new one is written. */
     const [replacing, setReplacing] = useState<number | null>(null);
+    /** The user's Message whose edit is being answered: what followed it goes once its new reply is told. */
+    const [rewinding, setRewinding] = useState<Rewinding | null>(null);
     /** The reply whose finished extraction was already announced, so a re-read never toasts twice. */
     const announcedRef = useRef<number | null>(latestReply(initial)?.id ?? null);
     /** Read aloud's one player: the screen owns it, so it outlives whatever shows the Messages. Leaving stops it. */
@@ -517,10 +522,13 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      * Retry. A failure shows its error; a Stop does not. The `unsent` of a Send or an edit is called when
      * its own words (`arrived`) aren't in the Chat, so they aren't lost, and when nobody knows. With the
      * API out of reach the turn stays under way until the Chat can be read again, so nothing is sent twice.
+     * With Check replies on the reply comes once, finished, and is told; an Epilogue is never checked, so it
+     * streams (`checked` false).
      */
     const runTurn = async (
         turn: (stream: TurnStream) => Promise<Chat>,
         send?: { arrived(stored: Message[]): boolean; unsent(): void },
+        checked = chat.checkReplies,
     ) => {
         const stop = new AbortController();
         stopRef.current = stop;
@@ -529,14 +537,26 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         setRollback(null);
         // The reply so far is drawn at most once a frame, however fast its pieces come (audit M32).
         let frame = 0;
+        setTelling(null);
+        const since = performance.now();
+        let came = false;
+        const tellOnce = () => {
+            if (came || !checked) return;
+            came = true;
+            if (waitedFor(since)) setTelling({ tools: true });
+        };
         const onParts = (parts: MessagePart[]) => {
             cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => setReplySoFar(parts));
+            frame = requestAnimationFrame(() => {
+                setReplySoFar(parts);
+                tellOnce();
+            });
         };
         try {
             const next = await turn({ signal: stop.signal, onParts });
             cancelAnimationFrame(frame);
             setChat(next);
+            tellOnce();
             // The nudge and the Cue rode on this turn, which answered with its reply; a failed or stopped one keeps them for Retry.
             setNudge(null);
             setCue(null);
@@ -547,6 +567,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         } catch (caught) {
             cancelAnimationFrame(frame);
             setReplySoFar(null);
+            setTelling(null);
             const cutOff = caught instanceof StreamBrokenError || caught instanceof ApiUnreachableError;
             // Out of reach, the connection notice says so until the Chat below is read.
             if (!(caught instanceof StreamStoppedError) && !(caught instanceof ApiUnreachableError)) {
@@ -587,6 +608,12 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         const reply = next.messages[next.messages.length - 1];
         if (next.autoRead && reply?.kind === 'ai') player.play(reply.id);
     };
+
+    // The Visual novel view tells a reply step by step already.
+    useEffect(() => {
+        if (novel) setTelling(null);
+    }, [novel, telling]);
+    const onTold = useCallback((told: Telling) => setTelling((current) => (current === told ? null : current)), []);
 
     /** ■ Stop: ends the reply being written, with its own request to the API, which keeps nothing of it. */
     const stopTurn = () => stopRef.current?.abort();
@@ -687,7 +714,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const writeEpilogue = () => {
         if (!canEndStory) return;
         player.unlock();
-        void runTurn((stream) => chatApi.epilogue(chat.storyId, chat.id, stream));
+        void runTurn((stream) => chatApi.epilogue(chat.storyId, chat.id, stream), undefined, false);
     };
 
     /** ▶ (spec: "Continue"): a turn with no User Message. A failed one stores nothing, so ▶ again is the way on. */
@@ -756,7 +783,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         // An edited User Message gets a fresh reply, so it runs as a turn; an AI Message does not.
         if (message.kind === 'user') {
             player.unlock();
-            void runTurn(async (stream) => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text, stream, { nudge, cue })), { arrived, unsent: reopen });
+            setRewinding({ id: message.id, text });
+            void runTurn(async (stream) => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text, stream, { nudge, cue })), { arrived, unsent: reopen }).finally(() => setRewinding(null));
         } else {
             void runWrite(async () => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text)), (stored) => {
                 if (!arrived(stored.messages)) reopen();
@@ -1012,7 +1040,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 portraits={portraits}
                 pending={pending}
                 writing={writing || watching}
+                rewinding={rewinding}
                 replySoFar={writing ? replySoFar : watch.replySoFar}
+                telling={telling}
+                onTold={onTold}
                 editing={editing}
                 canEdit={!writing && !busy && !watching && editing === null}
                 blocked={blocked}
@@ -1046,6 +1077,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 readAsked={player.asked}
                 draft={draft}
                 writing={writing}
+                sending={pending !== null}
                 busy={busy}
                 blocked={blocked}
                 error={error}

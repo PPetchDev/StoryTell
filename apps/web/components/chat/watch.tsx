@@ -9,6 +9,7 @@ import { CloseIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import type { Chat, MessagePart } from '@/lib/chat';
+import { waitedFor } from '@/lib/telling';
 import { followWatch, Watch, WATCH_CHOICES, watchApi, watchCostLine, watchEndedLine } from '@/lib/watch';
 
 /** An eye: the story plays while you watch. */
@@ -55,9 +56,10 @@ export interface WatchControl {
 /**
  * Watch on the Chat screen (.scratch/watch-mode/spec.md): reads the Chat's Watch when it opens,
  * follows a running one's event stream (the reply as it is written, the count, the end), and
- * re-reads the Chat for each reply it adds, handing it to `onChat` (and `onReply`, for Auto-read).
+ * re-reads the Chat for each reply it adds, handing it to `onChat` (and `onReply`, for Auto-read). `onWhole`,
+ * given with Check replies on, hears of a reply that comes finished, once, if it was waited for here.
  */
-export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) => void, onReply?: (chat: Chat) => void): WatchControl {
+export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) => void, onReply?: (chat: Chat) => void, onWhole?: () => void): WatchControl {
     const { reportUnreachable } = useConnection();
     const [watch, setWatch] = useState<Watch | null>(null);
     const [replySoFar, setReplySoFar] = useState<MessagePart[] | null>(null);
@@ -66,9 +68,11 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
     const follower = useRef<AbortController | null>(null);
     const onChatRef = useRef(onChat);
     const onReplyRef = useRef(onReply);
+    const onWholeRef = useRef(onWhole);
     useEffect(() => {
         onChatRef.current = onChat;
         onReplyRef.current = onReply;
+        onWholeRef.current = onWhole;
     });
 
     const follow = useCallback(
@@ -78,6 +82,8 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
             follower.current = controller;
             let done = from.done;
             let frame = 0;
+            /** Since when the next reply is waited for; null once it has come. A Watch found under way may have it ready. */
+            let since: number | null = from.done === 0 ? performance.now() : null;
             /** Counts the `parts` events, so a re-read never clears the reply that came after it. */
             let partsSeen = 0;
             const reread = (added: boolean) => {
@@ -112,6 +118,7 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                     setWatch(next);
                     const added = next.done > done;
                     done = next.done;
+                    if (added) since = performance.now();
                     if (added || next.status === 'ended') reread(added);
                     if (next.status === 'ended') {
                         const line = watchEndedLine(next);
@@ -124,7 +131,10 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                     cancelAnimationFrame(frame);
                     // At most once a frame, as a turn's reply so far is drawn.
                     frame = requestAnimationFrame(() => {
-                        if (!controller.signal.aborted) setReplySoFar(parts);
+                        if (controller.signal.aborted) return;
+                        setReplySoFar(parts);
+                        if (since !== null && waitedFor(since)) onWholeRef.current?.();
+                        since = null;
                     });
                 },
             })

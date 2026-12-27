@@ -15,7 +15,8 @@ import { TurnStoppedError } from './turn-stream.js';
  *
  * `first` is the model's first piece of text, `shown` the first the client was sent, `stored` the reply
  * in the database and `end` the whole answer, each counted from the start. After the bar, how long each
- * step took; the search, the Thoughts and the Scene note run beside each other.
+ * step took; the search, the Thoughts and the Scene note run beside each other, and so do the check and
+ * the repair of the draft.
  */
 
 /** A moment of the turn, counted from its start. */

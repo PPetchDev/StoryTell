@@ -474,6 +474,8 @@ interface ChatComposerProps {
     draft: string;
     /** A turn is being written. */
     writing: boolean;
+    /** The turn being written answers a Message of the user's, in the thread already but not stored yet. */
+    sending: boolean;
     /** A write that runs no turn is in flight (an edit, Reset, a retry). */
     busy: boolean;
     /** Sending is blocked: the Story isn't playable or text credit is out. */
@@ -546,6 +548,7 @@ export function ChatComposer({
     chat,
     draft,
     writing,
+    sending,
     busy,
     blocked,
     error,
@@ -912,8 +915,9 @@ export function ChatComposer({
             )}
             {/* Top to bottom: the panel, what the story offers, what is set for the next message, the one row. No gap: an empty line takes no room. */}
             <form className="flex flex-col" onSubmit={send} aria-label="Composer" hidden={away}>
-                {/* The first-Chat hint (brief 2026-12-08-chat, section 8.5): only until the Chat has a User Message. */}
-                {!chat.messages.some((message) => message.kind === 'user') && (
+                {/* The first-Chat hint (brief 2026-12-08-chat, section 8.5): only until the Chat has a User Message. Gone as it
+                    is sent, not once it is stored: the reply is being read by then, and would move with it. */}
+                {!sending && !chat.messages.some((message) => message.kind === 'user') && (
                     <p className={`mt-0 mb-2 text-md leading-snug text-muted ${SHORT_HIDDEN}`} data-hint="first-chat">
                         Write what you do or say as {chat.identityName}, then Send. Or tap Continue to let the story go on.{' '}
                         <span role="img" aria-label="The lightning button" className="inline-block align-[-0.15em]">

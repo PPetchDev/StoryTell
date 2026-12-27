@@ -34,6 +34,7 @@ import { MessageThoughts } from '@/components/chat/message-thoughts';
 import { ReplyCostLine } from '@/components/chat/reply-cost';
 import { RevealedSecretCards } from '@/components/chat/secret-reveals';
 import { useShownText } from '@/components/chat/shown-text';
+import { useTelling } from '@/components/chat/tell-reply';
 import { ReplyCost, ReplyCosts } from '@/lib/reply-cost';
 import { ArrowUpIcon, BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, QuoteIcon, UndoIcon } from '@/components/icons';
 import { ConfirmButton } from '@/components/story-editor/fields';
@@ -46,6 +47,7 @@ import { BannerStage, StageMoments, stageMoments } from '@/lib/stage';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
 import { withPieces } from '@/lib/signature';
 import { ForPieces, hasPicture, pieceHolders } from '@/lib/speaker-banner';
+import type { Telling } from '@/lib/telling';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
 import { useThreadNovel, useThreadPictures } from '@/lib/thread-look';
 import { useWideScreen } from '@/lib/use-wide-screen';
@@ -761,6 +763,7 @@ const MessageView = memo(function MessageView({
         <article
             id={messageAnchor(message.id)}
             data-message-id={message.id}
+            data-reply={message.kind === 'ai' ? '' : undefined}
             className={[MESSAGE, AFTER[message.kind], !withRow && !tapped && !editing && !beingRead && KEPT, !withRow && TAPPABLE, onSwipe && 'touch-pan-y'].filter(Boolean).join(' ')}
             aria-label={messageLabel(message)}
             aria-describedby={keysHintId}
@@ -848,6 +851,12 @@ function useTappedMessage(canEdit: boolean) {
     return [tapped, setTapped] as const;
 }
 
+/** Where the newest reply begins in the thread's content, wherever that is scrolled to; null for none. */
+function replyStart(content: HTMLElement): number | null {
+    const reply = [...content.querySelectorAll('[data-reply]')].at(-1);
+    return reply ? reply.getBoundingClientRect().top - content.getBoundingClientRect().top : null;
+}
+
 /** The first thing in the thread's view, as a way to ask where it stands on the screen: a block of a reply, or the foot of a Message none of whose blocks are. */
 function firstInView(thread: HTMLElement): (() => number) | null {
     const { top } = thread.getBoundingClientRect();
@@ -866,6 +875,19 @@ const AT_END_SLACK = 48;
  * changed size under the finger went back to its end each time, so it could not be scrolled at all.
  */
 const AT_END_SLACK_BY_HAND = 4;
+/** How much of what is over a reply longer than the view stays in sight as it comes: the end of the user's own line. */
+const ABOVE_REPLY = 72;
+/** The reply that comes whole and is told, and the view placed for it. */
+interface HeldReply {
+    /** The app put the view where it is, and the user has not scrolled since. */
+    placed: boolean;
+    /** All of it stands. */
+    told: boolean;
+    /** It is a stored Message by now. */
+    stored: boolean;
+    /** Where it begins in the content, as last seen. */
+    start: number | null;
+}
 /** How long after the user's last touch, wheel or key a scroll still counts as theirs: a fling goes on that long. */
 const BY_HAND_MS = 1_500;
 
@@ -886,8 +908,14 @@ const BY_HAND_MS = 1_500;
  * Only a move up leaves the end. The browser tells of a scroll a frame late: the app's own move to
  * the end was heard once the cards had opened or the box had grown, the end was far off by then, and
  * it read as the user leaving, so the end of the story stayed hidden under the composer.
+ *
+ * A reply that is told (lib/telling.ts) comes whole: the view goes to its end, or to its first line where
+ * it is longer than the view, once, as it comes. Then the reply stays there on the screen, over the change to
+ * the stored Message and what comes, goes or grows round it, so what is being read never moves. The content is
+ * kept as tall as that view needs, and no taller: that room goes as the user scrolls off it, or anything makes
+ * it out of date. Another width, height or text size places the reply again, until the user has scrolled.
  */
-function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, openAt: OpenAt | null) {
+function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, openAt: OpenAt | null, telling: Telling | null) {
     const threadRef = useRef<HTMLElement>(null);
     const contentRef = useRef<HTMLDivElement>(null);
     const atEndRef = useRef(true);
@@ -900,6 +928,53 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
     const openedAtRef = useRef<string | null>(null);
     /** The thread's heights after a change that already kept its place: the size observer has nothing to follow there. */
     const keptRef = useRef<{ content: number; view: number } | null>(null);
+    /** The reply the view has been placed for. */
+    const heldRef = useRef<HeldReply | null>(null);
+    /** Puts the view at that reply, where it can be read from its start, and keeps it there. */
+    const [view] = useState(() => {
+        const at = (from: number) => {
+            const thread = threadRef.current!;
+            // First the room, or the browser would not go that far.
+            contentRef.current!.style.minHeight = `${Math.ceil(from + thread.clientHeight)}px`;
+            thread.scrollTop = from;
+            placedRef.current = thread.scrollTop;
+        };
+        return {
+            place() {
+                const thread = threadRef.current;
+                const content = contentRef.current;
+                if (!thread || !content) return;
+                content.style.minHeight = '';
+                const end = Math.max(0, thread.scrollHeight - thread.clientHeight);
+                const reply = replyStart(content);
+                const start = reply === null ? end : Math.max(0, reply - ABOVE_REPLY);
+                at(Math.min(end, start));
+                atEndRef.current = start >= end - 1;
+            },
+            /** What stands over the reply came, went or changed size: the view goes with the reply. */
+            hold() {
+                const thread = threadRef.current;
+                const held = heldRef.current;
+                const start = contentRef.current && replyStart(contentRef.current);
+                if (!thread || !held || start === null) return;
+                const moved = held.start === null ? 0 : start - held.start;
+                const inSight = held.start !== null && held.start < thread.scrollTop + thread.clientHeight;
+                held.start = start;
+                // Never written where nothing moved: it would stop a fling.
+                if (inSight && Math.abs(moved) > 0.01) at(Math.max(0, thread.scrollTop + moved));
+            },
+            /** Gives back the room that nothing in view needs. */
+            trim() {
+                const thread = threadRef.current;
+                const content = contentRef.current;
+                if (!thread || !content || content.style.minHeight === '') return;
+                const room = Math.min(parseFloat(content.style.minHeight), Math.ceil(thread.scrollTop + thread.clientHeight));
+                content.style.minHeight = `${room}px`;
+                if (content.offsetHeight > room) content.style.minHeight = '';
+                keptRef.current = { content: thread.scrollHeight, view: thread.clientHeight };
+            },
+        };
+    });
     const [late] = useState(() =>
         createLatePictures({
             thread: () => threadRef.current,
@@ -914,8 +989,9 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
                 // Never written where nothing moved: it would stop a fling.
                 if (Math.abs(moved) > 0.01) {
                     thread.scrollTop += moved;
-                    if (atEndRef.current) placedRef.current = thread.scrollTop;
+                    if (atEndRef.current || heldRef.current) placedRef.current = thread.scrollTop;
                 }
+                if (heldRef.current && contentRef.current) heldRef.current.start = replyStart(contentRef.current);
                 keptRef.current = { content: thread.scrollHeight, view: thread.clientHeight };
             },
         }),
@@ -932,9 +1008,43 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
 
     useLayoutEffect(() => {
         const thread = threadRef.current;
+        const content = contentRef.current;
+        if (!thread || !content) return;
+        const held = heldRef.current;
+        if (!telling) {
+            if (!held) return;
+            held.told = true;
+            // At its end the thread follows that again; a user who has scrolled has their own place.
+            if (atEndRef.current || !held.placed) heldRef.current = null;
+            view.trim();
+            return;
+        }
+        const placed = atEndRef.current;
+        if (placed) view.place();
+        else {
+            const from = thread.scrollTop;
+            content.style.minHeight = `${Math.ceil(from + thread.clientHeight)}px`;
+        }
+        heldRef.current = { placed, told: false, stored: false, start: replyStart(content) };
+    }, [telling, view]);
+
+    useLayoutEffect(() => {
+        const thread = threadRef.current;
         if (!thread) return;
         if (openedAtRef.current === followKey) return;
         openedAtRef.current = null;
+        // The view is where the reply being told put it, until the thread changes again once that is stored.
+        const held = heldRef.current;
+        if (held && !held.told && !held.stored) {
+            if (!writing) {
+                streamedRef.current = false;
+                held.stored = true;
+            }
+            view.hold();
+            return;
+        }
+        heldRef.current = null;
+        if (contentRef.current) contentRef.current.style.minHeight = '';
         const streamed = streamedRef.current;
         if (!writing) streamedRef.current = false;
         // A turn whose reply streamed is over: following it was the user's to stop.
@@ -984,8 +1094,15 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             placedRef.current = thread.scrollTop;
         };
         const onScroll = () => {
+            const own = touching || performance.now() < byHandUntil;
+            const held = heldRef.current;
+            if (held && Math.abs(thread.scrollTop - placedRef.current) > 1) {
+                if (held.told) heldRef.current = null;
+                else if (own) held.placed = false;
+            }
+            if (!held || held.told) view.trim();
             const fromEnd = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
-            const slack = touching || performance.now() < byHandUntil ? AT_END_SLACK_BY_HAND : AT_END_SLACK;
+            const slack = own ? AT_END_SLACK_BY_HAND : AT_END_SLACK;
             if (fromEnd <= slack) {
                 atEndRef.current = true;
                 placedRef.current = thread.scrollTop;
@@ -1000,13 +1117,36 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             touching = event.touches.length > 0;
             byHand();
             // What changed size under a finger that never moved is caught up with now.
-            if (atEndRef.current && !touching) toEnd();
+            if (atEndRef.current && !touching && !heldRef.current) toEnd();
         };
+        const inner = content.querySelector<HTMLElement>('[data-thread-inner]')!;
+        const look = () => `${thread.clientWidth} ${thread.clientHeight} ${thread.style.getPropertyValue('--story-size')}`;
+        let looked = look();
+        let tall = inner.offsetHeight;
         const observer = new ResizeObserver(() => {
+            const held = heldRef.current;
+            const other = look() !== looked;
+            const shorter = inner.offsetHeight < tall;
+            looked = look();
+            tall = inner.offsetHeight;
+            if (other && held?.placed && !touching) {
+                view.place();
+                held.start = replyStart(content);
+                if (held.told) {
+                    if (atEndRef.current) heldRef.current = null;
+                    view.trim();
+                }
+                late.resized();
+                return;
+            }
             const kept = keptRef.current;
             keptRef.current = null;
             if (kept?.content === thread.scrollHeight && kept.view === thread.clientHeight) return;
-            if (atEndRef.current && !touching) toEnd();
+            if (held && !held.told) view.hold();
+            // Room for a view of another size, or under a thread that has less in it now.
+            else if (other || shorter) content.style.minHeight = '';
+            else view.trim();
+            if (atEndRef.current && !touching && !heldRef.current) toEnd();
             late.resized();
         });
         const unfollow = late.follow();
@@ -1020,6 +1160,8 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
         thread.addEventListener('keydown', byHand);
         observer.observe(thread);
         observer.observe(content);
+        // What is in it can get shorter with the content as tall as before.
+        observer.observe(inner);
         return () => {
             thread.removeEventListener('scroll', onScroll);
             thread.removeEventListener('touchstart', onTouchStart);
@@ -1031,7 +1173,7 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
             observer.disconnect();
             unfollow();
         };
-    }, [late]);
+    }, [late, view]);
 
     return { threadRef, contentRef, late };
 }
@@ -1042,6 +1184,13 @@ export interface OpenAt {
     mark?: boolean;
     /** How much of it stands above the thread's top, in px; left out, it opens at its first line. */
     offset?: number;
+}
+
+/** An edit of a user's Message that is being answered. */
+export interface Rewinding {
+    id: number;
+    /** Its new words. */
+    text: string;
 }
 
 /** A line the user just sent, shown before the API has answered (spec: "Send feedback"). */
@@ -1080,6 +1229,10 @@ interface ChatThreadProps {
     writing: boolean;
     /** The reply so far while the turn streams, shown before the indicator. */
     replySoFar: MessagePart[] | null;
+    /** The reply just waited for that comes whole and is told line by line (lib/telling.ts); null for none. */
+    telling?: Telling | null;
+    /** All of it stands. */
+    onTold?(telling: Telling): void;
     /** The Message being edited in place, if any. */
     editing: number | null;
     /** Edit and Branch are offered at all (no turn or write in flight, no other edit open). */
@@ -1089,6 +1242,8 @@ interface ChatThreadProps {
     snapshots: ChatSnapshots;
     /** The reply ↺ Again is replacing: hidden while its replacement is written in its place. */
     replacing: number | null;
+    /** The Message whose edit is being answered: the API takes away all after it, so that is gone once the new reply is told. */
+    rewinding?: Rewinding | null;
     /** ↺ Again on the newest reply. */
     onAgain(messageId: number): void;
     /** Shows another Reply version of the newest reply (‹ n/m › or a swipe). */
@@ -1346,21 +1501,30 @@ function usePieces(shown: readonly Message[], pending: PendingLine | null, writt
  * the others, and Tab again goes on to that Message's controls and then the composer.
  */
 export function ChatThread(props: ChatThreadProps) {
-    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null, stage = null, newReplies = null } =
+    const { messages, cast, portraits, pending, writing, replySoFar, editing, canEdit, blocked, snapshots, replacing, thaiReadings, openAt = null, costs = null, stage = null, newReplies = null, telling = null, rewinding = null } =
         props;
-    // ↺ Again replaces the reply in place: it leaves the thread while the writing indicator shows.
-    const shown = useMemo(() => (replacing === null ? messages : messages.filter((message) => message.id !== replacing)), [messages, replacing]);
+    const streaming = writing && replySoFar !== null && replySoFar.length > 0;
+    const rewound = streaming && telling !== null ? rewinding : null;
+    const shown = useMemo(() => {
+        if (rewound !== null) {
+            // With its new words, so nothing over the reply changes when the stored Chat comes.
+            const at = messages.findIndex((message) => message.id === rewound.id);
+            return messages.slice(0, at + 1).map((message) => (message.id === rewound.id && message.kind === 'user' ? { ...message, text: rewound.text } : message));
+        }
+        // ↺ Again replaces the reply in place: it leaves the thread while the writing indicator shows.
+        return replacing === null ? messages : messages.filter((message) => message.id !== replacing);
+    }, [messages, replacing, rewound]);
     // Worked out once for the thread; the reply being written is at the newest moment.
     const picturesOn = useThreadPictures();
     const novel = useThreadNovel();
     const moments = useMemo(() => (picturesOn ? stageMoments(stage, messages.map((message) => message.id)) : null), [picturesOn, stage, messages]);
-    const streaming = writing && replySoFar !== null && replySoFar.length > 0;
     const pieces = usePieces(shown, pending, streaming ? replySoFar : null, picturesOn);
     const last = shown[shown.length - 1];
     // The newest Message's text is in the key too: an edit replaces it in place, under its id.
     const newest = last ? `${last.id}:${messageText(last)}` : '';
     // A growing reply is followed by the size observer, and only while the user is at the end.
-    const { threadRef, contentRef, late } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt);
+    const { threadRef, contentRef, late } = useFollowEnd(`${shown.length}:${newest}:${pending !== null}:${writing}`, streaming, writing, openAt, telling);
+    useTelling(threadRef, telling, `${streaming}:${newest}`, !streaming, (told) => props.onTold?.(told));
     useReadMessages(threadRef, contentRef, props.onRead);
     // After the scroll is where it opens.
     useLayoutEffect(() => {
@@ -1435,6 +1599,8 @@ export function ChatThread(props: ChatThreadProps) {
              */}
             <div ref={contentRef} className="px-5 pt-[18px] pb-4 [container-type:inline-size] lg:mx-auto lg:w-[48.5rem] lg:max-w-[calc(100%-2.5rem)] lg:px-1 lg:pt-6">
                 <div className="ink-slopes">
+                {/* As tall as what is in it, whatever room the view keeps under it. */}
+                <div data-thread-inner="">
                 <MessageList
                     shown={shown}
                     cast={cast}
@@ -1460,13 +1626,15 @@ export function ChatThread(props: ChatThreadProps) {
                     </article>
                 )}
                 {streaming && (
-                    <article className={`${MESSAGE} ${AFTER.ai}`} aria-label="AI reply" aria-busy="true">
+                    <article className={`${MESSAGE} ${AFTER.ai}`} aria-label="AI reply" aria-busy="true" data-reply="">
                         <LatePicturesContext.Provider value={null}>
-                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} pieces={pieces.get(WRITTEN)} writing />
+                            <AiMessageParts parts={replySoFar} cast={cast} portraits={portraits} pictures={moments?.now ?? null} novel={novel} pieces={pieces.get(WRITTEN)} writing={!telling} />
                         </LatePicturesContext.Provider>
                     </article>
                 )}
-                {writing && <WritingLine className="mt-0 mb-4" />}
+                {/* A reply that is told is written already: the room its tools will take, so they move nothing. */}
+                {writing && (telling?.tools && streaming ? <div className="h-[60px]" /> : <WritingLine className="mt-0 mb-4" />)}
+                </div>
                 </div>
             </div>
         </section>

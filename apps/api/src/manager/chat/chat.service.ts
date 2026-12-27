@@ -495,6 +495,13 @@ function toldLines(history: PromptHistoryMessage[], identityName: string): strin
     return history.map((message) => (message.role === 'user' ? `${identityName}: ${message.text}` : message.text));
 }
 
+/** A reply after Line repair: its parts, what was done to them, and what to log if it is the reply kept. */
+interface SpokenReply {
+    parts: ReplyPart[];
+    outcomes: RepairOutcome[];
+    log: string[];
+}
+
 @Injectable()
 export class ChatManagerService {
     private readonly logger = new Logger(ChatManagerService.name);
@@ -1066,24 +1073,26 @@ export class ChatManagerService {
     /**
      * Line repair (.scratch/natural-speech/line-repair.md): each speech line with runs of sentences
      * that open the same way is sent back alone, in parallel, to be said the way its Character would
-     * say it. A repair that fails, is late or is no better leaves the line as written.
+     * say it. A repair that fails, is late or is no better leaves the line as written. The log lines
+     * are handed back, not written: a repair made on a draft that is then written again is no reply's.
      */
-    private async repairSpeech(story: StoryEntity, chatId: number, parts: ReplyPart[]): Promise<{ parts: ReplyPart[]; outcomes: RepairOutcome[] }> {
+    private async repairSpeech(story: StoryEntity, chatId: number, parts: ReplyPart[]): Promise<SpokenReply> {
         const flagged = parts.flatMap((part, index) => {
             if (part.kind !== 'speech') return [];
             const { aside, spoken } = spokenPart(part.text);
             const found = spoken === null ? [] : repeatedOpenings(spoken);
             return spoken !== null && found.length > 0 ? [{ part, index, found, aside, spoken }] : [];
         });
-        if (flagged.length === 0) return { parts, outcomes: [] };
+        if (flagged.length === 0) return { parts, outcomes: [], log: [] };
         const repaired = [...parts];
+        const log: string[] = [];
         await Promise.all(
             flagged.map(async ({ part, index, found, aside, spoken }) => {
                 const voice = story.characters.find((character) => character.id === part.characterId)?.voice ?? '';
                 const result = await this.speechRepair.repair({ speakerName: part.speakerName, voice, line: spoken, found }, { storyId: story.id, chatId });
                 if (result.line !== null) repaired[index] = { ...part, text: `${aside}${result.line}` };
                 // Before and after, one line per repair, so a repair on live can be checked later.
-                this.logger.log(
+                log.push(
                     repairLogLine(chatId, {
                         speaker: part.speakerName,
                         part: index,
@@ -1097,9 +1106,27 @@ export class ChatManagerService {
             }),
         );
         const changed = repaired.filter((part, index) => part !== parts[index]).length;
-        this.logger.log(`Chat ${chatId}: repaired ${changed} of ${flagged.length} speech lines with repeated openings`);
+        log.push(`Chat ${chatId}: repaired ${changed} of ${flagged.length} speech lines with repeated openings`);
         // One outcome a line sent back: kept, or refused by a guard, late or failed.
-        return { parts: repaired, outcomes: flagged.map(({ index }) => ({ kind: RepairKind.Line, made: repaired[index] !== parts[index] })) };
+        return { parts: repaired, outcomes: flagged.map(({ index }) => ({ kind: RepairKind.Line, made: repaired[index] !== parts[index] })), log };
+    }
+
+    /**
+     * A reply's text as the parts it is stored in, but for Line repair: read, with an echo of the
+     * user's message left out and quoted speech moved onto speech lines. In code alone, no call.
+     */
+    private readReply(story: StoryEntity, identityName: string, options: ParseOptions, userText: string | null, text: string) {
+        const reply = parseReply(text, story.characters, identityName, options);
+        // A reply that opened by saying the user's message back (seen on live) keeps only its own words.
+        const unechoed = withoutEchoedUserText(reply.parts, userText);
+        // Speech-line repair (.scratch/reply-repair/spec.md): a reply with no speech line has its quoted speech moved onto speech lines, where code can tell who spoke.
+        const out = new Set(options.sittingOut);
+        const mended = repairSpeechLines(
+            unechoed.parts,
+            story.characters.filter((character) => !out.has(character.id)),
+            identityName,
+        );
+        return { reply, unechoed, mended };
     }
 
     /** Spec: "Start both background calls in parallel, with their status set to pending." */
@@ -2617,9 +2644,20 @@ export class ChatManagerService {
             stream ? this.streamReply(request, story.characters, identity.name, options, stream, checking) : this.gateway.completeText(request),
         );
         trace.servedBy(draft);
+        // Line repair (.scratch/natural-speech/line-repair.md): a speech line with the repeated-sentence habit is said again, alone.
+        const repair = (text: string) => {
+            const read = this.readReply(story, identity.name, options, userText, text);
+            const spoken = trace.time('repair', () => this.repairSpeech(story, chat.id, read.mended.parts));
+            // Left behind when the turn is stopped or the draft written again; whoever awaits it still sees it fail.
+            spoken.catch(() => undefined);
+            return { ...read, spoken };
+        };
+        // The draft's lines are repaired beside the Reply check, not after it (.scratch/speed/issues/04-checked-then-streamed.md): most
+        // drafts are kept, and their lines are then ready. A reply written again is repaired anew, and the draft's repair is dropped.
+        const drafted = repair(draft.text);
         const result = checking ? await this.checkAndRewrite(story, chat, { identity, state, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
+        const { reply, unechoed, mended, spoken: repairing } = result === draft ? drafted : repair(result.text);
 
-        const reply = parseReply(result.text, story.characters, identity.name, options);
         for (const name of reply.unknownSpeakers) {
             this.logger.warn(`Chat ${chat.id}: unknown speaker "${name}" in the reply; kept by name with no Character link`);
         }
@@ -2630,17 +2668,7 @@ export class ChatManagerService {
             this.logger.warn(`Chat ${chat.id}: the reply wrote a line as ${identity.name}; cut off there`);
         }
 
-        // Line repair (.scratch/natural-speech/line-repair.md): a speech line with the repeated-sentence habit is said again, alone.
-        // A reply that opened by saying the user's message back (seen on live) keeps only its own words.
-        const unechoed = withoutEchoedUserText(reply.parts, userText);
         if (unechoed.echoed) this.logger.warn(`Chat ${chat.id}: the reply opened with the user's own message; dropped that`);
-        // Speech-line repair (.scratch/reply-repair/spec.md): a reply with no speech line has its quoted speech moved onto speech lines, where code can tell who spoke.
-        const out = new Set(options.sittingOut);
-        const mended = repairSpeechLines(
-            unechoed.parts,
-            story.characters.filter((character) => !out.has(character.id)),
-            identity.name,
-        );
         if (mended.considered) {
             // Before and after, so a repair on live can be judged later; one left alone says so.
             this.logger.log(
@@ -2649,7 +2677,8 @@ export class ChatManagerService {
                     : `Chat ${chat.id}: Speech-line repair left the reply as written (no quotation could be given to a Character)`,
             );
         }
-        const spoken = await trace.time('repair', () => this.repairSpeech(story, chat.id, mended.parts));
+        const spoken = await repairing;
+        for (const line of spoken.log) this.logger.log(line);
         const parts: ReplyPart[] = spoken.parts;
         // What was done to this reply, counted for the Usage page once it has a Message (.scratch/reply-repair/spec.md, "6. Repair counts").
         const repairs: RepairOutcome[] = [

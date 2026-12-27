@@ -19,7 +19,8 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 
 /**
  * Speed, round one (.scratch/speed/): what a turn reads before it writes, the line it leaves in the
- * log (issue 01), and the small read that takes the whole Chat's place after a reply (issue 02).
+ * log (issue 01), the small read that takes the whole Chat's place after a reply (issue 02), and Line
+ * repair beside the Reply check (issue 04).
  */
 
 const OPENING = 'The lamp went out an hour ago.\n\n@Mira: Boots off, keeper.';
@@ -145,6 +146,126 @@ describe('Speed', () => {
         await stopping;
         return names;
     }
+
+    /** Issue 04: Line repair runs beside the Reply check, and the reply that comes out is the one that came before. */
+    describe('Line repair beside the Reply check', () => {
+        const HABIT = 'I had a whole speech ready. I had stages. I had a sequence.';
+        const SAID = 'I had a whole speech ready. Stages and everything.';
+        const OTHER_HABIT = 'You go down. You go slow. You go now.';
+        const OTHER_SAID = 'Down you go, slowly. Now.';
+        const DRAFT = `She folds her arms.\n\n@Mira: ${HABIT}`;
+        const FAULTS = JSON.stringify({ faults: [{ kind: 'contradiction', who: 'Mira', quote: 'folds her arms', why: 'Her hands are full.' }] });
+        const NONE = '{"faults":[]}';
+
+        /** What the models answer, whatever order they are asked in; an answer left out is a call that fails. */
+        interface Answers {
+            draft: string;
+            check?: string;
+            rewrite?: string;
+            /** By the line sent back. */
+            repairs?: Record<string, string>;
+            /** How long the check and each repair take. */
+            wait?: { check?: number; repair?: number };
+        }
+
+        function answer({ draft, check, rewrite, repairs = {}, wait = {} }: Answers): void {
+            const usual = t.gateway.completeText.bind(t.gateway);
+            vi.spyOn(t.gateway, 'completeText').mockImplementation(async (request) => {
+                // The last message alone: the repair's own examples say a line much like this one.
+                const asked = request.messages.at(-1)!.content;
+                const text =
+                    request.kind === 'turn' ? draft
+                    : request.kind === 'reply_check' ? check
+                    : request.kind === 'reply_rewrite' ? rewrite
+                    : request.kind.startsWith('speech_repair') ? repairs[Object.keys(repairs).find((line) => asked.includes(line)) ?? '']
+                    : request.kind === 'judge' ? NO_CHANGE
+                    : request.kind === 'memory_extraction' ? NO_OPS
+                    : undefined;
+                if (text !== undefined) t.gateway.scriptText(request.kind, { text, delayMs: request.kind === 'reply_check' ? wait.check : request.kind === 'speech_repair' ? wait.repair : undefined });
+                return usual(request);
+            });
+        }
+
+        async function checkedChat() {
+            const chat = await playableChat();
+            await t.http.patch(chat.base).send({ characterThoughts: false, checkReplies: true }).expect(200);
+            return chat;
+        }
+
+        const repairsOf = async (chatId: number) => (await db.query('SELECT kind, made FROM repair_record WHERE chat_id = $1 ORDER BY id', [chatId])).rows;
+        const speech = (text: string) => ({ kind: 'speech', text });
+        const narration = (text: string) => ({ kind: 'narration', text });
+        const made = { kind: 'line', made: true };
+        const refused = { kind: 'line', made: false };
+
+        it.each<{ name: string; answers: Answers; parts: Array<{ kind: string; text: string }>; counted: Array<{ kind: string; made: boolean }> }>([
+            { name: 'no fault: the repaired draft, the check last', answers: { draft: DRAFT, check: NONE, repairs: { [HABIT]: SAID }, wait: { check: 150 } }, parts: [narration('She folds her arms.'), speech(SAID)], counted: [made] },
+            { name: 'no fault: the repaired draft, the repair last', answers: { draft: DRAFT, check: NONE, repairs: { [HABIT]: SAID }, wait: { repair: 150 } }, parts: [narration('She folds her arms.'), speech(SAID)], counted: [made] },
+            { name: 'no fault, a repair no better: the draft as written', answers: { draft: DRAFT, check: NONE, repairs: { [HABIT]: HABIT } }, parts: [narration('She folds her arms.'), speech(HABIT)], counted: [refused] },
+            { name: 'no fault, a repair that fails: the draft as written', answers: { draft: DRAFT, check: NONE }, parts: [narration('She folds her arms.'), speech(HABIT)], counted: [refused] },
+            { name: 'a check that fails: the repaired draft', answers: { draft: DRAFT, repairs: { [HABIT]: SAID } }, parts: [narration('She folds her arms.'), speech(SAID)], counted: [made] },
+            { name: 'a rewrite that fails: the repaired draft', answers: { draft: DRAFT, check: FAULTS, repairs: { [HABIT]: SAID } }, parts: [narration('She folds her arms.'), speech(SAID)], counted: [made] },
+            { name: 'written again with the habit: the rewrite, repaired', answers: { draft: DRAFT, check: FAULTS, rewrite: `She nods.\n\n@Mira: ${OTHER_HABIT}`, repairs: { [HABIT]: SAID, [OTHER_HABIT]: OTHER_SAID } }, parts: [narration('She nods.'), speech(OTHER_SAID)], counted: [made] },
+            { name: 'written again without it: the rewrite alone, no repair counted', answers: { draft: DRAFT, check: FAULTS, rewrite: 'She nods.\n\n@Mira: Sit.', repairs: { [HABIT]: SAID }, wait: { repair: 150 } }, parts: [narration('She nods.'), speech('Sit.')], counted: [] },
+            { name: 'quoted speech and an echo of the user', answers: { draft: `I sit down.\n\n"${HABIT}" Mira says.`, check: NONE, repairs: { [HABIT]: SAID } }, parts: [speech(SAID)], counted: [{ kind: 'speech_lines', made: true }, made] },
+        ])('the same reply as before: $name', async ({ answers, parts, counted }) => {
+            const { base, chatId } = await checkedChat();
+            answer(answers);
+            const reply = (await t.http.post(`${base}/messages`).send({ text: 'I sit down.' }).expect(201)).body.messages.at(-1);
+
+            expect(reply.parts.map(({ kind, text }: { kind: string; text: string }) => ({ kind, text }))).toEqual(parts);
+            expect(await repairsOf(chatId)).toEqual(counted);
+            await idle(chatId);
+        });
+
+        it('waits for the longer of the two, not for both, and logs no repair of a draft written again', async () => {
+            const log = vi.spyOn(Logger.prototype, 'log');
+            const told = (start: string) => log.mock.calls.map(([message]) => String(message)).filter((text) => text.includes(start));
+            const { base, chatId } = await checkedChat();
+            answer({ draft: DRAFT, check: NONE, repairs: { [HABIT]: SAID }, wait: { check: 700, repair: 700 } });
+            await t.http.post(`${base}/messages`).send({ text: 'I sit down.' }).expect(201);
+            await idle(chatId);
+
+            const fields = Object.fromEntries([...told('turn=send').at(-1)!.matchAll(/(\w+)=(\S+)/g)].map(([, name, value]) => [name, Number(value)]));
+            expect(fields.check).toBeGreaterThan(650);
+            expect(fields.repair).toBeGreaterThan(650);
+            expect(fields.stored).toBeLessThan(fields.check + fields.repair);
+            expect(told('Line repair kept')).toHaveLength(1);
+
+            vi.mocked(t.gateway.completeText).mockRestore();
+            answer({ draft: DRAFT, check: FAULTS, rewrite: '@Mira: Sit.', repairs: { [HABIT]: SAID } });
+            await t.http.post(`${base}/messages`).send({ text: 'I sit down.' }).expect(201);
+            await idle(chatId);
+            expect(told('Line repair kept')).toHaveLength(1);
+        });
+
+        it.each([
+            ['while both run', { check: 600, repair: 600 }, 'reply_check'],
+            ['with the check done and the repair still out', { repair: 900 }, 'speech_repair'],
+        ] as const)('a Stop %s stores nothing', async (_name, wait, last) => {
+            const { base, chatId } = await checkedChat();
+            answer({ draft: DRAFT, check: NONE, repairs: { [HABIT]: SAID }, wait });
+            t.gateway.scriptText('turn', DRAFT);
+            const turnId = randomUUID();
+            const sent = fetch(`${origin}${base}/messages`, {
+                method: 'POST',
+                headers: { Accept: 'text/event-stream', 'X-Turn-Id': turnId, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: 'I sit down.' }),
+            }).then((response) => response.text());
+            await vi.waitFor(() => expect(t.gateway.textCalls('speech_repair').length * t.gateway.textCalls('reply_check').length).toBe(1), { timeout: 5_000, interval: 10 });
+            if (last === 'speech_repair') await new Promise((resolve) => setTimeout(resolve, 200));
+            await fetch(`${origin}${base}/turns/${turnId}/stop`, { method: 'POST' });
+
+            const events = await sent;
+            expect(events).toContain('event: stopped');
+            expect(events).not.toContain('event: parts');
+            // Longer than either call still had to go.
+            await new Promise((resolve) => setTimeout(resolve, 900));
+            const chat = (await t.http.get(base).expect(200)).body;
+            expect(chat.messages.at(-1)).toMatchObject({ kind: 'user', text: 'I sit down.' });
+            expect(await repairsOf(chatId)).toEqual([]);
+        });
+    });
 
     describe('The line a turn leaves in the log', () => {
         /** Every line of the turns log since the test began, read into its fields. */
