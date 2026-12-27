@@ -51,8 +51,8 @@ async function camp(page: Page, request: APIRequestContext) {
     return { ...made, url: `/stories/${made.storyId}/chats/${made.chatId}` };
 }
 
-async function script(request: APIRequestContext, text: string, feelings: string[], late: number) {
-    await request.post(`${FAKE}/text`, { data: { kind: 'turn', replies: [{ text, model: 'glm-5.3', ...(late > 0 ? { pieceSize: 60, pieceDelayMs: 20 } : {}) }] } });
+async function script(request: APIRequestContext, text: string, feelings: string[], late: number, piece = 60) {
+    await request.post(`${FAKE}/text`, { data: { kind: 'turn', replies: [{ text, model: 'glm-5.3', ...(late > 0 ? { pieceSize: piece, pieceDelayMs: 20 } : {}) }] } });
     const judge = { bond_changes: [], arc_steps: [], scene: { move_on: false, reason: 'not yet' }, expressions: feelings.map((emotion, index) => ({ line: index + 1, emotion })) };
     await request.post(`${FAKE}/text`, { data: { kind: 'judge', replies: [{ text: JSON.stringify(judge), delayMs: late }] } });
     await request.post(`${FAKE}/text`, { data: { kind: 'memory_extraction', replies: ['{"operations":[]}'] } });
@@ -70,8 +70,6 @@ function screen(page: Page) {
         line: (index: number) => reply.locator(`[data-line="${index}"]`),
         /** The small picture above a line, when it is there. */
         above: (index: number) => reply.locator(`[data-new-face]:has(+ [data-line="${index}"])`),
-        /** A line's round picture in a feeling, on show. */
-        face: (index: number, feeling: string) => reply.locator(`[data-line="${index}"] img[data-shown="true"][src*="-${feeling}-"]`),
         writing: page.getByRole('status').filter({ hasText: 'Writing' }),
     };
 }
@@ -137,22 +135,25 @@ async function watchView(page: Page): Promise<() => Promise<{ frames: number; bl
 for (const text of ['novel', 'bubbles'] as const) {
     test(`feelings come late: nothing on the screen moves, and the new picture is there when the reader comes back: ${text}`, async ({ page, request }) => {
         if (text === 'bubbles') await readAsBubbles(page);
-        const { thread, reply, small, line, above, face } = await written(page, request);
+        const { thread, reply, small, line, above } = await written(page, request);
         await bring(line(ON), 280);
+        // Already the balloon, without what a picture brings.
+        await expect(line(ON)).toHaveClass(/balloon/);
+        await expect(line(ON).locator('.balloon-tail, img')).toHaveCount(0);
         const watched = await watchView(page);
         // Taps as they come: the guard against a double tap covers no spot for a picture that goes in elsewhere.
-        while ((await face(ON, 'joy').count()) === 0) {
+        while ((await above(UNDER).count()) === 0) {
             await page.touchscreen.tap(200, 200);
             await page.waitForTimeout(500);
         }
-        // Under the view and over it: in. On the screen: the round picture has the new feeling, and that is all.
+        // Under the view and over it: in. On the screen: nothing yet.
         await expect(above(UNDER)).toHaveCount(1);
         await expect(above(OVER)).toHaveCount(1);
         await expect(above(ON)).toHaveCount(0);
         await page.waitForTimeout(500);
         const { frames, blocks, moved, what, shields } = await watched();
         console.log(`waits, below, above (${text}): ${blocks} boxes in view over ${frames} frames, moved ${moved.toFixed(2)}px ${what}, tapped spots covered ${shields}`);
-        expect(blocks).toBeGreaterThanOrEqual(4);
+        expect(blocks).toBeGreaterThanOrEqual(3);
         expect(moved).toBeLessThanOrEqual(1);
         expect(shields).toBe(0);
         await expect(above(ON)).toHaveCount(0);
@@ -169,9 +170,10 @@ for (const text of ['novel', 'bubbles'] as const) {
         await expect(small).toHaveCount(3);
         // Kai's last line draws the file he already has: no picture of the same face.
         await expect(above(11)).toHaveCount(0);
-        // Right under a small picture: a balloon, without a round picture or a piece.
+        // Right under a small picture: the same balloon with a tail, without a piece.
         await expect(line(ON)).toHaveClass(/balloon/);
-        await expect(line(ON).locator('button, img')).toHaveCount(0);
+        await expect(line(ON).locator('.balloon-tail')).toHaveCount(1);
+        await expect(line(ON).locator('img')).toHaveCount(0);
 
         // The same reply opened anew has them all from the first paint, and grows no more.
         await page.addInitScript(() => {
@@ -200,13 +202,12 @@ for (const text of ['novel', 'bubbles'] as const) {
 
     test(`a finger down or a scroll that still runs keeps a picture over the view out until it rests: ${text}`, async ({ page, request }) => {
         if (text === 'bubbles') await readAsBubbles(page);
-        const { thread, line, above, face } = await written(page, request);
+        const { thread, line, above } = await written(page, request);
         await bring(line(ON), 280);
         const session = await page.context().newCDPSession(page);
         await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 300 }] });
-        await expect(face(ON, 'joy')).toHaveCount(1, { timeout: 20_000 });
         // Under the view needs no scroll of ours.
-        await expect(above(UNDER)).toHaveCount(1);
+        await expect(above(UNDER)).toHaveCount(1, { timeout: 20_000 });
         await page.waitForTimeout(600);
         await expect(above(OVER)).toHaveCount(0);
 
@@ -238,14 +239,13 @@ for (const text of ['novel', 'bubbles'] as const) {
 }
 
 test('at the end of the thread, or as good as there, the pictures over the view go in and the last lines stay; the next Send brings the rest', async ({ page, request }) => {
-    const { thread, box, send, small, line, above, face } = await written(page, request);
+    const { thread, box, send, small, line, above } = await written(page, request);
     // 30px short of the end still counts as there, and the thread would go to its end after any change.
     await thread.evaluate((el) => (el.scrollTop = el.scrollHeight - el.clientHeight - 30));
     // Her last line is on the screen.
     await expect(line(UNDER)).toBeInViewport();
     const watched = await watchView(page);
-    await expect(face(UNDER, 'anger')).toHaveCount(1, { timeout: 20_000 });
-    await expect(above(ON)).toHaveCount(1);
+    await expect(above(ON)).toHaveCount(1, { timeout: 20_000 });
     await expect(above(OVER)).toHaveCount(1);
     await page.waitForTimeout(400);
     const { moved, what } = await watched();
@@ -315,10 +315,12 @@ test('every line starts with who speaks, with the pictures on and off; what is s
         for (const line of read) expect(line.starts.startsWith(`${line.name}: `), line.starts).toBe(true);
         // Thai is marked on the words alone.
         expect(read.at(-1)!.lang).toBe('ฉันไม่ได้โกรธนะ กอดอก');
-        // A line with a round picture is as high as it at least, and none is made higher than the 44px of a target.
         const short = read.find((line) => line.starts.endsWith('Boots off.'))!;
-        if (pictures === 'on') expect(short.high).toBe(36);
-        else {
+        if (pictures === 'on') {
+            // One line of words in the balloon, no higher for the name that is a button.
+            expect(short.high).toBeCloseTo(read[1].high, 1);
+            await expect(page.locator('[data-line]:not(.balloon)')).toHaveCount(0);
+        } else {
             // One line of words, no higher for the name that is a button in the line beside.
             expect(short.high).toBeCloseTo(read[1].high, 1);
             await expect(page.locator('[data-line] img, [data-banner], [data-new-face]')).toHaveCount(0);
@@ -339,6 +341,55 @@ test('every line starts with who speaks, with the pictures on and off; what is s
     await expect(page.getByRole('textbox', { name: 'Message text' })).toHaveValue(new RegExp(`@Nara: Fine\\.`));
     await expect(page.getByRole('textbox', { name: 'Message text' })).not.toHaveValue(/Nara: “|Nara: Nara/);
 });
+
+for (const text of ['novel', 'bubbles'] as const) {
+    test(`every spoken line is the balloon, from its first word on, whoever speaks: ${text}`, async ({ page, request }) => {
+        await page.setViewportSize({ width: 320, height: 700 });
+        if (text === 'bubbles') await readAsBubbles(page);
+        const { url } = await camp(page, request);
+        const said = ['The lamp gutters.', '@Nara: You came back.', LONG, '@Nara: Sit.', 'The fire settles.', `@Nara: ${LONG}`, '@Tam: Boots off.', '@Old Marrow: ระวังธรณีประตูด้วยนะ มันลื่นมากตั้งแต่เมื่อคืนแล้ว'].join('\n\n');
+        await script(request, said, ['joy', 'joy', 'joy', 'neutral', 'neutral'], 1, 12);
+        // Every frame from the start: any spoken line that is not the balloon, or has a round picture, and how many were seen as they were written.
+        await page.addInitScript(() => {
+            const state = { bare: 0, written: 0, frames: 0 };
+            (window as unknown as { lines: typeof state }).lines = state;
+            const look = () => {
+                requestAnimationFrame(look);
+                state.frames++;
+                state.bare += document.querySelectorAll('[data-thread] [data-line]:not(.balloon), [data-thread] [data-line] .rounded-full').length;
+                if (document.querySelector('[data-thread] [data-line] [class*="after:bg-accent"]')) state.written++;
+            };
+            requestAnimationFrame(look);
+        });
+        await page.goto(url);
+        const { box, send, reply, writing } = screen(page);
+        await box.fill('I missed you.');
+        await send.tap();
+        await expect(reply).toContainText('ตั้งแต่เมื่อคืนแล้ว', { timeout: 30_000 });
+        await expect(writing).toHaveCount(0);
+        await expect(reply.locator('[data-line].balloon')).toHaveCount(5);
+        await page.waitForTimeout(500);
+        const { bare, written: seen, frames } = await page.evaluate(() => (window as unknown as { lines: { bare: number; written: number; frames: number } }).lines);
+        console.log(`the balloon from the first word (${text}): ${bare} without, over ${frames} frames, ${seen} with a line being written`);
+        expect(bare).toBe(0);
+        expect(seen).toBeGreaterThan(20);
+
+        // As wide as the one under the picture, in their own colour, and grey for one outside the cast; nothing past the screen.
+        const drawn = await reply.locator('[data-line]').evaluateAll((all) => all.map((one) => ({ width: one.getBoundingClientRect().width, colour: (one as HTMLElement).style.getPropertyValue('--speaker-colour'), tails: one.querySelectorAll('.balloon-tail').length })));
+        expect(new Set(drawn.map((one) => one.width))).toEqual(new Set([280]));
+        expect(drawn.map((one) => one.tails)).toEqual([1, 0, 0, 0, 0]);
+        expect(drawn.map((one) => one.colour)).toEqual(['var(--character-1)', 'var(--character-1)', 'var(--character-1)', 'var(--character-3)', 'var(--character-neutral)']);
+        expect(await page.evaluate(() => { const thread = document.querySelector('[data-thread]')!; return [thread.scrollWidth - thread.clientWidth, document.documentElement.scrollWidth - window.innerWidth]; })).toEqual([0, 0]);
+
+        // The name of a line without a picture above opens their profile: 44px to a finger.
+        const name = reply.getByRole('group', { name: 'Tam' }).getByRole('button', { name: 'Profile of Tam' });
+        await name.scrollIntoViewIfNeeded();
+        const at = (await name.boundingBox())!;
+        await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2 - 18);
+        await expect(page.getByRole('dialog', { name: 'Tam' })).toBeVisible();
+        await expect(reply.getByRole('group', { name: 'Old Marrow' }).getByRole('button')).toHaveCount(0);
+    });
+}
 
 test('a line starts with what they are called for short; the profile has the whole name, and two of one name keep theirs', async ({ page, request }) => {
     const storyId = (await (await request.post('/api/stories', { data: { title: 'The Ferry' } })).json()).id as number;

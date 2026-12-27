@@ -80,7 +80,7 @@ export function createLatePictures(place: ThreadPlace): LatePictures {
         for (const reply of waiting) {
             const unseen = reply
                 .lines()
-                // The whole line over the view, not its top alone: with its round face gone its words wrap anew.
+                // The whole line over the view, not its top alone: a line half read keeps its place.
                 // At its end the thread would follow a picture that comes just under the view.
                 .filter((line) => !line.focused && ((resting && line.bottom <= view.top) || (!place.atEnd() && line.top >= under)))
                 .map((line) => line.index);

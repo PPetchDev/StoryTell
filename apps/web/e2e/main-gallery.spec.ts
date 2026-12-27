@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { storyWithSnapshots } from './harness/gallery';
+import { tapsCount } from './harness/second-tap';
 
 // The Gallery grouped by Story and then by Chat (CONTEXT.md: "Gallery"), on a phone: 390px wide, with touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -47,6 +48,7 @@ test('the main menu Gallery groups every Story, then its Chats, each folding and
         await expect(lightSection.getByRole('list', { name: 'Snapshots of Chat 2' }).getByRole('listitem')).toHaveCount(1);
         await expect(lightSection.getByRole('button', { name: /^Chat 1/ })).toHaveAttribute('aria-expanded', 'false');
         await expect(lightSection.getByRole('list', { name: 'Snapshots of Chat 1' })).toBeHidden();
+        await tapsCount(page);
         await lightSection.getByRole('button', { name: /^Chat 1/ }).tap();
         await expect(lightSection.getByRole('list', { name: 'Snapshots of Chat 1' }).getByRole('listitem')).toHaveCount(2);
 
@@ -65,6 +67,7 @@ test('the main menu Gallery groups every Story, then its Chats, each folding and
         await expect(lightSection.getByRole('button', { name: new RegExp(`^${lighthouse}`) })).toHaveAttribute('aria-expanded', 'false');
         await lightSection.getByRole('button', { name: new RegExp(`^${lighthouse}`) }).tap();
         const chatOneTitle = lightSection.getByRole('button', { name: /^Chat 1/ });
+        await tapsCount(page);
         await chatOneTitle.tap();
         await expect(lightSection.getByRole('list', { name: 'Snapshots of Chat 1' })).toBeHidden();
         await expect(lightSection.getByRole('list', { name: 'Snapshots of Chat 2' })).toBeVisible();

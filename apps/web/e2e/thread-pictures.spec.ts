@@ -207,7 +207,7 @@ test('a banner stands above a first line only; its plate opens the profile, and 
     }
     await page.setViewportSize({ width: 390, height: 844 });
 
-    // One "Profile of Nara" per picture that opens it: the plate, and her later line's round picture, not the one under the plate.
+    // One "Profile of Nara" per picture that opens it: the plate, and the name of her later line, not the one under the plate.
     await expect(reply.getByRole('button', { name: 'Profile of Nara' })).toHaveCount(2);
     await expect(reply.getByRole('group', { name: 'Nara' }).first().getByRole('button')).toHaveCount(0);
     const profile = page.getByRole('dialog', { name: 'Nara' });
@@ -291,20 +291,21 @@ test('Chat text reads like a novel: quotes, actions outside them, and who speaks
     expect(await slant(nara.nth(0))).toBe('italic');
     expect(await slant(nara.nth(2))).toBe('normal');
 
-    // Under her large picture, after narration, after Tam: every line says who speaks. With no picture right above, their face is beside it.
+    // Under her large picture, after narration, after Tam: every line says who speaks, and is the balloon. With no picture right above, the name opens the profile.
     await expect(banners).toHaveCount(1);
     for (const [group, name] of [[nara.nth(0), 'Nara'], [nara.nth(1), 'Nara'], [tam, 'Tam'], [nara.nth(2), 'Nara']] as const) {
         expect(await group.locator('p').innerText()).toMatch(new RegExp(`^${name}: `));
     }
     await expect(nara.nth(0).getByRole('button')).toHaveCount(0);
     for (const line of [nara.nth(1), nara.nth(2)]) await expect(line.getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
-    await expect(tam.getByRole('button', { name: 'Profile of Tam' })).toHaveText('T');
+    await expect(tam.getByRole('button', { name: 'Profile of Tam' })).toHaveText('Tam');
+    for (const one of [nara.nth(0), nara.nth(1), tam, nara.nth(2)]) await expect(one).toHaveClass(/balloon/);
 
-    // Your own line is in its frame either way; Bubbles in Settings puts the later ones on flat paper, and it stays.
-    const fill = (at: ReturnType<typeof page.locator>) => at.evaluate((p) => getComputedStyle(p).backgroundColor);
+    // Your own line is in its frame either way, and theirs in the balloon; Bubbles in Settings puts a mark before the narration, and it stays.
+    const marks = reply.locator('[data-parts] > div:not([role="group"]) svg');
     const mine = page.getByRole('article', { name: 'Ash said' }).locator('[data-player-frame]');
     await expect(mine).toHaveText('Ash: I missed you.');
-    expect(await fill(nara.nth(1).locator('p').last())).toBe('rgba(0, 0, 0, 0)');
+    await expect(marks).toHaveCount(0);
     await page.goto('/settings');
     const choice = page.getByRole('radiogroup', { name: 'Chat text' });
     await expect(choice.getByRole('radio', { name: 'Novel' })).toBeChecked();
@@ -312,7 +313,8 @@ test('Chat text reads like a novel: quotes, actions outside them, and who speaks
     for (const open of [() => page.goto(thread), () => page.reload()]) {
         await open();
         await expect(nara.nth(0).getByText('Nara', { exact: true })).toBeVisible();
-        expect(await fill(nara.nth(1).locator('p').last())).not.toBe('rgba(0, 0, 0, 0)');
+        await expect(marks).toHaveCount(2);
+        await expect(nara.nth(1)).toHaveClass(/balloon/);
         await expect(nara.nth(1).getByRole('button', { name: 'Profile of Nara' })).toBeVisible();
         await expect(mine).toHaveText('Ash: I missed you.');
     }

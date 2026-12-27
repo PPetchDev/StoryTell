@@ -1,16 +1,16 @@
 import { CSSProperties, Fragment, HTMLAttributes, ReactNode, useContext, useId, useMemo, useRef } from 'react';
 
 import { MessageTabStop } from '@/components/chat/chat-classes';
-import { useCalled, useCastCharacter, useCastLookup, useCharacterProfile, useInChat } from '@/components/chat/character-profile';
+import { useCalled, useCastLookup, useCharacterProfile, useInChat } from '@/components/chat/character-profile';
 import { useSmallPictures } from '@/components/chat/late-pictures';
 import { usePlayerSignature, usePlayerSource } from '@/components/chat/persona-pictures';
-import { PlayerBanner, RoundFace, Side, sideOf, SpeakerBanner, useNear } from '@/components/chat/speaker-banner';
+import { PlayerBanner, Side, sideOf, SpeakerBanner, useNear } from '@/components/chat/speaker-banner';
 import { DiceIcon } from '@/components/icons';
 import { BalloonParts, PieceDrawing } from '@/components/ink/ink';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
 import { Cast, castPosition, characterColour, Portraits } from '@/lib/character-colour';
 import { Message, MessagePart, MessageRoll, ROLL_OUTCOME_LABELS, signedStat } from '@/lib/chat';
-import { FaceEmotion, linePicture, PictureSource } from '@/lib/expressions';
+import { FaceEmotion, PictureSource } from '@/lib/expressions';
 import { langOf } from '@/lib/lang';
 import { speechRuns } from '@/lib/novel-text';
 import { Piece, pieceOf } from '@/lib/signature';
@@ -87,10 +87,14 @@ export function RollLine({ roll }: { roll: MessageRoll | 'pending' }) {
 }
 
 /**
- * The balloon right under a picture (brief 2026-12-26-ink-step-2-chat, section 4): the same in Novel and
- * Bubbles. Its width is the column's, never the words', so it does not grow sideways while they come.
+ * The balloon of a line in a Chat with its pictures on (brief 2026-12-26-ink-step-2-chat, section 4): the same
+ * in Novel and Bubbles. Its width is the column's, never the words', so it does not grow sideways while they come.
  */
-const BALLOON = 'balloon mt-[25px] min-h-[57px] px-[18px] pt-[13px] pb-3.5 [--balloon-ink:var(--speaker-colour)] lg:mt-[27px] lg:w-full lg:max-w-[42rem]';
+const BALLOON = 'balloon min-h-[57px] px-[18px] pt-[13px] pb-3.5 [--balloon-ink:var(--speaker-colour)] lg:w-full lg:max-w-[42rem]';
+
+/** The room over it: for its tail where a picture is right above, else for its own line, which runs out over the box. */
+const UNDER_PICTURE = 'mt-[25px] lg:mt-[27px]';
+const BY_ITSELF = 'mt-1.5';
 
 /** Where it stands from 1024px, and where its tail points up to the speaker. */
 const BALLOON_AT: Record<Side, { place: string; tail: string }> = {
@@ -102,6 +106,8 @@ const BALLOON_AT: Record<Side, { place: string; tail: string }> = {
 interface LineBalloonProps {
     side: Side;
     colour: string;
+    /** Their picture is right above it, and its tail points up to them. */
+    pictured: boolean;
     /** The speaker's piece, where this line holds one: at the corner away from them. */
     piece: Piece | null;
     reading?: boolean;
@@ -110,19 +116,19 @@ interface LineBalloonProps {
     children: ReactNode;
 }
 
-function LineBalloon({ side, colour, piece, reading = false, near, children, ...rest }: LineBalloonProps & HTMLAttributes<HTMLDivElement>) {
+function LineBalloon({ side, colour, pictured, piece, reading = false, near, children, ...rest }: LineBalloonProps & HTMLAttributes<HTMLDivElement>) {
     const { place, tail } = BALLOON_AT[side];
     const corner = side === 'right' ? 'left' : 'right';
     // Only a piece that comes far over the paper takes room from the words; a mirrored one always does.
     const room = piece && (corner === 'right' ? { paddingRight: 30 } : piece.deep ? { paddingLeft: 30 } : null);
     return (
         <div
-            className={`${BALLOON} ${place} ${reading ? `${READING_NOW} outline-(color:--speaker-colour)` : ''}`}
+            className={`${BALLOON} ${pictured ? UNDER_PICTURE : BY_ITSELF} ${place} ${reading ? `${READING_NOW} outline-(color:--speaker-colour)` : ''}`}
             data-piece={piece ? corner : undefined}
             style={{ ...room, ...({ '--speaker-colour': colour } as CSSProperties) }}
             {...rest}
         >
-            {near && <BalloonParts tail={tail} piece={piece} side={corner} />}
+            {near && pictured && <BalloonParts tail={tail} piece={piece} side={corner} />}
             {children}
         </div>
     );
@@ -171,7 +177,7 @@ export function UserLine({ identityName, text, roll = null, personaId = null, fa
             {source && pictures ? (
                 <>
                     <PlayerBanner source={source} face={face} name={identityName} colour={colour} placePicturePath={pictures.placePicturePath} near={near} />
-                    <LineBalloon side="middle" colour={colour} piece={held} near={near}>
+                    <LineBalloon side="middle" colour={colour} pictured piece={held} near={near}>
                         {words}
                     </LineBalloon>
                 </>
@@ -193,15 +199,14 @@ export function UserLine({ identityName, text, roll = null, personaId = null, fa
 interface SpeechProps {
     part: Extract<MessagePart, { kind: 'speech' }>;
     cast: Cast;
-    portraits: Portraits;
     /** Read aloud is reading this line: outlined in the Character's colour. */
     reading?: boolean;
     /** Its place in the reply, marked on it for the pictures that come late (late-pictures.tsx). */
     index: number;
     /** It is the one being written: a caret stands after its words. */
     caret?: boolean;
-    /** Near the view, where what lies beside the words is drawn too. */
-    near: boolean;
+    /** The name opens their profile: no label of a picture does. */
+    nameOpens: boolean;
 }
 
 /** The end of what is written so far. It takes no width, so no word moves when it goes. */
@@ -209,44 +214,17 @@ const Caret = () => (
     <span aria-hidden="true" className="relative inline-block h-[1.1em] w-0 align-[-0.2em] after:absolute after:inset-y-0 after:left-[3px] after:w-[3px] after:bg-accent after:content-[''] motion-safe:animate-pulse-soft" />
 );
 
-/**
- * The round picture beside a line: in a Chat a tap on it opens their profile. A 44px target round 36px,
- * and no wider to the words: it lies over the picture, 4px out on each side.
- */
-function SpeakerPicture({ part, cast, portraits }: Pick<SpeechProps, 'part' | 'cast' | 'portraits'>) {
-    const tabStop = useContext(MessageTabStop);
-    // In a Chat the cast is at hand, so the line shows its Expression (.scratch/expressions/spec.md); elsewhere
-    // (the Opening preview, never judged) the Portrait.
-    const character = useCastCharacter(part.characterId);
-    const round = character ? linePicture(character, part.emotion).round : null;
-    const portrait = round || part.characterId === null ? undefined : portraits[part.characterId];
-    const openProfile = useCharacterProfile(part.characterId);
-    const face =
-        round && round.kind !== 'initial' ? (
-            <RoundFace src={round.src} crop={round.crop} />
-        ) : (
-            <CharacterPortrait name={part.speakerName} colour={characterColour(part.characterId, cast)} portrait={portrait} className={AVATAR} />
-        );
+/** The round picture beside a line of the Opening preview: their Portrait, since the author's lines have no feeling. */
+function SpeakerPicture({ part, cast, portraits }: Pick<PlainProps, 'part' | 'cast' | 'portraits'>) {
+    const portrait = part.characterId === null ? undefined : portraits[part.characterId];
     return (
         <span className="absolute top-0 left-0 block size-9">
-            {openProfile ? (
-                <button
-                    type="button"
-                    className="bare-button absolute -inset-1 grid cursor-pointer place-items-center rounded-full press focus-ring"
-                    aria-label={`Profile of ${part.speakerName}`}
-                    tabIndex={tabStop ? undefined : -1}
-                    onClick={openProfile}
-                >
-                    {face}
-                </button>
-            ) : (
-                face
-            )}
+            <CharacterPortrait name={part.speakerName} colour={characterColour(part.characterId, cast)} portrait={portrait} className={AVATAR} />
         </span>
     );
 }
 
-/** Who speaks: their name, which opens their profile where the Chat shows no picture that would. */
+/** Who speaks: their name, which opens their profile where no label of a picture does. */
 function SpeakerName({ part, id, opens }: { part: SpeechProps['part']; id: string; opens: boolean }) {
     const tabStop = useContext(MessageTabStop);
     const openProfile = useCharacterProfile(part.characterId);
@@ -261,7 +239,7 @@ function SpeakerName({ part, id, opens }: { part: SpeechProps['part']; id: strin
 }
 
 /** A line as a novel has it: who speaks, then the words in quotes, the actions outside them. The name and the quotes are drawn, not stored. */
-function SpokenLine({ part, nameId, nameOpens = false, caret = false }: { part: SpeechProps['part']; nameId: string; nameOpens?: boolean; caret?: boolean }) {
+function SpokenLine({ part, nameId, nameOpens, caret = false }: { part: SpeechProps['part']; nameId: string; nameOpens: boolean; caret?: boolean }) {
     return (
         <p className={`${WORDS} text-text`}>
             <span className={SPEAKER}>
@@ -287,25 +265,24 @@ function SpokenLine({ part, nameId, nameOpens = false, caret = false }: { part: 
     );
 }
 
-/** The line right under their picture. */
-function BalloonSpeech({ part, cast, reading, index, caret, near, side, piece }: Omit<SpeechProps, 'portraits'> & { side: Side; piece: Piece | null }) {
+/** A line in a Chat with its pictures on: always the balloon, whoever speaks (the owner, 2026-12-27). */
+function BalloonSpeech({ part, cast, reading, index, caret, nameOpens, ...balloon }: SpeechProps & Pick<LineBalloonProps, 'side' | 'pictured' | 'piece' | 'near'>) {
     const nameId = useId();
     return (
-        <LineBalloon side={side} colour={characterColour(part.characterId, cast)} piece={piece} reading={reading} near={near} role="group" aria-labelledby={nameId} aria-current={reading ? 'true' : undefined} data-line={index}>
-            <SpokenLine part={part} nameId={nameId} caret={caret} />
+        <LineBalloon {...balloon} colour={characterColour(part.characterId, cast)} reading={reading} role="group" aria-labelledby={nameId} aria-current={reading ? 'true' : undefined} data-line={index}>
+            <SpokenLine part={part} nameId={nameId} nameOpens={nameOpens} caret={caret} />
         </LineBalloon>
     );
 }
 
-interface LaterProps extends SpeechProps {
+interface PlainProps extends SpeechProps {
+    portraits: Portraits;
     /** Their round picture stands at the start of the line, all its rows beside it. */
     face: boolean;
-    /** The name opens their profile: the Chat shows no picture that would. */
-    nameOpens: boolean;
 }
 
-/** A line with no picture above it, as novel text. */
-function NovelSpeech({ part, cast, portraits, reading = false, index, face, nameOpens, caret, near }: LaterProps) {
+/** A line where no pictures are shown, as novel text. */
+function NovelSpeech({ part, cast, portraits, reading = false, index, face, nameOpens, caret }: PlainProps) {
     const nameId = useId();
     return (
         <div
@@ -316,14 +293,14 @@ function NovelSpeech({ part, cast, portraits, reading = false, index, face, name
             style={{ '--speaker-colour': characterColour(part.characterId, cast) } as CSSProperties}
             data-line={index}
         >
-            {face && near && <SpeakerPicture part={part} cast={cast} portraits={portraits} />}
+            {face && <SpeakerPicture part={part} cast={cast} portraits={portraits} />}
             <SpokenLine part={part} nameId={nameId} nameOpens={nameOpens} caret={caret} />
         </div>
     );
 }
 
 /** The same as a chat bubble: the name over it, the words on flat paper, as wide as they are. */
-function BubbleSpeech({ part, cast, portraits, reading = false, index, face, nameOpens, caret, near }: LaterProps) {
+function BubbleSpeech({ part, cast, portraits, reading = false, index, face, nameOpens, caret }: PlainProps) {
     const nameId = useId();
     return (
         <div
@@ -334,7 +311,7 @@ function BubbleSpeech({ part, cast, portraits, reading = false, index, face, nam
             aria-current={reading ? 'true' : undefined}
             data-line={index}
         >
-            {face && near && <SpeakerPicture part={part} cast={cast} portraits={portraits} />}
+            {face && <SpeakerPicture part={part} cast={cast} portraits={portraits} />}
             <p className="mt-0 mb-1 font-sans text-note leading-[1.2] font-semibold text-(--speaker-colour)">
                 <SpeakerName part={part} id={nameId} opens={nameOpens} />
             </p>
@@ -462,14 +439,14 @@ export function AiMessageParts({
     const root = useRef<HTMLDivElement>(null);
     const lines = usePicturedLines(parts, pictures);
     const small = useSmallPictures(parts, lines, root);
-    // Without a picture above any line nothing is watched, and the few faces there are are drawn at once.
+    // Without a picture above any line nothing is watched.
     const watched = lines.large.length > 0;
     const near = useNear(root, watched) || !watched;
-    // A Chat with its pictures off has no faces either, and the name of a first line opens the profile; the Opening preview has them.
+    // A Chat with its pictures off has no faces either, and the name of a first line opens the profile; the Opening preview has round ones.
     const bare = useInChat() && !pictures;
     const opening = bare ? firstLines(parts, shown) : null;
     const held = pieces === '' ? [] : pieces.split(',').map(Number);
-    const LaterLine = novel ? NovelSpeech : BubbleSpeech;
+    const PlainLine = novel ? NovelSpeech : BubbleSpeech;
     return (
         <div ref={root} className={`flex flex-col gap-3.5 ${STORY}`} data-parts="">
             {parts.map((part, index) => {
@@ -491,29 +468,34 @@ export function AiMessageParts({
                         ));
                 }
                 if (text.trim() === '') return null;
-                const size = !pictures || part.characterId === null ? null : lines.large.includes(index) ? 'large' : small.includes(index) ? 'small' : null;
-                const line = { part: { ...part, text }, cast, reading: readingNow?.partIndex === index, index, caret: last, near };
+                const line = { part: { ...part, text }, cast, reading: readingNow?.partIndex === index, index, caret: last };
+                if (!pictures) return <PlainLine key={index} {...line} portraits={portraits} face={!bare} nameOpens={opening?.has(index) ?? false} />;
+                const size = part.characterId === null ? null : lines.large.includes(index) ? 'large' : small.includes(index) ? 'small' : null;
                 const side = sideOf(castPosition(part.characterId, cast));
                 return (
                     <Fragment key={index}>
-                        {pictures && size ? (
-                            <>
-                                <SpeakerBanner
-                                    again={size === 'small'}
-                                    characterId={part.characterId!}
-                                    name={part.speakerName}
-                                    emotion={part.emotion}
-                                    colour={characterColour(part.characterId, cast)}
-                                    side={side}
-                                    placePicturePath={pictures.placePicturePath}
-                                    sprites={pictures.outfits[part.characterId!]}
-                                    near={near}
-                                />
-                                <BalloonSpeech {...line} side={side} piece={size === 'large' && held.includes(index) ? pieceOf(cast.find((member) => member.id === part.characterId)?.signaturePiece) : null} />
-                            </>
-                        ) : (
-                            <LaterLine {...line} portraits={portraits} face={!bare} nameOpens={opening?.has(index) ?? false} />
+                        {size && (
+                            <SpeakerBanner
+                                again={size === 'small'}
+                                characterId={part.characterId!}
+                                name={part.speakerName}
+                                emotion={part.emotion}
+                                colour={characterColour(part.characterId, cast)}
+                                side={side}
+                                placePicturePath={pictures.placePicturePath}
+                                sprites={pictures.outfits[part.characterId!]}
+                                near={near}
+                            />
                         )}
+                        <BalloonSpeech
+                            {...line}
+                            side={side}
+                            pictured={size !== null}
+                            piece={size === 'large' && held.includes(index) ? pieceOf(cast.find((member) => member.id === part.characterId)?.signaturePiece) : null}
+                            // A button like the label of a picture, so drawn near the view alone; it takes the room of the name.
+                            nameOpens={near && size !== 'large'}
+                            near={near}
+                        />
                     </Fragment>
                 );
             })}

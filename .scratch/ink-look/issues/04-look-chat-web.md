@@ -45,3 +45,15 @@ And four new pieces in `handoff\pieces\`, sizes and offsets in the review: `roya
 **2026-12-27, live as `678a29a`** (Hana: PASS on build 4, seq 10293; the owner's order, seq 10277). The balloon's line was not what slowed long Chats: all pictures were painted at once, their outlines worked out again, and two Thai fonts came late. After it (Rin): the Role tab says the picture credit too, above its picture; not on live yet.
 
 **2026-12-27, the pieces drawn again** (the owner, seq 10329: "เอาชุดใหม่"). The ten of The Silver Fox are the ChatGPT set 2 (`Shared\UI Design\screens\ink-chatgpt-2026-12-26\handoff\pieces.md`), in `/ink/2/pieces/`, since `/ink/1/` is kept for good by browsers. Same names, so nothing on live's data changes. `ribbon-clasp`, which nobody has, is still the old hand.
+
+**2026-12-27, the fox tail drawn whole** (the owner, seq 10351: "กรอบหางของ rin แบบนี้ปกติไหม? มันเหมือนโดนตัดนะ"). It was drawn as coming from behind a square corner, so its two straight cuts showed at the balloon's round one. The new one lies over the corner, both ends to be seen; the lantern's strap and shadow are mended for the same reason. Both in `/ink/3/pieces/` (`Shared\UI Design\screens\ink-tail-2026-12-27\pieces.md`). A piece is judged on the app's own balloon, at 3x: no straight cut may show.
+
+**2026-12-27, every spoken line in the balloon** (the owner, seq 10363: "ทำไมบางอันมันกลับไปเป็น bubble chat ล่ะ???"). This wins over the brief, sections 3 to 5, where a later line had a round face and plain words.
+
+- With Pictures in the Chat on, every spoken line is the drawn balloon in the speaker's colour, in Novel and in Bubbles, from its first word on; also for a Character with no picture, and for someone outside the cast (the neutral colour). Between Novel and Bubbles only the narration differs.
+- The picture above a line comes by the same rule as before: a Character's first line in a reply, and a new face later in it.
+- A line without a picture above has no round face and no tail; its width, line, name and type are the same.
+- The name on a line opens the profile wherever no label does: on a line without a picture, and under the picture of a new face, which has no label.
+- Pieces by the same count: only a first line under its picture may hold one.
+- A late face adds its picture and the tail where nobody is looking, as before. On the screen nothing changes until then: there is no round face any more to show the new feeling first.
+- Pictures off: as before, no faces and no balloons. The Opening preview in the Story editor keeps its round pictures.

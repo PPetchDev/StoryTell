@@ -113,18 +113,15 @@ function Pictures({
     wanted,
     className,
     data,
-    near = true,
-    atOnce = false,
+    near,
 }: {
     wanted: Layer | null;
     className: string;
     data: string;
     /** Close enough to the view to be fetched (`useNear`). */
-    near?: boolean;
-    /** The first one does not fade in: a long Chat has hundreds of round pictures. */
-    atOnce?: boolean;
+    near: boolean;
 }) {
-    const [shown, setShown] = useState<Layer | null>(() => (wanted && (atOnce || seen.has(wanted.src)) ? wanted : null));
+    const [shown, setShown] = useState<Layer | null>(() => (wanted && seen.has(wanted.src) ? wanted : null));
     const [leaving, setLeaving] = useState<Layer | null>(null);
     const [fades, setFades] = useState(true);
     if (!wanted && shown) {
@@ -214,15 +211,6 @@ export function useNear(reply: RefObject<HTMLElement | null>, on: boolean): bool
         return watchNear(thread, element, () => setNear(true));
     }, [reply, on, near]);
     return near;
-}
-
-/** The round picture beside a line, 36px: a new feeling fades in over the one before, and takes no other room. */
-export function RoundFace({ src, crop }: { src: string; crop: PortraitCrop | null }) {
-    return (
-        <span className="relative block size-9 shrink-0 overflow-hidden rounded-full bg-surface-raised" aria-hidden="true">
-            <Pictures wanted={{ src: sizedSrc(src, 640), style: portraitPlacement(crop ?? DEFAULT_PORTRAIT_CROP) }} className="h-auto" data="face" atOnce />
-        </span>
-    );
 }
 
 /** Which way a side's two lines lean: down to the right, or up. By how much is worked out once for the thread (styles/ink.css, .ink-slopes). */
@@ -320,7 +308,7 @@ export function SpeakerBanner({
     const openProfile = useCharacterProfile(characterId);
     const line = linePicture(character, emotion);
     const outfit = outfitPicture(sprites, emotion);
-    // The square of the round picture beside the line, so a face that is right there is right here.
+    // The square of their round picture elsewhere in the app, so a face that is right there is right here.
     const crop = outfit || line.round.kind === 'initial' ? (character?.portraitCrop ?? null) : line.round.crop;
     return (
         <Banner

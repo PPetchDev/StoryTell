@@ -119,12 +119,12 @@ test('after Send the composer is empty and the line shows before the reply, whic
     }
 });
 
-/** The colour of a speech line's stamped name and of its initial's circle, which must match. */
+/** The colour of a speech line's name and of the line drawn round its balloon, which must match. */
 async function speakerColour(speech: Locator): Promise<string> {
     await expect(speech).toBeVisible();
-    const avatar = await speech.locator('span[aria-hidden="true"]').first().evaluate((element) => getComputedStyle(element).backgroundColor);
+    const balloon = await speech.evaluate((element) => getComputedStyle(element, '::before').backgroundColor);
     const name = await speech.evaluate((element) => getComputedStyle(document.getElementById(element.getAttribute('aria-labelledby')!)!).color);
-    expect(name).toBe(avatar);
+    expect(name).toBe(balloon);
     return name;
 }
 

@@ -140,20 +140,25 @@ test('a Character keeps a side, a colour and a piece, and comes again without th
     await scriptTurn(request, '@Nara: One.\n\n@Kai: Two.\n\n@Nara: Three.\n\n@Tam: Four.', judged('neutral', ['neutral', 'neutral', 'neutral']));
     expect((await request.post(`${chat}/messages`, { data: { text: 'I sit.' } })).ok()).toBe(true);
     await page.goto(url);
-    // The Opening is Nara's first balloon.
-    const first = page.getByRole('article', { name: 'Opening' }).locator('.balloon');
+    // Her line in the Opening is the first that may hold her piece.
+    const first = page.getByRole('article', { name: 'Opening' }).getByRole('group', { name: 'Nara' });
     await expect(first).toHaveAttribute('data-piece', 'left');
     await expect(first.locator('[data-piece-drawn]')).toHaveAttribute('src', /witch-hat/);
     await expect(first.getByText('Nara', { exact: true })).toHaveCSS('color', 'rgb(255, 157, 150)');
     const balloons = reply(page).locator('.balloon');
-    await expect(balloons).toHaveCount(2);
+    // Every line, with a tail where a picture is right above.
+    await expect(balloons).toHaveCount(4);
+    await expect(reply(page).locator('.balloon-tail')).toHaveCount(2);
+    await expect(balloons.nth(2)).toHaveText('Nara: Three.');
+    await expect(balloons.nth(2).locator('.balloon-tail, img')).toHaveCount(0);
     await expect(reply(page).locator('[data-piece-drawn]')).toHaveCount(0);
     // Nara, the first of the cast, on the right: her label at the left; Kai the other way round.
     const [nara, kai] = await Promise.all([0, 1].map(async (index) => (await reply(page).locator('[data-name-plate]').nth(index).boundingBox())!));
     expect(nara.x).toBe(10);
     expect(Math.round(kai.x + kai.width)).toBe(380);
-    // Tam has no picture: a line (its quotes are drawn, not in the text) with an initial, no balloon.
-    await expect(reply(page).getByRole('group', { name: 'Tam' })).toHaveText('TTam: Four.');
+    // Tam has no picture: the balloon alone, in his colour (its quotes are drawn, not in the text).
+    await expect(reply(page).getByRole('group', { name: 'Tam' })).toHaveText('Tam: Four.');
+    await expect(balloons.nth(3)).toHaveText('Tam: Four.');
     // The label is 44px to a finger: 4px over it still opens the profile.
     const label = reply(page).locator('[data-name-plate]').first();
     await label.evaluate((button) => button.scrollIntoView({ block: 'center' }));

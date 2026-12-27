@@ -1,5 +1,6 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
+import { openMoreWays } from './harness/composer';
 import { doorItem } from './harness/door';
 
 // Colour tokens and the theme (.scratch/chat-looks/spec.md, "Colour tokens" and "Light theme"), on a
@@ -31,10 +32,23 @@ async function createStory(request: APIRequestContext): Promise<{ storyId: numbe
 
 const css = (locator: Locator, property: string) => locator.evaluate((element, name) => getComputedStyle(element).getPropertyValue(name), property);
 
-/** The name and initial of a speech line in the Opening. */
-function speech(page: Page, name: string): { name: Locator; initial: Locator } {
-    const group = page.getByRole('article', { name: 'Opening' }).getByRole('group', { name, exact: true });
-    return { name: group.locator('p > span').first(), initial: group.locator('span[aria-hidden="true"]').first() };
+/** The colour of a speech line in the Opening: of its name, and of the line drawn round its balloon. */
+async function expectSpeech(page: Page, name: string, colour: string): Promise<void> {
+    const line = page.getByRole('article', { name: 'Opening' }).getByRole('group', { name, exact: true });
+    await expect(line.locator('p > span').first()).toHaveCSS('color', colour);
+    expect(await line.evaluate((element) => getComputedStyle(element, '::before').backgroundColor)).toBe(colour);
+}
+
+/** Someone without a picture under "Who speaks next": their initial, on their colour. */
+async function expectInitials(page: Page, colours: Readonly<Record<string, string>>, ink: string): Promise<void> {
+    const sheet = await openMoreWays(page);
+    for (const [name, colour] of Object.entries(colours)) {
+        const initial = sheet.getByRole('group', { name: 'Who speaks next' }).getByRole('button', { name }).getByText(name[0], { exact: true });
+        await expect(initial).toHaveCSS('background-color', colour);
+        await expect(initial).toHaveCSS('color', ink);
+    }
+    await page.keyboard.press('Escape');
+    await expect(sheet).toHaveCount(0);
 }
 
 /** The Memory graph's ring around a person. */
@@ -45,18 +59,15 @@ async function graphRing(page: Page, person: RegExp): Promise<Locator> {
     return drawer.getByRole('group', { name: 'Memory graph' }).getByRole('button', { name: person }).locator('circle').first();
 }
 
-test('Character colours come from the theme: the dark palette on names, initials and the Memory graph', async ({ page, request }) => {
+test('Character colours come from the theme: the dark palette on names, balloons, initials and the Memory graph', async ({ page, request }) => {
     const { storyId, chatId } = await createStory(request);
     try {
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
-        const mira = speech(page, 'Mira');
-        const kai = speech(page, 'Kai');
         // --character-1 and --character-2, with the dark page colour on the initial.
-        await expect(mira.name).toHaveCSS('color', 'rgb(255, 207, 115)');
-        await expect(mira.initial).toHaveCSS('background-color', 'rgb(255, 207, 115)');
-        await expect(mira.initial).toHaveCSS('color', 'rgb(29, 19, 86)');
-        await expect(kai.name).toHaveCSS('color', 'rgb(122, 228, 226)');
-        await expect(kai.initial).toHaveCSS('background-color', 'rgb(122, 228, 226)');
+        const colours = { Mira: 'rgb(255, 207, 115)', Kai: 'rgb(122, 228, 226)' };
+        await expectSpeech(page, 'Mira', colours.Mira);
+        await expectSpeech(page, 'Kai', colours.Kai);
+        await expectInitials(page, colours, 'rgb(29, 19, 86)');
 
         const ring = await graphRing(page, /^Mira,/);
         expect(await css(ring, 'stroke')).toBe('rgb(255, 207, 115)');
@@ -125,10 +136,8 @@ test('choosing Light applies at once and after a reload, set before hydration so
         await page.goto(`/stories/${storyId}/chats/${chatId}`);
         expect(await earlyTheme(page)).toEqual(['light', 'light']);
         await expectTheme(page, 'light');
-        const mira = speech(page, 'Mira');
-        await expect(mira.name).toHaveCSS('color', 'rgb(122, 72, 0)');
-        await expect(mira.initial).toHaveCSS('background-color', 'rgb(122, 72, 0)');
-        await expect(mira.initial).toHaveCSS('color', 'rgb(255, 255, 255)');
+        await expectSpeech(page, 'Mira', 'rgb(122, 72, 0)');
+        await expectInitials(page, { Mira: 'rgb(122, 72, 0)' }, 'rgb(255, 255, 255)');
         const ring = await graphRing(page, /^Mira,/);
         expect(await css(ring, 'stroke')).toBe('rgb(122, 72, 0)');
 

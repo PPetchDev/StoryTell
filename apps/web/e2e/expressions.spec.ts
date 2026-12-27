@@ -1,4 +1,3 @@
-import { readAsBubbles } from './harness/device';
 import { openUsageFolds } from './harness/settings';
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
@@ -275,12 +274,10 @@ test.describe('in a Chat', () => {
         return { storyId, chatId: (await chat.json()).id as number };
     }
 
-    test("after a turn whose judge tags a line joy, that line's picture is the Happy Expression, and the others keep the Portrait", async ({
+    test("after a turn whose judge tags a line joy, that line's picture is the Happy Expression, and the others have none of their own", async ({
         page,
         request,
     }) => {
-        // Every line has its round picture as bubbles; novel text shows one where the speaker changes.
-        await readAsBubbles(page);
         await page.goto('/');
         const { storyId, chatId } = await chatWithHappyMira(page, request);
         await request.post(`${FAKE}/text`, { data: { kind: 'turn', replies: [{ text: '@Mira: Fine. Come up.\n\n@Mira: Mind the third step.\n\n@Mira: And the lamp.', model: 'glm-5.3' }] } });
@@ -312,8 +309,9 @@ test.describe('in a Chat', () => {
         // Once the judge is done, the Chat's own re-read brings the tags; the picture on show is the one that has faded in.
         const large = (article: typeof reply) => article.locator('[data-banner] [data-banner-picture="figure"][data-shown="true"]');
         await expect(large(reply)).toHaveAttribute('src', /\/api\/images\/expressions\/story-\d+\/character-\d+-joy-/);
-        await expect(lines.nth(1).locator('img[data-shown="true"]')).toHaveAttribute('src', /\/api\/images\/reference-images\//);
-        await expect(lines.nth(2).locator('img[data-shown="true"]')).toHaveAttribute('src', /\/api\/images\/reference-images\//);
+        // The neutral line and the one without a feeling stand in their balloons alone.
+        await expect(reply.locator('[data-banner], [data-new-face]')).toHaveCount(1);
+        await expect(lines.locator('img')).toHaveCount(0);
         // The Opening is never judged: the Portrait.
         await expect(large(page.getByRole('article', { name: 'Opening' }))).toHaveAttribute('src', /\/api\/images\/reference-images\//);
         // It holds after a reload, and a tap still opens the profile.

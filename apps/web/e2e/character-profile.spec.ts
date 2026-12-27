@@ -92,9 +92,9 @@ test("a tap on a Character's picture opens their profile, which closes again", a
         await expect(profile).toHaveCount(0);
         await expect(miraPicture).toBeFocused();
 
-        // Kai has no Reference image: his initial shows, and his profile still opens. A tap outside closes it.
+        // Kai has no Reference image: the name on his line opens his profile. A tap outside closes it.
         const kaiPicture = opening.getByRole('button', { name: 'Profile of Kai' });
-        await expect(kaiPicture).toHaveText('K');
+        await expect(kaiPicture).toHaveText('Kai');
         await kaiPicture.tap();
         const kai = page.getByRole('dialog', { name: 'Kai' });
         await expect(kai).toContainText('Freckled, quick.');
