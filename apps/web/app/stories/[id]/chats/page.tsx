@@ -9,7 +9,8 @@ import { useApiQuery, useConnection } from '@/components/connection';
 import { ArrowLeftIcon, EndingIcon, PencilIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
-import { chatApi, ChatListResponse } from '@/lib/chat';
+import { chatApi, ChatListResponse, chatMadeSince } from '@/lib/chat';
+import { whenBack } from '@/lib/connection';
 import { goingBackTo } from '@/lib/page-return';
 import { Story, storyTitle } from '@/lib/story';
 import { storyPageHref } from '@/lib/story-page';
@@ -22,7 +23,6 @@ export default function ChatsPage({ params }: { params: Promise<{ id: string }> 
     const { id } = use(params);
     const storyId = Number(id);
     const router = useRouter();
-    const { reportUnreachable } = useConnection();
     const story = useApiQuery<Story>(`/stories/${id}`);
     const chats = useApiQuery<ChatListResponse>(`/stories/${id}/chats`);
     const [starting, setStarting] = useState(false);
@@ -36,14 +36,19 @@ export default function ChatsPage({ params }: { params: Promise<{ id: string }> 
             router.push(`/stories/${storyId}/new-chat`);
             return;
         }
+        const before = chats.status === 'ready' ? chats.data.chats.map((chat) => chat.id) : [];
         setStarting(true);
         setError(null);
         try {
             const chat = await chatApi.create(storyId);
             router.push(`/stories/${storyId}/chats/${chat.id}`);
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            else setError(caught instanceof ApiError ? caught.message : 'Could not start a Chat.');
+            if (caught instanceof ApiUnreachableError) {
+                await whenBack();
+                const made = await chatMadeSince(storyId, before).catch(() => null);
+                if (made !== null) return router.push(`/stories/${storyId}/chats/${made}`);
+                setError('The connection dropped, and no Chat was started. Try again.');
+            } else setError(caught instanceof ApiError ? caught.message : 'Could not start a Chat.');
             setStarting(false);
         }
     };

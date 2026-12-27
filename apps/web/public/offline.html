@@ -111,7 +111,7 @@
     <body>
         <main class="page">
             <h1>Storytell can&#39;t be reached right now.</h1>
-            <p>Try again in a minute. If it keeps happening, tell the owner.</p>
+            <p>This page opens by itself as soon as it can. If it keeps happening, tell the owner.</p>
             <button type="button" class="button" onclick="location.reload()">Try again</button>
             <h2>If you run this yourself</h2>
             <p>Storytell AI can&#39;t reach the computer it runs on. Check that:</p>
@@ -121,5 +121,21 @@
                 <li>if you reach it through a VPN, the VPN is connected on this device</li>
             </ul>
         </main>
+        <script>
+            // Opens the page that was asked for once the app answers: looked for every few seconds
+            // while this one is seen, and at once on waking or coming online.
+            async function look() {
+                if (document.visibilityState === 'hidden') return;
+                try {
+                    const answer = await fetch('/api/health', { cache: 'no-store' });
+                    if (answer.ok && (await answer.json()).status === 'ok') location.reload();
+                } catch {
+                    // Not there yet.
+                }
+            }
+            setInterval(look, 3000);
+            addEventListener('online', look);
+            document.addEventListener('visibilitychange', look);
+        </script>
     </body>
 </html>

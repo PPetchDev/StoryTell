@@ -77,6 +77,13 @@ export function SavedReplyList({ initial, store, autosave, saveKey, onCount }: {
                 patch(key, { id: added.id });
             },
             (message) => patch(key, { error: message }),
+            async () => {
+                // Added after all? It went last in its scope, with these very words.
+                const newest = (await store.read()).at(-1);
+                if (!newest || [...ids.current.values()].includes(newest.id) || newest.text.trim() !== text.trim()) return false;
+                ids.current.set(key, newest.id);
+                patch(key, { id: newest.id });
+            },
         );
     };
 
@@ -86,16 +93,19 @@ export function SavedReplyList({ initial, store, autosave, saveKey, onCount }: {
         // a frame after the remove may still find it there (a flaky focus, 2026-11-14).
         const index = cards.findIndex((card) => card.key === key);
         const after = cards[index + 1] ?? cards[index - 1];
+        const gone = () => {
+            ids.current.delete(key);
+            setCards((current) => current.filter((card) => card.key !== key));
+            setFocusKey(after ? after.key : ADD_FOCUS);
+        };
         return autosave.commit<SavedReply[] | null>(
             async () => {
                 const id = ids.current.get(key);
                 return id === undefined ? null : store.remove(id);
             },
-            () => {
-                ids.current.delete(key);
-                setCards((current) => current.filter((card) => card.key !== key));
-                setFocusKey(after ? after.key : ADD_FOCUS);
-            },
+            gone,
+            undefined,
+            async () => gone(),
         );
     };
 

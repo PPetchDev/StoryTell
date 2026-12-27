@@ -474,6 +474,8 @@ export interface TextCompletionResult {
 export interface TextStream {
     /** Each new piece of text, in order. Never called after the call settles. */
     onText(piece: string): void;
+    /** Told before each host is asked, with the model it is asked for: the last one told answered. Before any `onText`. */
+    onRoute?(route: { model: string; host: string }): void;
     /** Aborting it stops the model call, as the user's Stop or the guard does. */
     signal: AbortSignal;
 }

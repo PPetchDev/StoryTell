@@ -23,9 +23,28 @@ export class MemoryModelService {
         @InjectRepository(MemoryEntity) private readonly memories: Repository<MemoryEntity>,
     ) {}
 
-    /** Every Memory of the Chat, archived included, in a stable order (oldest first). */
-    findByChat(chatId: number): Promise<MemoryEntity[]> {
-        return this.memories.find({ where: { chatId }, relations: { knownBy: true }, order: { id: 'ASC' } });
+    /**
+     * Every Memory of the Chat, archived included, in a stable order (oldest first). The vectors are
+     * read apart, once each: the join repeats a Memory for every Character who knows it, and a
+     * vector as text takes PostgreSQL and Node longer than all else in a turn's reads
+     * (.scratch/speed/issues/01-before-the-first-word-api.md).
+     */
+    async findByChat(chatId: number): Promise<MemoryEntity[]> {
+        const [memories, vectors] = await Promise.all([
+            this.findByChatWithoutVectors(chatId),
+            this.dataSource.query<Array<{ id: number; model: string | null; vector: Buffer }>>(
+                `SELECT "id", "embedding_model" AS "model", array_send("embedding") AS "vector" FROM "memory" WHERE "chat_id" = $1 AND "embedding" IS NOT NULL`,
+                [chatId],
+            ),
+        ]);
+        const vectorOf = new Map(vectors.map((row) => [row.id, row]));
+        for (const memory of memories) {
+            const row = vectorOf.get(memory.id);
+            // Both from the one row, should a vector be stored between the two reads.
+            memory.embedding = row ? realsOf(row.vector) : null;
+            memory.embeddingModel = row?.model ?? null;
+        }
+        return memories;
     }
 
     /**
@@ -128,6 +147,19 @@ export class MemoryModelService {
     async setEmbedding(memoryId: number, text: string, embedding: number[], model: string): Promise<void> {
         await this.memories.update({ id: memoryId, text }, { embedding, embeddingModel: model });
     }
+}
+
+/**
+ * A `real[]` as PostgreSQL's `array_send` writes it: the number of dimensions, a flag, the type, then
+ * the length and lower bound of the one dimension, 4 bytes each; then for each number its size and its
+ * 4 bytes. A null among them has the size -1 and no bytes; a vector never holds one.
+ */
+function realsOf(bytes: Buffer): number[] {
+    if (bytes.readInt32BE(0) === 0) return [];
+    const length = bytes.readInt32BE(12);
+    const reals = new Array<number>(length);
+    for (let at = 0; at < length; at++) reals[at] = bytes.readFloatBE(24 + at * 8);
+    return reals;
 }
 
 /**

@@ -656,6 +656,11 @@
  * patterns every screen repeats.
  */
 @layer components {
+    /* Lost on the way and asked for again (lib/lost-pictures.ts): no broken-picture sign meanwhile. */
+    img[data-lost] {
+        visibility: hidden;
+    }
+
     /*
      * A <button> without the browser's look: no border, fill or padding, the text's font and colour.
      * Preflight does this for every button once it is on; until then, put it on any button that is

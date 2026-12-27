@@ -24,7 +24,7 @@ type AddState = 'idle' | 'adding' | 'added';
  * Story's own Lore only by its own tap; the rest are left.
  */
 export function LoreSuggestionsSheet({ storyId, chatId, onClose }: LoreSuggestionsSheetProps) {
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const [suggestions, setSuggestions] = useState<LoreSuggestion[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [added, setAdded] = useState<Record<number, AddState>>({});
@@ -64,6 +64,13 @@ export function LoreSuggestionsSheet({ storyId, chatId, onClose }: LoreSuggestio
             await storyApi.addLoreEntry(storyId, { name: suggestion.name, keywords: suggestion.keywords, text: suggestion.text });
             setAdded((now) => ({ ...now, [at]: 'added' }));
         } catch (caught) {
+            if (caught instanceof ApiUnreachableError) {
+                await showStored(async () => {
+                    const there = (await storyApi.get(storyId)).lore.some((entry) => entry.name === suggestion.name && entry.text === suggestion.text);
+                    setAdded((now) => ({ ...now, [at]: there ? 'added' : 'idle' }));
+                });
+                return;
+            }
             setAdded((now) => ({ ...now, [at]: 'idle' }));
             fail(caught, `Could not add ${suggestion.name} to the Lore.`, setAddError);
         }

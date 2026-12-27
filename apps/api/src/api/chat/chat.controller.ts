@@ -28,6 +28,7 @@ import {
     ArchivedChatsResponseBodyDTO,
     BranchResponseBodyDTO,
     ChatDashboardResponseBodyDTO,
+    ChatProgressDTO,
     ChatResponseBodyDTO,
     ChatStageResponseBodyDTO,
     EditMessageResponseBodyDTO,
@@ -95,6 +96,13 @@ export class ChatApiController {
     @ApiOkResponse({ type: ChatStageResponseBodyDTO })
     async stage(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatStageResponseBodyDTO> {
         return { stage: await this.chatManager.stage(storyId, chatId) };
+    }
+
+    /** Whether the work after the newest reply still runs, and a word that changes as it ends: to ask each second in place of the whole Chat. */
+    @Get(':chatId/progress')
+    @ApiOkResponse({ type: ChatProgressDTO })
+    progress(@Id('storyId') storyId: number, @Id('chatId') chatId: number): Promise<ChatProgressDTO> {
+        return this.chatManager.progress(storyId, chatId);
     }
 
     @Patch(':chatId')

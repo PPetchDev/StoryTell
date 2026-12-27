@@ -115,11 +115,9 @@ test('with the API out of reach, a reply sent by its arrow comes back in the box
     await expect(cards.getByRole('listitem')).toHaveCount(3);
     await page.route('**/api/**', (route) => route.abort());
     await cards.getByRole('button', { name: `Send: ${SAY}` }).tap();
-    const again = page.getByRole('button', { name: 'Try again' });
-    await expect(again).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('No connection. Trying again…')).toBeVisible({ timeout: 45_000 });
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-    await again.tap();
-    await expect(box).toHaveValue(SAY);
+    await expect(box).toHaveValue(SAY, { timeout: 30_000 });
     await expect(page.getByRole('article', { name: 'Ash said' })).toHaveCount(0);
 });
 

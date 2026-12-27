@@ -15,7 +15,7 @@ test.afterEach(async ({ context }) => {
     await startApi();
 });
 
-test('stopping the API shows the can\'t-connect screen, and Try again recovers once it is back', async ({
+test('a page loaded with the API gone shows the can\'t-connect screen, and comes by itself once it is back', async ({
     page,
 }) => {
     await page.goto('/');
@@ -29,12 +29,11 @@ test('stopping the API shows the can\'t-connect screen, and Try again recovers o
     await expect(page.getByText("Still can't connect.")).toBeVisible();
 
     await startApi();
-    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Stories' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });
 
-test('an edit that finds the API gone is kept in the tab and saved when Try again connects', async ({ page, request }) => {
+test('an edit that finds the API gone is kept in the tab and saved once it is back, the page in place', async ({ page, request }) => {
     const created = await request.post('/api/personas', { data: { name: 'Rin', description: 'A drifter.' } });
     expect(created.ok()).toBe(true);
     const personaId = (await created.json()).id as number;
@@ -46,15 +45,18 @@ test('an edit that finds the API gone is kept in the tab and saved when Try agai
 
         await stopApi();
         await description.fill('A drifter who kept her words.');
-        await expectCantConnectScreen(page);
-        await expect(page.getByText("An edit couldn't be saved yet.")).toBeVisible();
+        await expect(page.getByText('No connection. Trying again…')).toBeVisible();
+        await expect(page.getByText('1 edit is kept here and saved when it is back.')).toBeVisible();
+        await expect(description).toHaveValue('A drifter who kept her words.');
 
         await startApi();
-        await page.getByRole('button', { name: 'Try again' }).click();
+        await expect(page.getByText('No connection. Trying again…')).toHaveCount(0);
         await expect(
             page.getByRole('list', { name: 'Personas' }).getByRole('listitem', { name: 'Rin' }).getByLabel('Description'),
         ).toHaveValue('A drifter who kept her words.');
-        expect((await (await request.get(`/api/personas/${personaId}`)).json()).description).toBe('A drifter who kept her words.');
+        await expect
+            .poll(async () => (await (await request.get(`/api/personas/${personaId}`)).json()).description)
+            .toBe('A drifter who kept her words.');
     } finally {
         await request.delete(`/api/personas/${personaId}`);
     }
@@ -77,6 +79,5 @@ test('the service worker shows the same screen when the app itself can\'t be rea
     await expectCantConnectScreen(page);
 
     await context.setOffline(false);
-    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('heading', { name: 'Make your first Story' })).toBeVisible();
 });

@@ -439,8 +439,16 @@ describe('NanoGPT host (contract)', () => {
         ]);
         const { gateway, records } = gatewayUnderTest(fetchImpl, { textHosts: ['nanogpt', 'openrouter'] });
         const pieces: string[] = [];
+        const routes: string[] = [];
 
-        const result = await gateway.streamText(TURN, { onText: (piece) => pieces.push(piece), signal: new AbortController().signal });
+        const result = await gateway.streamText(TURN, {
+            onRoute: ({ model, host }) => routes.push(`${model} on ${host}`),
+            onText: (piece) => pieces.push(piece),
+            signal: new AbortController().signal,
+        });
+
+        // The turn's log line names the last of these (.scratch/speed/issues/01-before-the-first-word-api.md).
+        expect(routes).toEqual(['glm-5.3 on nanogpt', 'glm-5.3 on openrouter']);
 
         expect(pieces.join('')).toBe('@Mira: Fine.');
         expect(result.text).toBe('@Mira: Fine.');

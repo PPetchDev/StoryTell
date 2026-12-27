@@ -161,6 +161,22 @@ export class ChatModelService {
         return new Set(rows.map((row) => row.id));
     }
 
+    /** The Chat's newest Message, by id, and its newest AI Message with background calls, without a word of either. */
+    async newestReply(chatId: number): Promise<{ newestId: number | null; reply: MessageEntity | null }> {
+        const [newest, reply] = await Promise.all([
+            this.messages.findOne({ select: { id: true }, where: { chatId }, order: { position: 'DESC' } }),
+            this.messages.findOne({
+                select: { id: true, stateRevision: true, versionOrdinal: true, judgeStatus: true, memoryStatus: true },
+                where: [
+                    { chatId, judgeStatus: Not(IsNull()) },
+                    { chatId, memoryStatus: Not(IsNull()) },
+                ],
+                order: { position: 'DESC' },
+            }),
+        ]);
+        return { newestId: newest?.id ?? null, reply };
+    }
+
     /** The Chat row alone, without its Messages. */
     findOne(chatId: number): Promise<ChatEntity | null> {
         return this.chats.findOne({ where: { id: chatId } });

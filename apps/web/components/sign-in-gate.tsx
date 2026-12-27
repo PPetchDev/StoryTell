@@ -4,6 +4,8 @@ import { FormEvent, ReactNode, useEffect, useId, useState } from 'react';
 
 import { AccountContext, SignInStatus, useAccount } from '@/lib/account';
 import { ApiError, apiFetch, apiSend, SIGNED_OUT_EVENT } from '@/lib/api';
+import { CantConnect } from '@/components/cant-connect';
+import { useConnectionState } from '@/components/connection';
 import { forgetAllUnsentText } from '@/lib/unsent-text';
 import { continueWithGoogle, finishRedirect, returningFromGoogle, signInWithEmail } from '@/lib/supabase-sign-in';
 
@@ -18,13 +20,13 @@ function failureText(failure: unknown): string {
  * .scratch/sign-in/spec.md and .scratch/accounts/spec.md: "Web". Asks the API who is signed in
  * before showing the page, and shows the sign-in screen in its place while signed out, or once
  * any API answer says the session ran out. The URL stays, so signing in reloads the same page.
- * If the status can't be read (the API is down), the page shows as before and the can't-connect
- * screen takes it from there. A Google sign-in that comes back here is completed first.
+ * While the status can't be read (the API is down), the can't-connect screen shows until it can. A Google sign-in that comes back here is completed first.
  */
 export function SignInGate({ children }: { children: ReactNode }) {
     const [state, setState] = useState<'checking' | 'open' | 'signed-out'>('checking');
     const [status, setStatus] = useState<SignInStatus | null>(null);
     const [redirectError, setRedirectError] = useState<string | null>(null);
+    const { down } = useConnectionState();
 
     useEffect(() => {
         let live = true;
@@ -57,7 +59,7 @@ export function SignInGate({ children }: { children: ReactNode }) {
         };
     }, []);
 
-    if (state === 'checking') return null;
+    if (state === 'checking') return down ? <CantConnect /> : null;
     if (state === 'signed-out') return <SignInScreen methods={status?.methods ?? { password: true, supabase: null }} firstError={redirectError} />;
     return <AccountContext.Provider value={status}>{children}</AccountContext.Provider>;
 }

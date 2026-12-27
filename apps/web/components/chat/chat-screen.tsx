@@ -43,17 +43,18 @@ import { handOffBranch, takeBranchHandoff } from '@/lib/branch';
 import { Cast, Portraits } from '@/lib/character-colour';
 import { setChatTourSeen, useChatTourSeen } from '@/lib/chat-tour';
 import { setChatView, useChatView } from '@/lib/chat-view';
-import { backgroundPending, Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, rollbackNotice, RollStat, shownCast, signedStat, TurnStream } from '@/lib/chat';
+import { Chat, chatApi, EditedChat, isOpening, latestReply, Message, MessagePart, messageText, rollbackNotice, RollStat, shownCast, signedStat, TurnStream } from '@/lib/chat';
 import { Memory, memoryApi, renderUser } from '@/lib/memory';
 import { inThreadOrder, Snapshot, snapshotApi } from '@/lib/snapshot';
 import { useReplyCosts } from '@/lib/reply-cost';
+import { useProgressWatch } from '@/lib/progress-watch';
 import { useStageWatch } from '@/lib/stage-watch';
 import { RoleStat, Scene, Story } from '@/lib/story';
 
 import { announce } from '@/components/announcer';
 import { COLUMN } from '@/components/chat/chat-classes';
 import { applyReplaceRules, onMineRules } from '@/lib/replace-rules';
-import { useUnsentText } from '@/lib/unsent-text';
+import { forgetLostEdit, keepLostEdit, useUnsentText } from '@/lib/unsent-text';
 import { bringBackCue, BroughtCue, BroughtLine } from '@/lib/bring-back';
 import { keepChatPlace, readChatPlace } from '@/lib/chat-return';
 import { NewReplies, newRepliesSince, readReadingPlace, saveReadingPlace } from '@/lib/reading-place';
@@ -111,8 +112,9 @@ export const SCREEN = [
     'lg:[.page:has(>&)]:px-0',
 ].join(' ');
 
-/** How often the Chat is re-read while the last reply's background calls run. */
-const BACKGROUND_POLL_MS = 1_000;
+/** A turn whose connection dropped: before the API had the words, or after. */
+const NOT_SENT = "The connection dropped before this was sent. Your words are back in the box.";
+const CUT_OFF = 'The reply was cut off. Try again.';
 
 /**
  * The Chat screen (spec: "Chat screen"): a top bar, the thread and the composer. Every turn
@@ -332,16 +334,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         if (newest !== undefined) markRead(newest);
     };
 
-    // While the last reply's background calls run, re-read the Chat until they settle.
-    useEffect(() => {
-        if (!backgroundPending(chat)) return;
-        const timer = setTimeout(() => {
-            apiFetch<Chat>(`/stories/${chat.storyId}/chats/${chat.id}`).then(setChat, (caught: unknown) => {
-                if (caught instanceof ApiUnreachableError) reportUnreachable();
-            });
-        }, BACKGROUND_POLL_MS);
-        return () => clearTimeout(timer);
-    }, [chat, reportUnreachable]);
+    // While the last reply's background calls run, the Chat is read again as each of them ends.
+    useProgressWatch(chat, setChat);
     // After them, a dressed stage still drawing (.scratch/dressed-stage/spec.md) is followed on its own.
     useStageWatch(chat, setChat);
 
@@ -520,9 +514,9 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
      * Runs a turn as a stream, with the writing indicator up: each `parts` event shows the
      * reply so far. A failed or stopped turn drops the reply at once and re-reads the Chat,
      * since the User Message may have been stored before the turn failed: it then shows with
-     * Retry. A failure shows its error; a Stop does not. A Send's `unsent` is called when its own
-     * User Message (`arrived`) isn't there, so its text isn't lost, and when nobody knows, the API being
-     * out of reach: useUnsentText takes the text away again if the Message shows after all.
+     * Retry. A failure shows its error; a Stop does not. The `unsent` of a Send or an edit is called when
+     * its own words (`arrived`) aren't in the Chat, so they aren't lost, and when nobody knows. With the
+     * API out of reach the turn stays under way until the Chat can be read again, so nothing is sent twice.
      */
     const runTurn = async (
         turn: (stream: TurnStream) => Promise<Chat>,
@@ -553,13 +547,9 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         } catch (caught) {
             cancelAnimationFrame(frame);
             setReplySoFar(null);
-            if (caught instanceof ApiUnreachableError) {
-                // First: the can't-connect screen takes this one away.
-                send?.unsent();
-                reportUnreachable();
-                return;
-            }
-            if (!(caught instanceof StreamStoppedError)) {
+            const cutOff = caught instanceof StreamBrokenError || caught instanceof ApiUnreachableError;
+            // Out of reach, the connection notice says so until the Chat below is read.
+            if (!(caught instanceof StreamStoppedError) && !(caught instanceof ApiUnreachableError)) {
                 setError(caught instanceof ApiError || caught instanceof StreamBrokenError ? caught.message : 'The turn failed.');
             }
             try {
@@ -569,7 +559,9 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
                 const stored = send ? send.arrived(reread.messages) : reread.messages.length > chat.messages.length;
                 // A broken or lost turn the API wrote to the end after all left its reply: nothing failed.
                 const answered = !reread.awaitingReply && stored;
-                if (answered && caught instanceof StreamBrokenError) setError(null);
+                if (cutOff && answered) setError(null);
+                else if (cutOff && send && !stored) setError(NOT_SENT);
+                else if (cutOff) setError(CUT_OFF);
                 if (!stored) send?.unsent();
             } catch (rereadFailed) {
                 // The error above already tells the user; a reload shows the rest. A stream that broke off
@@ -599,16 +591,27 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     /** ■ Stop: ends the reply being written, with its own request to the API, which keeps nothing of it. */
     const stopTurn = () => stopRef.current?.abort();
 
-    /** A write that runs no turn: an AI Message edit, Reset, or a judge retry. */
-    const runWrite = async (write: () => Promise<Chat>) => {
+    /** A write that runs no turn: an AI Message edit, Reset, or a judge retry. `lost` gets the Chat as stored when its answer never came. */
+    const runWrite = async (write: () => Promise<Chat>, lost?: (stored: Chat) => void) => {
         setBusy(true);
         setError(null);
         setRollback(null);
         try {
             setChat(await write());
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            else setError(caught instanceof ApiError ? caught.message : 'Something went wrong.');
+            if (!(caught instanceof ApiUnreachableError)) {
+                setError(caught instanceof ApiError ? caught.message : 'Something went wrong.');
+                return;
+            }
+            // It may have arrived: the Chat as stored tells, once the API answers.
+            reportUnreachable();
+            try {
+                const reread = await apiFetch<Chat>(`/stories/${chat.storyId}/chats/${chat.id}`);
+                setChat(reread);
+                lost?.(reread);
+            } catch {
+                // The notice tells already.
+            }
         } finally {
             setBusy(false);
         }
@@ -713,7 +716,7 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
             try {
                 return refreshMemory(noteRollback(await chatApi.regenerate(chat.storyId, chat.id, messageId, stream, { nudge, cue: withCue })));
             } catch (caught) {
-                if (!(caught instanceof ApiUnreachableError)) refreshMemory(chat);
+                refreshMemory(chat);
                 throw caught;
             }
         }).finally(() => setReplacing(null));
@@ -736,13 +739,28 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     const saveEdit = (message: Message, text: string) => {
         setEditing(null);
         stopReading(message.id);
-        const edited = (next: EditedChat) => refreshMemory(noteRollback(next));
+        const edited = (next: EditedChat) => {
+            forgetLostEdit(message.id);
+            return refreshMemory(noteRollback(next));
+        };
+        const before = messageText(message);
+        const arrived = (stored: Message[]) => {
+            const now = stored.find((one) => one.id === message.id);
+            return now !== undefined && (messageText(now) !== before || text.trim() === before.trim());
+        };
+        // Its words never got there: the edit opens again with them.
+        const reopen = () => {
+            keepLostEdit(message.id, text);
+            setEditing(message.id);
+        };
         // An edited User Message gets a fresh reply, so it runs as a turn; an AI Message does not.
         if (message.kind === 'user') {
             player.unlock();
-            void runTurn(async (stream) => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text, stream, { nudge, cue })));
+            void runTurn(async (stream) => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text, stream, { nudge, cue })), { arrived, unsent: reopen });
         } else {
-            void runWrite(async () => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text)));
+            void runWrite(async () => edited(await chatApi.edit(chat.storyId, chat.id, message.id, text)), (stored) => {
+                if (!arrived(stored.messages)) reopen();
+            });
         }
     };
 

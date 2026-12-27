@@ -26,7 +26,7 @@ type Loaded = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; 
  */
 export function DiarySection({ chat, characterId, name }: { chat: DiaryChat; characterId: number; name: string }) {
     const { storyId, chatId, newestAiMessageId } = chat;
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
     const [writing, setWriting] = useState(false);
     const [problem, setProblem] = useState<string | null>(null);
@@ -63,7 +63,9 @@ export function DiarySection({ chat, characterId, name }: { chat: DiaryChat; cha
             markDiaryEntrySeen(entry.id);
             setLoaded((current) => ({ status: 'ready', entries: [entry, ...(current.status === 'ready' ? current.entries : [])] }));
         } catch (caught) {
-            fail(caught, "Couldn't write the diary entry. Try again.");
+            // It may be written all the same, and another costs as much again.
+            if (caught instanceof ApiUnreachableError) await showStored(read);
+            else fail(caught, "Couldn't write the diary entry. Try again.");
         } finally {
             setWriting(false);
         }

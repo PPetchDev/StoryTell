@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { MessageBody } from '@/components/chat/message-body';
-import { useConnection } from '@/components/connection';
 import { PlayIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { Sheet } from '@/components/sheet/sheet';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { ApiError } from '@/lib/api';
 import { Cast, Portraits } from '@/lib/character-colour';
 import { AiMessage, MessagePart } from '@/lib/chat';
 import { storyApi } from '@/lib/story';
@@ -35,7 +34,6 @@ function asMessage(parts: MessagePart[]): AiMessage {
  * Chat's parser on the API and drawn by the Chat's Message rendering, plus Play.
  */
 export function OpeningPreview({ storyId, cast, portraits, playable, flush, onPlay, onClose }: OpeningPreviewProps) {
-    const { reportUnreachable } = useConnection();
     const [preview, setPreview] = useState<Preview>({ kind: 'loading' });
     /** Counts loads; only the latest one's answer is shown, and none after the sheet closes. */
     const latest = useRef(0);
@@ -49,10 +47,9 @@ export function OpeningPreview({ storyId, cast, portraits, playable, flush, onPl
             if (attempt === latest.current) setPreview({ kind: 'ready', parts });
         } catch (error) {
             if (attempt !== latest.current) return;
-            if (error instanceof ApiUnreachableError) reportUnreachable();
-            else setPreview({ kind: 'error', message: error instanceof ApiError ? error.message : 'Something went wrong.' });
+            setPreview({ kind: 'error', message: error instanceof ApiError ? error.message : 'Something went wrong.' });
         }
-    }, [flush, reportUnreachable, storyId]);
+    }, [flush, storyId]);
 
     useEffect(() => {
         void load();

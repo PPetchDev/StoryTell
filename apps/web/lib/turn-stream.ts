@@ -10,6 +10,7 @@ import {
     readJsonAnswer,
     serverSentEvents,
 } from './api';
+import { noteFailure } from './connection';
 
 /** An open stream with no byte for this long is taken as dead (the API pings every 15 s). */
 const SILENT_MS = 40_000;
@@ -44,7 +45,8 @@ type Lost = { kind: 'lost' };
  * Stop, TurnLostError when the API no longer knows the turn, and, after MAX_FAILURES attempts in
  * a row that bring nothing, StreamBrokenError (a stream had begun) or ApiUnreachableError (none
  * had). An answer that is not a stream (an error before the stream began, a write that runs no
- * turn, or a proxy that buffered it) is read as `apiSend` reads it.
+ * turn, or a proxy that buffered it) is read as `apiSend` reads it, and a proxy's own error as a break.
+ * The turn itself is sent once, whatever happens: only its reading is tried again.
  */
 export async function resumableTurn<T>(
     method: 'POST' | 'PATCH',
@@ -121,8 +123,18 @@ export async function resumableTurn<T>(
             // It may have arrived: the next attempt asks the API.
             return { kind: 'broken', progressed: false, nudged };
         }
-        if (!isEventStream(response)) return readJsonAnswer<T>(response);
+        if (!isEventStream(response)) return readAnswer(response);
         return read(response, current);
+    };
+
+    /** An answer that is not a stream. A proxy's, for an API that is restarting, is no answer: the turn is asked for again in a moment. */
+    const readAnswer = async (response: Response): Promise<T | Broken> => {
+        try {
+            return await readJsonAnswer<T>(response);
+        } catch (caught) {
+            if (caught instanceof ApiUnreachableError) return { kind: 'broken', progressed: false, nudged: false };
+            throw caught;
+        }
     };
 
     /** The turn picked up again by its id. */
@@ -138,15 +150,7 @@ export async function resumableTurn<T>(
             return { kind: 'broken', progressed: false, nudged };
         }
         if (response.status === 204) return { kind: 'lost' };
-        if (!isEventStream(response)) {
-            // The proxy answered for an API that is restarting: try again in a moment.
-            try {
-                return await readJsonAnswer<T>(response);
-            } catch (caught) {
-                if (caught instanceof ApiUnreachableError) return { kind: 'broken', progressed: false, nudged: false };
-                throw caught;
-            }
-        }
+        if (!isEventStream(response)) return readAnswer(response);
         return read(response, current);
     };
 
@@ -169,6 +173,7 @@ export async function resumableTurn<T>(
             if (signal.aborted) throw new StreamStoppedError();
             if (!isBroken(outcome) && !isLost(outcome)) return outcome;
             if (isLost(outcome)) throw new TurnLostError();
+            if (!outcome.nudged) noteFailure();
             if (outcome.progressed) began = true;
             if (outcome.progressed || outcome.nudged) failures = 0;
             else if (++failures >= MAX_FAILURES) throw began ? new StreamBrokenError() : new ApiUnreachableError();

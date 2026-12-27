@@ -7,8 +7,8 @@ import { useConnection } from '@/components/connection';
 import { BranchIcon, ChevronRightIcon, EndingIcon, MoreIcon } from '@/components/icons';
 import { Sheet } from '@/components/sheet/sheet';
 import { ConfirmButton } from '@/components/story-editor/fields';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
-import { chatApi, ChatListItem, formatWhen } from '@/lib/chat';
+import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
+import { chatApi, ChatListItem, ChatListResponse, formatWhen } from '@/lib/chat';
 import { forgetReadingPlace } from '@/lib/reading-place';
 import { forgetUnsentText } from '@/lib/unsent-text';
 
@@ -102,7 +102,7 @@ export function ChatList({
     initialArchivedCount?: number;
     emptyFocus?(): HTMLElement | null;
 }) {
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const [chats, setChats] = useState(initial);
     const [archivedCount, setArchivedCount] = useState(initialArchivedCount);
     /** The Chat just archived, and where it stood, for Undo. */
@@ -123,6 +123,17 @@ export function ChatList({
                 ?.querySelector<HTMLElement>(`[data-chat-id="${chatId}"] [data-chat-more]`)
                 ?.focus(),
         );
+
+    /** An Archive or an Undo whose answer was lost: the lists as they are stored. */
+    const failedMove = async (caught: unknown) => {
+        if (!(caught instanceof ApiUnreachableError)) return setError(failure(caught, reportUnreachable));
+        await showStored(async () => {
+            const stored = await apiFetch<ChatListResponse>(`/stories/${storyId}/chats`);
+            setChats(stored.chats);
+            setArchivedCount(stored.archivedCount);
+            setJustArchived(null);
+        });
+    };
 
     const rename = async (chatId: number, title: string): Promise<string | null> => {
         try {
@@ -163,7 +174,7 @@ export function ChatList({
             // Focus stays near: on Undo, which is where the Chat went.
             requestAnimationFrame(() => undoButton.current?.focus());
         } catch (caught) {
-            setError(failure(caught, reportUnreachable));
+            await failedMove(caught);
         }
     };
 
@@ -180,7 +191,7 @@ export function ChatList({
                 list.current?.querySelector<HTMLElement>(`[data-chat-id="${chat.id}"] a`)?.focus(),
             );
         } catch (caught) {
-            setError(failure(caught, reportUnreachable));
+            await failedMove(caught);
         }
     };
 

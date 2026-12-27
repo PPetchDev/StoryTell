@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import { useConnection } from '@/components/connection';
 import { Loading } from '@/components/query-state';
 import { Sheet } from '@/components/sheet/sheet';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { bookHref } from '@/lib/book';
 import { Chapter, Chapters, chaptersApi, defaultMoveTarget } from '@/lib/chapters';
 import { Chat } from '@/lib/chat';
@@ -42,7 +42,7 @@ const STATUS_LINE: Record<Exclude<Chapter['status'], 'written'>, string> = {
  * and goes to the next one, or to the one the user picks, or into free play.
  */
 export function ChaptersSheet({ chat, scenes, busy, onMoved, onClose }: ChaptersSheetProps) {
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const [data, setData] = useState<Chapters | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
@@ -92,7 +92,12 @@ export function ChaptersSheet({ chat, scenes, busy, onMoved, onClose }: Chapters
         try {
             await work();
         } catch (caught) {
-            fail(caught, fallback);
+            if (caught instanceof ApiUnreachableError) {
+                await showStored(async () => {
+                    onMoved(await apiFetch<Chat>(`/stories/${chat.storyId}/chats/${chat.id}`));
+                    await load();
+                });
+            } else fail(caught, fallback);
         } finally {
             setWorking(false);
         }

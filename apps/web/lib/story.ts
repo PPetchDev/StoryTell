@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from './api';
+import { apiFetch, apiRemove, apiSend } from './api';
 import type { BondAxis, BondLevels } from './bonds';
 import type { MessagePart } from './chat';
 import type { Expression, ExpressionDrawing, ExpressionEmotion } from './expressions';
@@ -570,7 +570,7 @@ export const storyApi = {
         apiSend<Story>('POST', `/stories/${storyId}/rewrite`, request),
     update: (storyId: number, fields: StoryFields) =>
         apiSend<Story>('PATCH', `/stories/${storyId}`, fields),
-    remove: (storyId: number) => apiSend<void>('DELETE', `/stories/${storyId}`),
+    remove: (storyId: number) => apiRemove(`/stories/${storyId}`, { wait: true }),
     /** A new Story, "<title> (copy)", with everything the author wrote; no Chats or Snapshots. */
     duplicate: (storyId: number) => apiSend<Story>('POST', `/stories/${storyId}/duplicate`),
     /** The stored Opening split by the Chat's own parser, for the editor's preview (Friendly UI ticket 09). */

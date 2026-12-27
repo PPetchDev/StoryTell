@@ -133,7 +133,7 @@ function StoryCard({ story, slant }: { story: StorySummary; slant: Slant }) {
         // (docs/ui-audit-2026-11-16.md L1; WCAG 2.5.3).
         <Link href={storyPageHref(story.id)} className={CARD}>
             <SlantedPicture slant={slant} over="6px" className="relative mb-2.5 aspect-[3/4] w-full group-active:translate-y-1 [--line-thick:6px]">
-                <CoverPicture story={story} className="size-full">
+                <CoverPicture story={story} moves className="size-full">
                     {!story.playable && (
                         <span className="absolute top-2.5 left-[calc(7%+0.5rem)] rounded-full bg-picture-badge px-2.5 text-sm font-semibold text-on-picture-warning">Draft</span>
                     )}

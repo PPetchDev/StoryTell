@@ -207,8 +207,10 @@ export function StoryEditor({ initial }: { initial: Story }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { reportUnreachable } = useConnection();
+    const storyId = initial.id;
     const [story, setStory] = useState<Story>(initial);
-    const autosave = useAutosave();
+    // An add or a removal whose answer was lost: the Story as it is stored.
+    const autosave = useAutosave(async () => setStory(await storyApi.get(storyId)));
     const { state, queue, cancel, commit, flush } = autosave;
     const voices = useVoices();
     const defaultNarration = voices?.defaultNarrationVoice ?? DEFAULT_NARRATION_VOICE;
@@ -233,7 +235,6 @@ export function StoryEditor({ initial }: { initial: Story }) {
     const tabList = useRef<HTMLDivElement>(null);
     const header = useRef<HTMLDivElement>(null);
     const headerRow = useRef<HTMLDivElement>(null);
-    const storyId = initial.id;
     const sideTabs = useSideTabs();
 
     useEffect(() => () => clearTimeout(flashTimer.current), []);

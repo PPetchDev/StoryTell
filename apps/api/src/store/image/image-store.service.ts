@@ -30,6 +30,27 @@ const MIME_TYPES: Record<string, string> = {
 export const THUMBNAIL_WIDTHS = [320, 640, 1280] as const;
 export type ThumbnailWidth = (typeof THUMBNAIL_WIDTHS)[number];
 
+/** Of a moving picture: its first frame alone, or the lighter moving file (.scratch/speed/issues/03-covers-on-home.md). */
+export type ThumbnailKind = 'still' | 'light';
+
+/**
+ * The folder each kind is kept in, beside the plain widths. A changed recipe gets a new name here and
+ * a new number in the address: browsers and this folder keep what was made for good.
+ */
+const KIND_FOLDERS: Record<ThumbnailKind, string> = { still: 'still', light: 'v2' };
+
+/**
+ * The lighter moving file. A 640 one is drawn 480 wide: under a phone's Cover (12rem at 3x is 576) that
+ * is hard to tell from 640, and it is the one step that halves the weight without marks in the picture.
+ */
+const LIGHT: Record<ThumbnailWidth, { width: number; quality: number }> = {
+    320: { width: 320, quality: 55 },
+    640: { width: 480, quality: 40 },
+    1280: { width: 480, quality: 40 },
+};
+/** A frame of the lighter file stands at least this long: at most ten a second. */
+const LIGHT_FRAME_MS = 100;
+
 export interface StoredImage {
     absolutePath: string;
     mimeType: string;
@@ -73,16 +94,22 @@ export class ImageStoreService {
      * asked for and kept on disk. Every stored image has a name of its own (a replaced picture
      * gets a new one), so a thumbnail never goes stale. A picture the encoder can't read is
      * answered as it is, so the page still shows something.
+     *
+     * `kind` asks for a moving picture's first frame or its lighter file; a picture that does not
+     * move has only the one thumbnail, and answers it.
      */
-    async thumbnail(relativePath: string, width: ThumbnailWidth): Promise<StoredImage> {
+    async thumbnail(relativePath: string, width: ThumbnailWidth, kind?: ThumbnailKind): Promise<StoredImage> {
         const original = await this.open(relativePath);
-        const absolutePath = this.thumbnailPath(relativePath, width);
+        const absolutePath = this.thumbnailPath(relativePath, width, kind);
         const existing = await stat(absolutePath).catch(() => undefined);
         if (existing?.isFile()) return { absolutePath, mimeType: 'image/webp', size: existing.size };
 
+        // Only a WebP moves (.scratch/cover-motion/spec.md).
+        if (kind && !(original.mimeType === 'image/webp' && (await moves(original.absolutePath)))) return this.thumbnail(relativePath, width);
+
         let pending = this.making.get(absolutePath);
         if (!pending) {
-            pending = this.makeThumbnail(original.absolutePath, absolutePath, width).finally(() => this.making.delete(absolutePath));
+            pending = this.makeThumbnail(original.absolutePath, absolutePath, width, kind).finally(() => this.making.delete(absolutePath));
             this.making.set(absolutePath, pending);
         }
         try {
@@ -95,13 +122,19 @@ export class ImageStoreService {
         return { absolutePath, mimeType: 'image/webp', size: made.size };
     }
 
-    private async makeThumbnail(from: string, to: string, width: ThumbnailWidth): Promise<void> {
+    private async makeThumbnail(from: string, to: string, width: ThumbnailWidth, kind?: ThumbnailKind): Promise<void> {
         // Read whole first, so libvips holds no handle on the file (Windows can't delete an open file).
         const input = await readFile(from);
         // A moving picture (an animated WebP Cover) keeps every frame; a still one is turned upright first.
         const animated = ((await sharp(input).metadata()).pages ?? 1) > 1;
-        const image = animated ? sharp(input, { animated: true }) : sharp(input).rotate();
-        const bytes = await image.resize({ width, withoutEnlargement: true }).webp({ quality: 78 }).toBuffer();
+        let bytes: Buffer;
+        if (kind === 'light') {
+            bytes = await lightCopy(input, LIGHT[width]);
+        } else {
+            const image = animated && !kind ? sharp(input, { animated: true }) : sharp(input).rotate();
+            // Shrunk while it is read, the patches a moving WebP is made of leave thin lines at their edges.
+            bytes = await image.resize({ width, withoutEnlargement: true, fastShrinkOnLoad: !animated }).webp({ quality: 78 }).toBuffer();
+        }
         await mkdir(path.dirname(to), { recursive: true });
         // Written whole under another name first, so a reader never gets half a file.
         const partial = `${to}.${randomBytes(4).toString('hex')}.part`;
@@ -110,8 +143,8 @@ export class ImageStoreService {
     }
 
     /** Where a thumbnail is kept; `relativePath` has been checked by `resolve` already. */
-    private thumbnailPath(relativePath: string, width: ThumbnailWidth): string {
-        return path.join(this.thumbnailDir, String(width), ...relativePath.split('/')) + '.webp';
+    private thumbnailPath(relativePath: string, width: ThumbnailWidth, kind?: ThumbnailKind): string {
+        return path.join(this.thumbnailDir, kind ? `${width}-${KIND_FOLDERS[kind]}` : String(width), ...relativePath.split('/')) + '.webp';
     }
 
     /** The file's bytes, e.g. a Reference image to send along with a Snapshot. */
@@ -162,7 +195,9 @@ export class ImageStoreService {
     /** Deletes the file and its thumbnails if they are there; a file already gone is not an error. */
     async remove(relativePath: string): Promise<void> {
         await rm(this.resolve(relativePath), { force: true });
-        for (const width of THUMBNAIL_WIDTHS) await rm(this.thumbnailPath(relativePath, width), { force: true });
+        for (const width of THUMBNAIL_WIDTHS) {
+            for (const kind of [undefined, 'still', 'light'] as const) await rm(this.thumbnailPath(relativePath, width, kind), { force: true });
+        }
     }
 
     private resolve(relativePath: string): string {
@@ -183,4 +218,42 @@ export class ImageStoreService {
         }
         return absolutePath;
     }
+}
+
+/** Whether the picture has more than one frame, read from its header. */
+async function moves(absolutePath: string): Promise<boolean> {
+    try {
+        // Read whole, so no handle stays on the file (see `makeThumbnail`).
+        return ((await sharp(await readFile(absolutePath)).metadata()).pages ?? 1) > 1;
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * A moving picture made light: smaller, fewer frames a second, a lower quality. It starts on the same
+ * frame, and each frame kept stands until the next one kept, so it takes as long as before.
+ */
+async function lightCopy(input: Buffer, { width, quality }: { width: number; quality: number }): Promise<Buffer> {
+    const { data, info } = await sharp(input, { animated: true })
+        .resize({ width, withoutEnlargement: true, fastShrinkOnLoad: false })
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    const { delay = [], loop = 0, pages = 1 } = await sharp(input, { animated: true }).metadata();
+    const pageHeight = info.height / pages;
+    const frameBytes = data.length / pages;
+
+    const kept: number[] = [];
+    const delays: number[] = [];
+    for (let frame = 0; frame < pages; frame++) {
+        if (frame === 0 || delays[delays.length - 1] >= LIGHT_FRAME_MS) {
+            kept.push(frame);
+            delays.push(0);
+        }
+        delays[delays.length - 1] += delay[frame] ?? LIGHT_FRAME_MS;
+    }
+    const frames = Buffer.concat(kept.map((frame) => data.subarray(frame * frameBytes, (frame + 1) * frameBytes)));
+    return sharp(frames, { raw: { width: info.width, height: pageHeight * kept.length, channels: info.channels, pageHeight } })
+        .webp({ quality, loop, delay: delays })
+        .toBuffer();
 }

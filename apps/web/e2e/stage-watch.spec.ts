@@ -193,8 +193,9 @@ test('reads /stage every 5 seconds, over a gap between two pictures and an error
 test('no network for a moment leaves the Chat on screen, and the next read goes on', async ({ page, request }) => {
     const { storyId, chatId } = await newChat(page, request);
     await scriptStage(page, storyId, chatId, stageWith(null, 1), ['lost', stageWith('stage/tent.png', 0)]);
-    await openStill(page, storyId, chatId);
+    // Listened for first: stopping the clock can already set off the first read.
     const lost = page.waitForEvent('requestfailed', (failed) => failed.url().endsWith('/stage'));
+    await openStill(page, storyId, chatId);
     await page.clock.runFor(5_000);
     await lost;
     await expect(page.getByRole('form', { name: 'Composer' })).toBeVisible();

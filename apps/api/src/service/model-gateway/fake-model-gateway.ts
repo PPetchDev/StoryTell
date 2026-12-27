@@ -313,6 +313,7 @@ export class FakeModelGateway extends ModelGateway {
         const call = { method: 'streamText' as const, request, stopped: false };
         this.calls.push(call);
         const { result, options } = this.nextTextReply(request);
+        stream.onRoute?.({ model: result.model, host: 'fake' });
         const { pieceDelayMs, failAfterPieces } = options;
         const fail = () => options.failWith ?? new ProviderOutageError('The fake stream failed partway.');
         const size = Math.max(1, options.pieceSize ?? DEFAULT_PIECE_SIZE);

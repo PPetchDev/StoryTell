@@ -783,6 +783,8 @@ A Character knows only the Memories it is tagged on and acts as if the rest neve
             // The same Chat once the new reply's judge has settled.
             expect(await awaitJudge(t.http, story.id, chat.id)).toEqual({
                 ...chat,
+                // Its background calls are in (.scratch/speed/issues/02-after-a-reply.md).
+                progress: { working: expect.any(Boolean), state: expect.stringContaining('done,done') },
                 messages: chat.messages.map((message) =>
                     message.judge
                         ? { ...message, judge: { status: 'done', error: null }, memory: { status: 'done', error: null } }

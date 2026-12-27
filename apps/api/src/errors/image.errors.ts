@@ -88,6 +88,13 @@ export class InvalidThumbnailWidthError extends AppError {
     }
 }
 
+/** `still` or `v` on an image address with a value, a mix or a missing `w` the store has no picture for. */
+export class InvalidThumbnailKindError extends AppError {
+    constructor() {
+        super('400.002.022', 'Ask for a thumbnail with `w`, and with `still=1` or `v=2`, not both.');
+    }
+}
+
 /** A face square set on the Role's or a Persona's picture when there is no picture (.scratch/your-faces/spec.md). */
 export class NoPictureToCropError extends AppError {
     constructor() {

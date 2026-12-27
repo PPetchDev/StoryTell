@@ -147,6 +147,13 @@ export function ReplaceRuleList({ initial, store, autosave, saveKey, ruleHeading
                 }
             },
             (message) => patch(card.key, { error: message }),
+            async () => {
+                // Added after all? It went last in its scope, with these very fields.
+                const newest = (await store.read()).at(-1);
+                const known = [...ids.current.values()];
+                if (!newest || known.includes(newest.id) || JSON.stringify(fieldsOf(newest)) !== JSON.stringify(fields)) return false;
+                ids.current.set(card.key, newest.id);
+            },
         );
     };
 
@@ -156,16 +163,19 @@ export function ReplaceRuleList({ initial, store, autosave, saveKey, ruleHeading
         // a frame after the remove may still find it there (a flaky focus, 2026-11-14).
         const index = cards.findIndex((card) => card.key === key);
         const after = cards[index + 1] ?? cards[index - 1];
+        const gone = () => {
+            ids.current.delete(key);
+            setCards((current) => current.filter((card) => card.key !== key));
+            setFocusKey(after ? after.key : ADD_FOCUS);
+        };
         return autosave.commit<ReplaceRule[] | null>(
             async () => {
                 const id = ids.current.get(key);
                 return id === undefined ? null : store.remove(id);
             },
-            () => {
-                ids.current.delete(key);
-                setCards((current) => current.filter((card) => card.key !== key));
-                setFocusKey(after ? after.key : ADD_FOCUS);
-            },
+            gone,
+            undefined,
+            async () => gone(),
         );
     };
 

@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-export type PictureWidth = 640 | 1280;
+import { loadPicture } from './lost-pictures';
 
-/** A picture that did not come is asked for once more, after this long. */
-const AGAIN_MS = 1000;
+export type PictureWidth = 640 | 1280;
 
 /** The pictures on their way, by address: whoever wants one that is already coming waits for the same one. */
 const coming = new Map<string, Promise<void>>();
@@ -25,9 +24,7 @@ async function load(url: string, first: boolean): Promise<void> {
 function decoded(url: string, first: boolean): Promise<void> {
     const same = coming.get(url);
     if (same) return same;
-    const picture = load(url, first)
-        .catch(() => new Promise((again) => setTimeout(again, AGAIN_MS)).then(() => load(url, first)))
-        .finally(() => coming.delete(url));
+    const picture = loadPicture(() => load(url, first), url).finally(() => coming.delete(url));
     coming.set(url, picture);
     return picture;
 }

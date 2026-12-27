@@ -9,6 +9,7 @@ import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { focusAt, preparedForUpload } from '@/lib/cover';
 import { coverGradient, coverPosition } from '@/lib/home';
 import { GalleryItem, galleryPath } from '@/lib/snapshot';
+import { useBackgroundUrl } from '@/lib/lost-pictures';
 import { CoverFocus, referenceImageUrl, Story, storyApi } from '@/lib/story';
 import { ConfirmButton } from './fields';
 
@@ -34,13 +35,14 @@ const CHOICES = 'm-0 grid list-none grid-cols-[repeat(auto-fill,minmax(6.25rem,1
  */
 export function CoverBanner({ story, onOpen }: { story: Story; onOpen(): void }) {
     const cover = story.cover;
+    const url = useBackgroundUrl(cover ? referenceImageUrl(cover.imagePath) : null);
     return (
         <button
             type="button"
             className="group bare-button relative mb-3 block aspect-[16/7] max-h-48 w-full overflow-hidden rounded-xl text-text focus-ring"
             style={{
                 background: cover
-                    ? `url("${referenceImageUrl(cover.imagePath)}") ${coverPosition(cover.focus)} / cover no-repeat`
+                    ? `url("${url}") ${coverPosition(cover.focus)} / cover no-repeat`
                     : coverGradient(story.id),
             }}
             onClick={onOpen}

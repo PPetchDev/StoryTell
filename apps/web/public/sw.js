@@ -6,7 +6,8 @@
 // v3: offline.html no longer says the app runs on a home PC (live runs on a server).
 // v4: offline.html says "Storytell can't be reached right now." first, owner steps below.
 // v5: offline.html in the new look's colours.
-const CACHE = 'storytell-shell-v5';
+// v6: offline.html looks for the app by itself, and opens the page as soon as it is there.
+const CACHE = 'storytell-shell-v6';
 const OFFLINE_URL = '/offline.html';
 const OFFLINE_ASSETS = [OFFLINE_URL, '/icons/icon-192.png'];
 

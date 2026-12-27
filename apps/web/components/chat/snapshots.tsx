@@ -47,11 +47,9 @@ export function useChatSnapshots(storyId: number, chatId: number) {
         try {
             await write();
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) {
-                reportUnreachable();
-                return;
-            }
-            setError(caught instanceof ApiError ? caught.message : 'The Snapshot could not be started.');
+            // It may have arrived: the re-read below shows it once the API answers.
+            if (caught instanceof ApiUnreachableError) reportUnreachable();
+            else setError(caught instanceof ApiError ? caught.message : 'The Snapshot could not be started.');
         }
         await refresh();
     };

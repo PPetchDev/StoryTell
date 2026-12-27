@@ -10,11 +10,11 @@ import { PortraitCropper } from '@/components/story-editor/portrait-cropper';
 import { Autosave } from '@/components/story-editor/autosave';
 import { ExpressionSet } from '@/components/story-editor/expressions';
 import { ConfirmButton } from '@/components/story-editor/fields';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { preparedForUpload } from '@/lib/cover';
 import { expressionEndpoints } from '@/lib/expression-endpoints';
 import { setFolded, useFoldedKeys } from '@/lib/folds';
-import { Persona, personaApi, personaImageUrl } from '@/lib/persona';
+import { Persona, PersonaList as PersonaListResponse, personaApi, personaImageUrl } from '@/lib/persona';
 import { useWideScreen } from '@/lib/use-wide-screen';
 
 interface PersonaCardProps {
@@ -324,6 +324,7 @@ function PersonaCard({ persona, autosave, justCreated, foldable, open, onToggle,
  */
 export function PersonaList({ initial, autosave }: { initial: Persona[]; autosave: Autosave }) {
     const [personas, setPersonas] = useState(initial);
+    const readAll = async () => setPersonas((await apiFetch<PersonaListResponse>('/personas')).personas);
     const [justCreated, setJustCreated] = useState<number | null>(null);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -356,6 +357,7 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
                 setJustCreated(created.id);
             },
             setError,
+            readAll,
         );
         setCreating(false);
     };
@@ -366,6 +368,7 @@ export function PersonaList({ initial, autosave }: { initial: Persona[]; autosav
             () => personaApi.remove(personaId),
             () => setPersonas((current) => current.filter((persona) => persona.id !== personaId)),
             setError,
+            readAll,
         );
     };
 

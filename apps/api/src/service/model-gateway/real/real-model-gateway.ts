@@ -443,6 +443,7 @@ export class RealModelGateway extends ModelGateway {
             this.hostsFor(askedFirst, settings),
             (host) => {
                 const { asked, chat } = this.servedOn(host, request, askedFirst, chatFirst, settings);
+                stream.onRoute?.({ model: asked, host: host.name });
                 return settings
                     ? this.onBusyPlay(host, request, asked, chat, settings, (sent) => host.client.chatStream(sent, watched), mayMoveOn)
                     : host.client.chatStream(chat, watched).then(

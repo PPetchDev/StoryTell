@@ -1,5 +1,5 @@
 import type { PortraitCrop } from './story';
-import { apiFetch, apiSend } from './api';
+import { apiFetch, apiRemove, apiSend } from './api';
 import type { Expression } from './expressions';
 
 // Mirrors the API's Persona DTOs (apps/api/src/api/persona/dto/persona.response.dto.ts).
@@ -48,5 +48,5 @@ export const personaApi = {
     setImageCrop: (personaId: number, crop: PortraitCrop | null) =>
         crop ? apiSend<Persona>('PUT', `/personas/${personaId}/image/crop`, crop) : apiSend<Persona>('DELETE', `/personas/${personaId}/image/crop`),
     /** Chats wearing it fall back to their Story's Role. */
-    remove: (personaId: number) => apiSend<void>('DELETE', `/personas/${personaId}`),
+    remove: (personaId: number) => apiRemove(`/personas/${personaId}`),
 };

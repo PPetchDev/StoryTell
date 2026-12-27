@@ -147,6 +147,8 @@ interface MemoryEditorProps {
     saveKey: string;
     /** Writes the Memory as it now reads; only called when the text is not empty. */
     send(text: string, knownBy: number[]): Promise<Memory>;
+    /** Whether this text is among the stored Memories after an add whose answer was lost. */
+    stored?(text: string): Promise<boolean>;
     onSaved(memory: Memory): void;
     onDone(): void;
 }
@@ -156,7 +158,7 @@ interface MemoryEditorProps {
  * here whatever the API answers: empty text is not sent, and Done closes the editor only once
  * everything has saved, so a failed save never takes the text with it.
  */
-function MemoryEditor({ label, cast, initialText, initialKnownBy, autosave, saveKey, send, onSaved, onDone }: MemoryEditorProps) {
+function MemoryEditor({ label, cast, initialText, initialKnownBy, autosave, saveKey, send, stored, onSaved, onDone }: MemoryEditorProps) {
     const [text, setText] = useState(initialText);
     const [knownBy, setKnownBy] = useState(initialKnownBy);
     const [closing, setClosing] = useState(false);
@@ -172,7 +174,7 @@ function MemoryEditor({ label, cast, initialText, initialKnownBy, autosave, save
     }, [closing, autosave.state, onDone]);
 
     const save = (nextText: string, nextKnownBy: number[]) =>
-        autosave.queue(saveKey, () => send(nextText, nextKnownBy), onSaved);
+        autosave.queue(saveKey, () => send(nextText, nextKnownBy), onSaved, undefined, stored && (() => stored(nextText)));
 
     const change = (nextText: string, nextKnownBy: number[]) => {
         setText(nextText);
@@ -252,6 +254,17 @@ function NewMemory({ list, storyId, chatId, autosave, onAdded, onSaved, onDone }
         if (open.current) onAdded(memory.id);
         return memory;
     };
+    const [before] = useState(() => new Set(list.memories.map((memory) => memory.id)));
+    const stored = async (text: string) => {
+        if (created.current !== null) return true;
+        const now = await memoryApi.list(storyId, chatId);
+        const memory = now.memories.findLast((one) => !before.has(one.id) && one.text === text.trim());
+        if (!memory) return false;
+        created.current = memory.id;
+        if (open.current) onAdded(memory.id);
+        onSaved(memory);
+        return true;
+    };
 
     return (
         <MemoryEditor
@@ -262,6 +275,7 @@ function NewMemory({ list, storyId, chatId, autosave, onAdded, onSaved, onDone }
             autosave={autosave}
             saveKey={`memory.new.${key}`}
             send={send}
+            stored={stored}
             onSaved={onSaved}
             onDone={onDone}
         />
@@ -560,6 +574,7 @@ export function MemoryDrawer({ storyId, chatId, focusMemoryId, version, onClose,
             },
             setList,
             setError,
+            async () => setList(await memoryApi.list(storyId, chatId)),
         );
         setBusy(false);
     };

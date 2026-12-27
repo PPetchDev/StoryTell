@@ -110,7 +110,8 @@ test('a sent Message leaves no Unsent text, and a send that never reached the AP
 
 // A Send the API never got (.scratch/backlog/issues/16-keep-the-text-of-a-lost-send.md).
 const sendOf = (page: Page) => page.getByRole('form', { name: 'Composer' }).getByRole('button', { name: 'Send' });
-const cantConnect = (page: Page) => page.getByRole('heading', { name: "Storytell can't be reached right now." });
+/** Said once a lost Send has given up and the Chat was read again without its Message. */
+const notSent = (page: Page) => page.getByText('The connection dropped before this was sent.');
 const MESSAGES = '**/api/stories/*/chats/*/messages';
 const TURNS = '**/api/stories/*/chats/*/turns/**';
 /** A Send tries for about 15 seconds before it gives up. */
@@ -128,7 +129,7 @@ async function scriptReply(request: APIRequestContext, text: string): Promise<vo
     await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: [NO_OPS] } });
 }
 
-test('with the API down, the text of a Send is back after Try again and after a reload, and can be sent', async ({ page, request }) => {
+test('with the API down, the text of a Send is back once the API is, and after a reload, and can be sent', async ({ page, request }) => {
     test.setTimeout(120_000);
     const story = await createStory(request);
     try {
@@ -138,10 +139,10 @@ test('with the API down, the text of a Send is back after Try again and after a 
         await page.waitForLoadState('networkidle');
         await stopApi();
         await sendOf(page).click();
-        await expect(cantConnect(page)).toBeVisible(GIVES_UP);
+        await expect(page.getByText('No connection. Trying again…')).toBeVisible();
 
         await startApi();
-        await page.getByRole('button', { name: 'Try again' }).click();
+        await expect(notSent(page)).toBeVisible(GIVES_UP);
         await expect(boxOf(page)).toHaveValue('Is the oil gone?');
         await page.reload();
         await expect(boxOf(page)).toHaveValue('Is the oil gone?');
@@ -172,9 +173,7 @@ test('a text typed while a lost Send was still trying is kept, under the lost on
         await sendOf(page).click();
         await expect(boxOf(page)).toHaveValue('');
         await boxOf(page).fill('And the matches?');
-        await expect(cantConnect(page)).toBeVisible(GIVES_UP);
-
-        await page.getByRole('button', { name: 'Try again' }).click();
+        await expect(notSent(page)).toBeVisible(GIVES_UP);
         await expect(boxOf(page)).toHaveValue('Is the oil gone?\n\nAnd the matches?');
         await page.reload();
         await expect(boxOf(page)).toHaveValue('Is the oil gone?\n\nAnd the matches?');
@@ -198,9 +197,8 @@ test('a Send that reached the API, its answer lost, leaves no copy in the compos
         await sendOf(page).click();
         await expect(boxOf(page)).toHaveValue('');
         await boxOf(page).fill('And the matches?');
-        await expect(cantConnect(page)).toBeVisible(GIVES_UP);
-
-        await page.getByRole('button', { name: 'Try again' }).click();
+        // The turn is given up, and the Chat as stored has them both.
+        await expect(sendOf(page)).toBeVisible(GIVES_UP);
         await expect(page.getByRole('article', { name: 'Ash said' })).toHaveCount(1);
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('Under the stairs.');
         // Only what was typed after it.
@@ -333,7 +331,7 @@ test('a reload while a Send waits its turn: the copy goes by itself once the Mes
     }
 });
 
-/** A Send that never reaches the API, up to the can't-connect screen. */
+/** A Send that never reaches the API. */
 async function loseSend(page: Page, text: string): Promise<void> {
     await page.route(MESSAGES, (route) => route.abort('connectionrefused'));
     await page.route(TURNS, (route) => route.abort('connectionrefused'));
@@ -342,7 +340,7 @@ async function loseSend(page: Page, text: string): Promise<void> {
     await expect(boxOf(page)).toHaveValue('');
 }
 
-test('the API restarts while the Judge works: the text of a Send is back after Try again and after a reload', async ({ page, request }) => {
+test('the API restarts while the Judge works: the text of a Send is back once the API is, and after a reload', async ({ page, request }) => {
     test.setTimeout(90_000);
     const story = await createStory(request);
     try {
@@ -353,11 +351,11 @@ test('the API restarts while the Judge works: the text of a Send is back after T
         await expect(page.getByRole('article', { name: 'AI reply' }).last()).toContainText('First answer.');
         await loseSend(page, 'Is the oil gone?');
         await stopApi();
-        await expect(cantConnect(page)).toBeVisible(GIVES_UP);
+        await expect(page.getByText('No connection. Trying again…')).toBeVisible(GIVES_UP);
         await startApi();
         await page.unrouteAll();
         // The Judge went with the old API: its call stays pending until the next Send.
-        await page.getByRole('button', { name: 'Try again' }).click();
+        await expect(notSent(page)).toBeVisible(GIVES_UP);
         await expect(boxOf(page)).toHaveValue('Is the oil gone?');
         await page.reload();
         await expect(boxOf(page)).toHaveValue('Is the oil gone?');
@@ -369,14 +367,14 @@ test('the API restarts while the Judge works: the text of a Send is back after T
     }
 });
 
-test('the app closed at the can\'t-connect screen and opened again: the text of the Send is there', async ({ page, request }) => {
+test('the app closed after a lost Send and opened again: the text of the Send is there', async ({ page, request }) => {
     test.setTimeout(90_000);
     const story = await createStory(request);
     try {
         await open(page, story, 0);
         await loseSend(page, 'Is the oil gone?');
         await boxOf(page).fill('And the matches?');
-        await expect(cantConnect(page)).toBeVisible(GIVES_UP);
+        await expect(notSent(page)).toBeVisible(GIVES_UP);
         const context = page.context();
         await page.close();
         const again = await context.newPage();

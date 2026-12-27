@@ -107,10 +107,7 @@ export function ReferenceImage({ storyId, character, imageStyle, flush, commit }
                 failureMessage: answer.failureMessage,
             });
         } catch (error) {
-            if (error instanceof ApiUnreachableError) {
-                reportUnreachable();
-                return;
-            }
+            if (error instanceof ApiUnreachableError) reportUnreachable();
             setRound({ kind: 'error', ...errorMessage(error) });
         }
     };

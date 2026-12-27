@@ -38,6 +38,7 @@ import { ReplyCost, ReplyCosts } from '@/lib/reply-cost';
 import { ArrowUpIcon, BranchIcon, CameraIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon, PencilIcon, QuoteIcon, UndoIcon } from '@/components/icons';
 import { ConfirmButton } from '@/components/story-editor/fields';
 import { Cast, Portraits } from '@/lib/character-colour';
+import { forgetLostEdit, lostEditOf } from '@/lib/unsent-text';
 import { ChatStage, isOpening, Message, MessagePart, messageText, ReplyVersions } from '@/lib/chat';
 import { BroughtLine, messageLines } from '@/lib/bring-back';
 import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place';
@@ -83,7 +84,7 @@ interface EditFormProps {
  * asks first, since they go for good.
  */
 function EditForm({ message, later, onSave, onCancel }: EditFormProps) {
-    const [value, setValue] = useState(() => messageText(message));
+    const [value, setValue] = useState(() => lostEditOf(message.id) ?? messageText(message));
     const empty = value.trim() === '';
     const what = message.kind === 'user' ? 'and the AI replies afresh' : 'and the Chat waits for you';
     return (
@@ -780,6 +781,7 @@ const MessageView = memo(function MessageView({
                             refocus(self);
                         }}
                         onCancel={() => {
+                            forgetLostEdit(message.id);
                             handlers.onCancelEdit();
                             refocus(self);
                         }}

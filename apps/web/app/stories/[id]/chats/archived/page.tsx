@@ -7,7 +7,7 @@ import { useApiQuery, useConnection } from '@/components/connection';
 import { ArrowLeftIcon, ChevronRightIcon, EndingIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { failure } from '@/components/chat/chat-list';
-import { ApiError } from '@/lib/api';
+import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { ArchivedChatsResponse, chatApi, formatWhen } from '@/lib/chat';
 import { Story, storyTitle } from '@/lib/story';
 
@@ -18,7 +18,7 @@ import { Story, storyTitle } from '@/lib/story';
 export default function ArchivedChatsPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = use(params);
     const storyId = Number(id);
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const story = useApiQuery<Story>(`/stories/${id}`);
     const archived = useApiQuery<ArchivedChatsResponse>(`/stories/${id}/chats/archived`);
     /** The Chats unarchived from this page, gone from it. */
@@ -58,7 +58,8 @@ export default function ArchivedChatsPage({ params }: { params: Promise<{ id: st
             await chatApi.unarchive(storyId, chatId);
             setUnarchived((current) => [...current, chatId]);
         } catch (caught) {
-            setError(failure(caught, reportUnreachable));
+            if (caught instanceof ApiUnreachableError) await showStored(async () => archived.retry());
+            else setError(failure(caught, reportUnreachable));
         }
     };
 

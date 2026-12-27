@@ -1,6 +1,9 @@
+import { noteFailure, onWake, whenBack } from './connection';
+
 /** The API could not be reached at all: the PC is off, the API is down, or no network. */
 export class ApiUnreachableError extends Error {
-    constructor() {
+    /** `again`: the same request may be sent once more without doing its work twice (see `safeAgain`). */
+    constructor(readonly again = false) {
         super("Can't reach the Storytell API.");
     }
 }
@@ -15,6 +18,9 @@ export class ApiError extends Error {
         super(message);
     }
 }
+
+/** A removal answered "there is no such thing": it has gone, often by this very removal, its first answer lost. */
+export class GoneError extends ApiError {}
 
 interface ErrorBody {
     error: { code: string; message: string };
@@ -43,24 +49,89 @@ function keepaliveFor(init?: RequestInit): boolean {
     return init.body === undefined || init.body === null || (typeof init.body === 'string' && init.body.length < KEEPALIVE_MAX);
 }
 
+/** Losses of one read, the API answering in between, before it is given up. */
+const MAX_LOSSES = 6;
+/** A read with no answer in this time is dropped and asked again; the time doubles for each loss. */
+const READ_TIMEOUT_MS = 40_000;
+
+interface ApiInit extends RequestInit {
+    /** A read whose caller asks again by itself: one loss ends it. */
+    once?: boolean;
+}
+
 /**
  * Every request goes straight to the network: the app is online-only, with no cached data
  * and nothing queued (spec: "PWA"), but for the autosaved edits ConnectionBoundary holds through an outage.
+ * A read that is lost waits until the API answers and asks again (.scratch/connection/issues/01-a-lost-request.md);
+ * a write is sent once.
  */
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-    let response: Response;
+export async function apiFetch<T>(path: string, { once = false, ...init }: ApiInit = {}): Promise<T> {
+    const method = init.method ?? 'GET';
+    if (method === 'GET') return read<T>(path, init, once);
+    const again = safeAgain(method);
     try {
-        response = await fetch(`/api${path}`, {
+        const response = await fetch(`/api${path}`, {
             ...init,
-            keepalive: init?.keepalive || keepaliveFor(init),
+            keepalive: init.keepalive || keepaliveFor(init),
             cache: 'no-store',
-            headers: { Accept: 'application/json', ...init?.headers },
+            headers: { Accept: 'application/json', ...init.headers },
         });
-    } catch {
-        throw new ApiUnreachableError();
+        return await readJsonAnswer<T>(response);
+    } catch (caught) {
+        if (caught instanceof ApiError) throw method === 'DELETE' && caught.status === 404 ? new GoneError(caught.status, caught.code, caught.message) : caught;
+        noteFailure();
+        throw new ApiUnreachableError(again);
     }
+}
 
-    return readJsonAnswer<T>(response);
+/**
+ * Whether a lost write may be sent once more: it sets a value or removes one thing by its id, so twice
+ * is as once; or the browser knew it was offline, so it never left the device.
+ */
+function safeAgain(method: string): boolean {
+    return method === 'PUT' || method === 'PATCH' || method === 'DELETE' || (typeof navigator !== 'undefined' && navigator.onLine === false);
+}
+
+async function read<T>(path: string, init: RequestInit, once: boolean): Promise<T> {
+    const { signal } = init;
+    for (let losses = 0; ; ) {
+        const attempt = new AbortController();
+        let woken = false;
+        const drop = () => attempt.abort();
+        // One whose caller asks again by itself is left to that caller.
+        const timeout = once ? undefined : setTimeout(drop, READ_TIMEOUT_MS * 2 ** losses);
+        const sleep = onWake(() => {
+            woken = true;
+            drop();
+        });
+        signal?.addEventListener('abort', drop);
+        try {
+            if (signal?.aborted) drop();
+            const response = await fetch(`/api${path}`, {
+                ...init,
+                signal: attempt.signal,
+                cache: 'no-store',
+                headers: { Accept: 'application/json', ...init.headers },
+            });
+            return await readJsonAnswer<T>(response);
+        } catch (caught) {
+            if (caught instanceof ApiError) throw caught;
+        } finally {
+            clearTimeout(timeout);
+            sleep();
+            signal?.removeEventListener('abort', drop);
+        }
+        if (signal?.aborted) throw new ApiUnreachableError();
+        // Dropped here because the page woke up: asked again at once.
+        if (woken && !once) continue;
+        noteFailure();
+        losses += 1;
+        if (once || losses >= MAX_LOSSES) throw new ApiUnreachableError();
+        await whenBack(signal);
+        // The API answers and this read does not get through: longer each time.
+        if (losses > 1) await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (losses - 2)));
+        if (signal?.aborted) throw new ApiUnreachableError();
+    }
 }
 
 /** Sent on `window` when an API answer says the session ran out (.scratch/sign-in/spec.md: "Web"). */
@@ -157,6 +228,23 @@ export async function apiAudio(path: string, signal?: AbortSignal): Promise<Blob
 /** A JSON write. `body` is sent as the request body; a 204 answer resolves to `undefined`. */
 export function apiSend<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, body?: object): Promise<T> {
     return apiFetch<T>(path, jsonWrite(method, body));
+}
+
+/**
+ * Removes one thing by its id. Gone already is done. With `wait`, a lost answer is asked for again once the
+ * API is back (twice removes no more); an autosaved removal does without, as the autosave keeps it itself.
+ */
+export async function apiRemove(path: string, { wait = false }: { wait?: boolean } = {}): Promise<void> {
+    for (let losses = 1; ; losses++) {
+        try {
+            await apiSend<void>('DELETE', path);
+            return;
+        } catch (caught) {
+            if (caught instanceof GoneError) return;
+            if (!wait || !(caught instanceof ApiUnreachableError) || losses >= MAX_LOSSES) throw caught;
+        }
+        await whenBack();
+    }
 }
 
 /** A write's method, and its body as JSON when it has one. */

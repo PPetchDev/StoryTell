@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { useConnection } from '@/components/connection';
+import { useConnection, useCountedQuery } from '@/components/connection';
 import { FoldTitle } from '@/components/fold/fold-button';
 import { ErrorState, Loading } from '@/components/query-state';
 import { SnapshotViewer, snapshotAlt } from '@/components/snapshot/snapshot-viewer';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { setFolded, useFoldChoice } from '@/lib/folds';
-import { coverThumbBackground } from '@/lib/home';
+import { CoverPicture } from '@/components/home/cover-picture';
 import { EARLIER_VERSION, GalleryItem, galleryPath, snapshotApi, snapshotImageUrl, snapshotThumbUrl } from '@/lib/snapshot';
 import { StorySummary, storyTitle } from '@/lib/story';
 
@@ -40,8 +40,7 @@ interface ChatGroup {
 interface StoryGroup {
     storyId: number;
     title: string;
-    /** The Cover's CSS background: a thumbnail at its focus point over the Story's gradient. */
-    cover: string;
+    cover: Pick<StorySummary, 'id' | 'coverImagePath' | 'coverFocus'>;
     count: number;
     chats: ChatGroup[];
 }
@@ -59,7 +58,7 @@ function group(items: GalleryItem[], storyOf: (storyId: number) => GalleryStory)
             story = {
                 storyId: item.storyId,
                 title: storyTitle(known),
-                cover: coverThumbBackground({ id: item.storyId, coverImagePath: known.coverImagePath ?? null, coverFocus: known.coverFocus ?? null }),
+                cover: { id: item.storyId, coverImagePath: known.coverImagePath ?? null, coverFocus: known.coverFocus ?? null },
                 count: 0,
                 chats: [],
             };
@@ -108,14 +107,14 @@ export function Gallery({ stories, byStory = false, initialChatId = null }: Gall
             setItems(lists.flat());
             setError(null);
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            else setError(caught instanceof ApiError ? caught.message : 'The Gallery could not be read.');
+            setError(caught instanceof ApiError ? caught.message : 'The Gallery could not be read.');
         }
-    }, [allIds, reportUnreachable]);
+    }, [allIds]);
 
     useEffect(() => {
         void load();
     }, [load]);
+    useCountedQuery(items !== null ? 'ready' : error ? 'error' : 'loading');
 
     // Opened on one Chat of a Story (from the Chat's menu): once loaded, that Chat unfolds and
     // comes into view. Only the first time: later reloads (after a delete) leave the page be.
@@ -151,7 +150,7 @@ export function Gallery({ stories, byStory = false, initialChatId = null }: Gall
         } catch (caught) {
             if (caught instanceof ApiUnreachableError) {
                 reportUnreachable();
-                return;
+                throw new Error('The connection dropped, so it may not be deleted. Try again.');
             }
             throw new Error(caught instanceof ApiError ? caught.message : 'The Snapshot could not be deleted.');
         }
@@ -226,11 +225,7 @@ function StorySection({ story, onOpen, startsOpen }: { story: StoryGroup; onOpen
         <section className="grid gap-2 rounded-lg border border-line bg-surface px-4 py-2 text-lg" aria-label={story.title}>
             <FoldTitle foldKey={foldKey} controls={bodyId} as="h2" foldedNow={folded} onToggle={toggle} buttonClassName="min-h-14">
                 {/* The Cover as Home shows it; decorative, the title names the section. Small while the row is closed. */}
-                <span
-                    className="block aspect-[3/4] w-12 flex-none rounded-md group-aria-[expanded=true]:w-18 lg:group-aria-[expanded=true]:w-24"
-                    style={{ background: story.cover }}
-                    aria-hidden="true"
-                />
+                <CoverPicture story={story.cover} className="aspect-[3/4] w-12 flex-none rounded-md group-aria-[expanded=true]:w-18 lg:group-aria-[expanded=true]:w-24" />
                 <span className="grid min-w-0 gap-0.5">
                     <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{story.title}</span>
                     <Count count={story.count} />

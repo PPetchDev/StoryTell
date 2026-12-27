@@ -15,7 +15,7 @@ describe("the Story page's Cover", () => {
         expect(coverShape(21, 9)).toBeCloseTo(16 / 9);
     });
     it('comes smaller when it may be a moving one', () => {
-        expect(largeCoverUrl('covers/a.webp')).toBe('/api/images/covers/a.webp?w=640');
+        expect(largeCoverUrl('covers/a.webp')).toBe('/api/images/covers/a.webp?w=640&still=1');
         expect(largeCoverUrl('covers/a.jpg')).toBe('/api/images/covers/a.jpg?w=1280');
     });
 });

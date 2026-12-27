@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FormEvent, use, useState } from 'react';
+import { FormEvent, use, useEffect, useState } from 'react';
 
-import { useApiQuery, useConnection } from '@/components/connection';
+import { useApiQuery } from '@/components/connection';
 import { ArrowLeftIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { FIELD, FIELD_HINT, FIELD_INPUT, FIELD_LABEL } from '@/components/story-editor/fields';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
-import { chatApi } from '@/lib/chat';
+import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
+import { chatApi, ChatListResponse, chatMadeSince } from '@/lib/chat';
+import { whenBack } from '@/lib/connection';
 import { Story, storyTitle } from '@/lib/story';
 
 /** The most an answer keeps; the API cuts longer ones. */
@@ -24,9 +25,11 @@ export default function NewChatPage({ params }: { params: Promise<{ id: string }
     const { id } = use(params);
     const storyId = Number(id);
     const router = useRouter();
-    const { reportUnreachable } = useConnection();
     const story = useApiQuery<Story>(`/stories/${id}`);
     const [answers, setAnswers] = useState<Record<string, string>>({});
+    // The Chats there before this one, to know it by should its answer be lost.
+    const [before] = useState(() => (typeof window === 'undefined' ? Promise.resolve([]) : apiFetch<ChatListResponse>(`/stories/${id}/chats`).then(({ chats }) => chats.map((chat) => chat.id))));
+    useEffect(() => void before.catch(() => {}), [before]);
     const [starting, setStarting] = useState<'answers' | 'skip' | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -40,8 +43,12 @@ export default function NewChatPage({ params }: { params: Promise<{ id: string }
             // In place of this form, so Back from the Chat goes where New Chat was tapped.
             router.replace(`/stories/${storyId}/chats/${chat.id}`);
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            else setError(caught instanceof ApiError ? caught.message : 'Could not start a Chat.');
+            if (caught instanceof ApiUnreachableError) {
+                await whenBack();
+                const made = await before.then((ids) => chatMadeSince(storyId, ids)).catch(() => null);
+                if (made !== null) return router.replace(`/stories/${storyId}/chats/${made}`);
+                setError('The connection dropped, and no Chat was started. Try again.');
+            } else setError(caught instanceof ApiError ? caught.message : 'Could not start a Chat.');
             setStarting(null);
         }
     };

@@ -43,7 +43,7 @@ interface SavedRepliesTrayProps {
  * box; nothing here sends. "Save this draft" keeps the box's text for this Story or for all.
  */
 export function SavedRepliesTray({ head, storyId, lines, draft, locked, onPick, onSaved }: SavedRepliesTrayProps) {
-    const { reportUnreachable } = useConnection();
+    const { showStored } = useConnection();
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const empty = draft.trim() === '';
@@ -51,13 +51,14 @@ export function SavedRepliesTray({ head, storyId, lines, draft, locked, onPick, 
     const fade = useFadeBelow(scroller);
 
     const save = async (scope: TraySavedReply['scope']) => {
+        const store = scope === 'story' ? storySavedReplies(storyId) : appSavedReplies;
         setSaving(true);
         setError(null);
         try {
-            const saved = scope === 'story' ? await storySavedReplies(storyId).add(draft) : await appSavedReplies.add(draft);
+            const saved = await store.add(draft);
             onSaved(scope, saved);
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
+            if (caught instanceof ApiUnreachableError) await showStored(async () => onSaved(scope, await store.read()));
             else setError(caught instanceof ApiError ? caught.message : 'Something went wrong.');
         } finally {
             setSaving(false);

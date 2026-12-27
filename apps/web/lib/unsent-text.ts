@@ -93,6 +93,15 @@ export function forgetAllUnsentText(): void {
 }
 
 /**
+ * An edit of a Message that was saved and never reached the API, by the Message's id: its edit box opens
+ * with these words again. In this tab's memory only, as an open edit is.
+ */
+const lostEdits = new Map<number, string>();
+export const keepLostEdit = (messageId: number, text: string) => void lostEdits.set(messageId, text);
+export const lostEditOf = (messageId: number) => lostEdits.get(messageId);
+export const forgetLostEdit = (messageId: number) => void lostEdits.delete(messageId);
+
+/**
  * Keeps the composer's text as the Chat's Unsent text. On opening, a kept text fills the composer
  * only if it is still empty, so a Branch's handed-off text wins. Until the composer holds some text
  * after that, an empty composer is the render before the restore landed, and is not written over it.

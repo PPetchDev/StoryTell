@@ -6,7 +6,7 @@ import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useConnection } from '@/components/connection';
 import { MapIcon } from '@/components/icons';
 import { PictureCreditBand } from '@/components/low-credit';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { ApiError, ApiUnreachableError, GoneError } from '@/lib/api';
 import { isPlaced, onMapLine } from '@/lib/arrange';
 import { preparedForUpload } from '@/lib/cover';
 import { MetPlace, Place, PLACE_LIGHT_LABEL, PLACE_LIGHTS, PLACE_LOOKS_MAX, PLACE_NAME_MAX, PlaceLight, PlacePictures, Places, placesApi } from '@/lib/places';
@@ -31,7 +31,7 @@ interface PlacesCardProps {
  * names, so a Chat at one shows its picture at once. Places Chats drew in play are listed too.
  */
 export function PlacesCard({ storyId, loreNames }: PlacesCardProps) {
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const price = useDrawPrice();
     const [data, setData] = useState<Places | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function PlacesCard({ storyId, loreNames }: PlacesCardProps) {
             setData(await run());
             return true;
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
+            if (caught instanceof ApiUnreachableError || caught instanceof GoneError) await showStored(async () => setData(await placesApi.list(storyId)));
             else if (caught instanceof ApiError && caught.code === OUT_OF_IMAGE_CREDIT) onError('Out of image credit, so it was not drawn. Play is unaffected.');
             else onError(caught instanceof Error ? caught.message : 'Something went wrong.');
             return false;

@@ -367,6 +367,16 @@ export class LedgerModelService {
         return this.meanwhiles.find({ where: { chatId }, order: { id: 'ASC' } });
     }
 
+    /** The newest Diary entry, Meanwhile and Bond change of a Chat by id, 0 for none: what the work after a reply writes last. */
+    async newestLaterRecords(chatId: number): Promise<{ diaryId: number; meanwhileId: number; bondChangeId: number }> {
+        const [diaryId, meanwhileId, bondChangeId] = await Promise.all([
+            this.diaryEntries.maximum('id', { chatId }),
+            this.meanwhiles.maximum('id', { chatId }),
+            this.bondChanges.maximum('id', { chatId }),
+        ]);
+        return { diaryId: diaryId ?? 0, meanwhileId: meanwhileId ?? 0, bondChangeId: bondChangeId ?? 0 };
+    }
+
     /**
      * Keeps what Characters away from the moment did, all against the AI Message they came after,
      * in one transaction: for each, a Memory only they know (recorded as an addition, so a rewind

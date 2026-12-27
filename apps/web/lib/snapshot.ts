@@ -1,4 +1,4 @@
-import { apiSend } from './api';
+import { apiRemove, apiSend } from './api';
 
 // Mirrors the API's Snapshot response DTOs (apps/api/src/api/snapshot/dto/snapshot.response.dto.ts).
 
@@ -123,5 +123,5 @@ export const snapshotApi = {
     dismiss: (storyId: number, chatId: number, jobId: string) =>
         apiSend<void>('DELETE', `/stories/${storyId}/chats/${chatId}/snapshot-jobs/${jobId}`),
     /** Removes the record and its file, from the timeline and the Gallery. */
-    remove: (storyId: number, snapshotId: number) => apiSend<void>('DELETE', `/stories/${storyId}/snapshots/${snapshotId}`),
+    remove: (storyId: number, snapshotId: number) => apiRemove(`/stories/${storyId}/snapshots/${snapshotId}`, { wait: true }),
 };

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useApiQuery, useConnection } from '@/components/connection';
+import { useApiQuery } from '@/components/connection';
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, MoreIcon } from '@/components/icons';
 import { ErrorState } from '@/components/query-state';
 import { Sheet, useModalFocus } from '@/components/sheet/sheet';
@@ -12,15 +12,16 @@ import { CharacterView } from '@/components/story-page/character-view';
 import { LineUp } from '@/components/story-page/line-up';
 import { CoverFrame, StoryPageCover } from '@/components/story-page/story-cover';
 import { StoryFoot } from '@/components/story-page/story-foot';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
-import { chatApi, ChatListResponse } from '@/lib/chat';
+import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
+import { whenBack } from '@/lib/connection';
+import { chatApi, ChatListResponse, chatMadeSince } from '@/lib/chat';
 import { useCoverShape, useLikelyCoverShape } from '@/lib/cover-shape';
 import { goingBackTo, useReturnPlace } from '@/lib/page-return';
 import { placePicturePath, placePictureUrl } from '@/lib/map';
 import type { Places } from '@/lib/places';
 import { mapHref } from '@/lib/room';
 import { galleryPath } from '@/lib/snapshot';
-import { Story, storyApi, storyTitle } from '@/lib/story';
+import { Story, storyApi, StorySummary, storyTitle } from '@/lib/story';
 import { asIntroduced, castOf, CHARACTER_PARAM, chatsLine, lastPlayed, snapshotsLine, storyPageHref } from '@/lib/story-page';
 import { useWideScreen } from '@/lib/use-wide-screen';
 
@@ -123,10 +124,12 @@ function Loaded({ story, chats }: { story: Story; chats: ChatListResponse }) {
     return shape === null ? <StoryPageLoading storyId={story.id} /> : <Page story={story} chats={chats} shape={shape} />;
 }
 
+/** A copy this new is the one just asked for. */
+const COPY_JUST_MADE_MS = 15 * 60_000;
+
 function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; shape: number }) {
     const router = useRouter();
     const wide = useWideScreen();
-    const { reportUnreachable } = useConnection();
     const [busy, setBusy] = useState<'starting' | 'duplicating' | null>(null);
     const [error, setError] = useState<{ of: 'starting' | 'duplicating'; text: string } | null>(null);
     const [menu, setMenu] = useState(false);
@@ -153,25 +156,39 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
     }, []);
 
     /** Runs a write, then goes where it leads; a failure is said on the page and frees the buttons. */
-    const run = async (kind: 'starting' | 'duplicating', write: () => Promise<string>, failed: string) => {
+    const run = async (kind: 'starting' | 'duplicating', write: () => Promise<string>, found: () => Promise<string | null>, failed: string) => {
         setBusy(kind);
         setError(null);
         try {
             router.push(await write());
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            else setError({ of: kind, text: caught instanceof ApiError ? asIntroduced(caught.message, story.characters) : failed });
+            if (caught instanceof ApiUnreachableError) {
+                await whenBack();
+                const made = await found().catch(() => null);
+                if (made !== null) return router.push(made);
+                setError({ of: kind, text: `The connection dropped. ${failed} Try again.` });
+            } else setError({ of: kind, text: caught instanceof ApiError ? asIntroduced(caught.message, story.characters) : failed });
             setBusy(null);
         }
+    };
+    /** Where the write led after all, its answer lost: so nothing is made twice. */
+    const madeChat = async () => {
+        const made = await chatMadeSince(story.id, chats.chats.map((chat) => chat.id));
+        return made === null ? null : `/stories/${story.id}/chats/${made}`;
+    };
+    const madeCopy = async () => {
+        const { stories } = await apiFetch<{ stories: StorySummary[] }>('/stories');
+        const copy = stories.filter((one) => one.id > story.id && one.title === `${story.title} (copy)`).sort((a, b) => b.id - a.id)[0];
+        return copy && Date.now() - Date.parse(copy.createdAt) < COPY_JUST_MADE_MS ? `/stories/${copy.id}` : null;
     };
     const start = () => {
         // A Story that asks Opening questions asks them first (.scratch/opening-questions/spec.md).
         if ((story.openingQuestions ?? []).length > 0) router.push(`/stories/${story.id}/new-chat`);
-        else void run('starting', async () => `/stories/${story.id}/chats/${(await chatApi.create(story.id)).id}`, "Couldn't start a Chat.");
+        else void run('starting', async () => `/stories/${story.id}/chats/${(await chatApi.create(story.id)).id}`, madeChat, "Couldn't start a Chat.");
     };
     const duplicate = () => {
         setMenu(false);
-        void run('duplicating', async () => `/stories/${(await storyApi.duplicate(story.id)).id}`, "Couldn't duplicate the Story.");
+        void run('duplicating', async () => `/stories/${(await storyApi.duplicate(story.id)).id}`, madeCopy, "Couldn't duplicate the Story.");
     };
 
     const more = (className: string) => (

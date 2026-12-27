@@ -30,14 +30,18 @@ export class ImageApiController {
         enum: [...THUMBNAIL_WIDTHS],
         description: 'Answer a WebP thumbnail this many pixels wide (never wider than the image) instead of the file.',
     })
+    @ApiQuery({ name: 'still', required: false, enum: ['1'], description: 'With `w`: the first frame alone of a moving picture.' })
+    @ApiQuery({ name: 'v', required: false, enum: ['2'], description: 'With `w`: the lighter moving file of a moving picture.' })
     @ApiProduces('image/png', 'image/jpeg', 'image/webp')
     @ApiOkResponse({ description: 'The image file, or its thumbnail.' })
     async get(
         @Param('path') segments: string[],
         @Query('w') width: string | undefined,
+        @Query('still') still: string | undefined,
+        @Query('v') version: string | undefined,
         @Res({ passthrough: true }) response: Response,
     ): Promise<StreamableFile> {
-        const image = await this.imageManager.openImage(segments.join('/'), width);
+        const image = await this.imageManager.openImage(segments.join('/'), width, still, version);
         response.setHeader('Content-Type', image.mimeType);
         response.setHeader('Content-Length', image.size);
         response.setHeader('Cache-Control', IMMUTABLE);

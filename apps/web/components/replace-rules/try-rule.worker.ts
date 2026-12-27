@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { applyReplaceRules, ReplaceRuleLogic } from '@/lib/replace-rules';
+import { applyReplaceRules, ReplaceRuleLogic } from '@/lib/apply-replace-rules';
 
 /*
  * "Try it" runs a rule here, off the page's thread (.scratch/saved-replies-and-replace-rules/spec.md:

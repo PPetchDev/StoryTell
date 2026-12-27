@@ -1,5 +1,5 @@
 import type { PortraitCrop } from './story';
-import { apiFetch, apiSend } from './api';
+import { apiFetch, apiRemove, apiSend } from './api';
 import { resumableTurn } from './turn-stream';
 import type { Belief } from './memory';
 import type { BondLevels } from './bonds';
@@ -39,6 +39,15 @@ export interface ChatListResponse {
     /** How many of the Story's Chats are archived (.scratch/archive-a-chat/spec.md). */
     archivedCount: number;
     endings: { total: number; found: Array<{ id: number; name: string }> };
+}
+
+/**
+ * The Chat a lost answer made: the newest of the Story's Chats that was not there `before`. Null: none was made.
+ * Asked once the API answers again, so a New Chat whose answer never came is opened, not made twice.
+ */
+export async function chatMadeSince(storyId: number, before: readonly number[]): Promise<number | null> {
+    const { chats } = await apiFetch<ChatListResponse>(`/stories/${storyId}/chats`);
+    return chats.map((chat) => chat.id).filter((id) => !before.includes(id)).sort((a, b) => b - a)[0] ?? null;
 }
 
 /** A Story's archived Chats, newest archived first (mirrors ArchivedChatsResponseBodyDTO). */
@@ -222,6 +231,8 @@ export type Message = UserMessage | AiMessage;
 export type TimeOfDay = 'dawn' | 'morning' | 'noon' | 'afternoon' | 'evening' | 'night';
 
 export interface Chat extends ChatSummary {
+    /** What is still being worked out after the newest reply; missing from an older API. */
+    progress?: ChatProgress;
     currentScene: { id: number; name: string } | null;
     /** null until the story makes the time of day clear. */
     timeOfDay: TimeOfDay | null;
@@ -689,7 +700,9 @@ export const chatApi = {
     /** Dresses the stage as the story goes, or stops (.scratch/dressed-stage/spec.md). */
     setDressStage: (storyId: number, chatId: number, dressStage: boolean) => apiSend<Chat>('PATCH', `/stories/${storyId}/chats/${chatId}`, { dressStage }),
     /** Only the dressed stage, to follow its drawings without the whole Chat (.scratch/living-stage/issues/08-light-watching.md). */
-    stage: (storyId: number, chatId: number, signal?: AbortSignal) => apiFetch<{ stage: ChatStage | null }>(`/stories/${storyId}/chats/${chatId}/stage`, { signal }),
+    /** Whether the work after the newest reply still runs, without the Chat itself; its caller asks again by itself. */
+    progress: (storyId: number, chatId: number, signal: AbortSignal) => apiFetch<ChatProgress>(`/stories/${storyId}/chats/${chatId}/progress`, { signal, once: true }),
+    stage: (storyId: number, chatId: number, signal?: AbortSignal) => apiFetch<{ stage: ChatStage | null }>(`/stories/${storyId}/chats/${chatId}/stage`, { signal, once: true }),
     /** Sets the Author's note, read from the next turn on; an empty text clears it. */
     setAuthorsNote: (storyId: number, chatId: number, text: string) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/authors-note`, { text }),
@@ -714,7 +727,7 @@ export const chatApi = {
     /** Replaces who is sitting out, read from the next turn on; an empty list brings everyone back. */
     setSittingOut: (storyId: number, chatId: number, characterIds: number[]) =>
         apiSend<Chat>('PUT', `/stories/${storyId}/chats/${chatId}/sitting-out`, { characterIds }),
-    remove: (storyId: number, chatId: number) => apiSend<void>('DELETE', `/stories/${storyId}/chats/${chatId}`),
+    remove: (storyId: number, chatId: number) => apiRemove(`/stories/${storyId}/chats/${chatId}`, { wait: true }),
     send: (storyId: number, chatId: number, text: string, stream?: TurnStream, extras?: TurnExtras) =>
         turn<Chat>('POST', `/stories/${storyId}/chats/${chatId}/messages`, withExtras({ text, ...(extras?.roll ? { roll: true, ...(extras.rollStat ? { rollStat: extras.rollStat } : {}) } : {}), ...(extras?.face ? { face: extras.face } : {}) }, extras), stream),
     retry: (storyId: number, chatId: number, stream?: TurnStream, extras?: TurnExtras) =>
@@ -757,7 +770,7 @@ export const chatApi = {
     writeDiaryEntry: (storyId: number, chatId: number, characterId: number) =>
         apiSend<DiaryEntry>('POST', `/stories/${storyId}/chats/${chatId}/characters/${characterId}/diary`),
     deleteDiaryEntry: (storyId: number, chatId: number, entryId: number) =>
-        apiSend<void>('DELETE', `/stories/${storyId}/chats/${chatId}/diary/${entryId}`),
+        apiRemove(`/stories/${storyId}/chats/${chatId}/diary/${entryId}`, { wait: true }),
     /**
      * Rewrites a Message, discards every Message after it and rolls back their changes; a
      * User Message gets a new reply, an AI Message is judged again.
@@ -818,6 +831,12 @@ export function backgroundPending(chat: Chat): boolean {
     const reply = latestReply(chat);
     // Diary entries written by themselves come after the reply's calls: the screen re-reads until they are in.
     return reply?.judge?.status === 'pending' || reply?.memory?.status === 'pending' || chat.diaryWriting === true;
+}
+
+/** What `progress` answers (.scratch/speed/issues/02-after-a-reply.md): `state` is only ever compared. */
+export interface ChatProgress {
+    working: boolean;
+    state: string;
 }
 
 /**

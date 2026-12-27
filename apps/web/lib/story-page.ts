@@ -27,11 +27,21 @@ export function coverShape(width: number, height: number): number {
 }
 
 /**
- * Where a large Cover is read from. A WebP may be a moving one, whose every frame is in the
- * thumbnail too (the largest is 6.6 MB in full), so it comes at 640px; any other at 1280.
+ * A Cover standing still. A WebP may be a moving one, whose every frame would be in the thumbnail
+ * too (up to 9.7 MB), so its first frame is asked for alone (.scratch/speed/issues/03-covers-on-home.md).
  */
+export function stillCoverUrl(imagePath: string, width: 320 | 640 | 1280): string {
+    return `${referenceImageUrl(imagePath)}?w=${width}${mayMove(imagePath) ? '&still=1' : ''}`;
+}
+
+/** The light moving file of a Cover that may move; it begins with the picture of `stillCoverUrl`. */
+export function movingCoverUrl(imagePath: string, width: 320 | 640): string {
+    return `${referenceImageUrl(imagePath)}?w=${width}&v=2`;
+}
+
+/** Where a large Cover is read from: a moving one at 640px, no sharper than it is once it moves; any other at 1280. */
 export function largeCoverUrl(imagePath: string): string {
-    return `${referenceImageUrl(imagePath)}?w=${mayMove(imagePath) ? 640 : 1280}`;
+    return stillCoverUrl(imagePath, mayMove(imagePath) ? 640 : 1280);
 }
 
 /** Whether the picture may be a moving one: only an uploaded WebP keeps its frames. */

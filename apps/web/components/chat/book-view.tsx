@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
 
-import { useConnection } from '@/components/connection';
+import { useConnection, useCountedQuery } from '@/components/connection';
 import { ArrowLeftIcon, ChaptersIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/icons';
 import { ErrorState, Loading } from '@/components/query-state';
 import { Sheet } from '@/components/sheet/sheet';
-import { ApiError, ApiUnreachableError } from '@/lib/api';
+import { ApiError, ApiUnreachableError, GoneError } from '@/lib/api';
 import {
     Book,
     bookApi,
@@ -42,7 +42,7 @@ interface BookViewProps {
  * Previous and Next, Contents, writing (priced first), Rewrite, Edit, and where the reader left off.
  */
 export function BookView({ storyId, chatId }: BookViewProps) {
-    const { reportUnreachable } = useConnection();
+    const { reportUnreachable, showStored } = useConnection();
     const [book, setBook] = useState<Book | null>(null);
     const [loadError, setLoadError] = useState<unknown>(null);
     const [error, setError] = useState<string | null>(null);
@@ -68,6 +68,7 @@ export function BookView({ storyId, chatId }: BookViewProps) {
     useEffect(() => {
         void load();
     }, [load]);
+    useCountedQuery(book ? 'ready' : loadError ? 'error' : 'loading');
 
     // A chapter waiting or being written shows as it comes.
     useEffect(() => {
@@ -131,8 +132,9 @@ export function BookView({ storyId, chatId }: BookViewProps) {
             setBook(await work());
             return true;
         } catch (caught) {
-            if (caught instanceof ApiUnreachableError) reportUnreachable();
-            setError(caught instanceof ApiError ? caught.message : fallback);
+            // What was written or removed after all shows; words being edited stay in their box.
+            if (caught instanceof ApiUnreachableError || caught instanceof GoneError) await showStored(load);
+            else setError(caught instanceof ApiError ? caught.message : fallback);
             return false;
         } finally {
             setWorking(false);

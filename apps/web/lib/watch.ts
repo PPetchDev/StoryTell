@@ -1,5 +1,6 @@
 import { apiFetch, apiSend, ApiUnreachableError, readJsonAnswer, serverSentEvents } from './api';
 import type { MessagePart } from './chat';
+import { noteFailure } from './connection';
 import { replyUsd } from './reply-cost';
 
 /** Why a Watch ended (.scratch/watch-mode/spec.md, "Stopping"). */
@@ -142,7 +143,10 @@ export async function followWatch(storyId: number, chatId: number, signal: Abort
                 attempt = null;
             }
             if (ended || signal.aborted) return;
-            if (!nudged) failures++;
+            if (!nudged) {
+                failures++;
+                noteFailure();
+            }
             if (failures > 0) await pause(Math.min(BACKOFF_MS * 2 ** (failures - 1), MAX_BACKOFF_MS), signal);
             await untilReachable(signal);
         }

@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { useConnection } from '@/components/connection';
 import { ApiUnreachableError } from '@/lib/api';
+import { whenBack } from '@/lib/connection';
 import { cardApi, CardPreview } from '@/lib/character-card';
 import { Story } from '@/lib/story';
 
@@ -67,7 +68,7 @@ export function CardImport({ file, onImported, onChooseAnother, onCancel, onMade
             (failure: unknown) => {
                 if (!current) return;
                 if (failure instanceof ApiUnreachableError) reportUnreachable();
-                else setState({ kind: 'refused', message: message(failure) });
+                setState({ kind: 'refused', message: message(failure) });
             },
         );
         return () => {
@@ -86,9 +87,12 @@ export function CardImport({ file, onImported, onChooseAnother, onCancel, onMade
             else onImported(story);
         } catch (failure) {
             if (left.current) return;
+            if (failure instanceof ApiUnreachableError) {
+                await whenBack();
+                onMadeAfterCancel?.();
+                setError('The connection dropped. If the Story was made, it is under Your stories.');
+            } else setError(message(failure));
             setBusy(false);
-            if (failure instanceof ApiUnreachableError) reportUnreachable();
-            else setError(message(failure));
         }
     };
 

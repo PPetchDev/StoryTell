@@ -148,7 +148,9 @@ import { TurnMemoryRecord } from '../../model/chat/chat.service.js';
 import { CastName, historyPartsText, ParseOptions, parseReply, partsToText, releasedText, ReplyPart, withoutEchoedUserText } from './turn/reply-parser.js';
 import { REPLIES_BEFORE, replyCounts, replyText } from './turn/reply-counts.js';
 import { repairSpeechLines } from './turn/speech-line-repair.js';
-import { TurnStoppedError, TurnStream } from './turn/turn-stream.js';
+import { TurnStoppedError, type TurnStream } from './turn/turn-stream.js';
+import { traced, Traced, turnTrace } from './turn/turn-trace.js';
+import { chatProgress, ChatProgress, newestReplyOf } from './progress.js';
 import { Dice } from '../../service/dice/dice.js';
 import { Roll, ROLL_SIDES, ROLL_TARGETS, RollStat } from './roll.js';
 import { pendingRollOffer, RollOfferView, statNamed } from './roll-offer/roll-offer.js';
@@ -329,6 +331,8 @@ export interface ChatDetail extends ChatSummary, PlayerSignatures {
     hideUnmet: boolean;
     /** The Characters met in this Chat, in cast order: each spoke in or was named by an AI Message, the Opening included. */
     metCharacterIds: number[];
+    /** What is still being worked out after the newest reply; `progress()` alone answers the same (.scratch/speed/issues/02-after-a-reply.md). */
+    progress: ChatProgress;
     /** Entries are being written by themselves right now: the Chat screen re-reads until they are done. */
     diaryWriting: boolean;
     /** Each Character's newest Diary entry, in cast order: a new one is shown to the user. */
@@ -706,6 +710,7 @@ export class ChatManagerService {
      * into parts from its `@Name:` text, and both background calls run again on it; the Chat
      * then waits for the user. The Opening copy is never judged or extracted from.
      */
+    @Traced('edit')
     async editMessage(
         storyId: number,
         chatId: number,
@@ -777,6 +782,7 @@ export class ChatManagerService {
      * its Snapshots. On a failed or stopped turn the Message keeps the reply it had; since its
      * changes were rolled back for the new turn's prompt, both background calls run on it again.
      */
+    @Traced('regenerate')
     async regenerateMessage(
         storyId: number,
         chatId: number,
@@ -1024,7 +1030,7 @@ export class ChatManagerService {
         signal?: AbortSignal,
     ): Promise<TextCompletionResult> {
         const out = new Set(context.sittingOut.map((character) => character.id));
-        const { faults, error } = await this.thinker.checkReply(
+        const { faults, error } = await turnTrace().time('check', () => this.thinker.checkReply(
             {
                 setting: story.setting,
                 identityName: context.identity.name,
@@ -1036,7 +1042,7 @@ export class ChatManagerService {
             },
             { storyId: story.id, chatId: chat.id },
             signal,
-        );
+        ));
         if (signal?.aborted) throw new TurnStoppedError();
         if (faults === null) {
             this.logger.warn(`Chat ${chat.id}: the Reply check dropped: ${error}`);
@@ -1047,7 +1053,7 @@ export class ChatManagerService {
             return draft;
         }
         const found = faults.map((fault: ReplyFault) => ({ kind: fault.kind, who: fault.who, quote: fault.quote, why: fault.why }));
-        const again = await this.thinker.rewrite(request, draft.text, faults, signal);
+        const again = await turnTrace().time('rewrite', () => this.thinker.rewrite(request, draft.text, faults, signal));
         if (signal?.aborted) throw new TurnStoppedError();
         if (again.result === null) {
             this.logger.warn(`Chat ${chat.id}: the Reply check found ${JSON.stringify(found)}; the rewrite failed (${again.error}), kept as written`);
@@ -1195,6 +1201,7 @@ export class ChatManagerService {
      * written with the watch instruction, with no reply alert of its own. A Stop while the gate
      * waited stores nothing.
      */
+    @Traced('watch')
     async watchStep(storyId: number, chatId: number, stream: TurnStream): Promise<ChatDetail> {
         const { story, chat: loaded } = await this.load(storyId, chatId);
         if (awaitingReply(loaded)) throw new AwaitingReplyError();
@@ -1614,6 +1621,20 @@ export class ChatManagerService {
     }
 
     /**
+     * The Chat's `progress` alone, for a page that waits for the work after a reply
+     * (.scratch/speed/issues/02-after-a-reply.md). Reads no Message's words. Throws as `getChat` does.
+     */
+    async progress(storyId: number, chatId: number): Promise<ChatProgress> {
+        // Before any read, as in `detail`: entries that end meanwhile are told by the next one.
+        const diaryWriting = this.diaryRuns.has(chatId);
+        const [exists, chat] = await Promise.all([this.storyModel.exists(storyId), this.chatModel.findOne(chatId)]);
+        if (!exists) throw new StoryNotFoundError();
+        if (!chat || chat.storyId !== storyId) throw new ChatNotFoundError();
+        const { newestId, reply } = await this.chatModel.newestReply(chatId);
+        return chatProgress(newestId, reply, diaryWriting, await this.ledger.newestLaterRecords(chatId));
+    }
+
+    /**
      * The Chat's own settings: its title (whitespace only keeps the current one), Read replies
      * aloud, and whether the Judge may suggest an Ending. Each is written only when sent.
      */
@@ -1801,6 +1822,7 @@ export class ChatManagerService {
     }
 
     /** Spec: "Send flow". */
+    @Traced('send')
     async send(
         storyId: number,
         chatId: number,
@@ -1842,6 +1864,7 @@ export class ChatManagerService {
     }
 
     /** Runs the same turn again for a User Message whose turn failed. */
+    @Traced('retry')
     async retry(storyId: number, chatId: number, stream?: TurnStream, nudgeCharacterId?: number | null, cue?: string | null): Promise<ChatDetail> {
         const { story, chat: loaded } = await this.load(storyId, chatId);
         if (!awaitingReply(loaded)) throw new NoTurnToRetryError();
@@ -1860,6 +1883,7 @@ export class ChatManagerService {
      * from the last AI Message, the Opening included. A failed call stores nothing. (Not
      * named `continue`, beside `send` and `retry`, since that is a reserved word.)
      */
+    @Traced('continue')
     async continueChat(storyId: number, chatId: number, stream?: TurnStream, nudgeCharacterId?: number | null, cue?: string | null): Promise<ChatDetail> {
         const { story, chat: loaded } = await this.load(storyId, chatId);
         if (awaitingReply(loaded)) throw new AwaitingReplyError();
@@ -1879,6 +1903,7 @@ export class ChatManagerService {
      * before it is written; refused right after an Epilogue (Again writes that one anew). The
      * reply is an ordinary AI Message marked as the Epilogue: the story can be played on after it.
      */
+    @Traced('epilogue')
     async writeEpilogue(storyId: number, chatId: number, stream?: TurnStream): Promise<ChatDetail> {
         const { story, chat: loaded } = await this.load(storyId, chatId);
         if (awaitingReply(loaded)) throw new AwaitingReplyError();
@@ -1932,7 +1957,10 @@ export class ChatManagerService {
             const writer = this.reachOutWriter(story, chat, state);
             if (!writer) return skip('every Character is sitting out');
             if (!(await this.reachOutModel.claim(chat.id, check.userMessageId, now))) return skip('this absence is claimed');
-            const { messageId, parts } = await this.writeReachOut(story, chat, state, writer, check.hoursAway);
+            const { messageId, parts } = await traced('reach_out', chat.id, () => {
+                turnTrace().gate();
+                return this.writeReachOut(story, chat, state, writer, check.hoursAway);
+            });
             const body = reachOutAlertBody(parts);
             if (body) this.pushAlerts.reachOut({ storyId: story.id, chatId: chat.id, body });
             this.logger.log(`Chat ${chat.id}: ${writer.name} reached out after ${check.hoursAway} hours away (Message ${messageId})`);
@@ -2005,12 +2033,15 @@ export class ChatManagerService {
             hardLimits: await this.hardLimitsFor(story),
         });
         stream?.onStart();
-        const result = await this.gateway.completeText({
-            kind: 'reach_out',
-            messages: prompt.messages,
-            maxTokens: prompt.maxTokens,
-            servedFor: { storyId: story.id, chatId: chat.id },
-        });
+        const result = await turnTrace().time('write', () =>
+            this.gateway.completeText({
+                kind: 'reach_out',
+                messages: prompt.messages,
+                maxTokens: prompt.maxTokens,
+                servedFor: { storyId: story.id, chatId: chat.id },
+            }),
+        );
+        turnTrace().servedBy(result);
         const parts = readReachOut(result.text, writer, story.characters, identity.name, chat.sittingOutIds());
         if (!parts) throw new UnparseableOutputError(`The Reach-out held no line of ${writer.name}'s.`);
         if (stream?.signal.aborted) throw new TurnStoppedError();
@@ -2024,6 +2055,9 @@ export class ChatManagerService {
             await this.chatModel.dropReplyVersions(chat.id);
         }
         await this.usageModel.claimForReply(chat.id, costsFrom, messageId);
+        turnTrace().wrote(messageId);
+        turnTrace().at('stored');
+        if (stream) turnTrace().at('shown');
         stream?.onParts(parts);
         return { messageId, parts };
     }
@@ -2432,6 +2466,7 @@ export class ChatManagerService {
         /** A step of Watch (.scratch/watch-mode/spec.md): the watch instruction, and no reply alert. */
         watch = false,
     ): Promise<void> {
+        const trace = turnTrace();
         await this.unarchiveToPlay(chat);
         // An Epilogue written again (Regenerate) is written as one again.
         const asEpilogue = epilogue || replacing?.epilogue === true;
@@ -2463,7 +2498,7 @@ export class ChatManagerService {
             }));
         const sittingOut = sittingOutOf(story, chat);
         // Reads only, read together; no model call starts before they are all in.
-        const [costsFrom, hardLimits, state, memories, held, entries, meanwhileRows] = await Promise.all([
+        const [costsFrom, hardLimits, state, memories, held, entries, meanwhileRows] = await trace.time('reads', () => Promise.all([
             // The calls this turn makes before its Message exists go to it once stored (.scratch/cost-view/spec.md).
             this.usageModel.lastId(),
             // The Hard limits as the turn starts (.scratch/hard-limits/spec.md): a text saved while it is written applies from the next turn.
@@ -2473,7 +2508,7 @@ export class ChatManagerService {
             this.beliefModel.findByChat(chat.id),
             this.ledger.diaryEntriesOf(chat.id),
             this.ledger.meanwhilesOf(chat.id),
-        ]);
+        ]));
         const beliefs = choiceBeliefs(story, held);
         // Each Character in the moment thinks first, from only what they know (.scratch/character-minds/spec.md). Never on an Epilogue.
         // And, beside them, a note of what still holds right now (.scratch/characters-think-first/spec.md, "Scene note"), under the same setting.
@@ -2483,9 +2518,9 @@ export class ChatManagerService {
         // read nothing it finds, so they run beside it, not after it. A failed search is thrown only once the Thoughts and the
         // Scene note are in (or timed out), so their costs are not counted to the next turn's Message.
         const [searched, thoughtsSettled, sceneNoteSettled] = await Promise.allSettled([
-            this.documentSearch.embedQuery(story, chat.id, documentQuery(history, userText), memories.some((memory) => memory.embedding !== null)),
-            thinking ? this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut }) : [],
-            thinking ? this.noteScene(story, chat, { identity, state, history, userText }) : null,
+            trace.time('search', () => this.documentSearch.embedQuery(story, chat.id, documentQuery(history, userText), memories.some((memory) => memory.embedding !== null))),
+            thinking ? trace.time('thoughts', () => this.thinkFirst(story, chat, { identity, state, memories, held, entries, history, userText, nudge, sittingOut })) : [],
+            thinking ? trace.time('note', () => this.noteScene(story, chat, { identity, state, history, userText })) : null,
         ]);
         if (searched.status === 'rejected') throw searched.reason;
         if (thoughtsSettled.status === 'rejected') throw thoughtsSettled.reason;
@@ -2578,9 +2613,10 @@ export class ChatManagerService {
         const options: ParseOptions = { sittingOut: sittingOut.map((character) => character.id), quotedParagraphs: false };
         // The Reply check (.scratch/characters-think-first/spec.md): with it on, nothing of the reply shows until it is checked.
         const checking = chat.checkReplies && !asEpilogue;
-        const draft = stream
-            ? await this.streamReply(request, story.characters, identity.name, options, stream, checking)
-            : await this.gateway.completeText(request);
+        const draft = await trace.time('write', () =>
+            stream ? this.streamReply(request, story.characters, identity.name, options, stream, checking) : this.gateway.completeText(request),
+        );
+        trace.servedBy(draft);
         const result = checking ? await this.checkAndRewrite(story, chat, { identity, state, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
 
         const reply = parseReply(result.text, story.characters, identity.name, options);
@@ -2613,7 +2649,7 @@ export class ChatManagerService {
                     : `Chat ${chat.id}: Speech-line repair left the reply as written (no quotation could be given to a Character)`,
             );
         }
-        const spoken = await this.repairSpeech(story, chat.id, mended.parts);
+        const spoken = await trace.time('repair', () => this.repairSpeech(story, chat.id, mended.parts));
         const parts: ReplyPart[] = spoken.parts;
         // What was done to this reply, counted for the Usage page once it has a Message (.scratch/reply-repair/spec.md, "6. Repair counts").
         const repairs: RepairOutcome[] = [
@@ -2659,7 +2695,10 @@ export class ChatManagerService {
             .catch((error) => this.logger.warn(`Chat ${chat.id}: the reply's repairs were not recorded: ${String(error)}`));
         // Kept with the reply they were thought for; a reply written again keeps only its own.
         await this.chatModel.setThoughts(aiMessageId, thoughts.map((thought) => ({ characterId: thought.characterId, text: thought.text })));
+        trace.wrote(aiMessageId);
+        trace.at('stored');
         // Last, and only once stored: the client's final parts are the stored Message.
+        if (stream) trace.at('shown');
         stream?.onParts(parts);
         await this.chatModel.touchPlayed(chat.id);
         // .scratch/push-alerts/spec.md: the user's devices are told the reply is ready (a visible app shows nothing).
@@ -2686,19 +2725,24 @@ export class ChatManagerService {
         quiet = false,
     ): Promise<TextCompletionResult> {
         if (stream.signal.aborted) throw new TurnStoppedError();
+        const trace = turnTrace();
         const guard = new AbortController();
         let text = '';
         let released = '';
         stream.onStart();
         const result = await this.gateway.streamText(request, {
             signal: AbortSignal.any([stream.signal, guard.signal]),
+            onRoute: (route) => trace.servedBy(route),
             onText: (piece) => {
+                trace.at('first');
                 text += piece;
                 const release = releasedText(text, identityName, cast);
                 if (release.userLine) guard.abort();
                 if (release.text !== released) {
                     released = release.text;
-                    if (!quiet) stream.onParts(parseReply(released, cast, identityName, options).parts);
+                    if (quiet) return;
+                    trace.at('shown');
+                    stream.onParts(parseReply(released, cast, identityName, options).parts);
                 }
             },
         });
@@ -2804,6 +2848,11 @@ export class ChatManagerService {
      * Returns the Chat as it is once the wait is over, since the judge may have moved it on.
      */
     private async requireSendable(story: StoryEntity, chat: ChatEntity): Promise<ChatEntity> {
+        turnTrace().gate();
+        return turnTrace().time('gate', () => this.letIn(story, chat));
+    }
+
+    private async letIn(story: StoryEntity, chat: ChatEntity): Promise<ChatEntity> {
         this.requirePlayable(story);
         // Both checks read only, so they run together; credit out is still told before the cap, as it was when they ran in turn.
         // Before anything is saved, so a refused send leaves the Chat as it was (.scratch/accounts/spec.md).
@@ -2866,6 +2915,8 @@ export class ChatManagerService {
     }
 
     private async detail(story: StoryEntity, chat: ChatEntity): Promise<ChatDetail> {
+        // Before the entries are read: those that end meanwhile are told by the next read.
+        const diaryWriting = this.diaryRuns.has(chat.id);
         const [settings, creditOut, source, readings, appSavedReplies, appReplaceRules, bondChanges, beliefs, eventSteps, detailChanges, endingsReached, personas, diaryEntries, thoughtRows, chatEvents, secretReveals, meanwhileRows] = await Promise.all([
             this.settingsModel.get(),
             this.creditOut(),
@@ -2974,7 +3025,12 @@ export class ChatManagerService {
             metCharacterIds: metCharacterIds(story, chat),
             dressStage: chat.dressStage,
             stage: await chatStage(this.stageModel, story, chat, details, detailChanges, this.stageManager.dressing(chat.id)),
-            diaryWriting: this.diaryRuns.has(chat.id),
+            progress: chatProgress(chat.messages.at(-1)?.id ?? null, newestReplyOf(chat.messages), diaryWriting, {
+                diaryId: newestIdOf(diaryEntries),
+                meanwhileId: newestIdOf(meanwhileRows),
+                bondChangeId: newestIdOf(bondChanges),
+            }),
+            diaryWriting,
             diaryLatest: story.characters.flatMap((character) => {
                 const entryId = newestEntry.get(character.id);
                 return entryId === undefined ? [] : [{ characterId: character.id, entryId }];
@@ -3012,6 +3068,11 @@ export class ChatManagerService {
         if (!chat || chat.storyId !== storyId) throw new ChatNotFoundError();
         return { story, chat };
     }
+}
+
+/** The highest id among records, 0 without any. */
+function newestIdOf(records: ReadonlyArray<{ id: number }>): number {
+    return records.reduce((newest, record) => Math.max(newest, record.id), 0);
 }
 
 /**

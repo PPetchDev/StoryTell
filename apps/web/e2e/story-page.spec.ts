@@ -538,15 +538,18 @@ test.describe('the Cover', () => {
         expect((await bar.boundingBox())!.height).toBe(62);
     });
 
-    test('a WebP, which may move, comes at 640 and stands still with reduced motion', async ({ page, request }) => {
+    test('a WebP, which may move, stands still at 640, then moves over it; with reduced motion it only stands', async ({ page, request }) => {
         const { storyId } = await makeStory(request);
         await dress(page, storyId, () => ({}), { width: 600, height: 900, file: 'cover.webp' });
         await openPage(page, storyId);
-        await expect(page.locator('[data-story-cover] img')).toHaveAttribute('src', /cover\.webp\?w=640$/);
+        const pictures = page.locator('[data-story-cover] img');
+        await expect(pictures.first()).toHaveAttribute('src', /cover\.webp\?w=640&still=1$/);
+        const box = await page.locator('[data-story-cover]').boundingBox();
+        await expect(page.locator('[data-story-cover] [data-moving="yes"] img')).toBeVisible();
+        expect(await page.locator('[data-story-cover]').boundingBox()).toEqual(box);
         await page.emulateMedia({ reducedMotion: 'reduce' });
-        await expect(page.locator('[data-story-cover] canvas')).toHaveCount(1);
-        await expect(page.locator('[data-story-cover] img')).toHaveCount(0);
-        await expect.poll(() => page.locator('[data-story-cover] canvas').evaluate((node: HTMLCanvasElement) => node.width)).toBe(600);
+        await expect(pictures).toHaveCount(1);
+        await expect(pictures).toHaveAttribute('src', /&still=1$/);
     });
 });
 

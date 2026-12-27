@@ -383,6 +383,15 @@ export class ChatStageDTO {
     drawing: number;
 }
 
+/** What is still being worked out after the newest reply (.scratch/speed/issues/02-after-a-reply.md). */
+export class ChatProgressDTO {
+    @ApiProperty({ description: "The newest reply's Judge or Memory extraction is pending, or Diary entries are being written." })
+    working: boolean;
+
+    @ApiProperty({ description: 'A word to compare, never to read: it changes when a part of that work ends, or another Message is the newest one.' })
+    state: string;
+}
+
 /** The Chat's stage alone, to watch it being drawn (.scratch/living-stage/issues/08-light-watching.md). */
 export class ChatStageResponseBodyDTO {
     @ApiProperty({ type: ChatStageDTO, nullable: true, description: 'The same `stage` the Chat answers.' })
@@ -701,6 +710,9 @@ export class ChatResponseBodyDTO extends ChatSummaryDTO implements Omit<ChatDeta
 
     @ApiProperty({ type: [Number], description: 'The Characters met in this Chat, in cast order: each spoke in or was named by an AI Message, the Opening included.' })
     metCharacterIds: number[];
+
+    @ApiProperty({ type: ChatProgressDTO, description: 'What is still being worked out after the newest reply: `GET …/progress` alone answers the same.' })
+    progress: ChatProgressDTO;
 
     @ApiProperty({ description: 'Diary entries are being written by themselves right now; re-read the Chat until this is false.' })
     diaryWriting: boolean;

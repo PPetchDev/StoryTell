@@ -61,7 +61,7 @@ export function ContinueStory({ story, alone }: { story: ContinuableStory; alone
                         )
                     }
                 >
-                    {standing ? <Place story={story} path={placePicturePath} /> : <CoverPicture story={story} large className="size-full" />}
+                    {standing ? <Place story={story} path={placePicturePath} /> : <CoverPicture story={story} large moves className="size-full" />}
                 </SlantedPicture>
             </Link>
             {lastLine ? (

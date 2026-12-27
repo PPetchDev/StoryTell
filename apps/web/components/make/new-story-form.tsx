@@ -4,10 +4,10 @@ import { useRouter } from 'next/navigation';
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 
 import { announce } from '@/components/announcer';
-import { useConnection } from '@/components/connection';
 import { CardImport } from '@/components/home/card-import';
 import { TextCreditBand } from '@/components/low-credit';
 import { ApiUnreachableError } from '@/lib/api';
+import { whenBack } from '@/lib/connection';
 import { CARD_FILE_TYPES, FROM_CARD_PARAM } from '@/lib/character-card';
 import { storyApi } from '@/lib/story';
 
@@ -29,7 +29,6 @@ const CHOICE = 'button button-quiet w-full flex-col! items-start! gap-0.5 rounde
  */
 export function NewStoryForm({ onMadeAfterCancel }: { onMadeAfterCancel(): void }) {
     const router = useRouter();
-    const { reportUnreachable } = useConnection();
     const [state, setState] = useState<NewStoryState>({ kind: 'open' });
     const [idea, setIdea] = useState('');
     const cardInput = useRef<HTMLInputElement>(null);
@@ -51,8 +50,12 @@ export function NewStoryForm({ onMadeAfterCancel }: { onMadeAfterCancel(): void 
             else router.push(`/stories/${story.id}`);
         } catch (error) {
             if (mine !== attempt.current) return;
-            if (error instanceof ApiUnreachableError) reportUnreachable();
-            else setState({ kind: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' });
+            if (error instanceof ApiUnreachableError) {
+                // Made all the same, it is in the list under this form.
+                await whenBack();
+                onMadeAfterCancel();
+                setState({ kind: 'error', message: 'The connection dropped. If the Story was made, it is under Your stories.' });
+            } else setState({ kind: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' });
         }
     };
     /** Draft from idea (spec: "Story drafting"): one call, the Story opens once it is saved. */

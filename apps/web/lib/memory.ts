@@ -1,4 +1,4 @@
-import { apiFetch, apiSend } from './api';
+import { apiFetch, apiRemove, apiSend } from './api';
 import type { MemoriesInPlay } from './chat';
 
 // Mirrors the API's Memory response DTOs (apps/api/src/api/memory/dto/memory.response.dto.ts).
@@ -70,7 +70,7 @@ export const memoryApi = {
     edit: (storyId: number, chatId: number, memoryId: number, fields: { text?: string; knownBy?: number[] }) =>
         apiSend<Memory>('PATCH', `${base(storyId, chatId)}/${memoryId}`, fields),
     remove: (storyId: number, chatId: number, memoryId: number) =>
-        apiSend<void>('DELETE', `${base(storyId, chatId)}/${memoryId}`),
+        apiRemove(`${base(storyId, chatId)}/${memoryId}`),
     /** Brings an archived Memory back into play, locked. */
     restore: (storyId: number, chatId: number, memoryId: number) =>
         apiSend<Memory>('POST', `${base(storyId, chatId)}/${memoryId}/restore`),
@@ -94,7 +94,7 @@ export const beliefApi = {
     /** Changes who holds it, what they believe, or the Memory it doesn't match. */
     edit: (storyId: number, chatId: number, beliefId: number, fields: BeliefFields) =>
         apiSend<Belief>('PATCH', `${beliefBase(storyId, chatId)}/${beliefId}`, fields),
-    remove: (storyId: number, chatId: number, beliefId: number) => apiSend<void>('DELETE', `${beliefBase(storyId, chatId)}/${beliefId}`),
+    remove: (storyId: number, chatId: number, beliefId: number) => apiRemove(`${beliefBase(storyId, chatId)}/${beliefId}`),
 };
 
 /** Renders `{user}` as the worn identity's name (spec: story 48). */

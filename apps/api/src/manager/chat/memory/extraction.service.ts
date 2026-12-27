@@ -105,7 +105,7 @@ export class MemoryExtractionManagerService {
             const nameOf = (characterId: number): string | null => cast.find((member) => member.id === characterId)?.name ?? null;
             const parts = message.parts.map((part) => part.toResponse());
 
-            const [memories, beliefs] = await Promise.all([this.memoryModel.findByChat(chat.id), this.beliefModel.findByChat(chat.id)]);
+            const [memories, beliefs] = await Promise.all([this.memoryModel.findByChatWithoutVectors(chat.id), this.beliefModel.findByChat(chat.id)]);
             const active = memories.filter((memory) => !memory.archived);
             const lines = active.map((memory) => ({
                 id: memory.id,

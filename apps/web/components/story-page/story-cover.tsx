@@ -1,12 +1,13 @@
 'use client';
 
-import { CSSProperties, ReactNode, useEffect, useRef, useState } from 'react';
+import { CSSProperties, ReactNode, useState } from 'react';
 
+import { MovingCover } from '@/components/moving-cover';
 import { InkLine } from '@/components/ink/ink';
 import { coverGradient, coverPosition } from '@/lib/home';
-import { referenceImageUrl, type StoryCover } from '@/lib/story';
-import { largeCoverUrl, mayMove } from '@/lib/story-page';
-import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { useBackgroundUrl } from '@/lib/lost-pictures';
+import { type StoryCover } from '@/lib/story';
+import { largeCoverUrl, stillCoverUrl } from '@/lib/story-page';
 
 /**
  * A Cover is never wider than this on a phone or a tablet; beside it, its Story's gradient. On a phone
@@ -47,44 +48,27 @@ export function StoryPageCover({ storyId, cover, shape }: { storyId: number; cov
     );
 }
 
-/** The same Cover, soft and dark, over the whole width of a tablet; the smallest there is, since it is blurred. No other screen asks for it. A moving one is left out with reduced motion. */
+/** The same Cover, soft and dark, over the whole width of a tablet; the smallest there is, since it is blurred. No other screen asks for it. A moving one stands still. */
 function CoverBehind({ cover }: { cover: StoryCover }) {
+    const url = useBackgroundUrl(stillCoverUrl(cover.imagePath, 320));
     return (
         <span
             aria-hidden="true"
-            className={`absolute inset-0 hidden scale-110 bg-(image:--cover) bg-cover blur-[24px] brightness-[0.6] min-[640px]:max-lg:block ${mayMove(cover.imagePath) ? 'motion-reduce:invisible' : ''}`}
-            style={{ '--cover': `url("${referenceImageUrl(cover.imagePath)}?w=320")`, backgroundPosition: coverPosition(cover.focus) } as CSSProperties}
+            className="absolute inset-0 hidden scale-110 bg-(image:--cover) bg-cover blur-[24px] brightness-[0.6] min-[640px]:max-lg:block"
+            style={{ '--cover': `url("${url}")`, backgroundPosition: coverPosition(cover.focus) } as CSSProperties}
         />
     );
 }
 
 function CoverImage({ cover }: { cover: StoryCover }) {
-    const reduced = useReducedMotion();
     const [failed, setFailed] = useState(false);
-    const src = largeCoverUrl(cover.imagePath);
     const style = { objectPosition: coverPosition(cover.focus) };
     if (failed) return null;
-    if (reduced && mayMove(cover.imagePath)) return <StillCover src={src} style={style} />;
-    // eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder, already a thumbnail
-    return <img src={src} alt="" className="absolute inset-0 size-full object-cover" style={style} onError={() => setFailed(true)} />;
-}
-
-/** The first frame of a picture that may move, for a device that asks for less motion. */
-function StillCover({ src, style }: { src: string; style: { objectPosition: string } }) {
-    const canvas = useRef<HTMLCanvasElement>(null);
-    useEffect(() => {
-        const picture = new Image();
-        picture.onload = () => {
-            const node = canvas.current;
-            if (!node) return;
-            node.width = picture.naturalWidth;
-            node.height = picture.naturalHeight;
-            node.getContext('2d')?.drawImage(picture, 0, 0);
-        };
-        picture.src = src;
-        return () => {
-            picture.onload = null;
-        };
-    }, [src]);
-    return <canvas ref={canvas} aria-hidden="true" data-still-cover="" className="absolute inset-0 size-full object-cover" style={style} />;
+    return (
+        <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder, already a thumbnail */}
+            <img src={largeCoverUrl(cover.imagePath)} alt="" className="absolute inset-0 size-full object-cover" style={style} onError={() => setFailed(true)} />
+            <MovingCover imagePath={cover.imagePath} large style={style} />
+        </>
+    );
 }
