@@ -11,7 +11,7 @@ import { ReachOutForm } from '@/components/chat/reach-out-form';
 import { ChevronDownIcon, MapIcon, OutfitIcon, PageIcon, PictureIcon, SearchIcon, SignpostIcon, SlidersIcon, TargetIcon } from '@/components/icons';
 import { PictureCreditBand } from '@/components/low-credit';
 import { CharacterPortrait } from '@/components/portrait/character-portrait';
-import { Sheet } from '@/components/sheet/sheet';
+import { KEEP_LAYER, Sheet } from '@/components/sheet/sheet';
 import { Autosave } from '@/components/story-editor/autosave';
 import { TextSizeSetting } from '@/components/text-size-setting';
 import { ThreadPicturesSetting, ThreadTextSetting } from '@/components/thread-look-setting';
@@ -171,7 +171,7 @@ export function ChatDoor(props: Props) {
 
     return (
         <Sheet label={PAGE_NAME[page]} title={PAGE_NAME[page]} onClose={() => trail.close()} onBack={page === 'door' ? undefined : trail.back}>
-            <div ref={content} key={page} className={moved ? 'motion-safe:animate-page-in' : ''} data-door-page={page}>
+            <div ref={content} key={page} className={moved ? `${KEEP_LAYER} motion-safe:animate-page-in` : ''} data-door-page={page}>
                 {page === 'door' && <DoorItself {...props} choose={choose} />}
                 {page === 'happened' && <Happened {...props} choose={choose} />}
                 {page === 'steer' && <Steer {...props} choose={choose} />}

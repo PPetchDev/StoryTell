@@ -2,7 +2,7 @@
 
 import { useId, useRef } from 'react';
 
-import { OverPage, useModalFocus } from './sheet';
+import { KEEP_LAYER, OverPage, useModalFocus } from './sheet';
 
 interface ConfirmDialogProps {
     /** The question, which is also the dialog's name. */
@@ -35,7 +35,7 @@ function ConfirmCard({ question, confirmLabel, onCancel, onConfirm, plain = fals
     useModalFocus(panel, onCancel, cancel);
 
     return (
-        <div className="fixed inset-0 z-dialog flex items-center justify-center bg-scrim p-6 motion-safe:animate-fade-in" onClick={onCancel}>
+        <div className={`fixed inset-0 z-dialog flex items-center justify-center bg-scrim p-6 ${KEEP_LAYER} motion-safe:animate-fade-in`} onClick={onCancel}>
             <div
                 ref={panel}
                 className="w-full max-w-[24rem] rounded-xl border border-line bg-surface p-5 focus:outline-none"

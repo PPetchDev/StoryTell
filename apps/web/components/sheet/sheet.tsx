@@ -126,6 +126,12 @@ const EXIT_PANEL = 'motion-safe:animate-sheet-out';
 /** From 1024px a sheet over a dimmed page comes from the right edge. */
 const ENTER_SIDE = 'lg:motion-safe:animate-panel-in';
 const EXIT_SIDE = 'lg:motion-safe:animate-panel-out';
+/**
+ * What covers the page keeps the layer it came in on for as long as it is open. Given up as the entrance ends, it was
+ * drawn anew with the page's own, and on a phone the page showed through it, undimmed, for a frame.
+ */
+export const KEEP_LAYER = 'will-change-[opacity]';
+const KEEP_PANEL_LAYER = 'will-change-[transform,opacity]';
 
 /**
  * Plays the exit on a still copy of the sheet, laid over the page for the moment it takes:
@@ -287,8 +293,8 @@ function ModalSheet({ label, title, onClose, onBack, children }: Omit<SheetProps
 
     return (
         // Cut, not hidden: a box that can scroll is scrolled by the focus as far as the pen line runs out of it.
-        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center overflow-clip bg-scrim lg:justify-end ${ENTER_BACKDROP}`} onClick={close}>
-            <div ref={frame} className={`${FRAME} max-h-[92dvh] lg:h-dvh lg:max-h-none lg:max-w-[420px] ${ENTER_PANEL} ${ENTER_SIDE}`} data-sheet-frame="" onClick={(event) => event.stopPropagation()}>
+        <div ref={root} className={`fixed inset-0 z-sheet flex items-end justify-center overflow-clip bg-scrim lg:justify-end ${KEEP_LAYER} ${ENTER_BACKDROP}`} onClick={close}>
+            <div ref={frame} className={`${FRAME} max-h-[92dvh] lg:h-dvh lg:max-h-none lg:max-w-[420px] ${KEEP_PANEL_LAYER} ${ENTER_PANEL} ${ENTER_SIDE}`} data-sheet-frame="" onClick={(event) => event.stopPropagation()}>
                 <div
                     ref={panel}
                     className={`${PANEL} overflow-y-auto lg:flex-1 lg:px-[22px] lg:pt-5 lg:[clip-path:none]`}
@@ -317,7 +323,7 @@ function ModelessSheet({ label, title, onClose, children }: Omit<SheetProps, 'mo
 
     return (
         <div ref={root} className="pointer-events-none fixed inset-x-0 bottom-0 z-sheet flex justify-center overflow-x-clip">
-            <div ref={frame} className={`${FRAME} pointer-events-auto h-(--sheet-half) ${ENTER_PANEL}`} data-sheet-frame="">
+            <div ref={frame} className={`${FRAME} pointer-events-auto h-(--sheet-half) ${KEEP_PANEL_LAYER} ${ENTER_PANEL}`} data-sheet-frame="">
                 <div ref={panel} className={`${PANEL} flex flex-1 flex-col overflow-hidden`} role="dialog" aria-label={label} tabIndex={-1}>
                     <SheetTop title={title} onClose={close} drag={drag} />
                     {children}

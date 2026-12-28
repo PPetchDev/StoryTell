@@ -6,7 +6,7 @@ import { announce } from '@/components/announcer';
 import { CloseIcon } from '@/components/icons';
 import { initialOf } from '@/components/portrait/character-portrait';
 import { DEFAULT_PORTRAIT_CROP, PortraitImage } from '@/components/portrait/portrait-image';
-import { OverPage, useModalFocus } from '@/components/sheet/sheet';
+import { KEEP_LAYER, OverPage, useModalFocus } from '@/components/sheet/sheet';
 import { InitialArch, PlaceBehind } from '@/components/story-page/figure';
 import { useDecodedPicture } from '@/lib/decoded-picture';
 import { EMOTION_LABEL } from '@/lib/expressions';
@@ -71,7 +71,7 @@ export function CharacterView({ cast, id, placeUrl, onTurn, onClose }: Character
 
     return (
         <OverPage>
-            <div className="fixed inset-0 z-dialog motion-safe:animate-fade-in md:grid md:place-items-center md:bg-scrim md:p-6" onClick={(event) => event.target === event.currentTarget && onClose()}>
+            <div className={`fixed inset-0 z-dialog ${KEEP_LAYER} motion-safe:animate-fade-in md:grid md:place-items-center md:bg-scrim md:p-6`} onClick={(event) => event.target === event.currentTarget && onClose()}>
                 <div
                     ref={panel}
                     role="dialog"
