@@ -32,6 +32,7 @@ import { MessageSnapshots } from '@/components/chat/snapshots';
 import { openThread } from '@/components/chat/speaker-banner';
 import { ThaiReadingAction, ThaiReadingBlock, ThaiReadings } from '@/components/chat/thai-reading';
 import { MessageThoughts } from '@/components/chat/message-thoughts';
+import { showFoundWords } from '@/components/chat/found-words';
 import { allArticles, articlesOf, bringMessage, createNearMessages, firstUnder, NearMessages, ROOM_PX, ThreadPlace } from '@/components/chat/near-messages';
 import { ReplyCostLine } from '@/components/chat/reply-cost';
 import { RevealedSecretCards } from '@/components/chat/secret-reveals';
@@ -49,6 +50,7 @@ import { NEW_REPLIES_ID, NewReplies, newRepliesLabel } from '@/lib/reading-place
 import { BannerStage, StageMoments, stageMoments } from '@/lib/stage';
 import { ChatSnapshots, Snapshot, SnapshotJob } from '@/lib/snapshot';
 import { hasPicture } from '@/lib/speaker-banner';
+import type { FoundWords } from '@/lib/found-words';
 import type { Telling } from '@/lib/telling';
 import { STORY_TEXT_SIZE, useTextSize } from '@/lib/text-size';
 import { useThreadNovel, useThreadPictures } from '@/lib/thread-look';
@@ -1113,6 +1115,7 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
                 // Where it was left: that much of the Message above the thread's top.
                 if (shown && openAt?.offset !== undefined) thread.scrollTop += target.getBoundingClientRect().top - thread.getBoundingClientRect().top + openAt.offset;
                 if (!shown || openAt?.mark) target.classList.add('message-target');
+                if (shown) showFoundWords(target, openAt?.found);
                 atEndRef.current = false;
                 openedAtRef.current = followKey;
                 return;
@@ -1258,6 +1261,8 @@ function useFollowEnd(followKey: string, streaming: boolean, writing: boolean, o
 export interface OpenAt {
     messageId: number;
     mark?: boolean;
+    /** The words a Search result found in it, which it opens at. */
+    found?: FoundWords;
     /** How much of it stands above the thread's top, in px; left out, it opens at its first line. */
     offset?: number;
 }

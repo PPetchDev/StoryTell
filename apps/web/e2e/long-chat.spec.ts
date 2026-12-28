@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
 import { closeDoor, doorItem, openDoorPage } from './harness/door';
+import { expectWordsInSight, marked } from './harness/words';
 
 // A long Chat (.scratch/speed/issues/05-opening-a-long-chat.md): what is in a Message is on the page only near the
 // view, and every way to a Message far from it still ends at that Message.
@@ -113,6 +114,24 @@ test('it opens at its end with every Message on the page, and only those near th
     expect(await emptyInView(page)).toBe(0);
     // Left behind, the end is given back.
     await expect.poll(() => isBox(replyOf(page, TURNS - 6))).toBe(true);
+});
+
+test('Find leads to the words themselves in a far Message longer than the view', async ({ page }) => {
+    await open(page);
+    for (const turn of [4, 39, 19]) {
+        await (await doorItem(page, 'Find in this Chat')).tap();
+        const sheet = page.getByRole('dialog', { name: 'Find in this Chat' });
+        await sheet.getByRole('searchbox', { name: 'Search this Chat' }).fill(`turn ${turn} ENDS`);
+        await sheet.getByRole('list', { name: 'Results' }).getByRole('button').first().tap();
+        await expect(sheet).toBeHidden();
+        const target = replyOf(page, turn);
+        await expect(target).toHaveClass(/message-target/);
+        await expectWordsInSight(page, ids[turn * 2], `Turn ${turn} ends`);
+        expect(await marked(page)).toBe(`Turn ${turn} ends`);
+        await expect(target).toBeFocused();
+    }
+    // For a moment only.
+    await expect.poll(() => marked(page), { timeout: 8_000 }).toBe('');
 });
 
 test('Find leads to a far Message, before and after its height is known', async ({ page }) => {

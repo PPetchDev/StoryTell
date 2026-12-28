@@ -1,6 +1,7 @@
 import { APIRequestContext, expect, Locator, Page, test } from '@playwright/test';
 
-import { book, doorItem } from './harness/door';
+import { book, doorItem, showAs } from './harness/door';
+import { expectWordsInSight, marked } from './harness/words';
 
 // Search and Bookmarks (.scratch/chat-search/spec.md) on the user's phone: 360px wide, with touch.
 test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
@@ -140,6 +141,83 @@ test('search finds a line far up the Chat, in any case, and a tap lands on that 
         await expectNoOverflow(page, many, 360);
     } finally {
         await cleanUp(request, played);
+    }
+});
+
+const FILL = (name: string, count: number) => Array.from({ length: count }, (_, at) => `${name} ${at + 1}: the storm leans on the tower, and the old stairs groan under the weight of the wind.`).join('\n\n');
+/** Longer than the phone, with what is looked for away from the middle of it. */
+const LONG_LINE = `${FILL('Step', 14)}\n\nI hide the copper whistle in my coat.\n\n${FILL('Stair', 4)}`;
+const LONG_REPLY = [
+    FILL('Wall', 6),
+    '@Mira: You left the lantern door open.',
+    FILL('Window', 6),
+    '@Mira: You mend her *fence* before the tide. *She points at the door.* ปิดประตูประภาคารให้สนิท',
+    FILL('Beam', 6),
+    '@Mira: And the lantern door again, keeper.',
+    'A grey gull lands on the rail.\n\nMira counts it.',
+    FILL('Rope', 6),
+    'The word *** is cut into the wood.',
+].join('\n\n');
+
+test('a result leads to its own words in a Message longer than the view', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const storyId = (await (await request.post('/api/stories', { data: { title: 'The Long Watch' } })).json()).id as number;
+    try {
+        await request.patch(`/api/stories/${storyId}`, { data: { setting: 'A lighthouse.', opening: OPENING } });
+        await request.patch(`/api/stories/${storyId}/role`, { data: { name: 'Ash', description: 'The new keeper.' } });
+        await request.post(`/api/stories/${storyId}/characters`, { data: { name: 'Mira', appearance: 'Tall.', personality: 'Dry.', voice: 'Short.' } });
+        await request.delete('/api/testing/fake-gateway');
+        await request.post('/api/testing/fake-gateway/text', { data: { kind: 'turn', replies: [{ text: LONG_REPLY, model: 'glm-5.3' }] } });
+        await request.post('/api/testing/fake-gateway/text', { data: { kind: 'judge', replies: [NO_CHANGE] } });
+        await request.post('/api/testing/fake-gateway/text', { data: { kind: 'memory_extraction', replies: [NO_OPS] } });
+        const rule = await request.post(`/api/stories/${storyId}/replace-rules`, { data: { find: 'grey gull', replace: 'white *heron*', regex: false, ignoreCase: true, onAi: true, onMine: false } });
+        expect(rule.ok(), await rule.text()).toBe(true);
+        const chatId = (await (await request.post(`/api/stories/${storyId}/chats`)).json()).id as number;
+        const sent = await request.post(`/api/stories/${storyId}/chats/${chatId}/messages`, { data: { text: LONG_LINE } });
+        expect(sent.ok(), await sent.text()).toBe(true);
+        const [, mine, reply] = ((await sent.json()).messages as { id: number }[]).map((message) => message.id);
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        await expect(page.getByRole('article', { name: 'AI reply' })).toHaveCount(1);
+
+        const find = async (query: string, result = 0) => {
+            const sheet = await openFind(page);
+            await sheet.getByRole('searchbox', { name: 'Search this Chat' }).fill(query);
+            await expect(sheet.getByRole('status')).toHaveText(/newest first/);
+            await sheet.getByRole('list', { name: 'Results' }).getByRole('button').nth(result).tap();
+            await expect(sheet).toBeHidden();
+        };
+        for (const [query, messageId, shown, result = 0] of [
+            // The user's own, in a later paragraph.
+            ['COPPER   whistle', mine, 'copper whistle'],
+            // Across words set in italics.
+            ['her *fence* before', reply, 'her fence before'],
+            ['ประภาคารให้', reply, 'ประภาคารให้'],
+            // As a Replace rule shows it.
+            ['white *heron* lands', reply, 'white *heron* lands'],
+            // Twice in one Message: each result has its own place.
+            ['lantern door', reply, 'lantern door again', 0],
+            ['lantern door', reply, 'lantern door open', 1],
+        ] as const) {
+            await find(query, result);
+            await expectLandedOn(page, messageId);
+            await expectWordsInSight(page, messageId, shown);
+            expect(await marked(page)).toBe(query === 'lantern door' ? query : shown);
+        }
+
+        // Nothing of it is on the page: the Message, as ever.
+        await find('**');
+        await expectLandedOn(page, reply);
+        expect(await marked(page)).toBe('');
+
+        // From the Visual novel view too.
+        await showAs(page, 'Visual novel');
+        await expect(page.locator('[data-thread]')).toHaveCount(0);
+        await find('copper whistle');
+        await expectWordsInSight(page, mine, 'copper whistle');
+        expect(await marked(page)).toBe('copper whistle');
+    } finally {
+        await request.delete('/api/testing/fake-gateway');
+        await request.delete(`/api/stories/${storyId}`);
     }
 });
 

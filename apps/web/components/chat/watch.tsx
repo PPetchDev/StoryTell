@@ -84,6 +84,12 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
             let frame = 0;
             /** Since when the next reply is waited for; null once it has come. A Watch found under way may have it ready. */
             let since: number | null = from.done === 0 ? performance.now() : null;
+            /** Since when the reply that has come was waited for, until it is on the page: the wait for the next can begin before that. */
+            let came: number | null = null;
+            const tell = () => {
+                if (came !== null && waitedFor(came)) onWholeRef.current?.();
+                came = null;
+            };
             /** Counts the `parts` events, so a re-read never clears the reply that came after it. */
             let partsSeen = 0;
             const reread = (added: boolean) => {
@@ -95,6 +101,8 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                         if (partsSeen === seen) {
                             cancelAnimationFrame(frame);
                             setReplySoFar(null);
+                            // Stored and read before its frame: it is on the page now.
+                            tell();
                         }
                         if (!added) return;
                         onReplyRef.current?.(next);
@@ -128,13 +136,14 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                 },
                 parts: (parts) => {
                     partsSeen++;
+                    if (since !== null) came = since;
+                    since = null;
                     cancelAnimationFrame(frame);
                     // At most once a frame, as a turn's reply so far is drawn.
                     frame = requestAnimationFrame(() => {
                         if (controller.signal.aborted) return;
                         setReplySoFar(parts);
-                        if (since !== null && waitedFor(since)) onWholeRef.current?.();
-                        since = null;
+                        tell();
                     });
                 },
             })

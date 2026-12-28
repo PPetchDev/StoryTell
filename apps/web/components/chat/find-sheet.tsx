@@ -9,6 +9,7 @@ import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { Message } from '@/lib/chat';
 import { chatSearchApi, SEARCH_MAX, SEARCH_MIN, searchable, SearchResult } from '@/lib/chat-search';
+import type { FoundWords } from '@/lib/found-words';
 
 export type FindTab = 'search' | 'bookmarks';
 
@@ -48,8 +49,8 @@ interface FindSheetProps {
     /** Kept by the screen, so the sheet opens again on the last search. */
     query: string;
     onQuery(query: string): void;
-    /** Closes the sheet and goes to the Message. */
-    onJump(messageId: number): void;
+    /** Closes the sheet and goes to the Message, for a result to the words found in it. */
+    onJump(messageId: number, found?: FoundWords): void;
     onClose(): void;
 }
 
@@ -112,7 +113,7 @@ interface SearchPanelProps {
     query: string;
     onQuery(query: string): void;
     numberOf: Map<number, number>;
-    onJump(messageId: number): void;
+    onJump(messageId: number, found: FoundWords): void;
 }
 
 function SearchPanel({ storyId, chatId, query, onQuery, numberOf, onJump }: SearchPanelProps) {
@@ -200,7 +201,7 @@ function SearchPanel({ storyId, chatId, query, onQuery, numberOf, onJump }: Sear
                         const number = numberOf.get(hit.messageId);
                         return (
                             <li key={`${hit.messageId}-${index}`} className="min-w-0">
-                                <button type="button" className={ROW} disabled={number === undefined} onClick={() => onJump(hit.messageId)} data-search-hit>
+                                <button type="button" className={ROW} disabled={number === undefined} onClick={() => onJump(hit.messageId, hit)} data-search-hit>
                                     <span className={ROW_HEAD}>
                                         <strong className="min-w-0 truncate text-text">{hit.speaker}</strong>
                                         {number !== undefined && <span className="shrink-0 text-muted">Message {number}</span>}

@@ -23,6 +23,7 @@ import { PeopleSheet } from '@/components/chat/people-sheet';
 import { LooseEndsSheet } from '@/components/chat/loose-ends-sheet';
 import { ConditionsSheet } from '@/components/chat/conditions-sheet';
 import { MemoryDrawer } from '@/components/chat/memory-drawer';
+import { showFoundWords } from '@/components/chat/found-words';
 import { bringMessage } from '@/components/chat/near-messages';
 import { NovelRequest, NovelView } from '@/components/chat/novel-view';
 import { PersonaPictures } from '@/components/chat/persona-pictures';
@@ -51,6 +52,7 @@ import { useReplyCosts } from '@/lib/reply-cost';
 import { useProgressWatch } from '@/lib/progress-watch';
 import { useStageWatch } from '@/lib/stage-watch';
 import { RoleStat, Scene, Story } from '@/lib/story';
+import type { FoundWords } from '@/lib/found-words';
 import { Telling, waitedFor } from '@/lib/telling';
 
 import { announce } from '@/components/announcer';
@@ -293,8 +295,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     };
     /** To the thread, opening at a Message: the one on show in the view, or a Memory's jump link's (outlined). */
     const [threadAt, setThreadAt] = useState<OpenAt | null>(cameBack?.offset === undefined ? null : { messageId: cameBack.messageId, offset: cameBack.offset });
-    const showThreadAt = (messageId: number | null, mark = false) => {
-        setThreadAt(messageId === null ? null : { messageId, mark });
+    const showThreadAt = (messageId: number | null, mark = false, found?: FoundWords) => {
+        setThreadAt(messageId === null ? null : { messageId, mark, found });
         setChatView('thread');
     };
     const stopReading = (messageId: number) => {
@@ -470,10 +472,10 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         if (memoryId !== null) setToasts((current) => current.filter((toast) => toast.kind !== 'memory' || toast.memoryId !== memoryId));
     };
 
-    /** Scrolls to a Message and outlines it, from a Memory's jump link. */
-    const jumpTo = (messageId: number) => {
+    /** Scrolls to a Message and outlines it, from a Memory's jump link; from a Search result, to the words found in it. */
+    const jumpTo = (messageId: number, found?: FoundWords) => {
         if (novel) {
-            showThreadAt(messageId, true);
+            showThreadAt(messageId, true, found);
             return;
         }
         const target = bringMessage(messageId);
@@ -482,15 +484,16 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
         for (const marked of document.querySelectorAll('.message-target')) marked.classList.remove('message-target');
         target.scrollIntoView({ block: 'center' });
         target.classList.add('message-target');
+        showFoundWords(target, found);
     };
 
     /**
      * A Search result's or a Bookmark's Message: the sheet closes, the thread goes there and
      * outlines it, and focus lands on it once the sheet has handed focus back, without scrolling again.
      */
-    const jumpFromFind = (messageId: number) => {
+    const jumpFromFind = (messageId: number, found?: FoundWords) => {
         setFind((current) => ({ ...current, open: false }));
-        jumpTo(messageId);
+        jumpTo(messageId, found);
         requestAnimationFrame(() =>
             requestAnimationFrame(() => document.getElementById(`message-${messageId}`)?.focus({ preventScroll: true })),
         );

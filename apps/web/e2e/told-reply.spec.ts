@@ -328,6 +328,77 @@ test('each reply of a Watch is told', async ({ page, request }) => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { told: number }).told), { timeout: 8_000 }).toBe(3);
 });
 
+/** Holds the first reply of a Watch back until the word that it is stored, so both come at once, and then the page's next frame for `frameMs`. The others come as ever. */
+async function storedBeforeDrawn(page: Page, frameMs: number) {
+    await page.addInitScript((late) => {
+        const frame = window.requestAnimationFrame.bind(window);
+        const cancel = window.cancelAnimationFrame.bind(window);
+        let holding = false;
+        let joined = false;
+        window.requestAnimationFrame = (then) => (holding ? -window.setTimeout(() => frame(then), late) : frame(then));
+        window.cancelAnimationFrame = (id) => (id < 0 ? window.clearTimeout(-id) : cancel(id));
+        const fetched = window.fetch.bind(window);
+        window.fetch = async (...asked) => {
+            const answer = await fetched(...asked);
+            if (!answer.body || !answer.headers.get('content-type')?.startsWith('text/event-stream') || !new URL(answer.url).pathname.endsWith('/watch')) return answer;
+            let rest = '';
+            let held = '';
+            const events = answer.body.pipeThrough(new TextDecoderStream()).pipeThrough(
+                new TransformStream<string, string>({
+                    transform(chunk, out) {
+                        const come = (rest + chunk).split(/(?<=\n\n)/);
+                        rest = come.at(-1)!.endsWith('\n\n') ? '' : come.pop()!;
+                        for (const event of come) {
+                            held += event;
+                            if (!joined && event.startsWith('event: parts')) continue;
+                            if (held !== event) {
+                                joined = true;
+                                (window as unknown as { joined: boolean }).joined = true;
+                                holding = late > 0;
+                                window.setTimeout(() => (holding = false), late);
+                            }
+                            out.enqueue(held);
+                            held = '';
+                        }
+                    },
+                }),
+            );
+            return new Response(events.pipeThrough(new TextEncoderStream()), { status: answer.status, headers: answer.headers });
+        };
+    }, frameMs);
+}
+
+for (const [name, frameMs] of [
+    ['is drawn', 0],
+    ['is drawn, and the Chat is read again first', 600],
+] as const) {
+    test(`each reply of a Watch is told when the word that the first is stored comes before it ${name}`, async ({ page, request }) => {
+        const { url, api } = await makeChat(request);
+        await script(request, slowly(SHORT, 600), slowly(SHORT, 2_500), slowly(SHORT, 2_500));
+        await storedBeforeDrawn(page, frameMs);
+        await page.goto(url);
+        await expect(composerOf(page)).toBeVisible();
+        // The stored Messages that were seen being told.
+        await page.evaluate(() => {
+            const told = new Set<string>();
+            (window as unknown as { toldIds: Set<string> }).toldIds = told;
+            new MutationObserver(() => {
+                const id = document.querySelector('[data-telling-caret]')?.closest('[data-message-id]')?.getAttribute('data-message-id');
+                if (id) told.add(id);
+            }).observe(document.body, { childList: true, subtree: true });
+        });
+        await (await doorItem(page, 'Watch the story')).tap();
+        const sheet = page.getByRole('dialog', { name: 'Watch the story' });
+        await sheet.getByText('3', { exact: true }).tap();
+        await sheet.getByRole('button', { name: 'Start watching' }).tap();
+        const stored = async () => ((await (await request.get(api)).json()).messages as { id: number }[]).slice(1).map((message) => String(message.id));
+        await expect.poll(async () => (await stored()).length, { timeout: 20_000 }).toBe(3);
+        const ids = await stored();
+        await expect.poll(() => page.evaluate(() => [...(window as unknown as { toldIds: Set<string> }).toldIds]), { timeout: 8_000 }).toEqual(ids);
+        expect(await page.evaluate(() => (window as unknown as { joined?: boolean }).joined)).toBe(true);
+    });
+}
+
 test('with Check replies off a reply streams as it is written, untold', async ({ page, request }) => {
     const { url } = await makeChat(request, false);
     await script(request, { text: SHORT, model: 'glm-5.3', pieceSize: 4, pieceDelayMs: 40 });

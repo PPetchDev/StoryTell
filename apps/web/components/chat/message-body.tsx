@@ -167,7 +167,7 @@ export function UserLine({ identityName, text, roll = null, personaId = null, fa
             <span className={SPEAKER} lang={langOf(identityName)}>
                 {identityName}:
             </span>{' '}
-            {withActions(text)}
+            <span data-words="">{withActions(text)}</span>
         </p>
     );
     return (
@@ -242,7 +242,8 @@ function SpokenLine({ part, nameId, nameOpens, caret = false }: { part: SpeechPr
             <span className={SPEAKER}>
                 <SpeakerName part={part} id={nameId} opens={nameOpens} />:
             </span>{' '}
-            <span lang={langOf(part.text)}>
+            {/* `data-words`: what Find looks in (found-words.ts); the names are not in it. */}
+            <span lang={langOf(part.text)} data-words="">
                 {speechRuns(part.text).map((run, at) =>
                     run.kind === 'said' ? (
                         <span key={at} className="before:content-['“'] after:content-['”']">
@@ -312,7 +313,7 @@ function BubbleSpeech({ part, cast, portraits, reading = false, index, face, nam
             <p className="mt-0 mb-1 font-sans text-note leading-[1.2] font-semibold text-(--speaker-colour)">
                 <SpeakerName part={part} id={nameId} opens={nameOpens} />
             </p>
-            <p className="m-0 max-w-full rounded-[4px_16px_16px_16px] bg-paper px-3.5 pt-2 pb-[9px] leading-[1.6] whitespace-pre-wrap text-text [overflow-wrap:anywhere]" lang={langOf(part.text)}>
+            <p className="m-0 max-w-full rounded-[4px_16px_16px_16px] bg-paper px-3.5 pt-2 pb-[9px] leading-[1.6] whitespace-pre-wrap text-text [overflow-wrap:anywhere]" lang={langOf(part.text)} data-words="">
                 {withActions(part.text)}
                 {caret && <Caret />}
             </p>
@@ -337,7 +338,7 @@ function Narration({ text, reading = false, caret = false, mark }: NarrationProp
     const outline = reading ? `${READING_NOW} outline-accent` : '';
     if (!mark) {
         return (
-            <p className={`${WORDS} ${MEASURE} text-muted ${outline}`} lang={langOf(text)} aria-current={reading ? 'true' : undefined}>
+            <p className={`${WORDS} ${MEASURE} text-muted ${outline}`} lang={langOf(text)} data-words="" aria-current={reading ? 'true' : undefined}>
                 {words}
             </p>
         );
@@ -348,7 +349,7 @@ function Narration({ text, reading = false, caret = false, mark }: NarrationProp
             <svg className="mt-[9px] shrink-0 text-muted" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
                 <path d="M2 4h12M2 8h12M2 12h8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
             </svg>
-            <p className={`${WORDS} min-w-0 text-muted`} lang={langOf(text)}>
+            <p className={`${WORDS} min-w-0 text-muted`} lang={langOf(text)} data-words="">
                 {words}
             </p>
         </div>

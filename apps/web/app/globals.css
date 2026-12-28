@@ -643,6 +643,12 @@
         outline-offset: 2px;
     }
 
+    /* The words a Search result led to (components/chat/found-words.ts). */
+    ::highlight(found-words) {
+        background-color: var(--accent-fill);
+        color: var(--accent-text);
+    }
+
     /* Audit H15: the browser's grey placeholder read 3.5–4.2:1; muted reads 4.5:1 or more on every field. */
     ::placeholder {
         color: var(--muted);
