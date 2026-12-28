@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { Logger } from '@nestjs/common';
+
 import { SoftCutoutUnsuitableError } from '../../../errors/image.errors.js';
 import { ImageData } from '../model-gateway.js';
 import { ENLARGE_BELOW, JOB_ARGUMENT, JOB_READY, readPicture, SoftCutoutAnswer, SoftCutoutJob } from './soft-cutout-job.js';
@@ -28,14 +30,22 @@ const JOB_FILE = path.join(import.meta.dirname, `soft-cutout-job${path.extname(i
  * as long as it runs.
  */
 export class SoftCutout {
+    private readonly logger = new Logger(SoftCutout.name);
+
     /** One picture at a time: a large picture keeps a core busy for seconds, an enlargement for minutes. */
     private last: Promise<unknown> = Promise.resolve();
 
     /**
      * `enlargeModelPath`: where that file is there, a small picture is enlarged two times first
      * (enlarge.ts says what the file may be).
+     * `matteModelPath`: where that file is there, the matting model is asked where the figure is, and holes
+     * the colour alone would leave in it are filled (figure-fill.ts). A file that cannot be used is
+     * logged, and the cut-out is made by colour alone.
      */
-    constructor(private readonly enlargeModelPath?: string) {}
+    constructor(
+        private readonly enlargeModelPath?: string,
+        private readonly matteModelPath?: string,
+    ) {}
 
     /**
      * How this picture's cut-out would be made, with nothing made yet. Refused
@@ -53,7 +63,13 @@ export class SoftCutout {
      * background is not one flat, tinted colour.
      */
     removeBackground(image: ImageData): Promise<ImageData> {
-        const turn = this.last.then(() => this.inItsOwnProcess({ bytes: image.bytes, enlargeModelPath: this.enlarges() ? this.enlargeModelPath! : null }));
+        const turn = this.last.then(() =>
+            this.inItsOwnProcess({
+                bytes: image.bytes,
+                enlargeModelPath: this.enlarges() ? this.enlargeModelPath! : null,
+                matteModelPath: this.matteModelPath !== undefined && existsSync(this.matteModelPath) ? this.matteModelPath : null,
+            }),
+        );
         this.last = turn.catch(() => undefined);
         return turn;
     }
@@ -77,6 +93,11 @@ export class SoftCutout {
             child.on('message', (message: typeof JOB_READY | SoftCutoutAnswer) => {
                 if (message === JOB_READY) return void child.send(job);
                 answered = true;
+                // Ended from here for certain: left to end by itself it can hang after its answer and keep its memory.
+                child.kill('SIGKILL');
+                if ('cut' in message && message.matteFailed !== undefined) {
+                    this.logger.warn(`The matting model could not be used, so the cut-out was made by colour alone: ${message.matteFailed}`);
+                }
                 if ('cut' in message) resolve({ bytes: Buffer.from(message.cut), mimeType: 'image/webp' });
                 else if ('unsuitable' in message) reject(new SoftCutoutUnsuitableError());
                 else reject(new Error(message.failed));

@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 
-import { Enlarger } from './enlarge.ts';
+import { ENLARGE_FACTOR, Enlarger } from './enlarge.ts';
+import { figureMatte } from './figure-matte.ts';
 import { keyColour, softCutout } from './soft-key.ts';
 import type { Picture } from './soft-key.ts';
 
@@ -18,14 +19,21 @@ import type { Picture } from './soft-key.ts';
 /** A picture narrower than this is enlarged before it is cut out, where the enlargement model is there. */
 export const ENLARGE_BELOW = 1200;
 
-/** What the API sends for one cut-out. `enlargeModelPath`: null where nothing is enlarged here. */
+/**
+ * What the API sends for one cut-out. `enlargeModelPath`: null where nothing is enlarged here.
+ * `matteModelPath`: null where no matting model is here, and the figure is told by colour alone.
+ */
 export interface SoftCutoutJob {
     bytes: Uint8Array;
     enlargeModelPath: string | null;
+    matteModelPath: string | null;
 }
 
-/** What comes back: the cut-out, or that the picture is not fit for one, or what went wrong. */
-export type SoftCutoutAnswer = { cut: Uint8Array } | { unsuitable: true } | { failed: string };
+/**
+ * What comes back: the cut-out, or that the picture is not fit for one, or what went wrong.
+ * `matteFailed`: why the matting model could not be asked, where the cut-out was made by colour alone for it.
+ */
+export type SoftCutoutAnswer = { cut: Uint8Array; matteFailed?: string } | { unsuitable: true } | { failed: string };
 
 /** The first thing the process says, once it listens: only then is the job sent. */
 export const JOB_READY = 'ready';
@@ -41,31 +49,44 @@ export async function readPicture(bytes: Uint8Array): Promise<Picture> {
 /**
  * The picture with its background taken away, as a lossless WebP with transparency: the size it came
  * in, or two times that where it was enlarged first. `null` where the background is not one flat,
- * tinted colour.
+ * tinted colour. A matting model that fails (a broken file) takes nothing but its own help away.
  */
-export async function cutOut({ bytes, enlargeModelPath }: SoftCutoutJob): Promise<Buffer | null> {
+export async function cutOut({ bytes, enlargeModelPath, matteModelPath }: SoftCutoutJob): Promise<{ cut: Buffer; matteFailed?: string } | null> {
     const drawn = await readPicture(bytes);
     // Refused before the minutes of an enlargement, not after.
     if (!keyColour(drawn)) return null;
-    const picture = enlargeModelPath && drawn.width < ENLARGE_BELOW ? await new Enlarger(enlargeModelPath).enlarge(drawn) : drawn;
-    const rgba = softCutout(picture);
+    const enlarged = enlargeModelPath !== null && drawn.width < ENLARGE_BELOW;
+    // Asked of the picture as drawn, and before the enlargement: seconds, and its memory is free again by then.
+    let matte: Buffer | undefined;
+    let matteFailed: string | undefined;
+    try {
+        if (matteModelPath) matte = await figureMatte(drawn, matteModelPath, enlarged ? ENLARGE_FACTOR : 1);
+    } catch (error) {
+        matteFailed = messageOf(error);
+    }
+    const picture = enlarged ? await new Enlarger(enlargeModelPath).enlarge(drawn) : drawn;
+    const rgba = softCutout(picture, matte);
     if (!rgba) return null;
     // Lossless WebP: a third of the PNG's size, which matters at two times the picture's size.
-    return sharp(rgba, { raw: { width: picture.width, height: picture.height, channels: 4 } }).webp({ lossless: true }).toBuffer();
+    const cut = await sharp(rgba, { raw: { width: picture.width, height: picture.height, channels: 4 } }).webp({ lossless: true }).toBuffer();
+    return { cut, matteFailed };
 }
 
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 if (process.send && process.argv.includes(JOB_ARGUMENT)) {
-    // The API is gone (stopped, restarted): nobody waits for this cut-out.
-    process.on('disconnect', () => process.exit(1));
+    // The API is gone (stopped, restarted): nobody waits for this cut-out. Killed, not `process.exit`: after
+    // the matting model has run, an exit can hang for good on a busy computer (seen on Windows).
+    process.on('disconnect', () => process.kill(process.pid, 'SIGKILL'));
     process.once('message', async (job: SoftCutoutJob) => {
         let answer: SoftCutoutAnswer;
         try {
-            const cut = await cutOut(job);
-            answer = cut ? { cut } : { unsuitable: true };
+            answer = (await cutOut(job)) ?? { unsuitable: true };
         } catch (error) {
-            answer = { failed: error instanceof Error ? error.message : String(error) };
+            answer = { failed: messageOf(error) };
         }
-        process.send!(answer, () => process.exit(0));
+        // The API ends this process once it has the answer (soft-cutout.ts).
+        process.send!(answer);
     });
     process.send(JOB_READY);
 }

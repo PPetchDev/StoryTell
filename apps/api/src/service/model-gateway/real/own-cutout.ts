@@ -3,6 +3,9 @@ import { existsSync } from 'node:fs';
 import sharp from 'sharp';
 
 import { ImageData } from '../model-gateway.js';
+import { MATTE_MEAN, MATTE_SIDE, MatteModel } from './figure-matte.js';
+
+export type { MatteModel } from './figure-matte.js';
 
 /**
  * The app's own background remover (.scratch/own-cutout/spec.md): a matting model trained on drawn
@@ -15,11 +18,6 @@ import { ImageData } from '../model-gateway.js';
 export const OWN_CUTOUT_MODEL = 'isnet-anime';
 /** Where it runs: no provider at all. */
 export const OWN_CUTOUT_HOST = 'local';
-
-/** The model reads a square of this side. */
-const MODEL_SIDE = 1024;
-/** What the model was trained to have taken from each colour channel, after scaling to 0..1. */
-const MODEL_MEAN = [0.485, 0.456, 0.406];
 
 /** How far a channel may be from the background's colour and still be the background. */
 const BACKGROUND_REACH = 20;
@@ -183,9 +181,6 @@ function firstChannel(data: Buffer, channels: number, count: number): Buffer {
     return out;
 }
 
-/** The model as the remover needs it: a square of colours in, how much of each pixel is figure out. */
-export type MatteModel = (input: Float32Array, side: number) => Promise<Float32Array>;
-
 /** Loads the model file with onnxruntime, on the first cut-out only: the API starts without it. */
 export function onnxMatteModel(modelPath: string): MatteModel {
     let session: Promise<{ run(input: Float32Array, side: number): Promise<Float32Array> }> | undefined;
@@ -235,17 +230,17 @@ export class OwnCutout {
         const rgb = upright.data;
 
         const square = await sharp(rgb, { raw: { width, height, channels: 3 } })
-            .resize(MODEL_SIDE, MODEL_SIDE, { fit: 'fill', kernel: 'lanczos3' })
+            .resize(MATTE_SIDE, MATTE_SIDE, { fit: 'fill', kernel: 'lanczos3' })
             .raw()
             .toBuffer();
         let brightest = 1;
         for (const value of square) if (value > brightest) brightest = value;
-        const plane = MODEL_SIDE * MODEL_SIDE;
+        const plane = MATTE_SIDE * MATTE_SIDE;
         const input = new Float32Array(3 * plane);
         for (let pixel = 0; pixel < plane; pixel++) {
-            for (let channel = 0; channel < 3; channel++) input[channel * plane + pixel] = square[pixel * 3 + channel] / brightest - MODEL_MEAN[channel];
+            for (let channel = 0; channel < 3; channel++) input[channel * plane + pixel] = square[pixel * 3 + channel] / brightest - MATTE_MEAN[channel];
         }
-        const answer = await this.model(input, MODEL_SIDE);
+        const answer = await this.model(input, MATTE_SIDE);
         let low = Infinity;
         let high = -Infinity;
         for (let pixel = 0; pixel < plane; pixel++) {
@@ -254,7 +249,7 @@ export class OwnCutout {
         }
         const small = Buffer.alloc(plane);
         for (let pixel = 0; pixel < plane; pixel++) small[pixel] = Math.round(((answer[pixel] - low) / (high - low || 1)) * 255);
-        const sized = await sharp(small, { raw: { width: MODEL_SIDE, height: MODEL_SIDE, channels: 1 } })
+        const sized = await sharp(small, { raw: { width: MATTE_SIDE, height: MATTE_SIDE, channels: 1 } })
             .resize(width, height, { fit: 'fill', kernel: 'lanczos3' })
             .raw()
             .toBuffer({ resolveWithObject: true });

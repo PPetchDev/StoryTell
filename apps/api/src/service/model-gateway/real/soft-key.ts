@@ -5,6 +5,8 @@
  * smooth, fine fur is kept, and none of the background's tint is left on it.
  */
 
+import { fillFigure } from './figure-fill.ts';
+
 /** The share of the picture's outer ring that must be one colour for the background to count as flat. */
 const FLAT_SHARE = 0.9;
 const FLAT_REACH = 14;
@@ -26,14 +28,19 @@ export interface Picture {
 /**
  * The picture as a cut-out: four bytes a pixel, see-through where the background was. Answers
  * `null` where the background is not one flat, tinted colour: there is nothing to key on.
+ *
+ * `matte`: how much of each pixel is figure as a matting model sees it, one byte a pixel. With it,
+ * holes in the figure where shaded skin or cloth has the background's colour are filled (figure-fill.ts).
  */
-export function softCutout({ rgb, width, height }: Picture): Buffer | null {
+export function softCutout({ rgb, width, height }: Picture, matte?: Buffer): Buffer | null {
     const count = width * height;
     const bg = keyColour({ rgb, width, height });
     if (!bg) return null;
     const off = (pixel: number) => Math.max(Math.abs(rgb[pixel * 3] - bg[0]), Math.abs(rgb[pixel * 3 + 1] - bg[1]), Math.abs(rgb[pixel * 3 + 2] - bg[2]));
     const neutral = Math.max(...bg) - Math.min(...bg);
-    return keyed({ rgb, width, height }, bg, off, neutral, count);
+    const cut = keyed({ rgb, width, height }, bg, off, neutral, count);
+    if (matte) fillFigure(cut, { rgb, width, height }, bg, matte, MEASURED_WIDTH);
+    return cut;
 }
 
 /**

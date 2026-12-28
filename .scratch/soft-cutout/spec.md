@@ -68,7 +68,7 @@ A picture drawn at 832 by 1248 shows its pixels on a tall stage. Rin's were enla
 
 **Measured on the PC, real model, 832 by 1248, inside one Node process** (35 tiles): 67.2 of 67.4 seconds are inside the model, and each tile holds the thread from start to end (1.9 seconds a tile on average, 3.5 at worst; on the VM that is about 18 seconds a tile). Preparing and stitching the tiles is 0.2 seconds in all. The cut-out itself at 1664 by 2496 is 0.6 seconds in one piece.
 
-- **Every soft cut-out is made in a process of its own**, enlarged or not: the API starts `soft-cutout-job` for one picture, hands it the picture, and gets the WebP back. The process ends with its picture, and takes the model's memory with it.
+- **Every soft cut-out is made in a process of its own**, enlarged or not: the API starts `soft-cutout-job` for one picture, hands it the picture, and gets the WebP back. The API ends the process once it has the answer, and the model's memory goes with it.
 - **At low priority**, so on two cores the app comes first and the cut-out takes what is left.
 - **Still one picture at a time**, in the order asked, so never more than one such process.
 - **The API stopped or restarted** ends the process too: nobody waits for that cut-out. What was waiting is dropped, as before.
@@ -77,6 +77,10 @@ A picture drawn at 832 by 1248 shows its pixels on a tall stage. Rin's were enla
 - **Tests:** the API with the real soft cut-out and a stand-in model that holds its thread for two seconds a tile: one request after another is sent while it runs, and none waits a second. Before this change that test fails (a request waits the whole two seconds).
 - **Checked by hand on the PC**, with the built code and the real model, in a process that also serves HTTP: one 832 by 1248 picture took 58 seconds, 1,241 requests were answered meanwhile, the slowest in 45 ms.
 - **Not measured yet:** the same on the live VM. Before a batch of pictures is sent there, send one and ask the API for something else while it runs.
+
+## A second opinion (2026-12-28)
+
+Shaded skin and cloth can have the background's colour, and the key put holes in them. Where the own remover's model file is there, the soft cut-out asks that model where the figure is and fills the holes; "No model" above holds only without the file, or with one that cannot be used. See issues/01-holes-in-the-figure.md.
 
 ## Out of Scope
 - Drawing a picture on a colour picked from outside its palette: the drawing prompts still ask for the Story's own background.

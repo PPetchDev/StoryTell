@@ -70,7 +70,7 @@ function gatewayFor(config: AppConfig, fetchImpl: FetchLike, settings: SettingsM
         nanoGptImage: keys.nanoGpt ? new NanoGptImageClient(keys.nanoGpt, fetchImpl) : undefined,
         modelScope: keys.modelScope ? new ModelScopeImageClient(keys.modelScope, fetchImpl, keys.modelScopeBaseUrl) : undefined,
         ownCutout: new OwnCutout(config.cutoutModelPath),
-        softCutout: new SoftCutout(config.enlargeModelPath),
+        softCutout: new SoftCutout(config.enlargeModelPath, config.cutoutModelPath),
         ownEmbedder: new OwnEmbedder(config.embedModelDir),
         cloudflareEmbedder: keys.cloudflare ? new CloudflareEmbedder(keys.cloudflare.accountId, keys.cloudflare.apiToken, fetchImpl) : undefined,
         ownSpeech: new OwnSpeech(config.speechModelDir),
