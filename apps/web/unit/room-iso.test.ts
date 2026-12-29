@@ -1,6 +1,11 @@
+import { existsSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import {
+    characterSprite,
+    characterSpriteFile,
+    characterSpriteFiles,
     ISO_HEAD,
     ISO_H,
     ISO_ORIGIN_X,
@@ -145,5 +150,25 @@ describe('the owner\'s sprite direction', () => {
         // The borrowed frames keep their own canvas: 88px drawn, feet at 75 (Hana's review, seq 7252).
         expect(WALK_CANVAS[walkDir]).toEqual({ drawn: 88, feetY: 75 });
         expect(mirroredWalkDir('north-east')).toBeNull();
+    });
+});
+
+describe('a Character\'s own sprite', () => {
+    it('is found by the exact name only', () => {
+        expect(characterSprite('Mother Liora Halvendel')).toBe('liora');
+        for (const name of ['Liora', 'mother liora halvendel', 'Mira', 'constructor']) expect(characterSprite(name)).toBeNull();
+    });
+
+    it('faces the on-screen diagonal of the move, standing and walking', () => {
+        expect(characterSpriteFile('liora', 'up', null)).toBe('/room/characters/liora/stand_ne.png');
+        expect(characterSpriteFile('liora', 'right', 0)).toBe('/room/characters/liora/walk_se_0.png');
+        expect(characterSpriteFile('liora', 'down', 7)).toBe('/room/characters/liora/walk_sw_7.png');
+        expect(characterSpriteFile('liora', 'left', 3)).toBe('/room/characters/liora/walk_nw_3.png');
+    });
+
+    it('has every one of its 36 files', () => {
+        const files = characterSpriteFiles('liora');
+        expect(new Set(files).size).toBe(36);
+        for (const file of files) expect(existsSync(new URL(`../public${file}`, import.meta.url)), file).toBe(true);
     });
 });

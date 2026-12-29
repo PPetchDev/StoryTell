@@ -55,7 +55,7 @@ interface Saved {
  * Rooms as the API answers them: the lamp room has a bed, a table and a door to the cellar (open) and one to the jetty (closed);
  * the cellar has a door back; the jetty is not open. Saved spots are kept for the next read, like the API does.
  */
-async function rooms(page: Page, made: Made, fixture: Fixture, options: { chatName?: string; saves?: Saved[]; failSave?: boolean } = {}) {
+async function rooms(page: Page, made: Made, fixture: Fixture, options: { chatName?: string; saves?: Saved[]; failSave?: boolean; character?: string } = {}) {
     const [lamp, cellar, jetty] = made.ids;
     const state = new Map<number, Saved>();
     const layouts: Record<number, unknown> = {
@@ -96,7 +96,7 @@ async function rooms(page: Page, made: Made, fixture: Fixture, options: { chatNa
                 room: layouts[placeId],
                 currentPlaceId: fixture.current,
                 owner: saved?.owner ?? null,
-                characters: here ? [{ characterId: made.mira, name: 'Mira', col: saved?.characters[0]?.col ?? 11, row: saved?.characters[0]?.row ?? 12 }] : [],
+                characters: here ? [{ characterId: made.mira, name: options.character ?? 'Mira', col: saved?.characters[0]?.col ?? 11, row: saved?.characters[0]?.row ?? 12 }] : [],
             },
         });
     });
@@ -275,6 +275,130 @@ test('saving fails: walking goes on and the quiet line offers Try again', async 
     await page.getByRole('button', { name: 'Walk right' }).tap();
     await expect(page.getByText("Couldn't remember where you stand.")).toBeVisible({ timeout: 6000 });
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+});
+
+test.describe('a Character with its own sprite', () => {
+    const LIORA = 'Mother Liora Halvendel';
+    const liora = (page: Page) => page.locator(`[data-walker="${LIORA}"]`);
+
+    /** Opens the lamp room with this Character in it, and notes every picture it draws with the way it faces and the time. */
+    async function open(page: Page, request: APIRequestContext, character = LIORA) {
+        const made = await makeStory(request);
+        await rooms(page, made, { open: [made.ids[0]], current: made.ids[0] }, { character });
+        await page.addInitScript((name) => {
+            // Every wander is a walk of three tiles.
+            Math.random = () => 0.7;
+            const seen: Array<{ src: string; facing: string; tile: string; at: number }> = [];
+            (window as unknown as { seen: typeof seen }).seen = seen;
+            new MutationObserver(() => {
+                const walker = document.querySelector<HTMLElement>(`[data-walker="${name}"]`);
+                const src = walker?.querySelector('img')?.getAttribute('src');
+                if (walker && src && src !== seen[seen.length - 1]?.src) seen.push({ src, facing: walker.dataset.facing!, tile: walker.dataset.tile!, at: performance.now() });
+            }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'data-tile', 'data-facing'] });
+        }, character);
+        await page.goto(room(made, made.ids[0]));
+        await expect(owner(page)).toBeVisible();
+    }
+    const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Array<{ src: string; facing: string; tile: string; at: number }> }).seen);
+    const ART: Record<string, string> = { up: 'ne', right: 'se', down: 'sw', left: 'nw' };
+
+    test('stands, walks the way it faces at 100ms a frame, and stands again, at the owner\'s size and feet', async ({ page, request }) => {
+        await open(page, request);
+        const picture = liora(page).locator('img');
+        await expect(picture).toHaveAttribute('src', '/room/characters/liora/stand_sw.png');
+        // The same box in its walker as the owner's standing sprite: same height, same feet.
+        const place = (who: ReturnType<typeof owner>) => who.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const art = el.querySelector('img')!.getBoundingClientRect();
+            return { x: art.x - box.x, y: art.y - box.y, w: art.width, h: art.height };
+        });
+        await expect(owner(page).locator('img')).toBeVisible();
+        expect(await place(liora(page))).toEqual(await place(owner(page)));
+
+        // One whole walk, from the notes: a walk is shorter than the waits between two looks at the page.
+        let all: Awaited<ReturnType<typeof seen>> = [];
+        const firstWalk = () => all.findIndex((one) => one.src.includes('walk_'));
+        const nextStand = () => all.findIndex((one, index) => firstWalk() !== -1 && index > firstWalk() && one.src.includes('stand_'));
+        await expect.poll(async () => { all = await seen(page); return nextStand(); }, { timeout: 12_000 }).toBeGreaterThan(0);
+        for (const one of all) expect(one.src).toContain(`_${ART[one.facing]}`);
+        const walk = all.slice(firstWalk(), nextStand());
+        expect(walk.length, 'three tiles are 480ms: about five frames').toBeGreaterThanOrEqual(4);
+        const each = (walk[walk.length - 1].at - walk[0].at) / (walk.length - 1);
+        expect(each).toBeGreaterThan(75);
+        expect(each).toBeLessThan(135);
+    });
+
+    test('with reduced motion it only ever stands', async ({ page, request }) => {
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await open(page, request);
+        await expect(liora(page).locator('img')).toBeVisible();
+        await expect(liora(page)).not.toHaveAttribute('data-tile', '11,12', { timeout: 14_000 });
+        await page.waitForTimeout(600);
+        for (const one of await seen(page)) expect(one.src).toContain('/stand_');
+    });
+
+    for (const wrong of ['missing', 'late']) {
+        test(`one ${wrong} file: the letter badge`, async ({ page, request }) => {
+            await page.route('**/room/characters/liora/walk_nw_7.png', async (route) => {
+                if (wrong === 'late') await new Promise((resolve) => setTimeout(resolve, 3000));
+                await (wrong === 'late' ? route.continue() : route.fulfill({ status: 404 })).catch(() => {});
+            });
+            await open(page, request);
+            await page.waitForTimeout(3500);
+            await expect(liora(page)).toHaveText('M');
+            await expect(liora(page).locator('img')).toHaveCount(0);
+            // The owner's sprite is its own matter.
+            await expect(owner(page).locator('img')).toBeVisible();
+        });
+    }
+
+    for (const end of ['loaded', 'failed']) {
+        test(`its files wait until the owner's have ${end}`, async ({ page, request }) => {
+            // The 2s cap never fires here, so only the held file decides when the owner's load is over.
+            await page.addInitScript(() => {
+                const real = window.setTimeout.bind(window);
+                window.setTimeout = ((run: TimerHandler, ms?: number, ...rest: unknown[]) => real(run, ms === 2000 ? 2 ** 30 : ms, ...rest)) as typeof window.setTimeout;
+            });
+            let release = () => {};
+            const held = new Promise<void>((resolve) => { release = resolve; });
+            await page.route('**/room/owner/walk/north-west/frame_007.png', async (route) => {
+                await held;
+                await (end === 'loaded' ? route.continue() : route.fulfill({ status: 404 }));
+            });
+            const asked: string[] = [];
+            page.on('request', (one) => {
+                if (one.url().includes('/room/characters/')) asked.push(one.url());
+            });
+            await open(page, request);
+            await expect(liora(page)).toHaveText('M');
+            // Two frames on, the Room's effects have run.
+            await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+            expect(asked).toEqual([]);
+            release();
+            await expect(liora(page).locator('img')).toBeVisible();
+            await expect(owner(page).locator('img')).toHaveCount(end === 'loaded' ? 1 : 0);
+        });
+    }
+
+    test('the Room pictures are kept for good, so a walk never asks for a frame again', async ({ request }) => {
+        for (const file of ['owner/walk/south-east/frame_000.png', 'characters/liora/walk_se_0.png', 'furniture/bed.png']) {
+            const answer = await request.get(`/room/${file}`);
+            expect(answer.ok(), file).toBe(true);
+            expect(answer.headers()['cache-control'], file).toBe('public, max-age=31536000, immutable');
+        }
+    });
+
+    test('a Room without it asks for none of its files, and others keep the letter badge', async ({ page, request }) => {
+        const asked: string[] = [];
+        page.on('request', (one) => {
+            if (one.url().includes('/room/characters/')) asked.push(one.url());
+        });
+        await open(page, request, 'Mira');
+        await expect(owner(page).locator('img')).toBeVisible();
+        await expect(page.locator('[data-walker="Mira"]')).toHaveText('M');
+        await expect(page.locator('[data-walker="Mira"] img')).toHaveCount(0);
+        expect(asked).toEqual([]);
+    });
 });
 
 test.describe('wide', () => {

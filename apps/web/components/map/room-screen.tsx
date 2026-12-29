@@ -6,7 +6,7 @@ import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useStat
 
 import { useApiQuery } from '@/components/connection';
 import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
-import { BadgeStand, CharacterLetter, DoorBox, DPad, GhostRing, IsoFloor, OwnerBadge, OwnerSprite, PieceBox, SPRITE_FRAME_MS, TapRing, TileChip, useOwnerSprite, Walker, warmOwnerSprite } from '@/components/map/room-parts';
+import { BadgeStand, CharacterLetter, CharacterStand, DoorBox, DPad, GhostRing, IsoFloor, OwnerBadge, OwnerSprite, PieceBox, SPRITE_FRAME_MS, TapRing, TileChip, useOwnerSprite, Walker, warmOwnerSprite } from '@/components/map/room-parts';
 import { Locator, MapView, ROOM_WINDOW_CLASS, useMapWindow } from '@/components/map/map-window';
 import { ApiError } from '@/lib/api';
 import { ISO_H, ISO_SPRITE, ISO_WALL_H, ISO_W, ISO_WORLD_H, ISO_WORLD_W, IsoDrawable, isoBox, isoCellAt, isoCentre, isoDepth, isoDrawOrder, isoTap, ownerHidden, pieceHeight } from '@/lib/room-iso';
@@ -167,6 +167,8 @@ interface Walking {
     path: Tile[];
     moveAt: number;
     wanderAt: number;
+    /** On the move, from the first step to the end of the last slide: its walk frames play. */
+    walking: boolean;
 }
 
 interface Sim {
@@ -236,7 +238,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
             if (!tile) continue;
             if (!saved || !sameTile(saved, tile)) rolled = true;
             taken.push(tile);
-            walkers.push({ id: character.characterId, name: character.name, tile, dir: 'down', path: [], moveAt: 0, wanderAt: performance.now() + wanderDelay(Math.random, false) });
+            walkers.push({ id: character.characterId, name: character.name, tile, dir: 'down', path: [], moveAt: 0, wanderAt: performance.now() + wanderDelay(Math.random, false), walking: false });
         }
         const owner = ownerStart(plan, view.owner, from, taken);
         const sim: Sim = { owner, dir: 'down', path: [], goal: null, pendingClosed: null, ownerMoveAt: 0, walkAt: 0, walkers, busy: false };
@@ -462,6 +464,14 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                     walker.wanderAt = now + wanderDelay(Math.random, reduced) + walker.path.length * STEP_MS;
                 }
             }
+            for (const walker of sim.walkers) {
+                // Between two steps of a path it stays as it was, so the frames never stop mid-walk or start before the first step.
+                const walking = now - walker.moveAt < STEP_MS || (walker.walking && walker.path.length > 0);
+                if (walking !== walker.walking) {
+                    walker.walking = walking;
+                    changed = true;
+                }
+            }
             if (changed) bump();
         }, 40);
         return () => clearInterval(timer);
@@ -634,9 +644,7 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
                                     if (item.kind === 'character')
                                         return (
                                             <Walker key={item.walker.id} col={item.walker.tile.col} row={item.walker.tile.row} facing={item.walker.dir} name={item.walker.name} z={z}>
-                                                <BadgeStand>
-                                                    <CharacterLetter name={item.walker.name} />
-                                                </BadgeStand>
+                                                <CharacterStand name={item.walker.name} facing={item.walker.dir} walking={!reduced && item.walker.walking} />
                                             </Walker>
                                         );
                                     return (

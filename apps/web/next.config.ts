@@ -78,6 +78,11 @@ const nextConfig: NextConfig = {
                 source: '/fonts/:path*',
                 headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
             },
+            {
+                // The Room's pictures (sprites, furniture): a changed picture needs a new folder or file name.
+                source: '/room/:path*',
+                headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+            },
         ];
     },
 };

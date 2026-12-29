@@ -123,3 +123,22 @@ export const WALK_CANVAS: Record<string, { drawn: number; feetY: number; mirror?
 };
 /** South-west walks with the south-east frames mirrored; its idle is its own (NOTES.md). */
 export const mirroredWalkDir = (spriteDir: string): string | null => (spriteDir === 'south-west' ? 'south-east' : null);
+
+/**
+ * The Characters that have their own sprite, by exact name: the folder in public/room/characters. Everyone else is
+ * the letter badge. The next Character is one more line here and a folder with the same file names. The art stands
+ * like the owner's idle: a 128 canvas drawn at half scale, soles on row 125 (OWNER_FEET_Y).
+ */
+const CHARACTER_SPRITES: ReadonlyMap<string, string> = new Map([
+    ['Mother Liora Halvendel', 'liora'],
+]);
+export const characterSprite = (name: string): string | null => CHARACTER_SPRITES.get(name) ?? null;
+
+export const CHARACTER_WALK_FRAMES = 8;
+const CHARACTER_DIR: Record<Dir, string> = { up: 'ne', right: 'se', down: 'sw', left: 'nw' };
+/** One picture of a Character's sprite: a walk frame, or the standing picture when frame is null. */
+export const characterSpriteFile = (sprite: string, dir: Dir, frame: number | null): string =>
+    `/room/characters/${sprite}/${frame === null ? `stand_${CHARACTER_DIR[dir]}` : `walk_${CHARACTER_DIR[dir]}_${frame}`}.png`;
+/** Every picture of a Character's sprite, to load before the first is drawn. */
+export const characterSpriteFiles = (sprite: string): string[] =>
+    (Object.keys(CHARACTER_DIR) as Dir[]).flatMap((dir) => [null, ...Array(CHARACTER_WALK_FRAMES).keys()].map((frame) => characterSpriteFile(sprite, dir, frame)));

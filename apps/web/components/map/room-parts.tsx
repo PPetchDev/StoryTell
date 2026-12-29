@@ -3,7 +3,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 
 import { LockIcon } from '@/components/icons';
-import { ISO_H, ISO_LOW, ISO_ORIGIN_X, ISO_ORIGIN_Y, ISO_SPRITE, ISO_TALL, ISO_WALL_H, ISO_WORLD_H, ISO_WORLD_W, ISO_W, isoBox, isoCentre, isoTop, mirroredInstance, mirroredWalkDir, OWNER_FEET_Y, ownerSpriteDir, OWNER_SPRITE_MODE, pieceHeight, WALK_CANVAS } from '@/lib/room-iso';
+import { CHARACTER_WALK_FRAMES, characterSprite, characterSpriteFile, characterSpriteFiles, ISO_H, ISO_LOW, ISO_ORIGIN_X, ISO_ORIGIN_Y, ISO_SPRITE, ISO_TALL, ISO_WALL_H, ISO_WORLD_H, ISO_WORLD_W, ISO_W, isoBox, isoCentre, isoTop, mirroredInstance, mirroredWalkDir, OWNER_FEET_Y, ownerSpriteDir, OWNER_SPRITE_MODE, pieceHeight, WALK_CANVAS } from '@/lib/room-iso';
 import { PlaceFloor } from '@/lib/places';
 import { DIR_LABEL } from '@/lib/room';
 import { COLS, Dir, doorSide, isWalkable, PIECE_SIZE, pieceLabel, RoomDoor, RoomPiece, ROWS, STEP_MS, Tile } from '@/lib/room-walk';
@@ -13,6 +13,8 @@ import { COLS, Dir, doorSide, isWalkable, PIECE_SIZE, pieceLabel, RoomDoor, Room
 
 /** How fast the owner's walk frames play while a route runs (brief section 6). */
 export const SPRITE_FRAME_MS = 80;
+/** How fast a Character's walk frames play while it moves. */
+const CHARACTER_FRAME_MS = 100;
 
 /** A cell's diamond as SVG points: T, R, B, L. */
 const diamond = (col: number, row: number) => {
@@ -231,6 +233,45 @@ export function OwnerSprite({ facing, walking, frame, onFail }: { facing: Dir; w
     );
 }
 
+/** Who a Character is on the Floor: its own sprite when it has one, else its letter badge. */
+export function CharacterStand({ name, facing, walking }: { name: string; facing: Dir; walking: boolean }) {
+    const sprite = characterSprite(name);
+    const letter = (
+        <BadgeStand>
+            <CharacterLetter name={name} />
+        </BadgeStand>
+    );
+    return sprite ? <CharacterSprite sprite={sprite} facing={facing} walking={walking} fallback={letter} /> : letter;
+}
+
+/** A Character's own sprite, the owner's size and feet. It keeps its own frame clock; until every file is in, or when one is bad, the fallback. */
+function CharacterSprite({ sprite, facing, walking, fallback }: { sprite: string; facing: Dir; walking: boolean; fallback: ReactNode }) {
+    const ready = useSpriteReady(() => warmCharacterSprite(sprite));
+    const [failed, setFailed] = useState(false);
+    const [frame, setFrame] = useState(0);
+    useEffect(() => {
+        if (!walking) return;
+        const timer = setInterval(() => setFrame((old) => (old + 1) % CHARACTER_WALK_FRAMES), CHARACTER_FRAME_MS);
+        return () => {
+            clearInterval(timer);
+            setFrame(0);
+        };
+    }, [walking]);
+    if (!ready || failed) return fallback;
+    return (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+            src={characterSpriteFile(sprite, facing, walking ? frame : null)}
+            alt=""
+            draggable={false}
+            aria-hidden="true"
+            onError={() => setFailed(true)}
+            className="pointer-events-none absolute left-0 [image-rendering:pixelated]"
+            style={{ top: ISO_SPRITE - OWNER_FEET_Y, width: ISO_SPRITE, height: ISO_SPRITE }}
+        />
+    );
+}
+
 /** The 28 x 14 accent ring at the owner's feet, drawn only with the ghost (brief section 2). */
 export function GhostRing() {
     return (
@@ -329,16 +370,14 @@ const SPRITE_FILES: readonly string[] = [
     ...['north-east', 'south-east', 'north-west'].flatMap((dir) => Array.from({ length: 8 }, (_, frame) => `/room/owner/walk/${dir}/frame_${String(frame).padStart(3, '0')}.png`)),
 ];
 
-let warmed: Promise<boolean> | null = null;
-
-/** Warms the sprite cache: every file at once, with a 2s cap. After the cap the badge is the fallback for the session, with no retry. */
-export function warmOwnerSprite(): Promise<boolean> {
-    warmed ??= (async () => {
+/** Loads every file at once, with a 2s cap: false when one is missing or late. */
+function loadSprite(files: readonly string[]): Promise<boolean> {
+    return (async () => {
         let all = false;
         try {
             await Promise.race([
                 Promise.all(
-                    SPRITE_FILES.map(
+                    files.map(
                         (src) =>
                             new Promise<void>((resolve, reject) => {
                                 const img = new Image();
@@ -357,20 +396,44 @@ export function warmOwnerSprite(): Promise<boolean> {
         }
         return all;
     })();
+}
+
+let warmed: Promise<boolean> | null = null;
+
+/** Warms the owner's sprite once. After the cap the badge is the fallback for the session, with no retry. */
+export function warmOwnerSprite(): Promise<boolean> {
+    warmed ??= loadSprite(SPRITE_FILES);
     return warmed;
 }
 
-/** Whether the owner's sprite is ready to draw (the preload finished in time). */
-export function useOwnerSprite(): boolean {
+const warmedCharacters = new Map<string, Promise<boolean>>();
+
+/** The same for one Character's sprite, asked for only by a Room where that Character is, and after the owner's load is over: it never slows that one down. */
+function warmCharacterSprite(sprite: string): Promise<boolean> {
+    let loading = warmedCharacters.get(sprite);
+    if (!loading) {
+        loading = warmOwnerSprite().then(() => loadSprite(characterSpriteFiles(sprite)));
+        warmedCharacters.set(sprite, loading);
+    }
+    return loading;
+}
+
+/** Whether a sprite is ready to draw (its preload finished in time). Asks once, when what draws it appears. */
+function useSpriteReady(warm: () => Promise<boolean>): boolean {
     const [ready, setReady] = useState(false);
     useEffect(() => {
         let on = true;
-        void warmOwnerSprite().then((ok) => {
+        void warm().then((ok) => {
             if (on) setReady(ok);
         });
         return () => {
             on = false;
         };
+        // Once: a walker keeps its sprite for as long as it is drawn.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     return ready;
 }
+
+/** Whether the owner's sprite is ready to draw. */
+export const useOwnerSprite = (): boolean => useSpriteReady(warmOwnerSprite);
