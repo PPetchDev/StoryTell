@@ -54,6 +54,35 @@ async function createStoryAndChat(request: APIRequestContext): Promise<{ storyId
     return { storyId, chatId: (await chat.json()).id as number };
 }
 
+test('the picture in a profile is the cut-out on their Character colour, and the Reference image itself without one', async ({ page, request }) => {
+    const { storyId, chatId } = await createStoryAndChat(request);
+    try {
+        let cutout: string | null = null;
+        await page.route(`**/api/stories/${storyId}`, async (route) => {
+            const answer = await route.fetch();
+            const story = await answer.json();
+            story.characters[0].referenceCutoutPath = cutout;
+            await route.fulfill({ json: story });
+        });
+        await page.route('**/api/images/made/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="300"><circle cx="100" cy="60" r="40"/></svg>' }));
+        const picture = async () => {
+            await page.goto(`/stories/${storyId}/chats/${chatId}`);
+            await page.getByRole('article', { name: 'Opening' }).getByRole('button', { name: 'Profile of Mira' }).tap();
+            return page.getByRole('dialog', { name: 'Mira' }).getByRole('img', { name: 'Reference image of Mira' });
+        };
+        const plain = await picture();
+        await expect(plain).toHaveAttribute('src', /\/reference-images\/[^?]+$/);
+        await expect(plain).not.toHaveAttribute('style', /background/);
+
+        cutout = 'made/mira-cut.png';
+        const cut = await picture();
+        await expect(cut).toHaveAttribute('src', '/api/images/made/mira-cut.png?w=1280');
+        await expect(cut).toHaveAttribute('style', /background: var\(--character-1\)/);
+    } finally {
+        await request.delete(`/api/stories/${storyId}`);
+    }
+});
+
 test("a tap on a Character's picture opens their profile, which closes again", async ({ page, request }) => {
     const { storyId, chatId } = await createStoryAndChat(request);
 

@@ -4,6 +4,7 @@
  * their position among the Story's Characters, so a Character keeps it in every Chat of the Story.
  */
 
+import { sizedSrc } from './expressions';
 import { PortraitCrop, referenceImageUrl } from './story';
 
 /** What the cast says of one Character: who they are, and their Signature (CONTEXT.md), left out by an older API. */
@@ -54,6 +55,17 @@ export function resolvedColour(colour: string): string {
 export interface Portrait {
     src: string;
     crop: PortraitCrop | null;
+    /** The colour behind a cut-out; left out for a picture with its own background. */
+    fill?: string;
+}
+
+/**
+ * A Character's round face: the picture's own cut-out on their Character colour where it has one, as a
+ * thumbnail; else the picture as it is. A cut-out has its picture's shape, so the square fits both.
+ */
+export function roundFace(face: { imagePath: string; cutoutPath?: string | null; crop: PortraitCrop | null }, colour: string): Portrait {
+    if (!face.cutoutPath) return { src: referenceImageUrl(face.imagePath), crop: face.crop };
+    return { src: sizedSrc(referenceImageUrl(face.cutoutPath), 640), crop: face.crop, fill: colour };
 }
 
 /** Each Character's Portrait by Character id. */
@@ -61,12 +73,15 @@ export type Portraits = Readonly<Record<number, Portrait>>;
 
 /** The Portraits of a Story's Characters; one without a Reference image is left out. */
 export function portraitsOf(
-    characters: readonly { id: number; referenceImagePath: string | null; portraitCrop: PortraitCrop | null }[],
+    characters: readonly (CastMember & { referenceImagePath: string | null; referenceCutoutPath?: string | null; portraitCrop: PortraitCrop | null })[],
 ): Portraits {
     const portraits: Record<number, Portrait> = {};
     for (const character of characters) {
         if (character.referenceImagePath) {
-            portraits[character.id] = { src: referenceImageUrl(character.referenceImagePath), crop: character.portraitCrop };
+            portraits[character.id] = roundFace(
+                { imagePath: character.referenceImagePath, cutoutPath: character.referenceCutoutPath, crop: character.portraitCrop },
+                characterColour(character.id, characters),
+            );
         }
     }
     return portraits;

@@ -5,6 +5,7 @@ import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { announce } from '@/components/announcer';
 import { useConnection } from '@/components/connection';
 import { PortraitImage } from '@/components/portrait/portrait-image';
+import { roundFace } from '@/lib/character-colour';
 import { ApiError, ApiUnreachableError } from '@/lib/api';
 import { preparedForUpload } from '@/lib/cover';
 import { candidateImageUrl, Character, PortraitCrop, REFERENCE_CANDIDATES, referenceImageUrl, ReferenceCandidate, Story, storyApi } from '@/lib/story';
@@ -41,6 +42,8 @@ interface Look {
 interface ReferenceImageProps {
     storyId: number;
     character: Character;
+    /** Their Character colour, behind the cut-out in the round chat picture. */
+    colour: string;
     /** The Story's Image style; the candidates follow it. */
     imageStyle: string;
     /** Sends pending field edits first, so a round is drawn from what the author just typed. */
@@ -61,7 +64,7 @@ function errorMessage(error: unknown): { message: string; outOfCredit: boolean }
  * that makes a round of 3 candidates to pick from, and an offer to make a new one once the
  * Appearance or the Image style has changed since. Shown on the Character page only.
  */
-export function ReferenceImage({ storyId, character, imageStyle, flush, commit }: ReferenceImageProps) {
+export function ReferenceImage({ storyId, character, colour, imageStyle, flush, commit }: ReferenceImageProps) {
     const { reportUnreachable } = useConnection();
     const [round, setRound] = useState<RoundState>({ kind: 'idle' });
     // The look the current image was made from. On a fresh page that is the look as loaded,
@@ -86,6 +89,10 @@ export function ReferenceImage({ storyId, character, imageStyle, flush, commit }
         box.current?.querySelector<HTMLElement>('[data-candidate]')?.focus();
     }, [roundKind, candidateCount]);
     const hasImage = character.referenceImagePath !== null;
+    /** The round chat picture, as the Chat shows it. */
+    const face = hasImage
+        ? roundFace({ imagePath: character.referenceImagePath!, cutoutPath: character.referenceCutoutPath, crop: character.portraitCrop }, colour)
+        : null;
     const lookChanged =
         hasImage &&
         (madeFrom.appearance.trim() !== character.appearance.trim() || madeFrom.imageStyle.trim() !== imageStyle.trim());
@@ -210,10 +217,10 @@ export function ReferenceImage({ storyId, character, imageStyle, flush, commit }
                 </figure>
             )}
 
-            {hasImage && (
+            {face && (
                 <div className="mt-2 mb-3 flex flex-wrap items-center gap-2.5" role="group" aria-label={`Chat picture of ${heading}`}>
                     <PortraitImage
-                        portrait={{ src: referenceImageUrl(character.referenceImagePath!), crop: character.portraitCrop }}
+                        portrait={face}
                         className="size-12 flex-none"
                     />
                     <div className="flex min-w-32 flex-1 flex-col gap-0.5">
@@ -248,10 +255,11 @@ export function ReferenceImage({ storyId, character, imageStyle, flush, commit }
                     Couldn&apos;t save the chat picture: {cropError}
                 </p>
             )}
-            {cropping && hasImage && (
+            {cropping && face && (
                 <PortraitCropper
                     name={heading}
                     src={referenceImageUrl(character.referenceImagePath!)}
+                    round={face}
                     initial={character.portraitCrop}
                     saving={savingCrop}
                     error={cropError}

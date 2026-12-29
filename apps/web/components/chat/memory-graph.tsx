@@ -81,7 +81,8 @@ interface MemoryGraphProps {
  */
 function PortraitInNode({ portrait, clipId }: { portrait: Portrait; clipId: string }) {
     const crop = portrait.crop ?? DEFAULT_PORTRAIT_CROP;
-    const radius = PERSON_RADIUS - 1;
+    // A cut-out's fill is the ring's colour, so it keeps a gap from the ring, also from a pressed one.
+    const radius = PERSON_RADIUS - (portrait.fill ? 4 : 1);
     const frame = radius * 2;
     // The crop is in fractions of the image's width, so the image is frame / size wide. Its height
     // is unknown here: a box four widths tall with "meet" keeps it exactly that wide, from the top.
@@ -91,6 +92,7 @@ function PortraitInNode({ portrait, clipId }: { portrait: Portrait; clipId: stri
             <clipPath id={clipId}>
                 <circle r={radius} />
             </clipPath>
+            {portrait.fill && <circle r={radius} fill={portrait.fill} />}
             <image
                 href={portrait.src}
                 x={-radius - (crop.x / crop.size) * frame}

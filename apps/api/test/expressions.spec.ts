@@ -66,6 +66,11 @@ function picture(format: 'png' | 'webp' | 'jpeg', seeThrough: boolean): Promise<
     return (format === 'png' ? image.png() : format === 'webp' ? image.webp({ lossless: true }) : image.jpeg()).toBuffer();
 }
 
+/** A real picture of this size: opaque like an original, or see-through like its cut-out. */
+function sized(width: number, height: number, seeThrough: boolean): Promise<Buffer> {
+    return sharp({ create: { width, height, channels: 4, background: { r: 200, g: 80, b: 40, alpha: seeThrough ? 0 : 1 } } }).png().toBuffer();
+}
+
 const EXPRESSION_PATH = /^expressions\/story-\d+\/character-\d+-joy-[0-9a-f]+\.png$/;
 
 // .scratch/expressions/issues/01-expressions-on-a-character.md
@@ -292,6 +297,57 @@ describe('Expressions on a Character', () => {
             expect((await t.http.put(`/api/stories/${picked.id}/characters/${picked.characters[0].id}/reference-image/cutout`).field('note', 'no file').expect(400)).body.error.code).toBe('400.002.008');
             expect((await getStory(picked.id)).characters[0].referenceCutoutPath).toBeNull();
             expect(await filesUnder(t.imageDir)).toEqual([picked.characters[0].referenceImagePath!]);
+        });
+
+        // Round faces lay the picture's square over its cut-out, so the two must have one shape.
+        describe.each(['an Expression', 'the Reference image'] as const)('of another shape than %s', (owner) => {
+            const ofExpression = owner === 'an Expression';
+            const cutoutPathOf = (story: Story) => (ofExpression ? story.characters[0].expressions[0].cutoutPath : story.characters[0].referenceCutoutPath);
+            const imagePathOf = (story: Story) => (ofExpression ? story.characters[0].expressions[0].imagePath : story.characters[0].referenceImagePath!);
+            const put = (story: Story, bytes: Buffer) => (ofExpression ? cutout(story, 'joy', bytes) : referenceCutout(story, bytes));
+
+            async function withPicture(bytes: Buffer): Promise<Story> {
+                const story = await createStory();
+                if (ofExpression) return (await upload(story, 'joy', bytes).expect(200)).body as Story;
+                const path = `/api/stories/${story.id}/characters/${story.characters[0].id}/reference-image/upload`;
+                return (await t.http.put(path).attach('image', bytes, 'mira.png').expect(200)).body as Story;
+            }
+
+            it('takes the same shape at any size: 1x, 2x, and scaled to whole pixels', async () => {
+                const story = await withPicture(await sized(101, 151, false));
+                for (const [width, height] of [[101, 151], [202, 302], [67, 100], [68, 101], [1000, 1495]]) {
+                    const bytes = await sized(width, height, true);
+                    const saved = (await put(story, bytes).expect(200)).body as Story;
+                    expect(await readFile(path.join(t.imageDir, cutoutPathOf(saved)!))).toEqual(bytes);
+                }
+            });
+
+            it('refuses a trimmed one in plain words, keeps the cut-out there before and leaves no file behind', async () => {
+                const story = await withPicture(await sized(100, 150, false));
+                const kept = await sized(200, 300, true);
+                const before = (await put(story, kept).expect(200)).body as Story;
+
+                // Trimmed at the sides, at the top, at 2x, and turned on its side.
+                for (const [width, height] of [[80, 150], [100, 146], [180, 300], [150, 100]]) {
+                    const { body } = await put(story, await sized(width, height, true)).expect(422);
+                    expect(body.error).toMatchObject({
+                        code: '422.002.023',
+                        message: "A cut-out must have the same shape as its picture. Keep the empty space around the figure: don't trim or crop it.",
+                    });
+                }
+
+                const after = await getStory(story.id);
+                expect(cutoutPathOf(after)).toBe(cutoutPathOf(before));
+                expect(await readFile(path.join(t.imageDir, cutoutPathOf(after)!))).toEqual(kept);
+                expect(await filesUnder(t.imageDir)).toEqual([imagePathOf(after), cutoutPathOf(after)!].sort());
+            });
+
+            it('compares with the picture as it is shown: a phone photo stored on its side is upright', async () => {
+                const onItsSide = await sharp(await sized(150, 100, false)).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+                const story = await withPicture(onItsSide);
+                await put(story, await sized(100, 150, true)).expect(200);
+                expect((await put(story, await sized(150, 100, true)).expect(422)).body.error.code).toBe('422.002.023');
+            });
         });
     });
 

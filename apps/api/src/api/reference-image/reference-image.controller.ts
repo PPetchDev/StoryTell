@@ -128,7 +128,8 @@ export class ReferenceImageApiController {
         type: StoryResponseBodyDTO,
         description:
             "Keeps an uploaded see-through PNG or WebP as the Reference image's cut-out, replacing any there; free. " +
-            'Refused without a Reference image (409.003.164), or for a picture with no see-through pixel (415.002.014).',
+            'Refused without a Reference image (409.003.164), for a picture with no see-through pixel (415.002.014), ' +
+            'or for one of another shape than the Reference image (422.002.023); any size of the same shape will do.',
     })
     uploadCutout(
         @Id('storyId') storyId: number,

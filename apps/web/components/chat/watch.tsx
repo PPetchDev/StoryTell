@@ -49,6 +49,8 @@ export interface WatchControl {
     stopping: boolean;
     /** Lets go of the Watch here without asking the API: a send stops it there (.scratch/watch-mode/spec.md). */
     detach(): void;
+    /** A turn starts with no Watch running: a read of the Chat still on its way is older than what the turn brings. */
+    dropReads(): void;
     /** Closes the ended Watch's line, and forgets the Watch on the API. */
     dismiss(): void;
 }
@@ -92,25 +94,44 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
             };
             /** Counts the `parts` events, so a re-read never clears the reply that came after it. */
             let partsSeen = 0;
-            const reread = (added: boolean) => {
+            /** The re-reads by number, as they are asked: the last one asked, the last that found a new reply, the newest that has come. */
+            let asked = 0;
+            let addedAt = 0;
+            let landed = 0;
+            /**
+             * `ended`: the Watch that has just ended. It is over on the page only with the Chat that has its last
+             * reply, as a turn is: before that the reply would go, and the one over it would be told again.
+             */
+            const reread = (added: boolean, ended: Watch | null) => {
                 const seen = partsSeen;
+                const nth = ++asked;
+                if (added) addedAt = nth;
                 apiFetch<Chat>(`/stories/${storyId}/chats/${chatId}`).then(
                     (next) => {
-                        if (controller.signal.aborted) return;
+                        // One that comes after a newer one is of an older Chat.
+                        if (controller.signal.aborted || nth < landed) return;
+                        // This one may be the first to bring a reply that a slower one was asked for.
+                        const news = added || addedAt > landed;
+                        landed = nth;
                         onChatRef.current(next);
+                        if (ended) setWatch(ended);
                         if (partsSeen === seen) {
                             cancelAnimationFrame(frame);
                             setReplySoFar(null);
                             // Stored and read before its frame: it is on the page now.
                             tell();
                         }
-                        if (!added) return;
+                        if (!news) return;
                         onReplyRef.current?.(next);
                         const reply = next.messages.at(-1);
                         const speakers = reply?.kind === 'ai' ? [...new Set(reply.parts.flatMap((part) => (part.kind === 'speech' ? [part.speakerName] : [])))] : [];
                         announce(speakers.length > 0 ? `Reply from ${speakers.join(', ')}.` : 'New reply.');
                     },
                     (caught: unknown) => {
+                        if (ended && !controller.signal.aborted) {
+                            setWatch(ended);
+                            setReplySoFar(null);
+                        }
                         if (caught instanceof ApiUnreachableError) reportUnreachable();
                     },
                 );
@@ -123,13 +144,14 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                         setReplySoFar(null);
                         return;
                     }
-                    setWatch(next);
+                    const ended = next.status === 'ended' ? next : null;
+                    if (!ended) setWatch(next);
                     const added = next.done > done;
                     done = next.done;
                     if (added) since = performance.now();
-                    if (added || next.status === 'ended') reread(added);
-                    if (next.status === 'ended') {
-                        const line = watchEndedLine(next);
+                    if (added || ended) reread(added, ended);
+                    if (ended) {
+                        const line = watchEndedLine(ended);
                         setNotice(line);
                         if (line) announce(line);
                     }
@@ -150,10 +172,8 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
                 .catch(() => {
                     // The Chat went, or the API refused: the next read of the Chat tells.
                 })
-                .finally(() => {
-                    cancelAnimationFrame(frame);
-                    if (follower.current === controller) follower.current = null;
-                });
+                // The follower stays: the Chat may still be on its way, and a Stop, a turn or another Watch lets go of that too.
+                .finally(() => cancelAnimationFrame(frame));
         },
         [storyId, chatId, reportUnreachable],
     );
@@ -195,7 +215,8 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
 
     const stop = async () => {
         follower.current?.abort();
-        follower.current = null;
+        const controller = new AbortController();
+        follower.current = controller;
         setStopping(true);
         try {
             await watchApi.stop(storyId, chatId);
@@ -209,15 +230,20 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
             setNotice(null);
         }
         try {
-            onChatRef.current(await apiFetch<Chat>(`/stories/${storyId}/chats/${chatId}`));
+            const next = await apiFetch<Chat>(`/stories/${storyId}/chats/${chatId}`);
+            if (!controller.signal.aborted) onChatRef.current(next);
         } catch (caught) {
             if (caught instanceof ApiUnreachableError) reportUnreachable();
         }
     };
 
-    const detach = () => {
+    const dropReads = () => {
         follower.current?.abort();
         follower.current = null;
+    };
+
+    const detach = () => {
+        dropReads();
         setWatch(null);
         setReplySoFar(null);
         setNotice(null);
@@ -230,7 +256,7 @@ export function useWatch(storyId: number, chatId: number, onChat: (chat: Chat) =
     };
 
     const running = watch?.status === 'running';
-    return { watch, running, replySoFar: running ? replySoFar : null, notice, start, stop, stopping, detach, dismiss };
+    return { watch, running, replySoFar: running ? replySoFar : null, notice, start, stop, stopping, detach, dropReads, dismiss };
 }
 
 interface WatchBandProps {

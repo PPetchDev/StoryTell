@@ -8,6 +8,7 @@ import { EMOTION_GRID, TILE_LABEL, tileLabel } from '@/components/portrait/emoti
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { ExpressionEndpoints, expressionEndpoints } from '@/lib/expression-endpoints';
+import { roundFace } from '@/lib/character-colour';
 import { preparedCutout, preparedForUpload } from '@/lib/cover';
 import { EMOTION_LABEL, EVERYDAY_EMOTIONS, Expression, ExpressionDrawing, EXPRESSION_EMOTIONS, FaceEmotion, INTIMATE_EMOTIONS } from '@/lib/expressions';
 import { Character, PortraitCrop, referenceImageUrl, Story, storyApi } from '@/lib/story';
@@ -98,6 +99,8 @@ export function useDrawPrice(): number | null {
 interface ExpressionsProps {
     storyId: number;
     character: Character;
+    /** Their Character colour, behind the cut-outs in the round faces. */
+    colour: string;
     commit: Commit;
     /** Sends pending field edits first, so a drawing uses the Name and Appearance just typed. */
     flush(): Promise<void>;
@@ -109,7 +112,7 @@ interface ExpressionsProps {
  * A Character's Expressions (.scratch/expressions/spec.md, "In the Story editor"), after the
  * Reference image on the Character card.
  */
-export function Expressions({ storyId, character, commit, flush, onDrawn }: ExpressionsProps) {
+export function Expressions({ storyId, character, colour, commit, flush, onDrawn }: ExpressionsProps) {
     return (
         <ExpressionSet<Story>
             owner={{
@@ -118,6 +121,7 @@ export function Expressions({ storyId, character, commit, flush, onDrawn }: Expr
                 expressions: character.expressions,
                 picturePath: character.referenceImagePath,
                 defaultCrop: character.portraitCrop,
+                colour,
                 pictureName: 'Reference image',
                 squareName: "the Portrait's face square",
                 plainName: 'the Portrait',
@@ -142,6 +146,8 @@ export interface ExpressionOwner {
     picturePath: string | null;
     /** The square an Expression without its own uses. */
     defaultCrop: PortraitCrop | null;
+    /** A Character's colour: their round faces show the cut-out on it. Left out for the Role and a Persona, whose faces stay uncut. */
+    colour?: string;
     /** What that picture is called: "Reference image", "Role image". */
     pictureName: string;
     /** What that square is called. */
@@ -408,6 +414,9 @@ function ExpressionRow<T>({ owner, api, heading, emotion, expression, price, com
         if (ownBusy) announce(`${label}: ${ownBusy}`);
     }, [ownBusy, label]);
     const src = expression ? referenceImageUrl(expression.imagePath) : null;
+    const face = expression
+        ? roundFace({ ...expression, cutoutPath: owner.colour ? expression.cutoutPath : null, crop: expression.crop ?? owner.defaultCrop }, owner.colour ?? '')
+        : null;
     const canDraw = owner.picturePath !== null;
     const drawLabel = price === null ? 'Draw' : `Draw · ${usd(price)}`;
 
@@ -507,9 +516,9 @@ function ExpressionRow<T>({ owner, api, heading, emotion, expression, price, com
                 aria-label={`${label} Expression${expression ? (expression.outdated ? ', drawn from an earlier picture' : '') : ', none yet'}`}
                 onClick={onToggle}
             >
-                {src ? (
+                {face ? (
                     <span className="relative flex-none">
-                        <PortraitImage portrait={{ src, crop: expression!.crop ?? owner.defaultCrop }} className="size-12" />
+                        <PortraitImage portrait={face} className="size-12" />
                         {/* An outdated one says so on its tile, not only in its panel (docs/ui-audit-2026-11-21.md, M5). */}
                         {expression!.outdated && (
                             <span className="absolute -right-1 -bottom-1 rounded-full border border-line bg-banner-surface px-1 text-xs leading-4 font-semibold text-text" aria-hidden="true">
@@ -702,10 +711,11 @@ function ExpressionRow<T>({ owner, api, heading, emotion, expression, price, com
             <div className="basis-full empty:hidden">
                 <UndoNotice undo={undo} />
             </div>
-            {cropping && src && (
+            {cropping && src && face && (
                 <PortraitCropper
                     name={heading}
                     src={src}
+                    round={face}
                     initial={expression!.crop ?? owner.defaultCrop}
                     saving={busy !== null}
                     error={cropError}

@@ -26,7 +26,8 @@ export function portraitPlacement(crop: PortraitCrop): CSSProperties {
 /**
  * A Character's Portrait in a round frame (CONTEXT: "Portrait"): the chosen square of their
  * Reference image, or, with none chosen, DEFAULT_PORTRAIT_CROP. The frame's size comes from
- * the parent through `className`.
+ * the parent through `className`. A cut-out stands on its `fill`; a ring in that same colour then
+ * keeps a gap from it, or the two would read as one disc.
  */
 export function PortraitImage({
     portrait,
@@ -44,13 +45,25 @@ export function PortraitImage({
     /** The colour of a ring round it, 2.5px inside its size. */
     ring?: string;
 }) {
-    const { src } = portrait;
+    const { src, fill } = portrait;
     const placed = portraitPlacement(portrait.crop ?? DEFAULT_PORTRAIT_CROP);
+    const picture = (
+        // eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder
+        <img className="absolute h-auto max-w-none" src={src} alt={alt ?? ''} style={placed} draggable={false} {...(imageData ? { [`data-${imageData}`]: '' } : {})} />
+    );
+    if (fill && ring) {
+        return (
+            <span className={['block rounded-full p-0.5', className].filter(Boolean).join(' ')} style={{ border: `2.5px solid ${ring}` }} aria-hidden={alt ? undefined : true}>
+                <span className="relative block size-full overflow-hidden rounded-full" style={{ background: fill }}>
+                    {picture}
+                </span>
+            </span>
+        );
+    }
     return (
-        <span className={['relative block overflow-hidden rounded-full bg-surface-raised', className].filter(Boolean).join(' ')} style={ring ? { border: `2.5px solid ${ring}` } : undefined} aria-hidden={alt ? undefined : true}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder */}
+        <span className={['relative block overflow-hidden rounded-full bg-surface-raised', className].filter(Boolean).join(' ')} style={ring ? { border: `2.5px solid ${ring}` } : fill ? { background: fill } : undefined} aria-hidden={alt ? undefined : true}>
             {/* The whole image, scaled and shifted so the square fills the frame. */}
-            <img className="absolute h-auto max-w-none" src={src} alt={alt ?? ''} style={placed} draggable={false} {...(imageData ? { [`data-${imageData}`]: '' } : {})} />
+            {picture}
         </span>
     );
 }

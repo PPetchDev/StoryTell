@@ -124,7 +124,8 @@ export class ExpressionApiController {
         type: StoryResponseBodyDTO,
         description:
             "Keeps an uploaded see-through PNG or WebP as the Expression's cut-out for the Visual novel stage, replacing any there; free. " +
-            'Refused without the Expression (404), or for a picture with no see-through pixel (415.002.014).',
+            'Refused without the Expression (404), for a picture with no see-through pixel (415.002.014), ' +
+            "or for one of another shape than the Expression's own picture (422.002.023); any size of the same shape will do.",
     })
     uploadCutout(
         @Id('storyId') storyId: number,

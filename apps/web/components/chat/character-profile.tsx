@@ -6,9 +6,9 @@ import { TEXT_BOX } from '@/components/chat/chat-classes';
 import { DiaryChat, DiarySection } from '@/components/chat/diary-section';
 import { PortraitImage } from '@/components/portrait/portrait-image';
 import { Sheet } from '@/components/sheet/sheet';
-import { characterColour } from '@/lib/character-colour';
+import { characterColour, roundFace } from '@/lib/character-colour';
 import type { Message } from '@/lib/chat';
-import { EMOTION_LABEL } from '@/lib/expressions';
+import { EMOTION_LABEL, sizedSrc } from '@/lib/expressions';
 import { renderUser } from '@/lib/memory';
 import { shortNames } from '@/lib/short-name';
 import { Character, referenceImageUrl } from '@/lib/story';
@@ -305,7 +305,9 @@ function CharacterProfileSheet({
                     // eslint-disable-next-line @next/next/no-img-element -- served by the API from the image folder
                     <img
                         className="block h-auto max-h-[40dvh] max-w-full self-center rounded-xl bg-surface-raised object-contain"
-                        src={referenceImageUrl(character.referenceImagePath)}
+                        // Cut out, on their Character colour, as their round faces are (roundFace).
+                        src={character.referenceCutoutPath ? sizedSrc(referenceImageUrl(character.referenceCutoutPath), 1280) : referenceImageUrl(character.referenceImagePath)}
+                        style={character.referenceCutoutPath ? { background: colour } : undefined}
                         alt={`Reference image of ${name}`}
                         draggable={false}
                     />
@@ -350,7 +352,7 @@ function CharacterProfileSheet({
                         {character.expressions.map((expression) => (
                             <li key={expression.emotion} className="flex flex-col items-center gap-1 text-sm text-muted">
                                 <PortraitImage
-                                    portrait={{ src: referenceImageUrl(expression.imagePath), crop: expression.crop ?? character.portraitCrop }}
+                                    portrait={roundFace({ ...expression, crop: expression.crop ?? character.portraitCrop }, colour)}
                                     className="size-12"
                                 />
                                 <span>{EMOTION_LABEL[expression.emotion]}</span>

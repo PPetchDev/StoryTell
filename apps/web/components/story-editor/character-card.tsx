@@ -166,6 +166,7 @@ export function CharacterCard(props: CharacterCardProps) {
             <ReferenceImage
                 storyId={props.storyId}
                 character={character}
+                colour={props.colour}
                 imageStyle={props.imageStyle}
                 flush={props.flush}
                 commit={props.commit}
@@ -173,6 +174,7 @@ export function CharacterCard(props: CharacterCardProps) {
             <Expressions
                 storyId={props.storyId}
                 character={character}
+                colour={props.colour}
                 commit={props.commit}
                 flush={props.flush}
                 onDrawn={props.onExpressionDrawn}

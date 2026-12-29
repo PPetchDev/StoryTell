@@ -399,6 +399,113 @@ for (const [name, frameMs] of [
     });
 }
 
+test('the last reply of a Watch is told when the word that the Watch has ended comes before the Chat is read', async ({ page, request }) => {
+    const { url, api } = await makeChat(request);
+    await script(request, SHORT, SHORT, slowly(LONG, 600));
+    await page.goto(url);
+    await expect(composerOf(page)).toBeVisible();
+    // The API says that the last reply is stored and, moments later, that the Watch has ended: both are here before the Chat.
+    await page.route((asked) => asked.pathname === api, async (route) => {
+        const answer = await route.fetch();
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        await route.fulfill({ response: answer });
+    });
+    // What the caret stands in, each time it comes to another: a Message, or the reply that is not stored yet.
+    await page.evaluate(() => {
+        const told: string[] = [];
+        (window as unknown as { toldIn: string[] }).toldIn = told;
+        new MutationObserver(() => {
+            const reply = document.querySelector('[data-telling-caret]')?.closest('[data-reply]');
+            const name = reply && (reply.getAttribute('data-message-id') ?? 'coming');
+            if (name && told.at(-1) !== name) told.push(name);
+        }).observe(document.body, { childList: true, subtree: true });
+    });
+    await (await doorItem(page, 'Watch the story')).tap();
+    const sheet = page.getByRole('dialog', { name: 'Watch the story' });
+    await sheet.getByText('3', { exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Start watching' }).tap();
+    await expect(page.locator('[data-band="watch-ended"]')).toHaveText(/Watched 3 replies/, { timeout: 20_000 });
+    const last = String((await (await request.get(api)).json()).messages.at(-1).id);
+    await expect(page.locator(`[data-message-id="${last}"]`)).toBeVisible();
+    // Told as it came, and on from there once stored: never the reply before it over again.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { toldIn: string[] }).toldIn.slice(-2))).toEqual(['coming', last]);
+});
+
+/** Holds back the reads of the Chat, from the page, that `which` picks (by how many Messages they have, and which with that many it is, from 1); answers what lets them all through. */
+async function holdReads(page: Page, api: string, which: (messages: number, nth: number) => boolean) {
+    const held: (() => Promise<void>)[] = [];
+    const seen = new Map<number, number>();
+    await page.route((asked) => asked.pathname === api, async (route) => {
+        if (route.request().method() !== 'GET') return route.continue();
+        const answer = await route.fetch();
+        const { length } = (await answer.json()).messages;
+        const nth = (seen.get(length) ?? 0) + 1;
+        seen.set(length, nth);
+        if (!which(length, nth)) return route.fulfill({ response: answer });
+        await new Promise<void>((resolve) => held.push(async () => (await route.fulfill({ response: answer }), resolve())));
+    });
+    return { count: () => held.length, release: async () => void (await Promise.all(held.map((go) => go()))) };
+}
+
+async function watchThree(page: Page) {
+    await (await doorItem(page, 'Watch the story')).tap();
+    const sheet = page.getByRole('dialog', { name: 'Watch the story' });
+    await sheet.getByText('3', { exact: true }).tap();
+    await sheet.getByRole('button', { name: 'Start watching' }).tap();
+}
+
+const FRESH = 'Fresh wind over the gallery.\n\n@Mira: So you stand.';
+/** Sends, lets the held reads through once the reply is there, and looks that they change nothing. */
+async function sendThenRelease(page: Page, reads: { release(): Promise<void> }) {
+    await send(page, 'I stand up.');
+    await expect(page.getByText('So you stand.')).toBeVisible();
+    await expect(page.locator('[data-reply][data-message-id]').last()).toContainText('So you stand.');
+    await reads.release();
+    // Long enough for a late read to be drawn: what is looked for is that nothing happens.
+    await page.waitForTimeout(700);
+    await expect(page.getByText('So you stand.')).toBeVisible();
+    await expect(page.getByText('I stand up.')).toBeVisible();
+}
+
+for (const last of ['comes first', 'is refused'] as const) {
+    test(`a read of a Watch that comes late, after a send, leaves the new reply on the page: the last read ${last}`, async ({ page, request }) => {
+        const { url, api } = await makeChat(request);
+        await script(request, SHORT, SHORT, SHORT, FRESH);
+        await page.goto(url);
+        // Of the two reads with the third reply, the first hangs.
+        const reads = await holdReads(page, api, (messages, nth) => messages === 4 && nth === 1);
+        if (last === 'is refused') {
+            let nth = 0;
+            await page.route((asked) => asked.pathname === api, async (route) => {
+                if (route.request().method() !== 'GET') return route.fallback();
+                const { messages } = await (await route.fetch()).json();
+                if (messages.length === 4 && ++nth === 2) return route.fulfill({ status: 500, json: { error: { code: '500.000.001', message: 'No.' } } });
+                return route.fallback();
+            });
+        }
+        await watchThree(page);
+        await expect(page.locator('[data-band="watch-ended"]')).toHaveText(/Watched 3 replies/, { timeout: 20_000 });
+        expect(reads.count()).toBe(1);
+        await sendThenRelease(page, reads);
+    });
+}
+
+test('the read after a Stop that comes late, after a send, leaves the new reply on the page', async ({ page, request }) => {
+    const { url, api } = await makeChat(request);
+    await script(request, SHORT, slowly(SHORT, 20_000), FRESH);
+    await page.goto(url);
+    // The first read with one reply is the Watch's own; the next is the Stop's.
+    const reads = await holdReads(page, api, (messages, nth) => messages === 2 && nth === 2);
+    await watchThree(page);
+    const band = page.locator('[data-band="watch"]');
+    await expect(band).toContainText('2 of 3', { timeout: 20_000 });
+    await expect(page.locator('[data-reply][data-message-id]')).toHaveCount(2);
+    await band.getByRole('button', { name: 'Stop' }).tap();
+    await expect(band).toHaveCount(0);
+    await expect.poll(reads.count).toBe(1);
+    await sendThenRelease(page, reads);
+});
+
 test('with Check replies off a reply streams as it is written, untold', async ({ page, request }) => {
     const { url } = await makeChat(request, false);
     await script(request, { text: SHORT, model: 'glm-5.3', pieceSize: 4, pieceDelayMs: 40 });

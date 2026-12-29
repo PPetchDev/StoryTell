@@ -166,7 +166,7 @@ test('draws a Happy Expression from the Reference image, showing its price first
     await expect(sad.getByRole('button', { name: 'Draw · $0.05' })).toBeEnabled();
     await expect(happy.getByRole('status')).toBeVisible();
     const thumbnail = happyTile.locator('img');
-    await expect(thumbnail).toHaveAttribute('src', /expressions\/story-\d+\/character-\d+-joy-[0-9a-f]+\.png$/);
+    await expect(thumbnail).toHaveAttribute('src', /expressions\/story-\d+\/character-\d+-joy-[0-9a-f]+-cutout\.png\?w=640$/);
     // Drawn, its row folds back into the tile (Sad is the open one); a tap opens it again.
     await expect(happyTile).toHaveAttribute('aria-expanded', 'false');
     await openExpression(page, 'Character 1', 'Happy');
@@ -232,7 +232,7 @@ test('a draw that takes longer than half a minute still arrives in its row', asy
     // The thumbnail is in the tile.
     await expect(expressionTile(page.getByRole('region', { name: 'Character 1' }), 'Scared').locator('img')).toHaveAttribute(
         'src',
-        /character-\d+-fear-[0-9a-f]+\.png$/,
+        /character-\d+-fear-[0-9a-f]+-cutout\.png\?w=640$/,
         { timeout: 60_000 },
     );
     await expect(fear.getByRole('alert')).toHaveCount(0);

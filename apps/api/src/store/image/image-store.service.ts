@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 
 import { AppConfig } from '../../config/app-config.js';
-import { ImageNotFoundError, InvalidImagePathError } from '../../errors/image.errors.js';
+import { CutoutShapeMismatchError, ImageNotFoundError, InvalidImagePathError } from '../../errors/image.errors.js';
 import { ImageData } from '../../service/model-gateway/model-gateway.js';
 
 /** The extension a stored image gets, by MIME type; the inverse of MIME_TYPES. */
@@ -185,6 +185,16 @@ export class ImageStoreService {
         }
     }
 
+    /**
+     * Refuses a cut-out of another shape than the stored picture it belongs to (.scratch/stage-pictures/spec.md,
+     * "Upload a cut-out"); any size will do. A picture that won't decode has no shape to compare, so it refuses nothing.
+     */
+    async requireSameShape(picturePath: string, cutout: Buffer): Promise<void> {
+        const picture = await shownSize((await this.read(picturePath)).bytes);
+        const cut = await shownSize(cutout);
+        if (picture && cut && !sameShape(picture, cut)) throw new CutoutShapeMismatchError();
+    }
+
     /** Writes the bytes at `relativePath`, creating the folders on the way. */
     async write(relativePath: string, bytes: Buffer): Promise<void> {
         const absolutePath = this.resolve(relativePath);
@@ -218,6 +228,26 @@ export class ImageStoreService {
         }
         return absolutePath;
     }
+}
+
+interface Size {
+    width: number;
+    height: number;
+}
+
+/** The picture's size as a browser shows it, turned upright, read from its header; undefined when it can't be read. */
+async function shownSize(bytes: Buffer): Promise<Size | undefined> {
+    try {
+        const { width, height, orientation = 1 } = await sharp(bytes).metadata();
+        return orientation >= 5 ? { width: height, height: width } : { width, height };
+    } catch {
+        return undefined;
+    }
+}
+
+/** Whether one is the other scaled, give or take the one pixel of the smaller that scaling to whole pixels can cost. */
+function sameShape(a: Size, b: Size): boolean {
+    return Math.abs(a.width * b.height - b.width * a.height) <= Math.max(a.width, a.height, b.width, b.height);
 }
 
 /** Whether the picture has more than one frame, read from its header. */

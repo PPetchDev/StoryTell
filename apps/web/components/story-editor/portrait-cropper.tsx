@@ -4,6 +4,7 @@ import { PointerEvent, useRef, useState } from 'react';
 
 import { DEFAULT_PORTRAIT_CROP, PortraitImage } from '@/components/portrait/portrait-image';
 import { Sheet } from '@/components/sheet/sheet';
+import type { Portrait } from '@/lib/character-colour';
 import { PortraitCrop } from '@/lib/story';
 
 /** The smallest square, as a fraction of the image's width: about a face in a full-body image. */
@@ -32,6 +33,8 @@ export function clampCrop(crop: PortraitCrop, heightUnits: number): PortraitCrop
 interface PortraitCropperProps {
     name: string;
     src: string;
+    /** What the round preview shows, in the square being picked; the picture itself by default. */
+    round?: Portrait;
     initial: PortraitCrop | null;
     saving: boolean;
     /** Why the last save failed, shown in the sheet. */
@@ -49,7 +52,7 @@ interface PortraitCropperProps {
  * picker (audit L32); size it with the slider, and see the round picture the Chat will show.
  * Only the square holds a finger's drag; the rest of the picture scrolls the sheet (M45).
  */
-export function PortraitCropper({ name, src, initial, saving, error, onSave, onClose, sheetLabel, title, imageAlt }: PortraitCropperProps) {
+export function PortraitCropper({ name, src, round = { src, crop: null }, initial, saving, error, onSave, onClose, sheetLabel, title, imageAlt }: PortraitCropperProps) {
     const stage = useRef<HTMLDivElement>(null);
     /** The image's height in widths, once it has loaded. */
     const [heightUnits, setHeightUnits] = useState<number | null>(null);
@@ -177,7 +180,7 @@ export function PortraitCropper({ name, src, initial, saving, error, onSave, onC
                     </label>
                     </div>
                     <div className="flex flex-none flex-col items-center gap-1">
-                        <PortraitImage portrait={{ src, crop: shown }} className="size-14" />
+                        <PortraitImage portrait={{ ...round, crop: shown }} className="size-14" />
                         <span className="hint">In the Chat</span>
                     </div>
                 </div>

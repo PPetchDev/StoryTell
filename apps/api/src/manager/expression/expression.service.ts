@@ -184,6 +184,7 @@ export class ExpressionManagerService {
         if (!ImageStoreService.sniffMimeType(bytes)) throw new UnsupportedImageError();
         const extension = await ImageStoreService.seeThroughExtension(bytes);
         if (!extension) throw new NotSeeThroughError();
+        await this.imageStore.requireSameShape(expression.imagePath, bytes);
         const cutoutPath = expressionImagePath(storyId, characterId, emotion, extension).replace(/\.(png|webp)$/, '-cutout.$1');
         await this.imageStore.write(cutoutPath, bytes);
         let previous: { cutoutPath: string | null; frames: ExpressionFrames | null } | false;

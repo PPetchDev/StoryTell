@@ -109,6 +109,13 @@ export class NotSeeThroughError extends AppError {
     }
 }
 
+/** An uploaded cut-out of another shape (width to height) than the picture it belongs to: the picture's face square would miss the face on it. */
+export class CutoutShapeMismatchError extends AppError {
+    constructor() {
+        super('422.002.023', "A cut-out must have the same shape as its picture. Keep the empty space around the figure: don't trim or crop it.");
+    }
+}
+
 /** The app's own background remover was asked for by name where it is not set up (its model file is missing). */
 export class OwnCutoutUnavailableError extends AppError {
     constructor() {

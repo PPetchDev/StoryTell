@@ -536,6 +536,8 @@ export function ChatScreen({ initial, cast, characters, portraits, scenes, looks
     ) => {
         const stop = new AbortController();
         stopRef.current = stop;
+        // A send has let go of a running Watch already.
+        if (!watching) watch.dropReads();
         setWriting(true);
         setError(null);
         setRollback(null);

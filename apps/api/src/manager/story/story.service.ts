@@ -946,6 +946,7 @@ export class StoryManagerService {
         if (!ImageStoreService.sniffMimeType(bytes)) throw new UnsupportedImageError();
         const extension = await ImageStoreService.seeThroughExtension(bytes);
         if (!extension) throw new NotSeeThroughError();
+        await this.imageStore.requireSameShape(cutFrom, bytes);
         // A fresh name per upload, so a browser never shows the replaced cut-out from its cache.
         const cutoutPath = `reference-images/story-${storyId}/character-${characterId}-cutout-${randomBytes(6).toString('hex')}.${extension}`;
         await this.imageStore.write(cutoutPath, bytes);

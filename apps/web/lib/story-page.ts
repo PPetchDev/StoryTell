@@ -1,4 +1,4 @@
-import { characterColour } from './character-colour';
+import { characterColour, type Portrait, roundFace } from './character-colour';
 import type { ChatListItem, ChatListResponse } from './chat';
 import { EVERYDAY_EMOTIONS, type EverydayEmotion } from './expressions';
 import { playedAgo } from './home';
@@ -72,13 +72,15 @@ export interface CastFace {
     emotion: 'usual' | EverydayEmotion;
     picture: CastPicture;
     /** The round picture on its button; null shows the initial. */
-    round: { src: string; crop: PortraitCrop | null } | null;
+    round: Portrait | null;
 }
 
 type Pictured = Pick<Character, 'id' | 'name' | 'introducedAs' | 'introduction' | 'signatureColour' | 'referenceImagePath' | 'referenceCutoutPath' | 'portraitCrop' | 'expressions'>;
 
 /** A Character's faces to look at: never one of an intimate scene, not even its name. */
-function facesOf(character: Pictured, usual: CastPicture): CastFace[] {
+function facesOf(character: Pictured, usual: CastPicture, colour: string): CastFace[] {
+    const round = (imagePath: string, cutoutPath: string | null | undefined, crop: PortraitCrop | null): Portrait =>
+        cutoutPath ? roundFace({ imagePath, cutoutPath, crop }, colour) : { src: `${referenceImageUrl(imagePath)}?w=640`, crop };
     const faces = EVERYDAY_EMOTIONS.flatMap((emotion): CastFace[] => {
         const drawn = character.expressions.find((expression) => expression.emotion === emotion);
         if (!drawn) return [];
@@ -86,13 +88,13 @@ function facesOf(character: Pictured, usual: CastPicture): CastFace[] {
             {
                 emotion,
                 picture: drawn.cutoutPath ? { kind: 'figure', src: referenceImageUrl(drawn.cutoutPath) } : { kind: 'arch', src: referenceImageUrl(drawn.imagePath) },
-                round: { src: `${referenceImageUrl(drawn.imagePath)}?w=640`, crop: drawn.crop ?? character.portraitCrop },
+                round: round(drawn.imagePath, drawn.cutoutPath, drawn.crop ?? character.portraitCrop),
             },
         ];
     });
     if (faces.length === 0) return [];
-    const round = character.referenceImagePath ? { src: `${referenceImageUrl(character.referenceImagePath)}?w=640`, crop: character.portraitCrop } : null;
-    return [{ emotion: 'usual', picture: usual, round }, ...faces];
+    const own = character.referenceImagePath ? round(character.referenceImagePath, character.referenceCutoutPath, character.portraitCrop) : null;
+    return [{ emotion: 'usual', picture: usual, round: own }, ...faces];
 }
 
 /** Their own picture, for "As usual" in full screen. */
@@ -134,14 +136,15 @@ export function asIntroduced(text: string, characters: ReadonlyArray<Pick<Charac
 /** The whole cast in the Story's own order, met or not. */
 export function castOf(characters: readonly Pictured[]): CastMember[] {
     return characters.map((character, index) => {
+        const colour = characterColour(character.id, characters);
         return {
             id: character.id,
             name: introducedName(character) || character.name.trim() || `Character ${index + 1}`,
             introduction: (character.introduction ?? '').trim(),
-            colour: characterColour(character.id, characters),
+            colour,
             picture: stagePictureOf(character),
             crop: character.portraitCrop,
-            faces: facesOf(character, pictureOf(character)),
+            faces: facesOf(character, pictureOf(character), colour),
         };
     });
 }
