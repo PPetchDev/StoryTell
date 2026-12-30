@@ -4,7 +4,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 
 import { ChatRoomCharacterEntity, ChatRoomStateEntity, ChatVisitedPlaceEntity } from './room.entities.js';
 
-/** A spot on a room's grid. */
+/** A spot in a Room: whole tiles on the grid, half tiles in a painted Room. */
 export interface RoomSpot {
     col: number;
     row: number;

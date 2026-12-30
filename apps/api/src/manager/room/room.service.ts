@@ -1,9 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
-import { PlaceNotOpenError } from '../../errors/chat.errors.js';
-import { CharacterNotFoundError, PlaceNotFoundError } from '../../errors/story.errors.js';
+import { NobodyCanStandThereError, PlaceNotOpenError } from '../../errors/chat.errors.js';
+import { CharacterNotFoundError, PaintedRoomNotFoundError, PlaceNotFoundError } from '../../errors/story.errors.js';
+import type { TimeOfDay } from '../../model/chat/entities/chat.entity.js';
 import { RoomModelService } from '../../model/room/room.service.js';
 import type { RoomSpot, RoomState } from '../../model/room/room.service.js';
+import { paintedRoomOf } from '../../model/stage/painted/index.js';
+import { canStand, nearestGround } from '../../model/stage/painted/painted-room.js';
+import type { PaintedRoom } from '../../model/stage/painted/painted-room.js';
 import { placeKey } from '../../model/stage/room-layout.js';
 import type { PlaceRoom } from '../../model/stage/room-layout.js';
 import type { PlaceFloor, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
@@ -36,12 +40,29 @@ export interface RoomCharacterView {
     row: number | null;
 }
 
+/** A door of a painted Room, tied to this Story: the Place of that name, or none. */
+export interface PaintedDoorView {
+    key: string;
+    toPlaceId: number | null;
+    open: boolean;
+}
+
+/** What a painted Room's answer has that a grid Room's does not. */
+export interface PaintedRoomInChatView {
+    key: string;
+    timeOfDay: TimeOfDay | null;
+    doors: PaintedDoorView[];
+}
+
 export interface ChatRoomView {
     place: RoomPlaceView;
     room: PlaceRoom | null;
     currentPlaceId: number | null;
     owner: RoomSpot | null;
     characters: RoomCharacterView[];
+    /** Only for a painted Room (.scratch/painted-rooms/spec.md); a grid Room's answer has neither. */
+    kind?: 'painted';
+    painted?: PaintedRoomInChatView;
 }
 
 /**
@@ -65,20 +86,35 @@ export class RoomManagerService {
 
     /** 404 for a Chat or Place not in this Story (the Account's), then 403 for a Place not open. */
     async get(storyId: number, chatId: number, placeId: number): Promise<ChatRoomView> {
-        const { place, current, here } = await this.openPlace(storyId, chatId, placeId);
-        return this.view(chatId, place, current, here);
+        return this.view(chatId, await this.openPlace(storyId, chatId, placeId));
+    }
+
+    /** A painted Room's own data, the same for every Story: its ground, things, doors, things to use and townspeople. */
+    painted(key: string): PaintedRoom {
+        const room = paintedRoomOf(key);
+        if (!room) throw new PaintedRoomNotFoundError();
+        return room;
+    }
+
+    /** Whether that Place of the Story has a painted Room; false for one that is not there. */
+    async isPainted(storyId: number, placeId: number): Promise<boolean> {
+        return paintedRoomOf((await this.stage.placeOf(storyId, placeId))?.paintedRoom ?? null) !== null;
     }
 
     /**
      * Saves where the owner and Characters stand in an open Place's room; `owner` undefined keeps
-     * the owner's spot, null clears it. A Character outside the Story is CharacterNotFoundError.
+     * the owner's spot, null clears it. A Character outside the Story is CharacterNotFoundError; a
+     * spot of a painted Room where nobody can stand is NobodyCanStandThereError. The caller keeps a
+     * grid Room's spots on the grid.
      */
     async setState(storyId: number, chatId: number, placeId: number, owner: RoomSpot | null | undefined, characters: RoomState['characters']): Promise<ChatRoomView> {
-        const { place, current, here, cast } = await this.openPlace(storyId, chatId, placeId);
-        const ids = new Set(cast.map((character) => character.id));
+        const found = await this.openPlace(storyId, chatId, placeId);
+        const ids = new Set(found.cast.map((character) => character.id));
         if (characters.some((spot) => !ids.has(spot.characterId))) throw new CharacterNotFoundError();
-        await this.rooms.saveState(chatId, place.id, owner, characters);
-        return this.view(chatId, place, current, here);
+        const painted = paintedRoomOf(found.place.paintedRoom);
+        if (painted && [...(owner ? [owner] : []), ...characters].some((spot) => !canStand(painted, spot))) throw new NobodyCanStandThereError();
+        await this.rooms.saveState(chatId, found.place.id, owner, characters);
+        return this.view(chatId, found);
     }
 
     private async openPlace(storyId: number, chatId: number, placeId: number) {
@@ -99,17 +135,21 @@ export class RoomManagerService {
             const place = byKey.get(placeKey(name));
             if (place) open.add(place.id);
         }
-        return { places, open, current, here: where.here, cast: where.cast };
+        return { places, open, current, here: where.here, cast: where.cast, timeOfDay: where.timeOfDay };
     }
 
-    private async view(chatId: number, place: StoryPlaceEntity, current: StoryPlaceEntity | null, here: { id: number; name: string }[]): Promise<ChatRoomView> {
+    private async view(chatId: number, found: Awaited<ReturnType<RoomManagerService['openPlace']>>): Promise<ChatRoomView> {
+        const { place, current, here } = found;
         const state = await this.rooms.stateOf(chatId, place.id);
-        const spots = new Map(state.characters.map((spot) => [spot.characterId, spot]));
+        const painted = paintedRoomOf(place.paintedRoom);
+        // A spot saved before the painted Room's ground changed may be inside something now: the nearest ground then.
+        const kept = (spot: RoomSpot | null | undefined) => (spot && painted ? nearestGround(painted, spot) : (spot ?? null));
+        const spots = new Map(state.characters.map((spot) => [spot.characterId, kept(spot)]));
         return {
             place: { id: place.id, name: place.name, floor: place.floor, x: place.x, y: place.y },
             room: place.room,
             currentPlaceId: current?.id ?? null,
-            owner: state.owner,
+            owner: kept(state.owner),
             characters:
                 current?.id === place.id
                     ? here.map((character) => ({
@@ -119,6 +159,15 @@ export class RoomManagerService {
                           row: spots.get(character.id)?.row ?? null,
                       }))
                     : [],
+            ...(painted ? { kind: 'painted' as const, painted: { key: painted.key, timeOfDay: found.timeOfDay, doors: doorsIn(painted, found) } } : {}),
         };
     }
+}
+
+/** Each door with the Story's Place of its name, never the Place the door is in; a door with none is painted wall. */
+function doorsIn(painted: PaintedRoom, { place, places, open }: { place: StoryPlaceEntity; places: StoryPlaceEntity[]; open: Set<number> }): PaintedDoorView[] {
+    return painted.doors.map((door) => {
+        const to = places.find((one) => one.placeKey === placeKey(door.place) && one.id !== place.id);
+        return { key: door.key, toPlaceId: to?.id ?? null, open: to !== undefined && open.has(to.id) };
+    });
 }

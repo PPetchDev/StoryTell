@@ -148,6 +148,10 @@ export class StoryPlaceEntity {
     @Column({ type: 'jsonb', nullable: true })
     room: PlaceRoom | null;
 
+    /** The key of its painted Room (.scratch/painted-rooms/spec.md), in place of `room`; null for a grid Room. */
+    @Column({ name: 'painted_room', type: 'text', nullable: true })
+    paintedRoom: string | null;
+
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;
 }

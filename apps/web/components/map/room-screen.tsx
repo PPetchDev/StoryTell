@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ReactNode, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
@@ -50,6 +51,9 @@ import { useWideScreen } from '@/lib/use-wide-screen';
 // The Room (CONTEXT.md; brief 2026-12-21-room-isometric-brief): a Place's floor, furniture, doors and who is
 // there, drawn as an isometric 2:1 room. The owner walks; nothing here changes the Chat's Place, the story,
 // memory or a Turn (view only). The locked grid (15 x 18 tiles) and the 482 x 578 window are untouched.
+
+/** Its own code: a grid Room never loads it. */
+const PaintedRoomScreen = dynamic(() => import('@/components/map/painted/painted-room-screen').then((module) => module.PaintedRoomScreen), { ssr: false });
 
 const ROOM_CANVAS = { w: ISO_WORLD_W, h: ISO_WORLD_H };
 const CHIP_MS = 1500;
@@ -123,10 +127,16 @@ export function RoomScreen({ storyId, chatId, placeId, from }: { storyId: string
     const rooms = useApiQuery<RoomsList>(roomsPath(storyId, chatId));
     const places = useApiQuery<Places>(`/stories/${storyId}/places`);
 
-    // The owner's sprite loads while the room's own data loads, so it never flashes in (brief section 5).
+    // The owner's sprite loads while the rest of the room's data loads, so it never flashes in (brief section 5). Not before
+    // the Room is known to be a grid one: a painted Room has the same pictures on one sheet, and would load them twice.
+    const grid = view.status === 'ready' && !view.data.painted;
     useEffect(() => {
-        void warmOwnerSprite();
-    }, []);
+        if (grid) void warmOwnerSprite();
+    }, [grid]);
+
+    if (view.status === 'ready' && view.data.painted) {
+        return <PaintedRoomScreen storyId={storyId} chatId={chatId} view={view.data} painted={view.data.painted} places={places.status === 'ready' ? places.data : null} from={from} />;
+    }
 
     const failed = [view, rooms, places].find((one) => one.status === 'error');
     if (failed && failed.status === 'error') {

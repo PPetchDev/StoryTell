@@ -63,6 +63,10 @@ const DARK = {
     '--name-plate': 'rgba(29, 19, 86, 0.88)',
     '--on-picture-text': '#fff0f4',
     '--on-picture-warning': '#ffc46b',
+    '--painted-plate': 'rgba(22, 18, 34, 0.86)',
+    '--painted-line': 'rgba(232, 195, 122, 0.55)',
+    '--painted-name': '#e8c37a',
+    '--painted-muted': '#cdbbe8',
     '--scrim': 'rgba(9, 4, 38, 0.66)',
     '--shadow-soft': 'rgb(0 0 0 / 0.18)',
     '--shadow': 'rgba(0, 0, 0, 0.4)',
@@ -315,6 +319,9 @@ pair('Add button dashed edge on the card (H14)', '--field-line', SF, 3);
 pair('Cover badge on 78% black over a white cover', '--on-picture-warning', ['#ffffff', 'rgba(0,0,0,0.78)']);
 pair('Home Draft badge on its scrim over a white cover', '--on-picture-warning', ['#ffffff', '--picture-badge']);
 pair('Picker caption on its scrim over a white picture', '--on-picture-text', ['#ffffff', 'rgba(5,3,12,0.85)']);
+pair('Painted Room text on its plate over a white picture', '--on-picture-text', ['#ffffff', '--painted-plate']);
+pair('Painted Room name on its plate over a white picture', '--painted-name', ['#ffffff', '--painted-plate']);
+pair('Painted Room quiet line on its plate over a white picture', '--painted-muted', ['#ffffff', '--painted-plate']);
 pair('Danger text on raised surface (Reset row pressed)', '--danger', SR);
 pair('Warning text on raised surface', '--warning', SR);
 pair('Snapshot placeholder text at its faintest pulse (opacity .75)', '--muted', SF, 4.5, { op: 0.75, under: BG });

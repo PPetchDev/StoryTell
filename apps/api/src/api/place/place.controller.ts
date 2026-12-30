@@ -7,6 +7,7 @@ import { NoImageFileError } from '../../errors/image.errors.js';
 import { PlaceManagerService } from '../../manager/place/place.service.js';
 import type { StageLight } from '../../model/stage/stage.entities.js';
 import { MAX_UPLOAD_MB, UploadTooLargeFilter } from '../expression/expression.controller.js';
+import { SetPaintedRoomRequestBodyDTO } from '../room/dto/painted-room.dto.js';
 import { PlaceRoomResponseBodyDTO, SetPlaceRoomRequestBodyDTO } from '../room/dto/room.dto.js';
 import {
     AddPlaceRequestBodyDTO,
@@ -88,10 +89,21 @@ export class PlaceApiController {
         type: PlaceRoomResponseBodyDTO,
         description:
             'Lays out the room, or clears it with room null; all or none. Refused with a door to a Place outside the Story (404.003.160), ' +
-            'a broken layout rule, a door to its own Place or two doors to one Place (422.003.175), or a wrong type, unknown piece, over 30 pieces or 8 doors (400).',
+            'a broken layout rule, a door to its own Place or two doors to one Place (422.003.175), a Place with a painted Room (409.003.180), or a wrong type, unknown piece, over 30 pieces or 8 doors (400).',
     })
     setRoom(@Id('storyId') storyId: number, @Id('placeId') placeId: number, @Body() body: SetPlaceRoomRequestBodyDTO): Promise<PlaceRoomResponseBodyDTO> {
         return this.places.setRoom(storyId, placeId, body.room);
+    }
+
+    @Put(':placeId/painted-room')
+    @ApiOkResponse({
+        type: PlaceRoomResponseBodyDTO,
+        description:
+            'Gives the Place a painted Room by its key, or a grid Room again with key null; a change clears where people stood there, but for another layout of the same town. ' +
+            'Refused with a key that is not a painted Room (404.003.179), or a Place with a room laid out (409.003.180).',
+    })
+    setPaintedRoom(@Id('storyId') storyId: number, @Id('placeId') placeId: number, @Body() body: SetPaintedRoomRequestBodyDTO): Promise<PlaceRoomResponseBodyDTO> {
+        return this.places.setPaintedRoom(storyId, placeId, body.key);
     }
 
     @Post(':placeId/draw')

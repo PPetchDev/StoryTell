@@ -74,6 +74,10 @@
     --color-name-plate: var(--name-plate);
     --color-on-picture-text: var(--on-picture-text);
     --color-on-picture-warning: var(--on-picture-warning);
+    --color-painted-plate: var(--painted-plate);
+    --color-painted-line: var(--painted-line);
+    --color-painted-name: var(--painted-name);
+    --color-painted-muted: var(--painted-muted);
     --color-scrim: var(--scrim);
     --color-shadow-soft: var(--shadow-soft);
     --color-shadow: var(--shadow);
@@ -284,6 +288,11 @@
     /* Text on a picture's dark scrim: the scrim is the same in both themes, so these are too. */
     --on-picture-text: #fff0f4;
     --on-picture-warning: #ffc46b;
+    /* What lies over a painted Room, whose picture is the same in both themes: its plate, edge, names and quiet lines. */
+    --painted-plate: rgba(22, 18, 34, 0.86);
+    --painted-line: rgba(232, 195, 122, 0.55);
+    --painted-name: #e8c37a;
+    --painted-muted: #cdbbe8;
     /* Behind a sheet or a dialog. */
     --scrim: rgba(9, 4, 38, 0.66);
     --shadow-soft: rgb(0 0 0 / 0.18);

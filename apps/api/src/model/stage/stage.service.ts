@@ -234,6 +234,20 @@ export class StageModelService {
         await this.storyPlaces.update({ id }, { room });
     }
 
+    /**
+     * Makes a Place's Room a painted one (.scratch/painted-rooms/spec.md); null makes it a grid Room
+     * again. Checked by the caller. Where people stood goes, as the spots of one Room mean nothing in
+     * another, unless `keepSpots`.
+     */
+    async setPaintedRoom(id: number, paintedRoom: string | null, keepSpots: boolean): Promise<void> {
+        await this.dataSource.transaction(async (manager) => {
+            await manager.update(StoryPlaceEntity, { id }, { paintedRoom });
+            if (keepSpots) return;
+            await manager.query(`DELETE FROM "chat_room_state" WHERE "place_id" = $1`, [id]);
+            await manager.query(`DELETE FROM "chat_room_character" WHERE "place_id" = $1`, [id]);
+        });
+    }
+
     async removePlace(id: number): Promise<void> {
         await this.storyPlaces.delete({ id });
     }

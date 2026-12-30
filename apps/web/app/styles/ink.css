@@ -7,7 +7,9 @@
  * the angle of a line between two points.
  */
 @layer base {
-    :root {
+    /* And what lies on a painted Room, whose picture is the same in both themes: its keys stay the dark theme's. */
+    :root,
+    .picture-keys {
         --ink-ground: url('/ink/1/ground-dark.webp');
         /* The largest drawing, and the least missed: on a first opening it comes last (html[data-come='all'], lib/theme-script.ts). */
         --ink-grain: none;
@@ -21,6 +23,11 @@
         --ink-key-main-under: #cd850e;
         --ink-key-two-under: #22165c;
         --ink-face-two-under: #443398;
+    }
+
+    .picture-keys {
+        --text: var(--on-picture-text);
+        --accent: #ffdf47;
     }
 
     /* On what is drawn with it, not on the root: from there it would be inherited, and every element of an open Chat styled anew. */

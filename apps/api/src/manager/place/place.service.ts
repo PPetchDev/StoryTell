@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
-import { InvalidPlaceError, InvalidRoomError, NoDayPlacePictureError, PlaceBeingDrawnError, PlaceNotFoundError } from '../../errors/story.errors.js';
+import { InvalidPlaceError, InvalidRoomError, NoDayPlacePictureError, PaintedRoomNotFoundError, PlaceBeingDrawnError, PlaceHasOtherRoomError, PlaceNotFoundError } from '../../errors/story.errors.js';
 import { UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
+import { paintedRoomOf } from '../../model/stage/painted/index.js';
 import { roomProblems } from '../../model/stage/room-layout.js';
 import type { PlaceRoom } from '../../model/stage/room-layout.js';
 import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
@@ -52,6 +53,8 @@ export interface MetPlaceView {
 export interface PlaceRoomView {
     placeId: number;
     room: PlaceRoom | null;
+    /** The key of its painted Room; left out for a grid Room. */
+    paintedRoom?: string;
 }
 
 export interface PlacesView {
@@ -129,17 +132,22 @@ export class PlaceManagerService {
     async room(storyId: number, placeId: number): Promise<PlaceRoomView> {
         await this.storyManager.getStory(storyId);
         const place = await this.found(storyId, placeId);
-        return { placeId: place.id, room: place.room };
+        return { placeId: place.id, room: place.room, ...(place.paintedRoom === null ? {} : { paintedRoom: place.paintedRoom }) };
     }
 
     /**
      * Lays out a Place's room (Map step 2b), or clears it with null. All or none: a door to a Place
      * outside the Story is PlaceNotFoundError; a door to its own Place, two doors to one Place, or a
-     * broken layout rule (roomProblems) is InvalidRoomError, first problem first.
+     * broken layout rule (roomProblems) is InvalidRoomError, first problem first. A Place with a
+     * painted Room takes no layout (PlaceHasOtherRoomError).
      */
     async setRoom(storyId: number, placeId: number, room: PlaceRoom | null): Promise<PlaceRoomView> {
         await this.storyManager.getStory(storyId);
         const place = await this.found(storyId, placeId);
+        if (place.paintedRoom !== null) {
+            if (room !== null) throw new PlaceHasOtherRoomError('painted');
+            return { placeId: place.id, room: null, paintedRoom: place.paintedRoom };
+        }
         if (room !== null) {
             const ids = new Set((await this.stage.placesOf(storyId)).map((one) => one.id));
             const targets = new Set<number>();
@@ -161,6 +169,24 @@ export class PlaceManagerService {
                   };
         await this.stage.setPlaceRoom(place.id, stored);
         return { placeId: place.id, room: stored };
+    }
+
+    /**
+     * Gives a Place the painted Room with that key (.scratch/painted-rooms/spec.md), or a grid Room
+     * again with null. A key not on the list is PaintedRoomNotFoundError; a Place with a room laid
+     * out is PlaceHasOtherRoomError, so no layout is lost. A change clears where people stood, but for
+     * another layout of the same town (the same name).
+     */
+    async setPaintedRoom(storyId: number, placeId: number, key: string | null): Promise<PlaceRoomView> {
+        await this.storyManager.getStory(storyId);
+        const place = await this.found(storyId, placeId);
+        if (key !== null) {
+            if (paintedRoomOf(key) === null) throw new PaintedRoomNotFoundError();
+            if (place.room !== null) throw new PlaceHasOtherRoomError('grid');
+        }
+        const sameTown = key !== null && paintedRoomOf(key)?.name === paintedRoomOf(place.paintedRoom)?.name;
+        if (key !== place.paintedRoom) await this.stage.setPaintedRoom(place.id, key, sameTown);
+        return { placeId: place.id, room: place.room, ...(key === null ? {} : { paintedRoom: key }) };
     }
 
     /** Removes the Place and its pictures, files included; doors to it in other rooms go too. */

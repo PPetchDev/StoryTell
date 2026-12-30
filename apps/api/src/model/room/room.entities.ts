@@ -12,11 +12,11 @@ export class ChatRoomStateEntity {
     @PrimaryColumn({ name: 'place_id', type: 'integer' })
     placeId: number;
 
-    /** Null (with the row) until the owner first stands in the room. */
-    @Column({ name: 'owner_col', type: 'integer', nullable: true })
+    /** Null (with the row) until the owner first stands in the room. Whole tiles in a grid Room, half tiles in a painted one. */
+    @Column({ name: 'owner_col', type: 'real', nullable: true })
     ownerCol: number | null;
 
-    @Column({ name: 'owner_row', type: 'integer', nullable: true })
+    @Column({ name: 'owner_row', type: 'real', nullable: true })
     ownerRow: number | null;
 
     @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
@@ -35,10 +35,10 @@ export class ChatRoomCharacterEntity {
     @PrimaryColumn({ name: 'character_id', type: 'integer' })
     characterId: number;
 
-    @Column({ type: 'integer' })
+    @Column({ type: 'real' })
     col: number;
 
-    @Column({ type: 'integer' })
+    @Column({ type: 'real' })
     row: number;
 }
 

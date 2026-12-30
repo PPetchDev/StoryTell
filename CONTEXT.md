@@ -317,6 +317,14 @@ _Avoid_: Tileset, terrain (the Map's ground is Terrain; a Floor is a Room's), gr
 A Place drawn as one room on the Map, with its Floor, pieces of furniture and doors to the next Places, where the user and the Characters who are there walk around. A Room opens only for a Place the Chat is at or has been at. Walking in a Room, and going through a door, changes only what the user sees: the Place the story is at is still moved only by the story.
 _Avoid_: Scene (a Scene is a beat of the story), level, map tile
 
+**Painted Room**:
+A Room drawn as one large picture with loose things standing in it, its own ground to walk on, doors, things to use and townspeople, where every other Room is laid out on the grid (a **grid Room**). A Place has one or the other. A painted Room is one of a fixed list that comes with the app; the author picks which one a Place has and cannot change it. It opens, and its doors open, by the same rule as any Room. Its light follows the Chat's Time of day; its texts are for the eye only and never reach the Narrator.
+_Avoid_: Scene, HD-2D room, background, level
+
+**Townspeople**:
+The people who walk about in a painted Room and answer with one fixed line. They are scenery, as its trees are: never a Character, never a Person met, never written by the AI, never kept with the Chat and never told to the Narrator or the Judge.
+_Avoid_: NPC, extra, villager, crowd
+
 **Weather**:
 What the weather is doing in a Chat's story right now, in a few words, or none until the story shows it; kept and taken back as the Place is.
 _Avoid_: Climate, weather conditions

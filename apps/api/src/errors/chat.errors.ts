@@ -300,6 +300,13 @@ export class PlaceNotOpenError extends AppError {
     }
 }
 
+/** A spot in a painted Room where nobody can stand (.scratch/painted-rooms/spec.md): off the ground, on a thing, behind a house or cut off. Nothing changes. */
+export class NobodyCanStandThereError extends AppError {
+    constructor() {
+        super('422.004.149', 'Nobody can stand there.');
+    }
+}
+
 // Move on, and Chapters (.scratch/scene-chapters/spec.md). Numbered from 090, clear of the codes other features add after 030.
 
 /** A Move on to the Scene the Chat is already on, to free play from free play, to a Scene not in the Story, or in a Story with no Scenes. Nothing changes. */

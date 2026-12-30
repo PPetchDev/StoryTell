@@ -1193,7 +1193,7 @@ export class ChatManagerService {
      * unmet ones when the Chat hides them and those sitting out; `cast` the whole cast. Throws as
      * `requireChat` does.
      */
-    async whereabouts(storyId: number, chatId: number): Promise<{ place: string | null; placesNamed: string[]; here: CastName[]; cast: CastName[] }> {
+    async whereabouts(storyId: number, chatId: number): Promise<{ place: string | null; timeOfDay: TimeOfDay | null; placesNamed: string[]; here: CastName[]; cast: CastName[] }> {
         const { story, chat } = await this.load(storyId, chatId);
         const records = await this.ledger.detailChangesOf(chat.id);
         const met = new Set(metCharacterIds(story, chat));
@@ -1201,6 +1201,7 @@ export class ChatManagerService {
         const present = new Set(inNewestReply(story, chat));
         return {
             place: currentDetails(records).place,
+            timeOfDay: chat.timeOfDay,
             placesNamed: records.filter((record) => record.kind === DetailKind.Place).map((record) => record.value),
             here: story.characters
                 .filter((character) => present.has(character.id) && (!chat.hideUnmet || met.has(character.id)) && !out.has(character.id))

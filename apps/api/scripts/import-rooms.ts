@@ -51,6 +51,11 @@ const { rooms, errors } = parseRoomsText(
     places.map(({ id, name, x, y }) => ({ id, name, x, y })),
 );
 
+for (const { place, placeId, line } of rooms) {
+    const { paintedRoom } = await call<{ paintedRoom?: string }>('GET', `/stories/${storyId}/places/${placeId}/room`);
+    if (paintedRoom) errors.push({ place, line, message: `This Place has the painted Room "${paintedRoom}"; take that off first.` });
+}
+
 if (errors.length > 0) {
     console.error(formatRoomsErrors(errors));
     console.error(`\n${errors.length} error(s); nothing saved.`);

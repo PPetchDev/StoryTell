@@ -1,5 +1,6 @@
 import { apiFetch, jsonWrite } from './api';
 import { PlaceFloor } from './places';
+import { PaintedRoomInChat } from './painted-room';
 import { Dir, RoomPiece, Tile } from './room-walk';
 
 // The Room's data (brief 2026-12-11-story-map-step-2b and its open-places amendment). The API shapes are in apps/api/src/api/room/dto.
@@ -31,6 +32,9 @@ export interface RoomView {
     currentPlaceId: number | null;
     owner: Tile | null;
     characters: RoomCharacterData[];
+    /** Only a painted Room's answer has these two (CONTEXT.md, "Painted Room"). */
+    kind?: 'painted';
+    painted?: PaintedRoomInChat;
 }
 
 /** GET /stories/:id/chats/:chatId/rooms: which Places this Chat can enter. */

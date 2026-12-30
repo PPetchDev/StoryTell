@@ -956,6 +956,7 @@ describe('Expressions on a Character', () => {
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
                 const gone = new pg.Client({ connectionString: t.databaseUrl });
                 await gone.connect();
                 try {
@@ -963,7 +964,7 @@ describe('Expressions on a Character', () => {
                 } finally {
                     await gone.end();
                 }
-                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['ExpressionFrames1764800000000', 'StageWeather1764810000000', 'Introductions1764820000000', 'IntroducedAs1764830000000', 'Signature1764840000000']);
+                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['ExpressionFrames1764800000000', 'StageWeather1764810000000', 'Introductions1764820000000', 'IntroducedAs1764830000000', 'Signature1764840000000', 'PaintedRooms1764850000000']);
                 const back = new pg.Client({ connectionString: t.databaseUrl });
                 await back.connect();
                 try {

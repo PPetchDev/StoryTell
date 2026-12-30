@@ -13,12 +13,12 @@ import type { Relation } from 'typeorm';
 import type { PersonaEntity } from '../../persona/entities/persona.entity.js';
 import type { SceneEntity } from '../../story/entities/scene.entity.js';
 import type { StoryEntity } from '../../story/entities/story.entity.js';
+import type { TimeOfDay } from '../time-of-day.js';
 import type { ChatSittingOutEntity } from './chat-sitting-out.entity.js';
 import type { MessageEntity } from './message.entity.js';
 
-/** Spec: "Story clock". Where a Chat's story is in the day, in order through it. */
-export const TIMES_OF_DAY = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night'] as const;
-export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
+export { TIMES_OF_DAY } from '../time-of-day.js';
+export type { TimeOfDay } from '../time-of-day.js';
 
 /** Who wrote a Chat's current Story so far. */
 export type StorySoFarAuthor = 'ai' | 'user';

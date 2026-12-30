@@ -37,9 +37,10 @@ const nextConfig: NextConfig = {
     turbopack: { root: repoRoot },
     // `next dev` refuses dev-only requests (the HMR socket among them) from any hostname but
     // localhost, and a page that can't open the socket sits on "Loading…". Dev is played from a
-    // phone over the tailnet too: the PC's *.ts.net name (Tailscale serve) and its 100.x address.
+    // phone over the tailnet too: the PC's *.ts.net name (Tailscale serve) and its 100.x address,
+    // or over the house's own Wi-Fi by the PC's private address.
     // Dev only; a production build ignores this.
-    allowedDevOrigins: ['**.ts.net', '100.*.*.*'],
+    allowedDevOrigins: ['**.ts.net', '100.*.*.*', '192.168.*.*', '10.*.*.*'],
     experimental: {
         // E2E turns it off: a dev cache left by the previous run made the first page of the
         // next run reload in a loop ("HMR hash mismatch") until the cache was deleted.

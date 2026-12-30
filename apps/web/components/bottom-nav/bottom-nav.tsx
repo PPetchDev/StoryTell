@@ -105,6 +105,9 @@ function isCurrent(href: string, pathname: string): boolean {
     return ['/me', '/personas', '/usage', '/settings'].some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
+/** A painted Room is a picture over the whole phone. Only its own page knows it is one, so it says so in the page. */
+const UNDER_PAINTED_ROOM = 'max-lg:[html:has([data-painted-room])_&]:hidden';
+
 /**
  * The main nav (spec story 46): Play, Make and Me, each an icon and a label. On a phone it is a fixed bottom bar, left off the Chat screen, and a spacer of its
  * height ends the page so nothing scrolls out of reach behind it. From 1024px wide it is a side
@@ -117,10 +120,10 @@ export function BottomNav() {
 
     return (
         <>
-            {!onChat && <div className="h-[calc(var(--bar-height)+env(safe-area-inset-bottom))] lg:hidden" aria-hidden="true" />}
+            {!onChat && <div className={`h-[calc(var(--bar-height)+env(safe-area-inset-bottom))] lg:hidden ${UNDER_PAINTED_ROOM}`} aria-hidden="true" />}
             {/* The Story page's own foot, which says how high it is (story-foot.tsx). */}
             {STORY_PAGE.test(pathname) && <div className="h-(--page-foot) lg:hidden" aria-hidden="true" />}
-            <nav className={onChat ? `${NAV} max-lg:hidden` : NAV} aria-label="Main">
+            <nav className={onChat ? `${NAV} max-lg:hidden` : `${NAV} ${UNDER_PAINTED_ROOM}`} aria-label="Main">
                 <div className="mx-auto flex h-full max-w-[40rem] lg:h-auto lg:max-w-none lg:flex-col lg:gap-3.5">
                     {LINKS.map((link) => (
                         <Link

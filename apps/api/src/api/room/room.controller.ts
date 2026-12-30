@@ -1,8 +1,8 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Put } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 
 import { RoomManagerService } from '../../manager/room/room.service.js';
-import { ChatRoomResponseBodyDTO, ChatRoomsResponseBodyDTO, SetRoomStateRequestBodyDTO } from './dto/room.dto.js';
+import { ChatRoomResponseBodyDTO, ChatRoomsResponseBodyDTO, offTheGrid, SetRoomStateRequestBodyDTO } from './dto/room.dto.js';
 
 const Id = (name: string) => Param(name, ParseIntPipe);
 
@@ -24,7 +24,8 @@ export class RoomApiController {
     @Get(':placeId')
     @ApiOkResponse({
         type: ChatRoomResponseBodyDTO,
-        description: 'The room as laid out, with where people last stood. A Chat or Place not in this Story is a 404 (404.004.001, 404.003.160); a Place not open is 403.004.143.',
+        description:
+            'The room as laid out, with where people last stood. A painted Room also answers `kind` and `painted`: its key, the Chat\'s Time of day and its doors. A Chat or Place not in this Story is a 404 (404.004.001, 404.003.160); a Place not open is 403.004.143.',
     })
     get(@Id('storyId') storyId: number, @Id('chatId') chatId: number, @Id('placeId') placeId: number): Promise<ChatRoomResponseBodyDTO> {
         return this.rooms.get(storyId, chatId, placeId);
@@ -35,9 +36,9 @@ export class RoomApiController {
         type: ChatRoomResponseBodyDTO,
         description:
             'Saves where the owner and Characters stand; all or none. Refused as the GET is, with a Character not in the Story (404.003.002), ' +
-            'or a spot off the 15 by 18 grid or a Character listed twice (400).',
+            'a spot off the 15 by 18 grid or between its tiles or a Character listed twice (400), or in a painted Room a spot where nobody can stand (422.004.149).',
     })
-    setState(
+    async setState(
         @Id('storyId') storyId: number,
         @Id('chatId') chatId: number,
         @Id('placeId') placeId: number,
@@ -45,6 +46,9 @@ export class RoomApiController {
     ): Promise<ChatRoomResponseBodyDTO> {
         const owner = body.owner === undefined ? undefined : body.owner === null ? null : { col: body.owner.col, row: body.owner.row };
         const characters = (body.characters ?? []).map(({ characterId, col, row }) => ({ characterId, col, row }));
+        // A spot fits the kind of Room it is in; a grid Room refuses one off its grid before anything else.
+        const problems = offTheGrid(body);
+        if (problems.length > 0 && !(await this.rooms.isPainted(storyId, placeId))) throw new BadRequestException(problems);
         return this.rooms.setState(storyId, chatId, placeId, owner, characters);
     }
 }

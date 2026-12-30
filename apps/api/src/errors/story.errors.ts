@@ -299,3 +299,17 @@ export class InvalidRoomError extends AppError {
         super('422.003.175', `That room can't be saved: ${reason}`);
     }
 }
+
+/** A key that is not one of the painted Rooms (.scratch/painted-rooms/spec.md). Nothing changes. */
+export class PaintedRoomNotFoundError extends AppError {
+    constructor() {
+        super('404.003.179', 'There is no painted Room with that key.');
+    }
+}
+
+/** A Place has a grid Room or a painted Room (.scratch/painted-rooms/spec.md): the one it has goes first. Nothing changes. */
+export class PlaceHasOtherRoomError extends AppError {
+    constructor(has: 'grid' | 'painted') {
+        super('409.003.180', has === 'grid' ? 'This Place has a room laid out already. Clear it first.' : 'This Place has a painted Room. Take that off first.');
+    }
+}
