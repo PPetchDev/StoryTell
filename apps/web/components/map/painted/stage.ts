@@ -1,8 +1,9 @@
+import { indoorAim, indoorZoom, insideRoom, Look, onlyLook, towards } from '@/lib/painted-indoors';
 import { AIM_UP, CLOSEST, distance, keepInside, Light, LIGHTS, LightName, Spot, startZoom, toPoint, toSpot } from '@/lib/painted-room';
 import { Push, Town, Usable } from '@/lib/painted-town';
 import { Walker } from '@/lib/painted-walker';
 import { RoomFiles } from './files';
-import { Badge, EXTRAS, Extra, Painter, Spark } from './painter';
+import { Badge, EXTRAS, Extra, INDOOR_EXTRAS, Painter, Spark } from './painter';
 
 // Runs a painted Room on its canvas: the clock, the hands (finger, mouse, wheel, keys and pad), the camera, the label's
 // place on the screen, and what is left out when the phone is too slow. React draws only what lies on top (painted-room-screen).
@@ -70,6 +71,7 @@ export class Stage {
     private camera = { x: 0, y: 0 };
     private placed = false;
     private light: Light;
+    private inLook: Look;
     private lightTo: LightName;
     private readonly keys = new Set<string>();
     private pad: Push | null = null;
@@ -103,8 +105,9 @@ export class Stage {
         light: LightName,
         private readonly events: StageEvents,
     ) {
-        this.painter = new Painter(canvas);
+        this.painter = new Painter(canvas, files.data);
         this.light = { ...LIGHTS[light], colour: [...LIGHTS[light].colour] };
+        this.inLook = onlyLook(light);
         this.lightTo = light;
         this.observer = new ResizeObserver(() => this.size());
     }
@@ -175,7 +178,7 @@ export class Stage {
     private readonly onRestored = async () => {
         if (this.restore) clearTimeout(this.restore);
         try {
-            const painter = new Painter(this.canvas);
+            const painter = new Painter(this.canvas, this.files.data);
             await painter.show(this.files, this.badges);
             if (this.over) return painter.dispose();
             this.painter = painter;
@@ -213,7 +216,18 @@ export class Stage {
     }
 
     private get zoom(): number {
-        return startZoom(this.width, this.height, this.files.data.art) * this.closer;
+        const { art, indoors } = this.files.data;
+        return (indoors ? indoorZoom(this.width, this.height, indoors) : startZoom(this.width, this.height, art)) * this.closer;
+    }
+
+    /** Where the camera looks with the owner where they are. */
+    private get aim(): { x: number; y: number } {
+        const { art, indoors } = this.files.data;
+        const { zoom } = this;
+        const { at } = this.town.owner;
+        if (indoors) return indoorAim(at, AIM_UP, this.width / zoom, this.height / zoom, this.closer, indoors);
+        const { x, y } = toPoint(at);
+        return keepInside(x, y - AIM_UP, this.width / zoom, this.height / zoom, art);
     }
 
     look(times: number): void {
@@ -351,6 +365,7 @@ export class Stage {
         const to = LIGHTS[this.lightTo];
         // Nearly all of the way in 1.5 seconds.
         const part = this.town.reduced ? 1 : 1 - Math.exp(-passed * 2.6);
+        if (this.inLook[this.lightTo] < 1) this.inLook = towards(this.inLook, this.lightTo, part);
         const mix = (from: number, end: number) => from + (end - from) * part;
         this.light = {
             colour: [0, 1, 2].map((i) => mix(this.light.colour[i], to.colour[i])) as Light['colour'],
@@ -391,14 +406,14 @@ export class Stage {
         const zoom = this.zoom;
         const width = this.width / zoom;
         const height = this.height / zoom;
-        const at = toPoint(town.owner.at);
-        const aim = keepInside(at.x, at.y - AIM_UP, width, height, this.files.data.art);
+        const { aim } = this;
+        const { art, indoors } = this.files.data;
         const part = this.placed && !town.reduced ? 1 - Math.exp(-passed * 5) : 1;
         this.placed = true;
         this.camera.x += (aim.x - this.camera.x) * part;
         this.camera.y += (aim.y - this.camera.y) * part;
         // Closer or further, the edge stays out of sight while the camera is still on its way.
-        this.camera = keepInside(this.camera.x, this.camera.y, width, height, this.files.data.art);
+        this.camera = indoors ? insideRoom(this.camera.x, this.camera.y, width, height, indoors) : keepInside(this.camera.x, this.camera.y, width, height, art);
 
         this.dim(passed);
         this.sparks = this.sparks.filter((spark) => (spark.left -= passed) > 0);
@@ -409,7 +424,7 @@ export class Stage {
         }
         if (this.ring && (this.ring.left -= passed) <= 0) this.ring = null;
 
-        this.painter.draw(town, { ...this.camera, width, height, time: now / 1000, passed, light: this.light, still: town.reduced, without: this.without, sparks: this.sparks, ring: this.ring });
+        this.painter.draw(town, { ...this.camera, width, height, time: now / 1000, passed, light: this.light, look: this.inLook, still: town.reduced, without: this.without, sparks: this.sparks, ring: this.ring });
         this.label(zoom);
         this.watchSpeed(now, passed);
 
@@ -468,7 +483,7 @@ export class Stage {
         const { zoom } = this;
         const picture = this.picture.getBoundingClientRect();
         const at = toPoint(this.town.owner.at);
-        const camera = settled ? keepInside(at.x, at.y - AIM_UP, this.width / zoom, this.height / zoom, this.files.data.art) : this.camera;
+        const camera = settled ? this.aim : this.camera;
         const x = picture.left + (at.x - camera.x) * zoom + this.width / 2;
         const y = picture.top + (at.y - camera.y) * zoom + this.height / 2;
         return { left: x - 18 * zoom, right: x + 18 * zoom, top: y - 66 * zoom, bottom: y + 4 * zoom };
@@ -514,7 +529,7 @@ export class Stage {
         this.lowest = Math.min(this.lowest, fps);
         watch.from = now;
         watch.frames = 0;
-        const next = EXTRAS.find((extra) => !this.without.has(extra));
+        const next = (this.files.data.indoors ? INDOOR_EXTRAS : EXTRAS).find((extra) => !this.without.has(extra));
         if (fps < SMOOTH && next) {
             this.without.add(next);
             if (next === 'sharp') this.size();

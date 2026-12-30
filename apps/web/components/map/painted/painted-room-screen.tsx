@@ -16,6 +16,7 @@ import { characterSprite } from '@/lib/room-iso';
 import { TextSize, useTextSize } from '@/lib/text-size';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { OPENING, RoomLoader } from './files';
+import { leaving as left } from './leaving';
 import { Badge } from './painter';
 import { isWalkingKey, keyOf, Speed, Stage } from './stage';
 
@@ -145,6 +146,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                 // The grid Room behind the door draws the owner from other files: they come while the words are read.
                 void warmOwnerSprite();
                 const go = () => router.replace(roomHref(storyId, chatId, door.toPlaceId, placeId));
+                left.through = { from: placeId, toPlaceId: door.toPlaceId, to: door.place };
                 if (reduced) return go();
                 setLeaving({ name: door.place, phase: 'out' });
                 setTimeout(() => setLeaving({ name: door.place, phase: 'line' }), FADE_MS);
@@ -325,13 +327,14 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
 
     return (
         <main data-painted-room={painted.key} data-light={light} className="fixed inset-0 left-(--rail-width) isolate m-0 max-w-none z-raised overflow-hidden overscroll-none bg-viewer-stage font-sans text-on-picture-text select-none [-webkit-touch-callout:none]">
-            {phase.kind !== 'failed' && (
+            {phase.kind !== 'failed' && from === null && (
+                // Somebody who comes through a door stands elsewhere: their words cover the page instead (below).
                 // 800 px of the drawing from top to bottom, and no smaller than the drawing's own scale (startZoom), so nothing jumps when that comes.
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={paintedArtPath(painted.key, OPENING)} alt="" className="absolute top-1/2 left-0 h-[max(100%,800px)] w-full max-w-none -translate-y-1/2 object-cover min-[700px]:h-[max(100%,840px)]" draggable={false} />
             )}
             {/* A new one for every try: a canvas whose drawing the phone dropped may never draw again. */}
-            <canvas key={attempt} ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full motion-safe:transition-opacity motion-safe:duration-250 ${open ? 'opacity-100' : 'opacity-0'}`} />
+            <canvas key={attempt} ref={canvas} aria-hidden="true" className={`absolute inset-0 size-full ${from === null ? 'motion-safe:transition-opacity motion-safe:duration-250' : ''} ${open ? 'opacity-100' : 'opacity-0'}`} />
 
             {/* Back or Close is first for the keyboard and last to the eye on a wide screen. */}
             <header ref={topBar} className="pointer-events-none absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-popover flex items-start gap-2 *:pointer-events-auto max-lg:pl-[env(safe-area-inset-left)] max-lg:pr-[env(safe-area-inset-right)]">
@@ -384,7 +387,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                 </div>
             )}
 
-            {phase.kind === 'loading' && (
+            {phase.kind === 'loading' && from === null && (
                 <div role="status" className="absolute inset-0 grid place-content-center justify-items-center gap-4 [text-shadow:0_1px_6px_var(--painted-plate)]">
                     <p className="m-0 text-md font-semibold">Opening the room…</p>
                     <div className="h-1 w-44 overflow-hidden rounded-full bg-painted-plate" aria-hidden="true">
@@ -453,6 +456,15 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                 </p>
             )}
 
+            {/* The same words on the same ground as the Room they left ended on, until this one is there; over all but the title and its way back. */}
+            {from !== null && phase.kind !== 'failed' && (
+                <div data-arriving="" aria-hidden={open} className={`pointer-events-none absolute inset-0 z-raised grid place-items-center bg-bg text-text motion-safe:transition-opacity motion-safe:duration-250 ${open ? 'opacity-0' : ''}`}>
+                    <p role="status" className="m-0 px-4 text-center text-md font-semibold [overflow-wrap:anywhere]">You walk into {view.place.name}</p>
+                    <div className="absolute top-[calc(50%+1.75rem)] h-1 w-44 overflow-hidden rounded-full bg-quiet-fill" aria-hidden="true">
+                        {phase.kind === 'loading' && <div data-progress="" className="h-full origin-left bg-accent-fill" style={{ transform: `scaleX(${phase.share})` }} />}
+                    </div>
+                </div>
+            )}
             <div aria-hidden="true" data-veil="" className={`pointer-events-none absolute inset-0 z-popover grid place-items-center bg-bg text-text motion-safe:transition-opacity motion-safe:duration-250 ${leaving ? 'opacity-100' : 'opacity-0'}`}>
                 {leaving?.phase === 'line' && <p className="m-0 px-4 text-center text-md font-semibold [overflow-wrap:anywhere]">You walk into {leaving.name}</p>}
             </div>
@@ -644,7 +656,7 @@ function Lists({ town, onPick }: { town: Town; onPick(usable: Usable | undefined
                             ) : (
                                 <div className="flex min-h-11 flex-col justify-center rounded-md border border-dashed border-line bg-quiet-fill px-3 py-1">
                                     <span className="text-muted [overflow-wrap:anywhere]">{person.name}</span>
-                                    <span className="text-sm text-faint">Not outside right now.</span>
+                                    <span className="text-sm text-faint">{town.data.indoors ? 'Not here right now.' : 'Not outside right now.'}</span>
                                 </div>
                             )}
                         </li>

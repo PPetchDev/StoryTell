@@ -9,7 +9,8 @@ import { useApiQuery } from '@/components/connection';
 import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
 import { BadgeStand, CharacterLetter, CharacterStand, DoorBox, DPad, GhostRing, IsoFloor, OwnerBadge, OwnerSprite, PieceBox, SPRITE_FRAME_MS, TapRing, TileChip, useOwnerSprite, Walker, warmOwnerSprite } from '@/components/map/room-parts';
 import { Locator, MapView, ROOM_WINDOW_CLASS, useMapWindow } from '@/components/map/map-window';
-import { ApiError } from '@/lib/api';
+import { leaving } from '@/components/map/painted/leaving';
+import { ApiError, apiFetch } from '@/lib/api';
 import { ISO_H, ISO_SPRITE, ISO_WALL_H, ISO_W, ISO_WORLD_H, ISO_WORLD_W, IsoDrawable, isoBox, isoCellAt, isoCentre, isoDepth, isoDrawOrder, isoTap, ownerHidden, pieceHeight } from '@/lib/room-iso';
 import { Places } from '@/lib/places';
 import { mapHref, ROOM_NOT_OPEN, roomHref, RoomsList, roomPath, roomsPath, RoomView, saveRoomState } from '@/lib/room';
@@ -153,6 +154,16 @@ export function RoomScreen({ storyId, chatId, placeId, from }: { storyId: string
         return <Message storyId={storyId} chatId={chatId} title="Room" text="Couldn't open this room." onRetry={retry} />;
     }
     if (view.status !== 'ready' || rooms.status !== 'ready' || places.status !== 'ready') {
+        // Out of a painted Room or into one, which fills the page: the last words stay until this one is there.
+        if (leaving.through && leaving.through.from === from && String(leaving.through.toPlaceId) === placeId) {
+            return (
+                <main data-painted-room="" className="fixed inset-0 left-(--rail-width) z-raised m-0 grid max-w-none place-items-center bg-bg font-sans text-text">
+                    <p role="status" className="m-0 px-4 text-center text-md font-semibold [overflow-wrap:anywhere]">
+                        You walk into {leaving.through.to}
+                    </p>
+                </main>
+            );
+        }
         return (
             <Frame storyId={storyId} chatId={chatId} title="Room">
                 <div className="lg:grid lg:grid-cols-[482px_minmax(0,1fr)] lg:gap-8">
@@ -374,6 +385,13 @@ function Room({ storyId, chatId, view, rooms, places, from }: { storyId: string;
             const doorstep = doorstepTiles(door).find((tile) => tile.col === sim.owner.col || tile.row === sim.owner.row) ?? doorstepTiles(door)[0];
             saveNow(doorstep, true);
             say(`You walk into ${name}.`);
+            // Into a painted Room the words stay on the whole page until it is there; a grid Room opens as it always has.
+            apiFetch<RoomView>(roomPath(storyId, chatId, door.toPlaceId)).then(
+                (next) => {
+                    if (next.painted) leaving.through = { from: placeId, toPlaceId: door.toPlaceId, to: name };
+                },
+                () => {},
+            );
             const go = () => router.replace(roomHref(storyId, chatId, door.toPlaceId, placeId));
             if (reduced) {
                 go();

@@ -399,6 +399,8 @@ export const VALCREST_2: PaintedRoomData = {
         ],
     },
     // Where smoke leaves the roofs, in px of the drawing.
+    // The river runs down the columns, east.
+    flow: 'se',
     chimneys: [
         { x: 290.5, y: -405.1 },
         { x: 1035.7, y: 544.1 },

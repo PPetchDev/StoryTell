@@ -60,6 +60,19 @@ export interface PaintedThing extends PaintedSpot {
     lights?: { x: number; y: number }[];
     /** The key of the thing to use it is. */
     use?: string;
+    /** It hangs from the top edge of its picture and swings. */
+    sways?: PaintedSways;
+}
+
+/** How far the lowest edge of a hanging thing goes to each side, in px of the drawing, and seconds. */
+export interface PaintedSways {
+    most: number;
+    /** For once to and fro. */
+    seconds: number;
+    /** How far right after the owner used it, */
+    pushed: number;
+    /** and in how many seconds it is back at `most`. */
+    dies: number;
 }
 
 /** A door to another Place, named as the Story names that Place. */
@@ -143,6 +156,108 @@ export interface PaintedTownspeople {
     inside: PaintedSeconds;
 }
 
+/** The lights of an indoor Room; each Time of day has one of them (the web's own mapping, as outdoors). */
+export interface PaintedByLook<T> {
+    day: T;
+    evening: T;
+    night: T;
+}
+/** Red, green, blue: what a colour from 0 to 1 is multiplied with, or a light that is added; it may be over 1. */
+export type PaintedColour = [number, number, number];
+
+/** How an indoor Room looks in one light. */
+export interface PaintedLook {
+    /** The picture, times this. */
+    colour: PaintedColour;
+    /** The window glass, the white of the picture `glass`, times this instead. */
+    glass: PaintedColour;
+    /** What is painted bright in the glass (red over .72, green over .45) times this instead. */
+    glimmer?: number;
+    /** The picture of the sun on the floor, in its colours, and how much light its white is; null without sun. */
+    sun: { picture: string; strength: number } | null;
+}
+
+/** An oval of light, fading from its middle; x, y, across and down (from the middle to the edge) in px of the drawing. */
+export interface PaintedPool {
+    x: number;
+    y: number;
+    across: number;
+    down: number;
+    /** True: a shine in the air, added. Else light on what is drawn there: added times the picture. */
+    halo?: boolean;
+    colour: PaintedColour;
+    /** How much of it burns, 0 to 1. */
+    burns: PaintedByLook<number>;
+}
+
+/** A fire, a picture on black laid over the hearth; x, y is its middle, in px of the drawing. */
+export interface PaintedFire {
+    picture: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    burns: PaintedByLook<number>;
+}
+
+/** A lantern, a picture on black laid over what is there as a fire is; it stands still. */
+export interface PaintedLantern extends PaintedFire {
+    /** What it hangs or stands on: that place in `things`, from 0. Left out: it lies on the ground, under everybody. */
+    on?: number;
+}
+
+/** A flat, soft bank of mist; x, y is its middle, in px of the drawing. */
+export interface PaintedMistBank {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    /** Where in its round it starts, 0 to 1. */
+    phase: number;
+}
+
+/** Mist over the water of a Room, under people and things. */
+export interface PaintedMist {
+    /** Its own colour, from 0 to 1. */
+    colour: PaintedColour;
+    /** How thick a bank is in its middle, 0 to 1. */
+    alpha: PaintedByLook<number>;
+    /** How far each bank goes to either side, in px of the drawing, and the seconds for once to and fro. */
+    drift: number;
+    seconds: number;
+    /** How much of it comes and goes, 0 to 1. */
+    breathes: number;
+    banks: PaintedMistBank[];
+}
+
+/** Soft puffs that rise from x, y and fade; sizes in px of the drawing. */
+export interface PaintedSteam {
+    x: number;
+    y: number;
+    /** From 0 to 1. */
+    colour: PaintedColour;
+    alpha: PaintedByLook<number>;
+    /** How many are in the air at once, and the seconds each lasts. */
+    puffs: number;
+    seconds: number;
+    rise: number;
+    /** How far to either side of x they begin. */
+    spread: number;
+    /** How wide a puff is when it begins and when it is gone. */
+    from: number;
+    to: number;
+}
+
+/** What only a Room indoors has: its walls and its light. How it is drawn: .scratch/painted-rooms/spec.md, "Indoors". */
+export interface PaintedIndoors {
+    /** Two back walls, from the corner at 0, 0 along the columns and the rows; height in px of the drawing. The other two sides are open. */
+    walls: { cols: number; rows: number; height: number };
+    looks: PaintedByLook<PaintedLook>;
+    /** Every lamp, candle and hearth of the Room, those on loose things too: indoors the things' own `lights` are not drawn. */
+    lights: PaintedPool[];
+    fire?: PaintedFire;
+}
+
 /** What a painted Room's data file holds. */
 export interface PaintedRoomData {
     key: string;
@@ -155,6 +270,17 @@ export interface PaintedRoomData {
     doors: PaintedDoor[];
     uses: PaintedUse[];
     townspeople: PaintedTownspeople;
+    /** Only a Room indoors has it. */
+    indoors?: PaintedIndoors;
+    /** Outdoors: every light of the Room, as `indoors.lights`; the things' own `lights` are then not drawn. Left out: the things' own are. */
+    lights?: PaintedPool[];
+    lanterns?: PaintedLantern[];
+    /** A fire outdoors. */
+    fire?: PaintedFire;
+    mist?: PaintedMist;
+    steam?: PaintedSteam[];
+    /** Which way its river or stream runs on the screen, one way for the whole Room; left out without water, and when it is still. */
+    flow?: PaintedFace;
     /** Where smoke leaves the roofs, in px of the drawing. */
     chimneys: { x: number; y: number }[];
     things: PaintedThing[];

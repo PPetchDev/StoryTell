@@ -16,19 +16,26 @@ interface Doorway {
     /** Steps up to it, measured on the painting: so many tiles on, the feet are so many px of the drawing above the ground. */
     steps?: ReadonlyArray<readonly [tiles: number, lift: number]>;
 }
-/** The Cathedral has a stair in front, and the two streets go on out of the town: painted, and not for the owner. */
+/** The Cathedral has a stair in front, and the streets and lanes go on out of the town: painted, and not for the owner. */
 const DOORWAYS: Readonly<Record<string, Doorway>> = {
     cathedral: { tiles: 1.8, speed: 1.1, steps: [[0.45, 0], [0.6, 8], [0.74, 8], [0.88, 18], [1.02, 18], [1.16, 28], [1.3, 28], [1.44, 37]] },
     'north-street': { tiles: 3.6, speed: 1.8, fade: 1.5 },
     'east-road': { tiles: 3.6, speed: 1.8, fade: 1.5 },
+    'valcrest-road': { tiles: 3.6, speed: 1.8, fade: 1.5 },
+    'hushwood-road': { tiles: 3.6, speed: 1.8, fade: 1.5 },
+    'green-lane': { tiles: 3.6, speed: 1.8, fade: 1.5 },
 };
 /** Who is this near a door's step is waiting for it. */
 const AT_DOOR = 3;
+/** An owner who stays on a door's step this many seconds has it: whoever waits goes on with their round. */
+const DOOR_TAKEN = 8;
 /** Who waits stands at least this far from the step, so whoever comes out has room. */
 const CLEAR_OF_STEP = 1.3;
 /** Two who stand are clear of each other's clothes on the screen: this many tiles apart from left to right, or so far up and down that one stands at the other's head. */
 const BESIDE = 1.5;
 const BEHIND = 6;
+/** So long somebody who stands before or behind the owner waits before they make room: time to be spoken to. */
+export const MAKE_ROOM = 1;
 /** What a stop is for lies about this far in front of it. */
 const THING_AHEAD = 1.8;
 /** How long somebody stopped by the owner waits before the next try. */
@@ -36,8 +43,8 @@ const TRY_AGAIN = 1.2;
 /** How many are on their way when the Room opens. */
 const ON_THE_WAY = 0.4;
 const LOOKS_BACK = 1.5;
-/** How far round somebody who stands they walk; the East road leaves half a tile beside somebody in its middle. */
-const ROUND = [0.95, 0.75, 0.49];
+/** How far round somebody who stands they walk: wide where there is room, so the two seldom cover each other; the East road leaves half a tile beside somebody in its middle. */
+const ROUND = [1.6, 0.95, 0.75, 0.49];
 /** Nearer than this to somebody ahead is through them; the owner has more room. */
 const THROUGH = 0.45;
 const THROUGH_OWNER = 0.9;
@@ -51,6 +58,8 @@ const TRIES = 6;
 const MOST_NARROW = 12;
 /** Two who walk keep this far apart: behind somebody they slow down, towards somebody one of them steps to the side. */
 const PASSING = 0.9;
+/** Two who walk the same way and cover each other on the screen draw apart up to here. */
+const DRAWN_APART = 2.4;
 
 type Doing = 'walk' | 'stand' | 'go-in' | 'inside' | 'come-out';
 
@@ -70,6 +79,10 @@ export interface Townsperson extends Walker {
     tries: number;
     /** Seconds until they look at their stop again, after a talk. */
     looksBack: number;
+    /** Seconds they and the owner have stood with one over the other. */
+    covered: number;
+    /** Seconds they have waited at a door with the owner on its step. */
+    kept: number;
 }
 
 export const isOutside = (who: Townsperson) => who.doing === 'walk' || who.doing === 'stand';
@@ -101,7 +114,7 @@ export class Day {
         for (const one of data.walkers) {
             const person = data.people.find((known) => known.key === one.person)!;
             const round = one.rounds[time ?? 'none'];
-            const who: Townsperson = { ...walker(person.key, owner.at, one.speed, 'se'), person, doing: 'inside', round, step: Math.floor(random() * round.length), place: { ...owner.at }, door: null, into: 0, tries: 0, looksBack: 0 };
+            const who: Townsperson = { ...walker(person.key, owner.at, one.speed, 'se'), person, doing: 'inside', round, step: Math.floor(random() * round.length), place: { ...owner.at }, door: null, into: 0, tries: 0, looksBack: 0, covered: 0, kept: 0 };
             this.people.push(who);
             this.begin(who);
         }
@@ -122,7 +135,7 @@ export class Day {
         who.wait = this.random() * this.data.stand.to;
         const before = who.round[(who.step + who.round.length - 1) % who.round.length];
         if (this.random() > ON_THE_WAY || same(before, who.round[who.step])) return;
-        const path = this.ground.routeAround(this.spotOf(before), who.place, this.standing(who), ROUND[0]) ?? [];
+        const path = this.ground.routeAround(this.spotOf(before), who.place, this.standing(who), ROUND[1]) ?? [];
         const all = path.reduce((sum, to, i) => sum + distance(to, i === 0 ? this.spotOf(before) : path[i - 1]), 0);
         const walking: Townsperson = { ...who, at: { ...this.spotOf(before) }, path };
         advance(walking, (this.random() * all) / who.speed);
@@ -226,7 +239,7 @@ export class Day {
 
     /** Whether nobody stands on or beside the straight way to a spot. */
     isFree(who: Walker, to: Spot): boolean {
-        return this.standing(who).every((one) => fromLine(one, who.at, to) >= ROUND[2]);
+        return this.standing(who).every((one) => fromLine(one, who.at, to) >= ROUND[3]);
     }
 
     /** Whether somebody stands on the next stretch of their path. */
@@ -251,19 +264,27 @@ export class Day {
     }
 
     /**
-     * The spot itself, or the nearest free one, where the others still get past. At a stop that is beside everybody and clear
-     * of the doors; who waits for a door stands a tile from the others, near enough to it to be next.
+     * The spot itself, or the nearest free one, where the others still get past: beside everybody, and at a stop clear of the
+     * doors. `clear` may ask for less.
      */
-    private claim(who: Townsperson, to: Spot, more: (spot: Spot) => boolean = () => true): Spot {
+    private claim(who: Townsperson, to: Spot, more: (spot: Spot) => boolean = () => true, clear = apart): Spot {
+        return this.freeSpot(who, to, more, clear) ?? this.ground.nearest(to) ?? who.at;
+    }
+
+    /** In front of a door, near enough to be next; the step itself is for whose turn it is. Null when it is full there. */
+    private spotBefore(who: Townsperson, door: PaintedStop): Spot | null {
+        return this.freeSpot(who, ahead(door, opposite(door.face), 1.5), (spot) => distance(spot, door) >= CLEAR_OF_STEP && distance(spot, door) < AT_DOOR - 0.1, apart);
+    }
+
+    private freeSpot(who: Townsperson, to: Spot, more: (spot: Spot) => boolean, clear: (a: Spot, b: Spot) => boolean): Spot | null {
         const taken = this.taken(who);
-        const clear = who.door ? (a: Spot, b: Spot) => distance(a, b) >= ROOM_TO_STAND : apart;
         // A stop beside a door may be used, but nobody stands nearer to the door than that.
         const steps = who.door ? [] : this.data.doors.map((door) => ({ door, least: Math.min(CLEAR_OF_STEP, distance(to, door)) }));
         const free = (spot: Spot) => more(spot) && steps.every(({ door, least }) => distance(spot, door) >= least) && taken.every((one) => clear(one, spot));
         const narrow: Spot[] = [];
         for (;;) {
             const spot = this.ground.nearest(to, (one) => free(one) && !narrow.some((other) => other.col === one.col && other.row === one.row));
-            if (!spot) return this.ground.nearest(to) ?? who.at;
+            if (!spot) return null;
             if (narrow.length === MOST_NARROW || !this.ground.isNarrow(spot)) return spot;
             narrow.push(spot);
         }
@@ -292,12 +313,20 @@ export class Day {
     /** Sets out for the step of the round they are at. */
     private head(who: Townsperson): void {
         this.leaveDoor(who);
-        const step = who.round[who.step];
-        who.door = this.doorOf(step);
         who.doing = 'walk';
-        const { door } = who;
-        // In front of the door; the step itself is for whose turn it is.
-        who.place = door ? this.claim(who, ahead(door, opposite(door.face), 1.5), (spot) => distance(spot, door) >= CLEAR_OF_STEP) : this.claim(who, this.spotOf(step));
+        who.kept = 0;
+        // Nobody joins a crowd before a door: they see to the rest of their round first.
+        for (let k = 0; k < who.round.length; k++, who.step = (who.step + 1) % who.round.length) {
+            who.door = this.doorOf(who.round[who.step]);
+            const place = who.door ? this.spotBefore(who, who.door) : this.claim(who, this.spotOf(who.round[who.step]));
+            if (!place) continue;
+            who.place = place;
+            return void this.walkToPlace(who);
+        }
+        // All doors, and all full: a tile from the others will do.
+        const door = this.doorOf(who.round[who.step])!;
+        who.door = door;
+        who.place = this.claim(who, ahead(door, opposite(door.face), 1.5), (spot) => distance(spot, door) >= CLEAR_OF_STEP, (a, b) => distance(a, b) >= ROOM_TO_STAND);
         this.walkToPlace(who);
     }
 
@@ -413,14 +442,17 @@ export class Day {
         }
         if (who.looksBack > 0 && (who.looksBack -= seconds) <= 0) this.lookAtStop(who);
         who.wait -= seconds;
-        if (this.stepAside(who)) return;
+        if (this.stepAside(who, seconds)) return;
         if (who.wait <= 0) this.next(who);
     }
 
-    /** The owner has stopped on top of them: they make room. */
-    private stepAside(who: Townsperson): boolean {
-        if (this.owner.moving || distance(who.at, this.owner.at) >= ON_TOP) return false;
-        who.place = this.claim(who, who.at, (spot) => distance(spot, this.owner.at) >= 1.3);
+    /** The owner has stopped on top of them, or for a while so that one hides the other: they make room. */
+    private stepAside(who: Townsperson, seconds: number): boolean {
+        const { owner } = this;
+        who.covered = !owner.moving && covers(who.at, owner.at) ? who.covered + seconds : 0;
+        if (owner.moving || (distance(who.at, owner.at) >= ON_TOP && who.covered < MAKE_ROOM)) return false;
+        who.covered = 0;
+        who.place = this.claim(who, who.at, (spot) => distance(spot, owner.at) >= 1.3);
         who.doing = 'walk';
         this.walkToPlace(who);
         return true;
@@ -429,7 +461,7 @@ export class Day {
     /** How much of their speed they walk at, with regard to the others who walk; may put a step to the side in their path. */
     private pace(who: Townsperson): number {
         const way = heading(who);
-        const reach = PASSING * 1.6;
+        const reach = DRAWN_APART;
         const mine = this.people.indexOf(who);
         let pace = 1;
         this.people.forEach((other, i) => {
@@ -442,8 +474,8 @@ export class Day {
             const front = cols * way.col + rows * way.row;
             const along = way.col * its.col + way.row * its.row;
             if (along > 0.5) {
-                if (far < PASSING && (front > 0.05 || (front > -0.05 && mine > i))) pace = Math.min(pace, (0.35 * other.speed) / who.speed);
-            } else if (along < -0.5 && mine > i && front > 0 && Math.abs(cols * -way.row + rows * way.col) < 0.6) {
+                if ((far < PASSING || covers(who.at, other.at)) && (front > 0.05 || (front > -0.05 && mine > i))) pace = Math.min(pace, (0.35 * other.speed) / who.speed);
+            } else if (along < -0.5 && far <= PASSING * 1.6 && mine > i && front > 0 && Math.abs(cols * -way.row + rows * way.col) < 0.6) {
                 // To their own right, and past.
                 const beside = { col: who.at.col - way.row * PASSING + way.col * 0.5, row: who.at.row + way.col * PASSING + way.row * 0.5 };
                 const past = { col: beside.col + way.col * 1.2, row: beside.row + way.row * 1.2 };
@@ -469,6 +501,8 @@ export class Day {
             who.wait = 0;
             this.walkToPlace(who);
         }
+        // The owner has stopped where they were going to stand.
+        if (who.path.length > 0 && who.place !== door && !owner.moving && covers(who.place, owner.at)) this.head(who);
         if (who.path.length > 0) {
             const far = distance(who.at, owner.at);
             // Stops short of an owner who walks; a step away from them is always free.
@@ -506,9 +540,12 @@ export class Day {
             who.into = 0;
         } else if (door) {
             turnTo(who, door);
-            this.stepAside(who);
+            if (this.stepAside(who, seconds)) return;
+            who.kept = distance(this.owner.at, door) < ROOM_TO_STAND ? who.kept + seconds : 0;
+            if (who.kept > DOOR_TAKEN) this.next(who);
         } else {
             who.doing = 'stand';
+            who.at = { ...who.place };
             who.wait = this.seconds(this.data.stand);
             this.lookAtStop(who);
         }
@@ -519,6 +556,12 @@ export class Day {
 export function apart(a: Spot, b: Spot): boolean {
     const [cols, rows] = [a.col - b.col, a.row - b.row];
     return Math.hypot(cols, rows) >= ROOM_TO_STAND && (Math.abs(cols - rows) >= BESIDE || Math.abs(cols + rows) >= BEHIND);
+}
+
+/** Whether most of one is behind the other on the screen. */
+export function covers(a: Spot, b: Spot): boolean {
+    const [cols, rows] = [a.col - b.col, a.row - b.row];
+    return Math.abs(cols - rows) < 1 && Math.abs(cols + rows) < 4;
 }
 
 /** Which way they walk, of length 1. */

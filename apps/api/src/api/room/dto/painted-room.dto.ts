@@ -8,17 +8,28 @@ import { PAINTED_ROOM_KEYS } from '../../../model/stage/painted/index.js';
 import { PAINTED_FACES } from '../../../model/stage/painted/painted-room.js';
 import type {
     PaintedArt,
+    PaintedByLook,
+    PaintedColour,
     PaintedDoor,
     PaintedFace,
+    PaintedFire,
     PaintedGround,
+    PaintedIndoors,
+    PaintedLantern,
+    PaintedLook,
+    PaintedMist,
+    PaintedMistBank,
     PaintedPerson,
+    PaintedPool,
     PaintedRoom,
     PaintedRound,
     PaintedRounds,
     PaintedSeconds,
     PaintedSpot,
     PaintedStand,
+    PaintedSteam,
     PaintedStop,
+    PaintedSways,
     PaintedThing,
     PaintedTownspeople,
     PaintedUse,
@@ -111,6 +122,20 @@ export class PaintedLightDTO {
     y: number;
 }
 
+export class PaintedSwaysDTO implements PaintedSways {
+    @ApiProperty({ description: 'How far its lowest edge goes to each side, in px of the drawing.' })
+    most: number;
+
+    @ApiProperty({ description: 'For once to and fro.' })
+    seconds: number;
+
+    @ApiProperty({ description: 'How far right after the owner used it.' })
+    pushed: number;
+
+    @ApiProperty({ description: 'In how many seconds it is back at `most`.' })
+    dies: number;
+}
+
 export class PaintedThingDTO extends PaintedSpotDTO implements PaintedThing {
     @ApiProperty({ description: "Its picture's name." })
     picture: string;
@@ -132,6 +157,9 @@ export class PaintedThingDTO extends PaintedSpotDTO implements PaintedThing {
 
     @ApiPropertyOptional({ description: 'The key of the thing to use it is.' })
     use?: string;
+
+    @ApiPropertyOptional({ type: PaintedSwaysDTO, description: 'It hangs from the top edge of its picture and swings.' })
+    sways?: PaintedSwaysDTO;
 }
 
 export class PaintedDoorDTO extends PaintedSpotDTO implements PaintedDoor {
@@ -292,6 +320,170 @@ export class PaintedTownspeopleDTO implements PaintedTownspeople {
     inside: PaintedSecondsDTO;
 }
 
+const COLOUR = { type: 'array' as const, items: { type: 'number' as const }, minItems: 3, maxItems: 3 };
+
+export class PaintedSunDTO {
+    @ApiProperty({ description: "Its picture's name: the light on the floor, in its colours, on black." })
+    picture: string;
+
+    @ApiProperty({ description: "How much light the picture's white is." })
+    strength: number;
+}
+
+export class PaintedLookDTO implements PaintedLook {
+    @ApiProperty({ ...COLOUR, description: 'The picture is multiplied with it: red, green, blue.' })
+    colour: PaintedColour;
+
+    @ApiProperty({ ...COLOUR, description: 'The window glass, the white of the picture `glass`, is multiplied with it instead.' })
+    glass: PaintedColour;
+
+    @ApiPropertyOptional({ description: 'What is painted bright in the glass (red over .72, green over .45) is multiplied with it instead.' })
+    glimmer?: number;
+
+    @ApiProperty({ type: PaintedSunDTO, nullable: true })
+    sun: PaintedSunDTO | null;
+}
+
+export class PaintedLooksDTO implements PaintedByLook<PaintedLook> {
+    @ApiProperty({ type: PaintedLookDTO })
+    day: PaintedLookDTO;
+
+    @ApiProperty({ type: PaintedLookDTO })
+    evening: PaintedLookDTO;
+
+    @ApiProperty({ type: PaintedLookDTO })
+    night: PaintedLookDTO;
+}
+
+export class PaintedBurnsDTO implements PaintedByLook<number> {
+    @ApiProperty()
+    day: number;
+
+    @ApiProperty()
+    evening: number;
+
+    @ApiProperty()
+    night: number;
+}
+
+export class PaintedPoolDTO extends PaintedLightDTO implements PaintedPool {
+    @ApiProperty({ description: 'From its middle to its edge, px of the drawing.' })
+    across: number;
+
+    @ApiProperty()
+    down: number;
+
+    @ApiPropertyOptional({ description: 'True: a shine in the air, added. Else light on what is drawn there: added times the picture.' })
+    halo?: boolean;
+
+    @ApiProperty(COLOUR)
+    colour: PaintedColour;
+
+    @ApiProperty({ type: PaintedBurnsDTO, description: 'How much of it burns, 0 to 1.' })
+    burns: PaintedBurnsDTO;
+}
+
+export class PaintedFireDTO extends PaintedLightDTO implements PaintedFire {
+    @ApiProperty({ description: "Its picture's name, on black; x, y is its middle." })
+    picture: string;
+
+    @ApiProperty()
+    width: number;
+
+    @ApiProperty()
+    height: number;
+
+    @ApiProperty({ type: PaintedBurnsDTO })
+    burns: PaintedBurnsDTO;
+}
+
+export class PaintedLanternDTO extends PaintedFireDTO implements PaintedLantern {
+    @ApiPropertyOptional({ description: 'What it hangs or stands on: that place in `things`, from 0; drawn right after it. Left out: on the ground, under everybody.' })
+    on?: number;
+}
+
+export class PaintedMistBankDTO extends PaintedLightDTO implements PaintedMistBank {
+    @ApiProperty()
+    width: number;
+
+    @ApiProperty()
+    height: number;
+
+    @ApiProperty({ description: 'Where in its round it starts, 0 to 1.' })
+    phase: number;
+}
+
+export class PaintedMistDTO implements PaintedMist {
+    @ApiProperty(COLOUR)
+    colour: PaintedColour;
+
+    @ApiProperty({ type: PaintedBurnsDTO, description: 'How thick a bank is in its middle, 0 to 1.' })
+    alpha: PaintedBurnsDTO;
+
+    @ApiProperty({ description: 'How far each bank goes to either side, in px of the drawing.' })
+    drift: number;
+
+    @ApiProperty({ description: 'For once to and fro.' })
+    seconds: number;
+
+    @ApiProperty({ description: 'How much of it comes and goes, 0 to 1.' })
+    breathes: number;
+
+    @ApiProperty({ type: [PaintedMistBankDTO] })
+    banks: PaintedMistBankDTO[];
+}
+
+export class PaintedSteamDTO extends PaintedLightDTO implements PaintedSteam {
+    @ApiProperty(COLOUR)
+    colour: PaintedColour;
+
+    @ApiProperty({ type: PaintedBurnsDTO })
+    alpha: PaintedBurnsDTO;
+
+    @ApiProperty({ description: 'How many are in the air at once.' })
+    puffs: number;
+
+    @ApiProperty({ description: 'How long each lasts.' })
+    seconds: number;
+
+    @ApiProperty({ description: 'How far each rises, in px of the drawing.' })
+    rise: number;
+
+    @ApiProperty({ description: 'How far to either side of x they begin.' })
+    spread: number;
+
+    @ApiProperty({ description: 'How wide a puff is when it begins.' })
+    from: number;
+
+    @ApiProperty({ description: 'And when it is gone.' })
+    to: number;
+}
+
+export class PaintedWallsDTO {
+    @ApiProperty({ description: 'How far the back wall runs along the columns, from the corner at 0, 0.' })
+    cols: number;
+
+    @ApiProperty({ description: 'And the other along the rows.' })
+    rows: number;
+
+    @ApiProperty({ description: 'Px of the drawing.' })
+    height: number;
+}
+
+export class PaintedIndoorsDTO implements PaintedIndoors {
+    @ApiProperty({ type: PaintedWallsDTO })
+    walls: PaintedWallsDTO;
+
+    @ApiProperty({ type: PaintedLooksDTO })
+    looks: PaintedLooksDTO;
+
+    @ApiProperty({ type: [PaintedPoolDTO], description: "Every light of the Room, those on loose things too: the things' own `lights` are not drawn as well." })
+    lights: PaintedPoolDTO[];
+
+    @ApiPropertyOptional({ type: PaintedFireDTO })
+    fire?: PaintedFireDTO;
+}
+
 export class PaintedRoomResponseBodyDTO implements PaintedRoom {
     @ApiProperty({ enum: PAINTED_ROOM_KEYS })
     key: string;
@@ -316,6 +508,27 @@ export class PaintedRoomResponseBodyDTO implements PaintedRoom {
 
     @ApiProperty({ type: PaintedTownspeopleDTO })
     townspeople: PaintedTownspeopleDTO;
+
+    @ApiPropertyOptional({ type: PaintedIndoorsDTO, description: 'Only for a Room indoors: its walls and its light.' })
+    indoors?: PaintedIndoorsDTO;
+
+    @ApiPropertyOptional({ type: [PaintedPoolDTO], description: "Outdoors: every light of the Room, as `indoors.lights`; the things' own `lights` are then not drawn. Left out: the things' own are." })
+    lights?: PaintedPoolDTO[];
+
+    @ApiPropertyOptional({ type: [PaintedLanternDTO], description: 'Pictures on black, laid over what is there as a fire is. They stand still.' })
+    lanterns?: PaintedLanternDTO[];
+
+    @ApiPropertyOptional({ type: PaintedFireDTO, description: 'A fire outdoors.' })
+    fire?: PaintedFireDTO;
+
+    @ApiPropertyOptional({ type: PaintedMistDTO, description: 'Over the water, under people and things.' })
+    mist?: PaintedMistDTO;
+
+    @ApiPropertyOptional({ type: [PaintedSteamDTO] })
+    steam?: PaintedSteamDTO[];
+
+    @ApiPropertyOptional({ enum: PAINTED_FACES, description: "Which way its river or stream runs on the screen: 'se' is 2 px across to 1 down. Left out without water, and when it is still." })
+    flow?: PaintedFace;
 
     @ApiProperty({ type: [PaintedLightDTO], description: 'Where smoke leaves the roofs, in px of the drawing, as art.left and art.top are.' })
     chimneys: PaintedLightDTO[];

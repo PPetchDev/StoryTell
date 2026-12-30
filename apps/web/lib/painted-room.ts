@@ -1,3 +1,5 @@
+import type { PaintedIndoors } from './painted-indoors';
+
 // A painted Room (CONTEXT.md; .scratch/painted-rooms/spec.md; brief 2026-12-29-valcrest-painted-room-brief): one large
 // picture with loose things, doors, things to use and townspeople. This module is its numbers and rules only: no React, no
 // drawing and no clock. The API serves the data (GET /api/painted-rooms/:key) and is its only copy.
@@ -107,6 +109,10 @@ export interface PaintedRoomData {
     doors: PaintedDoor[];
     uses: PaintedUse[];
     townspeople: PaintedTownspeople;
+    /** Only a Room indoors has it. */
+    indoors?: PaintedIndoors;
+    /** Which way the river or stream runs on the screen; none for still water, or no water. */
+    flow?: Face;
     /** Where smoke leaves the roofs, in px of the drawing. */
     chimneys: { x: number; y: number }[];
     things: PaintedThing[];

@@ -1,9 +1,11 @@
 import { pictureOf } from '@/lib/painted-picture';
 import { streakOf, Streak } from '@/lib/painted-river';
-import { DrawOrder, hides, Light, PaintedArt, PlacedThing, placeThings, Spot, toPoint } from '@/lib/painted-room';
+import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, placeThings, Spot, toPoint } from '@/lib/painted-room';
+import { fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
 import { Town } from '@/lib/painted-town';
 import { gust, lean } from '@/lib/painted-wind';
 import { Atlas, Rect, RoomFiles } from './files';
+import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight } from './indoors';
 
 // Draws a painted Room with WebGL (brief 2026-12-29-valcrest-painted-room-brief, sections 8 to 10). A frame is two draw
 // calls: the background, then every thing, person, shadow and light from one atlas, back to front.
@@ -19,6 +21,8 @@ import { Atlas, Rect, RoomFiles } from './files';
 /** What goes first when a phone is too slow, in the briefs' order. The fountain never goes. */
 export const EXTRAS = ['streaks', 'glints', 'tremble', 'puffs', 'motes', 'rays', 'sway', 'sharp', 'blur'] as const;
 export type Extra = (typeof EXTRAS)[number];
+/** Indoors there is only this to leave out. */
+export const INDOOR_EXTRAS: readonly Extra[] = ['sharp'];
 
 /** Free px around each picture of the atlas (scripts/painted-room-art.py); one of a given size needs only its soft edge. */
 const AIR = 12;
@@ -34,7 +38,9 @@ const LIT = [255, 243, 222] as const;
 const DIM = [176, 180, 226] as const;
 const PLAIN = [255, 255, 255] as const;
 /** What the wind moves. */
-const LEAFY: ReadonlySet<string> = new Set(['lime', 'oak', 'birch', 'cypress', 'planter', 'bushes']);
+const LEAFY: ReadonlySet<string> = new Set(['lime', 'oak', 'birch', 'cypress', 'planter', 'bushes', 'apple']);
+/** Px of its picture the water runs a second. The painted strokes lie flat, so straight up or down they go slower. */
+const FLOWS: Readonly<Record<Face, readonly [number, number]>> = { se: [26.8, 13.4], sw: [-26.8, 13.4], nw: [-26.8, -13.4], ne: [26.8, -13.4], e: [30, 0], w: [-30, 0], s: [0, 15], n: [0, -15] };
 /** How a piece lives; the same numbers are in the shader. */
 const LIFE = { none: 0, leaves: 1, fountain: 2, smoke: 3, streak: 4 } as const;
 /** A lantern in the river: half as wide as its piece, in px of the drawing. */
@@ -42,6 +48,10 @@ const STREAK_WIDTH = 44;
 /** Smoke: puffs a chimney, seconds from start to gone, and how far each rises and drifts, in px of the drawing. */
 const SMOKE = { puffs: 6, seconds: 6, rise: 84, drift: 30 };
 type Colour = readonly [number, number, number];
+/** The light a village lamp lays on whatever is painted round its foot, under its lantern; Valcrest's lamps lay a pale shine instead, which stays. */
+const LAMPLIGHT: { of: string } & Pick<PaintedPool, 'across' | 'down' | 'colour'> = { of: 'lamppost', across: 100, down: 62, colour: [0.92, 0.624, 0.336] };
+/** How fine its map is, in px of the drawing. */
+const LAMPLIGHT_STEP = 6;
 
 const LIGHTING = `
 uniform vec3 uColour;
@@ -53,6 +63,9 @@ uniform vec4 uArt;
 uniform sampler2D uGlowMap;
 uniform float uBlurLevel;
 uniform float uBlur;
+uniform sampler2D uLampMap;
+uniform vec2 uLampSize;
+uniform float uLamps;
 
 /** 0 sharp to 1 blurred: the top quarter and the bottom fifth, as a lens held over a model. */
 float softness(float y) {
@@ -73,7 +86,9 @@ vec4 look(sampler2D map, vec2 at, float y, float keepSharp) {
 /** The Time of day and the windows. Colours are already multiplied with their alpha. */
 vec3 lit(vec3 colour, float alpha, vec2 world) {
     vec3 glow = texture(uGlowMap, (world - uArt.xy) / uArt.zw).rgb * uGlow;
-    return min(colour * uColour + glow * alpha, vec3(alpha));
+    vec3 light = uColour;
+    if (uLamps > 0.0) light += texture(uLampMap, (world - uArt.xy) / uLampSize).rgb * uLamps;
+    return min(colour * light + glow * alpha, vec3(alpha));
 }
 /** The low sun from the top left, its rays, and the dark corners. */
 vec3 lens(vec3 colour, float alpha, vec2 at) {
@@ -98,9 +113,10 @@ float strokes(vec2 at) {
     vec2 part = smoothstep(0.0, 1.0, at - cell);
     return mix(mix(chance(cell), chance(cell + vec2(1.0, 0.0)), part.x), mix(chance(cell + vec2(0.0, 1.0)), chance(cell + vec2(1.0, 1.0)), part.x), part.y);
 }
-/** How far the stream has come, in px of the picture: down the columns, 2 across to 1 down. */
+/** How far the stream has come, in px of the picture. */
+uniform vec2 uStream;
 vec2 stream(float time) {
-    return vec2(26.8, 13.4) * time;
+    return uStream * time;
 }`;
 
 const BACKGROUND_VERTEX = `#version 300 es
@@ -267,7 +283,7 @@ void main() {
     colour = vec4(lens(rgb, alpha, vAt), alpha);
 }`;
 
-const UNIFORMS = ['uView', 'uMap', 'uColour', 'uGlow', 'uSun', 'uRays', 'uSize', 'uArt', 'uGlowMap', 'uBlurLevel', 'uBlur', 'uMask', 'uTime', 'uFlow', 'uGlints', 'uTremble', 'uScale', 'uRiver'] as const;
+const UNIFORMS = ['uView', 'uMap', 'uColour', 'uGlow', 'uSun', 'uRays', 'uSize', 'uArt', 'uGlowMap', 'uBlurLevel', 'uBlur', 'uMask', 'uTime', 'uFlow', 'uGlints', 'uTremble', 'uScale', 'uRiver', 'uStream', 'uLampMap', 'uLampSize', 'uLamps'] as const;
 interface Program {
     program: WebGLProgram;
     at: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
@@ -293,6 +309,8 @@ export interface Scene {
     time: number;
     passed: number;
     light: Light;
+    /** The same for a Room indoors. */
+    look: Look;
     still: boolean;
     without: ReadonlySet<Extra>;
     sparks: readonly Spark[];
@@ -307,8 +325,9 @@ export interface Badge {
 
 export class Painter {
     private readonly gl: WebGL2RenderingContext;
-    private readonly background: Program;
-    private readonly pieces: Program;
+    /** Outdoors the two programs, indoors its light, which has its own. */
+    private readonly outdoors: { background: Program; pieces: Program } | null = null;
+    private readonly indoors: IndoorLight | null = null;
     private readonly nothing: WebGLVertexArrayObject;
     private readonly array: WebGLVertexArrayObject;
     private readonly buffer: WebGLBuffer;
@@ -317,7 +336,7 @@ export class Painter {
     /** The same memory, for four bytes at once: every machine a browser runs on has the lowest first. */
     private readonly whole = new Uint32Array(this.bytes);
     private count = 0;
-    private maps: { background: WebGLTexture; things: WebGLTexture; glow: WebGLTexture; water: WebGLTexture; fountain: WebGLTexture } | null = null;
+    private maps: { background: WebGLTexture; things: WebGLTexture; glow: WebGLTexture; water: WebGLTexture; fountain: WebGLTexture; lamps: WebGLTexture } | null = null;
     private rects: Record<string, Rect> = {};
     private atlasSize = { width: 1, height: 1 };
     things: PlacedThing[] = [];
@@ -326,6 +345,9 @@ export class Painter {
     private shown: number[] = [];
     private onScreen = new Uint8Array(0);
     private streaks: Streak[] = [];
+    /** What the map of the lamplight covers, in px of the drawing; null in a Room without such lamps. */
+    private lampSize: readonly [number, number] | null = null;
+    private flow: readonly [number, number] = [0, 0];
     private chimneys: readonly { x: number; y: number }[] = [];
     private lamps: Array<{ x: number; y: number; size: number; footX: number; footY: number; pool: boolean; seed: number }> = [];
     /** The people who are only a badge: no shadow of a figure, and their own colours. */
@@ -333,12 +355,15 @@ export class Painter {
     private art: PaintedArt = { width: 1, height: 1, scale: 1, left: 0, top: 0 };
     private readonly motes = Array.from({ length: 70 }, () => ({ x: Math.random(), y: Math.random(), size: 0.4 + Math.random(), phase: Math.random() * 7 }));
 
-    constructor(readonly canvas: HTMLCanvasElement) {
+    constructor(
+        readonly canvas: HTMLCanvasElement,
+        room: { indoors?: PaintedIndoors; art: PaintedArt },
+    ) {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
         if (!gl) throw new Error('No WebGL 2');
         this.gl = gl;
-        this.background = this.program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT);
-        this.pieces = this.program(PIECE_VERTEX, PIECE_FRAGMENT);
+        if (room.indoors) this.indoors = new IndoorLight(gl, room.indoors, room.art, this.program(BACKGROUND_VERTEX, INDOOR_BACKGROUND).program, this.program(PIECE_VERTEX, INDOOR_PIECE).program);
+        else this.outdoors = { background: this.program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT), pieces: this.program(PIECE_VERTEX, PIECE_FRAGMENT) };
         this.nothing = gl.createVertexArray();
         this.array = gl.createVertexArray();
         this.buffer = gl.createBuffer();
@@ -399,12 +424,16 @@ export class Painter {
         const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
         const open = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
         const maybe = (blob: Blob | null) => (blob ? open(blob).catch(() => null) : null);
-        const [background, things, glow, water, fountain, sheets] = await Promise.all([
+        const [background, things, glow, water, fountain, glass, sunDay, sunEvening, fire, sheets] = await Promise.all([
             open(files.background),
             open(files.things),
             maybe(files.glow),
             maybe(files.water),
             maybe(files.fountain),
+            maybe(files.indoors?.glass ?? null),
+            maybe(files.indoors?.sunDay ?? null),
+            maybe(files.indoors?.sunEvening ?? null),
+            maybe(files.indoors?.fire ?? null),
             Promise.all(files.sheets.map(async (one) => ({ ...one, picture: await open(one.blob) }))),
         ]);
         this.art = files.data.art;
@@ -463,10 +492,11 @@ export class Painter {
             else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
             return map;
         };
-        this.maps = { background: backgroundMap, things: thingsMap, glow: small(glow), water: small(water), fountain: small(fountain) };
+        this.maps = { background: backgroundMap, things: thingsMap, glow: small(glow), water: small(water), fountain: small(fountain), lamps: this.lamplight(files) };
+        this.indoors?.show({ glass: small(glass), sunDay: small(sunDay), sunEvening: small(sunEvening), fire: small(fire) });
         if (gl.isContextLost()) throw new Error('The drawing was dropped');
         const river = water && this.reader(water);
-        for (const picture of [background, fits, things, glow, water, fountain, ...sheets.map((one) => one.picture)]) picture?.close();
+        for (const picture of [background, fits, things, glow, water, fountain, glass, sunDay, sunEvening, fire, ...sheets.map((one) => one.picture)]) picture?.close();
 
         this.things = placeThings(files.data.things, (name) => {
             const rect = this.rects[name];
@@ -476,24 +506,43 @@ export class Painter {
         this.shown = this.things.map(() => 1);
         this.onScreen = new Uint8Array(this.things.length);
         this.chimneys = files.data.chimneys;
+        this.flow = files.data.flow ? FLOWS[files.data.flow] : [0, 0];
         this.streaks = river
             ? this.things.flatMap((thing) => {
                   const { x, y } = toPoint(thing);
                   return (thing.lights ?? []).flatMap((light) => streakOf({ x: x + light.x, y }, river) ?? []);
               })
             : [];
-        this.lamps = this.things.flatMap((thing) =>
+        // Indoors every flame is in the Room's own light.
+        this.lamps = (this.indoors ? [] : this.things).flatMap((thing) =>
             // From the front of its footprint, however its picture lies on it.
-            (thing.lights ?? []).map((light, i) => ({
+            (thing.lights ?? []).map((light, i, all) => ({
                 x: toPoint(thing).x + light.x,
                 y: toPoint(thing).y + (thing.w + thing.h) * 2.5 - light.y,
                 size: thing.picture === 'brazier' ? 26 : thing.picture === 'questbig' ? 15 : 20,
                 footX: toPoint(thing).x,
                 footY: toPoint(thing).y,
-                pool: i === 1 || thing.picture === 'brazier',
+                // Once a lamp, however many lanterns it has.
+                pool: i === all.length - 1 && thing.picture !== LAMPLIGHT.of,
                 seed: thing.col + i,
             })),
         );
+    }
+
+    /** The light of the village's lamps on the ground, added up once. */
+    private lamplight({ data }: RoomFiles): WebGLTexture {
+        const { gl } = this;
+        const lamps = data.indoors ? [] : data.things.filter((thing) => thing.picture === LAMPLIGHT.of);
+        const map = lamps.length > 0 ? poolMap(data.art, LAMPLIGHT_STEP) : { width: 1, height: 1, step: 1, light: new Float32Array(4) };
+        this.lampSize = lamps.length > 0 ? [map.width * map.step, map.height * map.step] : null;
+        const { across, down, colour } = LAMPLIGHT;
+        fillPools(map, data.art, lamps.map((thing) => ({ x: toPoint(thing).x + (thing.lights?.[0]?.x ?? 0), y: toPoint(thing).y - 4, across, down, colour, burns: { day: 1, evening: 1, night: 1 } })), onlyLook('night'));
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, map.width, map.height);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, map.width, map.height, gl.RGBA, gl.FLOAT, map.light);
+        for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+        return texture;
     }
 
     /** One picture. Lying, it is the shadow a low sun throws of it. */
@@ -540,13 +589,13 @@ export class Painter {
     }
 
     draw(town: Town, scene: Scene): void {
-        const { gl, maps } = this;
+        const { gl, maps, indoors, outdoors } = this;
         if (!maps || gl.isContextLost()) return;
         const { light, time, still, without } = scene;
         const left = scene.x - scene.width / 2;
         const top = scene.y - scene.height / 2;
         const seen = (x: number, y: number, far: number) => x > left - far && x < left + scene.width + far && y > top - 60 && y < top + scene.height + far * 1.6;
-        const moving = !still && !without.has('sway');
+        const moving = !still && !indoors && !without.has('sway');
         this.count = 0;
 
         // One sun: everybody's shadow falls the same way, and none in the shadow of a house.
@@ -569,7 +618,7 @@ export class Painter {
             .filter(({ x, y }) => seen(x, y, 80))
             .map((one) => ({ ...one, ...pictureOf(one.who, has), shade: town.ground.inShade(one.who.at) }));
         const shadow = 0.36 * Math.max(0.25, light.sun);
-        for (const { who, x, y, name, mirrored, shade } of everyone) {
+        for (const { who, x, y, name, mirrored, shade } of indoors ? [] : everyone) {
             if (!shade && !this.badges.has(name)) this.piece(name, x, y, SHADOW, shadow * who.shown, { flat: true, lit: true, mirrored, lying: true });
             this.piece('disc', x, y, SHADOW, shadow * who.shown, { flat: true, lit: true, width: 22, height: 10 });
         }
@@ -579,10 +628,11 @@ export class Painter {
             this.onScreen[i] = seen(thing.x, thing.foot, Math.max(thing.width, thing.height)) ? 1 : 0;
         });
         for (const place of this.order.of(everyone.map((one) => one.who.at), this.onScreen)) {
+            const lit = indoors ? PLAIN : LIT;
             if (place >= this.things.length) {
                 const { who, x, y, name, mirrored, shade } = everyone[place - this.things.length];
                 // The owner is found at a glance, in the blur as well.
-                this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : LIT, who.shown, { lit: true, mirrored, sharp: who === town.owner });
+                this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : lit, who.shown, { lit: true, mirrored, sharp: who === town.owner });
                 continue;
             }
             const thing = this.things[place];
@@ -591,7 +641,7 @@ export class Painter {
             const leafy = LEAFY.has(thing.picture);
             const push = leafy && moving ? gust(thing.x, thing.foot, time) : 0;
             const life = leafy ? LIFE.leaves + Math.min(0.9, push / 2) : thing.picture === 'fountain' ? LIFE.fountain : LIFE.none;
-            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : LIT, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0 });
+            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0 });
         }
 
         // Smoke over the roofs, the oldest puff first. With reduced motion one plume stands.
@@ -616,7 +666,7 @@ export class Painter {
             }
         }
         for (const spark of scene.sparks) this.dot(spark.x, spark.y, 2.4, 2.4, spark.colour, spark.left, {});
-        if (!still && !without.has('motes')) {
+        if (!still && !indoors && !without.has('motes')) {
             for (const mote of this.motes) {
                 const x = left + ((((mote.x * scene.width + time * 7 * mote.size + Math.sin(time * 0.6 + mote.phase) * 12) % scene.width) + scene.width) % scene.width);
                 const y = top + ((((mote.y * scene.height - time * 4 * mote.size) % scene.height) + scene.height) % scene.height);
@@ -630,6 +680,21 @@ export class Painter {
         }
 
         gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+        const drawBackground = () => {
+            gl.disable(gl.BLEND);
+            gl.bindVertexArray(this.nothing);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        };
+        const drawPieces = () => {
+            gl.enable(gl.BLEND);
+            gl.bindVertexArray(this.array);
+            gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+            gl.bufferData(gl.ARRAY_BUFFER, this.bytes.byteLength, gl.STREAM_DRAW);
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.floats, 0, this.count * STRIDE);
+            gl.drawElements(gl.TRIANGLES, this.count * 6, gl.UNSIGNED_SHORT, 0);
+        };
+        indoors?.draw({ look: scene.look, time, still, view: [left, top, scene.width, scene.height] }, maps.background, maps.things, drawBackground, drawPieces);
+        if (!outdoors) return;
         const glow = Math.min(1, light.glow * (moving ? 0.96 + 0.04 * Math.sin(time * 1.4) : 1));
         // A blur of 3.2 px of the page, as the prototype's: which smaller copy is as soft as that.
         const perPixel = (scene.width * this.art.scale) / this.canvas.clientWidth;
@@ -648,12 +713,18 @@ export class Painter {
             gl.activeTexture(gl.TEXTURE3);
             gl.bindTexture(gl.TEXTURE_2D, maps.water);
             gl.uniform1i(at.uRiver, 3);
+            gl.activeTexture(gl.TEXTURE4);
+            gl.bindTexture(gl.TEXTURE_2D, maps.lamps);
+            gl.uniform1i(at.uLampMap, 4);
+            gl.uniform2f(at.uLampSize, ...(this.lampSize ?? [1, 1]));
+            gl.uniform1f(at.uLamps, this.lampSize ? light.lamps * (moving ? 0.97 + 0.03 * Math.sin(time * 1.6) : 1) : 0);
             // Begins again every hour: a phone's sums get coarse far from 0.
             gl.uniform1f(at.uTime, time % 3600);
             gl.uniform1f(at.uFlow, still ? 0 : 1);
             gl.uniform1f(at.uGlints, without.has('glints') ? 0 : 1);
             gl.uniform1f(at.uTremble, still || without.has('tremble') ? 0 : 1);
             gl.uniform1f(at.uScale, this.art.scale);
+            gl.uniform2f(at.uStream, ...this.flow);
             gl.uniform4f(at.uView, left, top, scene.width, scene.height);
             gl.uniform4f(at.uArt, this.art.left, this.art.top, this.art.width / this.art.scale, this.art.height / this.art.scale);
             gl.uniform2f(at.uSize, scene.width, scene.height);
@@ -664,17 +735,10 @@ export class Painter {
             gl.uniform1f(at.uBlurLevel, level);
             gl.uniform1f(at.uBlur, without.has('blur') ? 0 : 1);
         };
-        gl.disable(gl.BLEND);
-        use(this.background, maps.background, maps.water);
-        gl.bindVertexArray(this.nothing);
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-        gl.enable(gl.BLEND);
-        use(this.pieces, maps.things, maps.fountain);
-        gl.bindVertexArray(this.array);
-        gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
-        gl.bufferData(gl.ARRAY_BUFFER, this.bytes.byteLength, gl.STREAM_DRAW);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.floats, 0, this.count * STRIDE);
-        gl.drawElements(gl.TRIANGLES, this.count * 6, gl.UNSIGNED_SHORT, 0);
+        use(outdoors.background, maps.background, maps.water);
+        drawBackground();
+        use(outdoors.pieces, maps.things, maps.fountain);
+        drawPieces();
     }
 
     private dot(x: number, y: number, width: number, height: number, colour: Colour, alpha: number, kind: { lit?: boolean; adds?: boolean }): void {
@@ -695,7 +759,7 @@ export class Painter {
         if (this.maps) for (const map of Object.values(this.maps)) gl.deleteTexture(map);
         this.maps = null;
         gl.deleteBuffer(this.buffer);
-        gl.deleteProgram(this.background.program);
-        gl.deleteProgram(this.pieces.program);
+        this.indoors?.dispose();
+        for (const { program } of Object.values(this.outdoors ?? {})) gl.deleteProgram(program);
     }
 }

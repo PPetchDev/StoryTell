@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
-import { apart, isOutside, Townsperson } from '../lib/painted-day';
+import { apart, covers, isOutside, Townsperson } from '../lib/painted-day';
 import { distance, faceOf, opposite, PaintedRoomData, PaintedRoomInChat, Spot, TimeOfDay } from '../lib/painted-room';
 import { Town } from '../lib/painted-town';
 
@@ -97,6 +97,51 @@ describe('a day for everybody', () => {
             expect(beside, `${time}: somebody had to stand beside`).toBeGreaterThan(0);
             expect([...faults], time).toEqual([]);
         }
+    });
+
+    it.each(['valcrest-2', 'brambleford-2', 'cathedral-1', 'brambleford-tea-house-1'])('lets nobody who has stopped cover somebody else in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
+        const data = paintedRoomOf(key) as PaintedRoomData;
+        const chat = { key, timeOfDay: null, doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i === 0 ? 7 : null, open: true })) };
+        for (const time of ['morning', 'evening'] as const) {
+            const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora' }];
+            const one = new Town(data, { ...chat, timeOfDay: time }, { owner: null, from: 7, characters }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
+            const together = new Map<string, number>();
+            const faults = new Set<string>();
+            run(one, 300, () => {
+                const standing = one.everyone.filter((who) => who !== one.owner && !who.moving && who.shown === 1);
+                standing.forEach((who, i) => {
+                    for (const other of standing.slice(0, i)) {
+                        const [cols, rows] = [who.at.col - other.at.col, who.at.row - other.at.row];
+                        const pair = `${who.look} ${other.look}`;
+                        const covers = Math.abs(cols - rows) < 1.25 && Math.abs(cols + rows) < 5;
+                        together.set(pair, covers ? (together.get(pair) ?? 0) + 1 : 0);
+                        // A second to pass, and to wait for somebody who passes.
+                        if (together.get(pair)! > 45) faults.add(pair);
+                    }
+                });
+            });
+            expect([...faults], time).toEqual([]);
+        }
+    });
+
+    it.each(['valcrest-2', 'brambleford-2', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
+        const data = paintedRoomOf(key) as PaintedRoomData;
+        const one = new Town(data, { key, timeOfDay: 'evening', doors: [] }, { owner: null, from: null, characters: [{ id: 1, name: 'Mother Liora Halvendel', at: null, look: 'liora' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
+        const { owner } = one;
+        const over = new Map<string, number>();
+        let longest = 0;
+        for (const stop of data.townspeople.stops) {
+            one.walkTo(stop);
+            run(one, 40, () => {
+                for (const who of one.everyone) {
+                    if (who === owner) continue;
+                    const both = !owner.moving && !who.moving && who.shown === 1 && covers(who.at, owner.at);
+                    over.set(who.look, both ? (over.get(who.look) ?? 0) + 1 : 0);
+                    longest = Math.max(longest, over.get(who.look)!);
+                }
+            }, 20);
+        }
+        expect(longest / 20).toBeLessThan(2.5);
     });
 
     it('never puts two who stand on top of each other, and two who walk pass within 1.5 s', { timeout: 60_000 }, () => {

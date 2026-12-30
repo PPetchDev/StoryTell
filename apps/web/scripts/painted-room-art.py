@@ -4,7 +4,8 @@
 
 Needs Python with Pillow, numpy and scipy (nothing the app itself uses). The original art is 100 MB and stays out
 of the repo: it is valcrest-fix-1/source, whose own bake.py draws the ground, the houses and the loose things, with
-the townspeople seen from the front and from behind in valcrest-fix-1/art/people beside it.
+the townspeople seen from the front and from behind in valcrest-fix-1/art/people beside it. A Place of the town kit has
+the same folders, drawn already; with a people.json in art/people it brings its own people.
 That runs in a temporary copy; this script then packs what it drew into public/room/painted/<key>/:
 
     background.webp   the ground and the houses
@@ -13,10 +14,12 @@ That runs in a temporary copy; this script then packs what it drew into public/r
     fountain.webp     the fountain's water: red where it falls, green where it lies (only for a Place with a fountain)
     things-4.webp     every loose thing and townsperson, with air around each, so a small copy never mixes two
     things-4.json     where each lies in it, and where the middle of a thing's painted base is
-    opening-2.webp    a small blurred picture of what the Room opens on, shown while the rest comes
+    opening-2.webp    a small blurred picture of what the Room opens on, shown while the rest comes; indoors only the dark around it
 
 /room/ is kept by a browser for a year: a changed picture needs a new key, so a new folder, or for the things alone the
 next number (THINGS and OPENING, and in components/map/painted/files.ts).
+
+A Place indoors has its window glass, sun and fire beside these, made by the town kit.
 
 The start is read from the Place's data: <key>.ts beside the folder, else the API's own copy.
 """
@@ -49,6 +52,8 @@ OTHER_CLOTHES = {'market': 0, 'smith': 0, 'lady': 96, 'scholar': 150}
 WINE, GREEN_LIGHT = (107, 53, 64), 78
 PERSON_PX = 112
 CM_TO_PX = 0.376
+# A Place that brings its own people: a folder with each of these pictures of everybody in its people.json.
+FRAMES = [*'01234567', 'S0', 'S1', 'S2', 'N0', 'N1', 'N2']
 
 
 def wine_skirt(picture):
@@ -154,6 +159,13 @@ def people(bake, folder):
     return out
 
 
+def framed(folder):
+    """(name, picture, foot x, foot y, drawing px to one of its px), everybody in the folder's people.json, named as the app asks for them."""
+    feet, about = (json.loads((folder / name).read_text(encoding='utf8')) for name in ('feet.json', 'people.json'))
+    return [(f'{who}_{frame.lower()}', Image.open(folder / f'{who}_{frame}.png').convert('RGBA'), *feet[f'{who}_{frame}'], one['scale'])
+            for who, one in about.items() for frame in FRAMES]
+
+
 def helpers():
     """What the drawing itself needs, in the same picture: a flat dot, a lamp's halo, a soft-edged disc and the tap ring."""
     dot = Image.new('RGBA', (8, 8), (255, 255, 255, 255))
@@ -192,16 +204,21 @@ def pack(items):
     return atlas, dict(sorted(rects.items()))
 
 
-def start_of(key, source):
-    """Where the owner first stands, in px of the drawing."""
+def place_of(key, source):
+    """Where the owner first stands, in px of the drawing, and whether the Place is indoors."""
     for path in (source.parent / f'{key}.ts', DATA / f'{key}.ts'):
         if path.exists():
-            found = re.search(r'\bstart: \{ col: (-?[\d.]+), row: (-?[\d.]+)', path.read_text(encoding='utf8'))
+            found = re.search(r'\bstart: \{ col: (-?[\d.]+), row: (-?[\d.]+)', text := path.read_text(encoding='utf8'))
             if not found:
                 sys.exit(f'{path} has no start')
             col, row = map(float, found.groups())
-            return (col - row) * 24, (col + row) * 12
+            return ((col - row) * 24, (col + row) * 12), re.search(r'^\s*indoors: \{', text, re.M) is not None
     sys.exit(f'No data for {key}: neither beside the pictures nor in {DATA}')
+
+
+def around(still):
+    """Indoors, the dark around the room and no more: how large the room shows depends on the screen, and it weighs so little that it is there at once."""
+    return Image.new('RGB', (600, 300), still.crop((0, 0, 8, 8)).resize((1, 1), Image.BOX).getpixel((0, 0)))
 
 
 def opening(still, town, start):
@@ -221,11 +238,11 @@ def main():
     arguments = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     arguments.add_argument('source', type=Path)
     arguments.add_argument('--key', default='valcrest-2')
-    arguments.add_argument('--background-quality', type=int, default=58)
+    arguments.add_argument('--background-quality', type=int, help='58, or 84 indoors, where the picture is small and its wood and stone fill the screen')
     arguments.add_argument('--things-quality', type=int, default=82)
     options = arguments.parse_args()
     source = options.source.resolve()
-    start = start_of(options.key, source)
+    start, indoors = place_of(options.key, source)
     out = WEB / 'public' / 'room' / 'painted' / options.key
     out.mkdir(parents=True, exist_ok=True)
 
@@ -250,7 +267,8 @@ def main():
         for name in loose:
             picture = Image.open(work / 'art' / f'{name}.png').convert('RGBA')
             items.append((name, picture, picture.width / 2, picture.height, 1 / town['Z']))
-        items += people(bake, work) + straight(source.parent / 'art' / 'people')
+        folk = source.parent / 'art' / 'people'
+        items += framed(folk) if (folk / 'people.json').exists() else people(bake, work) + straight(folk)
         trimmed, middles = [], {}
         for name, picture, foot_x, foot_y, scale in items:
             box = picture.getchannel('A').getbbox()
@@ -266,12 +284,12 @@ def main():
 
         background = Image.open(work / 'bg.png').convert('RGB')
         glow = Image.open(work / 'glow.png').convert('RGB')
-        background.save(out / 'background.webp', quality=options.background_quality, method=6)
+        background.save(out / 'background.webp', quality=options.background_quality or (84 if indoors else 58), method=6)
         glow.resize((background.width // 4, background.height // 4), Image.LANCZOS).save(out / 'glow.webp', quality=80, method=6)
         Image.open(work / 'water.png').convert('L').save(out / 'water.webp', lossless=True, quality=100, method=6)
         atlas.save(out / f'{THINGS}.webp', quality=options.things_quality, alpha_quality=90, method=6)
         still = Image.open(work / 'still.png').convert('RGB')
-        opening(still, town, start).save(out / f'{OPENING}.webp', quality=70, method=6)
+        (around(still) if indoors else opening(still, town, start)).save(out / f'{OPENING}.webp', quality=70, method=6)
         background.close()
         glow.close()
         still.close()

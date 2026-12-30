@@ -702,3 +702,218 @@ test('a grid Room asks for nothing of a painted one', async ({ page, request }) 
     expect(asked.filter((url) => /\/room\/painted\/|painted-rooms/.test(url))).toEqual([]);
     await expect(page.locator('[data-painted-room]')).toHaveCount(0);
 });
+
+// ---- indoors ---------------------------------------------------------------------------------------------------------
+
+const INDOORS = { cathedral: { key: 'cathedral-1', door: 'valcrest', leadsTo: 'valcrest' }, 'east-road': { key: 'brambleford-tea-house-1', door: 'village', leadsTo: 'guild' } } as const;
+
+/** The Cathedral, and in Brambleford's place the Tea House, whose door leads to a grid Room (the Guild). */
+async function indoors(page: Page, made: Made, time: string | null = null) {
+    await rooms(page, made, { owner: [3, 13], open: ['cathedral', 'guild', 'east-road'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const place = (Object.keys(INDOORS) as Array<keyof typeof INDOORS>).find((one) => made.places[one] === placeId);
+        if (placeId === made.places.guild) {
+            const room = { pieces: [], doors: [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: made.places['east-road'] }] };
+            return route.fulfill({ json: { place: { id: placeId, name: NAMES.guild, floor: 'stone', x: null, y: null }, room, currentPlaceId: made.places.valcrest, owner: null, characters: [] } });
+        }
+        if (!place) return route.fallback();
+        const { key, door, leadsTo } = INDOORS[place];
+        await route.fulfill({
+            json: {
+                place: { id: placeId, name: NAMES[place], floor: null, x: null, y: null },
+                room: null,
+                currentPlaceId: made.places.valcrest,
+                owner: null,
+                characters: [],
+                kind: 'painted',
+                painted: { key, timeOfDay: time, doors: [{ key: door, toPlaceId: made.places[leadsTo], open: true }] },
+            },
+        });
+    });
+}
+const roomOf = (page: Page, place: Key) => page.getByRole('application', { name: `Room of ${NAMES[place]}` });
+
+/** The mean brightness, 0 to 255, of the drawing around a place on the screen, given in parts of it. */
+const brightness = (page: Page, [x, y]: [number, number]) =>
+    page.evaluate(
+        ([atX, atY]) =>
+            new Promise<number>((resolve) =>
+                requestAnimationFrame(() => {
+                    const canvas = document.querySelector('canvas')!;
+                    const small = document.createElement('canvas');
+                    small.width = small.height = 8;
+                    const pen = small.getContext('2d')!;
+                    pen.drawImage(canvas, canvas.width * atX - 20, canvas.height * atY - 20, 40, 40, 0, 0, 8, 8);
+                    const { data } = pen.getImageData(0, 0, 8, 8);
+                    resolve(data.reduce((sum, one, i) => sum + (i % 4 === 3 ? 0 : one), 0) / 192);
+                }),
+            ),
+        [x, y] as const,
+    );
+
+/** Keeps in `seen` whatever loading page shows at any moment from one Room to the next. */
+const watchPage = (page: Page) =>
+    page.addInitScript(() => {
+        const seen: string[] = [];
+        Object.assign(window, { seen });
+        const look = () => {
+            const words = document.querySelector('main')?.textContent ?? '';
+            if (/Opening the room/.test(words)) seen.push(words);
+            requestAnimationFrame(look);
+        };
+        look();
+    });
+
+test('the Cathedral: walked into and out of, each time inside the door, with the same words until the Room is there', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await indoors(page, made);
+    const asked: string[] = [];
+    page.on('request', (one) => asked.push(new URL(one.url()).pathname));
+    await watchPage(page);
+    await page.goto(`${href(made)}?from=${made.places.cathedral}`);
+    await ready(page);
+    await expect(picture(page)).toHaveAttribute('data-tile', '2,13');
+    await expect(page.locator('main img'), 'no picture of the start for who comes through a door').toHaveCount(0);
+
+    await page.evaluate(() => ((window as unknown as { seen: string[] }).seen.length = 0));
+    asked.length = 0;
+    await label(page).tap();
+    await expect(page.locator('[data-veil]').getByText(`You walk into ${NAMES.cathedral}`)).toBeVisible();
+    await expect(roomOf(page, 'cathedral')).toHaveAttribute('data-tile', '1,9.5', { timeout: 60_000 });
+    await expect(roomOf(page, 'cathedral')).toHaveAttribute('data-facing', 'se');
+    await expect(label(page)).toHaveText(/Go out to the square/);
+    expect(asked.filter((one) => /\/(glow|water|fountain|fire)\.webp$/.test(one)), 'nothing of a Room outdoors').toEqual([]);
+    expect(asked.filter((one) => /\/cathedral-1\/(glass|sun-day|sun-evening)\.webp$/.test(one)).length).toBeGreaterThanOrEqual(3);
+
+    await label(page).tap();
+    await expect(picture(page)).toHaveAttribute('data-tile', '2,13', { timeout: 60_000 });
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'no other page between the two').toEqual([]);
+});
+
+test('the Tea House: out to a grid Room and back in, inside the door both times', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await indoors(page, made);
+    await watchPage(page);
+    await page.goto(`${href(made, 'east-road')}?from=${made.places.guild}`);
+    await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', '1,9.5', { timeout: 60_000 });
+    await page.evaluate(() => ((window as unknown as { seen: string[] }).seen.length = 0));
+    await label(page).tap();
+    await expect(roomOf(page, 'guild')).toBeVisible({ timeout: 60_000 });
+    await expect(page).toHaveURL(new RegExp(`/room/${made.places.guild}$`));
+    await expect(page.locator('[data-painted-room]')).toHaveCount(0);
+    await expect(page.getByText(/You are at column [67], row 1\./)).toBeAttached();
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Walk up' }).tap();
+    await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', '1,9.5', { timeout: 60_000 });
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen), 'no other page on the way back in').toEqual([]);
+    await listButton(page).tap();
+    await expect(page.getByRole('region', { name: 'Townspeople' }).getByText('Not outside right now.')).toHaveCount(0);
+});
+
+test('from a grid Room into another, after it once led to a painted one: the words of that door do not come back', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await indoors(page, made);
+    const doors = [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: made.places['east-road'] }, { col: 6, row: 17, w: 2, h: 1, toPlaceId: made.places.cathedral }];
+    let owner = { col: 6, row: 1 };
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const place = (['guild', 'cathedral'] as const).find((one) => made.places[one] === placeId);
+        if (!place) return route.fallback();
+        // Slow enough to read what the page says meanwhile.
+        if (place === 'cathedral') await new Promise((resolve) => setTimeout(resolve, 2000));
+        await route.fulfill({ json: { place: { id: placeId, name: NAMES[place], floor: 'stone', x: null, y: null }, room: { pieces: [], doors: place === 'guild' ? doors : [] }, currentPlaceId: made.places.valcrest, owner, characters: [] } });
+    });
+    await page.goto(href(made, 'guild'));
+    await page.getByRole('button', { name: 'Walk up' }).tap();
+    await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', '1,9.5', { timeout: 60_000 });
+    await ready(page);
+    await page.getByRole('link', { name: 'Back to Map' }).tap();
+    await page.waitForURL(/\/map(\?|$)/);
+    owner = { col: 6, row: 16 };
+    // As a tap on the Map's own row does: the page is not loaded again.
+    await page.evaluate((to) => (window as unknown as { next: { router: { push(to: string): void } } }).next.router.push(to), href(made, 'guild'));
+    await expect(page.getByText(/You are at column 6, row 16\./)).toBeAttached({ timeout: 60_000 });
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: 'Walk down' }).tap();
+    await expect(page.getByText('Opening the room…')).toBeVisible();
+    await expect(page.getByText(/You walk into Brambleford/)).toHaveCount(0);
+    await expect(roomOf(page, 'cathedral')).toBeVisible({ timeout: 60_000 });
+});
+
+test('light indoors: by the altar it is as bright at night as by day, far from the candles it is dark, and nothing moves with reduced motion', async ({ page, request }) => {
+    const made = await makeStory(request);
+    const got: Record<string, { altar: number; floor: number }> = {};
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    for (const time of ['noon', 'night']) {
+        await indoors(page, made, time);
+        await page.goto(href(made, 'cathedral'));
+        await expect(listButton(page)).toBeVisible({ timeout: 60_000 });
+        await page.waitForTimeout(500);
+        // The altar's steps, and the bare floor by the front edge.
+        got[time] = { altar: await brightness(page, [0.92, 0.49]), floor: await brightness(page, [0.45, 0.74]) };
+        await page.waitForTimeout(1500);
+        expect(await brightness(page, [0.92, 0.49]), 'the flames stand').toBeCloseTo(got[time].altar, 5);
+    }
+    expect(got.night.altar).toBeGreaterThan(got.noon.altar * 0.8);
+    expect(got.night.floor).toBeLessThan(got.noon.floor * 0.7);
+    // Outdoors the night is a third of the day; in here one sees the floor.
+    expect(got.night.floor).toBeGreaterThan(got.noon.floor * 0.4);
+});
+
+// ---- the village -----------------------------------------------------------------------------------------------------
+
+test('Valcrest, Brambleford and its Tea House: through both doors and back, inside the door each time, and nothing asked for that is not there', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await rooms(page, made, { open: ['east-road', 'cathedral'] });
+    // The Cathedral's Place stands in for the Tea House.
+    const painted: Partial<Record<Key, { key: string; doors: Record<string, Key> }>> = {
+        'east-road': { key: 'brambleford-2', doors: { 'valcrest-road': 'valcrest', 'tea-house': 'cathedral' } },
+        cathedral: { key: 'brambleford-tea-house-1', doors: { village: 'east-road' } },
+    };
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const place = (Object.keys(painted) as Key[]).find((one) => made.places[one] === placeId);
+        if (!place) return route.fallback();
+        const { key, doors } = painted[place]!;
+        await route.fulfill({
+            json: {
+                place: { id: placeId, name: NAMES[place], floor: null, x: null, y: null },
+                room: null,
+                currentPlaceId: made.places.valcrest,
+                owner: null,
+                characters: [],
+                kind: 'painted',
+                painted: { key, timeOfDay: 'evening', doors: Object.entries(doors).map(([door, to]) => ({ key: door, toPlaceId: made.places[to], open: true })) },
+            },
+        });
+    });
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    await watchPage(page);
+    await page.goto(`${href(made)}?from=${made.places['east-road']}`);
+    await ready(page);
+    await page.evaluate(() => ((window as unknown as { seen: string[] }).seen.length = 0));
+    const through = async (to: Key, tile: string) => {
+        await listButton(page).tap();
+        await page.getByRole('region', { name: 'Doors' }).getByRole('button', { name: NAMES[to], exact: true }).tap();
+        await expect(roomOf(page, to)).toHaveAttribute('data-tile', tile, { timeout: 60_000 });
+        await ready(page);
+    };
+    await expect(picture(page)).toHaveAttribute('data-tile', '59,17');
+    await page.route(/\/api\/painted-rooms\/brambleford-2$/, async (route) => {
+        // The door's own words name the Tea House; the list goes by them.
+        const answer = await route.fetch();
+        const data = (await answer.json()) as { doors: Array<{ key: string; place: string }> };
+        for (const door of data.doors) if (door.key === 'tea-house') door.place = NAMES.cathedral;
+        await route.fulfill({ response: answer, json: data });
+    });
+    await through('east-road', '20,53');
+    await through('cathedral', '1,9.5');
+    await through('east-road', '16.5,17');
+    await page.goto(`${href(made, 'east-road')}?from=${made.places.valcrest}`);
+    await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', '20,53', { timeout: 60_000 });
+    await ready(page);
+    await through('valcrest', '59,17');
+    expect(missing).toEqual([]);
+});

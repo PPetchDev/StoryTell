@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: API and web built 2026-12-29 with `valcrest-2`, not committed. The first layout, `valcrest-1`, was never committed or on live and is gone.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, and the village `brambleford-2` are built since 2026-12-30, not on live.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -59,6 +59,56 @@ The answer has, beyond the first layout's:
 
 Every round has at least two places, but for somebody at home for the night, so nobody stands still through a Time of day; the brief's table had 9 at noon who did. No stop is in more than two people's rounds at one Time of day. By day one person's whole round is in view of the start on a phone, so the first thing the owner sees is never empty. A test holds all three. Who finds a stop taken stands beside it: the nearest ground a tile away. That is the web's, like the queue at a door.
 
+## Indoors: `cathedral-1` and `brambleford-tea-house-1`
+
+Their data files are made by the town kit and never changed by hand. Everything above holds for them. The answer has one more field, `indoors`; a Room outdoors has no such field.
+
+- `walls`: `{ cols, rows, height }`. Two back walls from the corner at 0, 0; the other two sides are open. Height in px of the drawing.
+- `looks`: for `day`, `evening` and `night` `{ colour, glass, glimmer?, sun: { picture, strength } | null }`. They take the place of the outdoor lights, so a night indoors is brighter.
+- `lights`: ovals `{ x, y, across, down, halo?, colour, burns: { day, evening, night } }` in px of the drawing. All of the Room's lamps, candles and hearths are here: the things' own `lights` are not drawn as well.
+- `fire`, where there is a hearth: `{ picture, x, y, width, height, burns }`; `x, y` is its middle.
+
+Pictures beside the usual ones, each covering the whole background but `fire`: `glass.webp` (white where the glass is), `sun-day.webp` and `sun-evening.webp` (the sun on the floor, in the colours of the glass), `fire.webp`. No outdoor sun, rays, water, wind or smoke in here.
+
+How the light is drawn, for each pixel. `p` is the picture there, things and people on it, 0 to 1; `look` is `looks[day | evening | night]`:
+
+1. `light = p * look.colour`
+2. Sun, when `look.sun`: `s = picture * strength`. On the background `light += s * (p + 0.1)`; on things and people `light += s * p * 0.6`.
+3. Every entry of `lights` without `halo`: `light += p * pool`, where `pool = colour * burns[look] * max(0, 1 - d) ^ 1.6` and `d = hypot((x - its x) / across, (y - its y) / down)`.
+4. On the background only, where `glass` is white: `light = p * look.glass`, or `p * look.glimmer` where that is given and `p` is bright (red over .72, green over .45).
+5. Every entry with `halo`: `light += pool`.
+6. `fire`, laid over it: `light = 1 - (1 - light) * (1 - fire picture * burns[look])`.
+7. Softened at the top: over .9, `.9 + (light - .9) * .35`.
+
+**Doors.** Valcrest and the Cathedral lead to each other. The Tea House and Brambleford lead to each other. Each `step` lies right before the painted door and faces the room; the web stands whoever comes through there, by `?from=`.
+
+## The village: `brambleford-2`
+
+Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. Valcrest and the Tea House are painted and lead back to it. The other four are grid Rooms; the author's own doors lead back from them. The roof of the Guild may still become straw: that is a picture, not data.
+
+## Water: `flow`
+
+`flow` in the data and the answer says which way the river or stream runs on the screen, in the words of `face`: `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`. Along a column or a row that is 2 px across to 1 down or up (`se` is 2, 1; `nw` is -2, -1), `e` and `w` straight across, `n` and `s` straight up and down. It is one way for the whole Room; the speed is the web's.
+
+- `valcrest-2`: `se`, as it was drawn before there was a field. `brambleford-2`: `w`, out of Mirror Lake, which lies to the right. Its stream bends, so `w` is the way between: the painted stream lies up to about 30 degrees off it, 26 at the stone bridge.
+- Left out: a Room without water, and still water such as a lake. Nothing in it moves then, no bend and no strokes: the still water is painted. `water.webp` still says where lamps shine in it and where mist lies.
+- The kit writes it from the form's `water` line, first point to last, by the stretches no house covers.
+
+## What moves, and light outdoors
+
+Fields for the Rooms to come. No Room on the list has them yet, and the screen does not draw them yet.
+
+All of these are left out where a Room has none. Places and sizes are px of the drawing, `burns` and `alpha` are by `day`, `evening`, `night`; `light` is what is drawn so far, 0 to 1, `t` the time in seconds.
+
+- `lights`: every light of the Room, in the shape of `indoors.lights` and by its rule (steps 3 and 5 of "Indoors"), after the colour of the hour, which stays the outdoor one. Each lamp's own `things[].lights` are then not drawn as well.
+- `fire`: as `indoors.fire`, by step 6. Its picture is `fire.webp`.
+- `lanterns`: pictures on black (`<picture>.webp`), laid over by the same step 6; they stand still. `on` is the place of a thing in `things`, from 0: drawn right after that thing, so whoever walks in front covers it. Without `on` it lies on the ground, under everybody.
+- `mist`: over the water only (times `water.webp`), under people and things. A bank is `(1 - d2)^2`, d2 from 0 in the middle to 1 at the rim of `width` x `height`. Its x goes `drift * sin(2 pi (t / seconds + phase))`; its thickness is `alpha * (1 - breathes / 2 + breathes / 2 * sin(2 pi (t / 23 + phase)))`. Banks lie over each other as `1 - (1 - a)(1 - b)`. Its `colour` is times the colour of the hour.
+- `steam`: a list. Puff k of `puffs` has the age `a = (t / seconds + k / puffs) mod 1`; it lies at `x + spread * (((k * 0.618) mod 1) * 2 - 1) + 3 sin(6 a + k)`, `y - rise * a`, is `from + (to - from) * a` wide, soft as a bank of mist, and `alpha * min(1, 5 a) * (1 - a)` thick. Its `colour` is times the colour of the hour, but never under half.
+- `things[].sways`: the thing hangs from the top edge of its picture. Each row goes sideways by `A * down * sin(2 pi t / seconds)`, `down` 0 at the top and 1 at the lowest edge. A is `most`; after the owner used the thing (`use`) it is `pushed`, and back at `most` in `dies` seconds.
+- Smoke is in `chimneys`, as everywhere. Still water: see "Water".
+- With reduced motion mist, steam, flames and swing stand still.
+
 ## Database
 
 `PaintedRooms1764850000000`: `story_place.painted_room` (text, null for a grid Room), and the four spot columns from integer to real, half tiles from -100 to 100. Down removes the spots of painted Rooms and puts the grid's checks back.
@@ -67,10 +117,12 @@ Every round has at least two places, but for somebody at home for the night, so 
 
 `node apps/api/scripts/local-valcrest.mjs --time night --open cathedral,guild` with `npm run dev` running. It makes a Story whose Chat is in Valcrest and prints the page's address; `--story` and `--chat` change the light or doors of one it made; `--key` picks the layout, and without it a Place keeps the one it has. It refuses anything but a local dev or test database.
 
+`--indoors` joins the Cathedral, Brambleford and the Tea House to that Story, and the other neighbours of the village on the grid, each with a door back when it has no layout. It prints their addresses too.
+
 ## Out of scope
 
 The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

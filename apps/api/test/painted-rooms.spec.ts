@@ -372,7 +372,7 @@ describe('Painted Rooms (HTTP)', () => {
         it('is answered by its key, with the ground worked out and not what it is worked out from', async () => {
             const { body } = await t.http.get(`/api/painted-rooms/${KEY}`).expect(200);
             expect(body).toEqual(JSON.parse(JSON.stringify(paintedRoomOf(KEY))));
-            expect(Object.keys(body).sort()).toEqual(['art', 'chimneys', 'doors', 'ground', 'key', 'name', 'start', 'things', 'townspeople', 'uses']);
+            expect(Object.keys(body).sort()).toEqual(['art', 'chimneys', 'doors', 'flow', 'ground', 'key', 'name', 'start', 'things', 'townspeople', 'uses']);
             for (const gone of ['valcrest-9', 'valcrest-1']) expect((await t.http.get(`/api/painted-rooms/${gone}`).expect(404)).body.error.code).toBe('404.003.179');
         });
     });

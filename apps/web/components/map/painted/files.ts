@@ -1,5 +1,6 @@
 import { apiFetch } from '@/lib/api';
 import { PaintedRoomData, paintedArtPath, paintedRoomPath } from '@/lib/painted-room';
+import { IndoorPictures } from './indoors';
 import { characterSheet, ownerSheet, WalkSheet } from '@/lib/walk-sheet';
 
 // What a painted Room needs before it opens (brief 2026-12-29-valcrest-painted-room-brief, section 7): its data, its
@@ -27,6 +28,8 @@ export interface RoomFiles {
     /** Where the river is, and the fountain's water. Without them the water stands still. */
     water: Blob | null;
     fountain: Blob | null;
+    /** Only of a Room indoors, which has none of the three above; each may be missing. */
+    indoors: IndoorPictures<Blob | null> | null;
     sheets: Array<WalkSheet & { blob: Blob }>;
 }
 
@@ -79,21 +82,33 @@ export class RoomLoader {
         const art = (name: string) => file(paintedArtPath(this.key, name));
         // Without their sheet that person is a letter badge, as in a grid Room.
         const walking = (sheet: WalkSheet) => file(sheet.url).then((blob) => [{ ...sheet, blob }], () => []);
-        const [data, atlas, background, things, glow, water, fountain, ...sheets] = await Promise.all([
-            this.data ?? apiFetch<PaintedRoomData>(paintedRoomPath(this.key), { signal }),
-            this.atlas ?? art(THINGS.where).then(async (blob) => JSON.parse(await blob.text()) as Atlas),
+        const about = this.data ? Promise.resolve(this.data) : apiFetch<PaintedRoomData>(paintedRoomPath(this.key), { signal });
+        const maybe = (name: string | undefined) => (name ? art(`${name}.webp`).catch(() => null) : null);
+        const where = this.atlas ? Promise.resolve(this.atlas) : art(THINGS.where).then(async (blob) => JSON.parse(await blob.text()) as Atlas);
+        /** A few KB, asked for once the data says whether the Room is indoors, and the list whether it has one. */
+        const outdoors = (name: string) => Promise.all([about, where]).then(([{ indoors }, { bytes }]) => (indoors || !(`${name}.webp` in bytes) ? null : maybe(name)));
+        const inside = about.then(async ({ indoors }): Promise<RoomFiles['indoors']> => {
+            if (!indoors) return null;
+            const { looks, fire } = indoors;
+            const [glass, sunDay, sunEvening, flames] = await Promise.all(['glass', looks.day.sun?.picture, looks.evening.sun?.picture, fire?.picture].map(maybe));
+            return { glass, sunDay, sunEvening, fire: flames };
+        });
+        const [data, atlas, background, things, glow, water, fountain, indoors, ...sheets] = await Promise.all([
+            about,
+            where,
             art('background.webp'),
             art(THINGS.picture),
-            art('glow.webp').catch(() => null),
-            art('water.webp').catch(() => null),
-            art('fountain.webp').catch(() => null),
+            outdoors('glow'),
+            outdoors('water'),
+            outdoors('fountain'),
+            inside,
             ...this.sheets.map(walking),
         ].map((one, i) => Promise.resolve(one).then((value) => {
             if (i === 0) this.data = value as PaintedRoomData;
             if (i === 1) this.atlas = value as Atlas;
             return value;
-        }))) as [PaintedRoomData, Atlas, Blob, Blob, Blob | null, Blob | null, Blob | null, ...RoomFiles['sheets'][]];
+        }))) as [PaintedRoomData, Atlas, Blob, Blob, Blob | null, Blob | null, Blob | null, RoomFiles['indoors'], ...RoomFiles['sheets'][]];
         signal.throwIfAborted();
-        return { data, atlas, background, things, glow, water, fountain, sheets: sheets.flat() };
+        return { data, atlas, background, things, glow, water, fountain, indoors, sheets: sheets.flat() };
     }
 }

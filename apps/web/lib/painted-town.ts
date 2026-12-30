@@ -1,5 +1,5 @@
-import { Day, isOutside, Townsperson } from './painted-day';
-import { closedDoorWords, distance, faceOf, Ground, InReach, labelled, PaintedDoor, PaintedRoomData, PaintedRoomInChat, PaintedUse, Spot } from './painted-room';
+import { apart, covers, Day, isOutside, MAKE_ROOM, Townsperson } from './painted-day';
+import { closedDoorWords, distance, faceOf, fromLine, Ground, InReach, labelled, PaintedDoor, PaintedRoomData, PaintedRoomInChat, PaintedUse, Spot } from './painted-room';
 import { advance, ON_TOP, ROOM_TO_STAND, turn, turnTo, Walker, walker } from './painted-walker';
 
 // Everyone who walks in a painted Room and what the owner can use there (brief 2026-12-29-valcrest-painted-room-brief,
@@ -19,6 +19,10 @@ const JUMP_SECONDS = 0.16;
 export interface CharacterWalker extends Walker {
     id: number;
     name: string;
+    /** Seconds they and the owner have stood with one over the other. */
+    covered: number;
+    /** On the way to a spot beside the owner. */
+    aside: boolean;
 }
 
 export type OpenDoor = PaintedDoor & { toPlaceId: number; open: boolean };
@@ -92,7 +96,7 @@ export class Town {
         const stand = cameThrough?.kind === 'door' ? cameThrough.door.step : (saved ?? data.start);
         this.owner = walker('owner', stand, OWNER_SPEED, stand.face);
 
-        const clearOfOwner = (spot: Spot) => distance(spot, this.owner.at) >= ROOM_TO_STAND;
+        const clearOfOwner = (spot: Spot) => apart(spot, this.owner.at);
         this.day = new Day(this.ground, data.townspeople, inChat.timeOfDay, this.owner, this.characters, random);
         this.people = this.day.people;
         this.persons = this.people.map((who) => ({ kind: 'person', who, reach: data.townspeople.reach, height: data.townspeople.labelHeight }));
@@ -100,13 +104,13 @@ export class Town {
             const free = (spot: Spot) => clearOfOwner(spot) && this.roomBeside(spot);
             const saved = one.at && this.ground.isGround(one.at) && free(one.at) ? one.at : null;
             const at = saved ?? this.somewhere((spot) => free(spot) && distance(spot, this.owner.at) <= FIRST_SPOT) ?? this.ground.nearest(this.owner.at, free);
-            if (at) this.characters.push({ ...walker(one.look, at, CHARACTER_SPEED, 'se'), wait: 2 + this.random() * 3, id: one.id, name: one.name });
+            if (at) this.characters.push({ ...walker(one.look, at, CHARACTER_SPEED, 'se'), wait: 2 + this.random() * 3, id: one.id, name: one.name, covered: 0, aside: false });
         }
     }
 
-    /** Whether a spot is a tile from every other Character and from where the townspeople are and will stand. */
+    /** Whether whoever stands on a spot is clear of every other Character, and of where the townspeople are and will stand. */
     private roomBeside(spot: Spot, who?: Walker): boolean {
-        return this.characters.every((other) => other === who || distance(other.path.at(-1) ?? other.at, spot) >= ROOM_TO_STAND) && this.people.every((other) => !isOutside(other) || (distance(other.place, spot) >= ROOM_TO_STAND && distance(other.at, spot) >= ROOM_TO_STAND));
+        return this.characters.every((other) => other === who || apart(other.path.at(-1) ?? other.at, spot)) && this.people.every((other) => !isOutside(other) || (apart(other.place, spot) && apart(other.at, spot)));
     }
 
     get reduced(): boolean {
@@ -376,8 +380,10 @@ export class Town {
         for (const who of this.characters) {
             const far = distance(who.at, owner.at);
             if (who.path.length > 0) {
+                // Making room, they go on round an owner who stands there.
+                if (who.aside && !owner.moving) advance(who, seconds);
                 // Stops short of the owner; a step away from them is always free.
-                if (far < ROOM_TO_STAND + who.speed * seconds && distance(who.path[0], owner.at) < far) {
+                else if (far < ROOM_TO_STAND + who.speed * seconds && distance(who.path[0], owner.at) < far) {
                     who.path = [];
                     who.moving = false;
                     who.wait = 1.2;
@@ -387,15 +393,19 @@ export class Town {
                 } else advance(who, seconds);
                 continue;
             }
-            who.moving = false;
+            who.moving = who.aside = false;
             who.wait -= seconds;
-            if (far < ON_TOP && !owner.moving) {
-                const aside = this.ground.best((spot) => (distance(spot, owner.at) >= 1.3 && this.roomBeside(spot, who) ? distance(spot, who.at) : Infinity));
-                if (aside) who.path = this.ground.route(who.at, aside);
+            who.covered = !owner.moving && covers(who.at, owner.at) ? who.covered + seconds : 0;
+            if (!owner.moving && (far < ON_TOP || who.covered >= MAKE_ROOM)) {
+                who.covered = 0;
+                const passes = (spot: Spot) => fromLine(owner.at, who.at, spot) < far - 0.02 || !this.ground.clear(who.at, spot);
+                const aside = this.ground.best((spot) => (distance(spot, owner.at) >= 1.3 && apart(spot, owner.at) && this.roomBeside(spot, who) ? distance(spot, who.at) + (passes(spot) ? 4 : 0) : Infinity));
+                if (aside) who.path = this.ground.routeAround(who.at, aside, [owner.at], 0.95) ?? this.ground.route(who.at, aside);
+                who.aside = who.path.length > 0;
                 who.wait = 1.5;
             } else if (who.wait <= 0) {
                 const to = this.random() < 0.4 ? null : this.somewhere((spot) => distance(spot, who.at) <= 3 && this.ground.clear(who.at, spot) && this.roomBeside(spot, who) && this.day.isFree(who, spot));
-                who.path = to && distance(to, owner.at) >= ROOM_TO_STAND ? this.ground.route(who.at, to) : [];
+                who.path = to && apart(to, owner.at) ? this.ground.route(who.at, to) : [];
                 who.wait = 2 + this.random() * 3;
             }
         }
