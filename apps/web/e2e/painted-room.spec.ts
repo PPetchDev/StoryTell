@@ -926,6 +926,53 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
     expect(missing).toEqual([]);
 });
 
+// ---- the Guild Hall --------------------------------------------------------------------------------------------------
+
+test('the Guild Hall: into it from the village and out again; June behind her counter, the others at good spots, and all of it remembered', async ({ page, request }) => {
+    const made = await makeStory(request);
+    // The Cathedral's Place stands in for the Guild Hall.
+    const painted: Partial<Record<Key, { key: string; door: string; to: Key }>> = {
+        'east-road': { key: 'brambleford-2', door: 'guild-hall', to: 'cathedral' },
+        cathedral: { key: 'brambleford-guild-hall-1', door: 'village', to: 'east-road' },
+    };
+    const june = made.nara + 1;
+    await rooms(page, made, { open: ['east-road', 'cathedral'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const place = (Object.keys(painted) as Key[]).find((one) => made.places[one] === placeId);
+        if (!place) return route.fallback();
+        const { key, door, to } = painted[place]!;
+        const characters = place === 'cathedral' ? [{ characterId: made.nara, name: 'Nara', col: null, row: null }, { characterId: june, name: 'Juniper "June" Verdane', col: null, row: null }] : [];
+        await route.fulfill({
+            json: { place: { id: placeId, name: NAMES[place], floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key, timeOfDay: 'night', doors: [{ key: door, toPlaceId: made.places[to], open: true }] } },
+        });
+    });
+    const saves: Saved[] = [];
+    page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.cathedral}/state`) && saves.push(one.postDataJSON() as Saved));
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    const far = (spot: { col: number; row: number }, col: number, row: number) => Math.hypot(spot.col - col, spot.row - row);
+
+    await page.goto(href(made, 'cathedral'));
+    await ready(page);
+    await expect(roomOf(page, 'cathedral')).toHaveAttribute('data-tile', '4,5.5');
+    await expect(wayOut(page)).toHaveText('Go out to the village');
+    await expect.poll(() => saves.length).toBeGreaterThan(0);
+    const [nara, atCounter] = [made.nara, june].map((id) => saves[0].characters.find((one) => one.characterId === id)!);
+    expect(far(atCounter, 3, 1.5), 'June').toBe(0);
+    expect(Math.min(far(nara, 6.5, 4.5), far(nara, 2.5, 6.5), far(nara, 3.5, 9)), 'Nara').toBe(0);
+
+    await wayOut(page).tap();
+    await expect(roomOf(page, 'east-road')).toBeVisible({ timeout: 60_000 });
+    await ready(page);
+    await expect(label(page)).toHaveAttribute('data-words', 'Enter the guild hall');
+    await label(page).tap();
+    await expect(roomOf(page, 'cathedral')).toHaveAttribute('data-tile', '1,6', { timeout: 60_000 });
+    await ready(page);
+    await expect(label(page)).toHaveAttribute('data-words', 'Go out to the village');
+    expect(missing).toEqual([]);
+});
+
 // ---- the Cottage -----------------------------------------------------------------------------------------------------
 
 /** Rin's Lakeside Cottage in Brambleford's place; its two doors lead to grid Rooms, the Guild and the Cathedral, each with a door back. */

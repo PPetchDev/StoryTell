@@ -129,13 +129,26 @@ export function heartOf({ lights }: PaintedIndoors): { x: number; y: number } | 
     return lights.reduce<PaintedPool | null>((best, one) => (one.halo || (best && best.across * best.down >= one.across * one.down) ? best : one), null);
 }
 
-/** Where the camera looks: between the owner and the heart of the room, with the owner always well in view. Closer up, more at the owner. */
-export function indoorAim(owner: Spot, up: number, viewWidth: number, viewHeight: number, closer: number, indoors: PaintedIndoors): { x: number; y: number } {
+/** Half of a door's picture and the air beside it, in px of the drawing. */
+const DOOR = 38;
+/** With less than this of it on the screen past its middle, a door is as good as out of sight. */
+const DOOR_SEEN = 12;
+
+/**
+ * Where the camera looks: between the owner and the heart of the room, with the owner always well in view. Closer up, more at the owner.
+ * A `door` out of sight at the side comes in whole, when the owner and the heart stay in view with it.
+ */
+export function indoorAim(owner: Spot, up: number, viewWidth: number, viewHeight: number, closer: number, indoors: PaintedIndoors, door: Spot | null = null): { x: number; y: number } {
     const at = toPoint(owner);
     const heart = heartOf(indoors) ?? at;
     const lean = (from: number, to: number, view: number) => {
         const most = ((view / 2) * LEAN) / closer;
         return from + Math.min(most, Math.max(-most, (to - from) / 2 / closer));
     };
-    return insideRoom(lean(at.x, heart.x, viewWidth), lean(at.y - up, heart.y, viewHeight), viewWidth, viewHeight, indoors);
+    const look = insideRoom(lean(at.x, heart.x, viewWidth), lean(at.y - up, heart.y, viewHeight), viewWidth, viewHeight, indoors);
+    const out = door ? toPoint(door).x - look.x : 0;
+    if (Math.abs(out) <= viewWidth / 2 - DOOR_SEEN) return look;
+    const { x } = insideRoom(look.x + out - Math.sign(out) * (viewWidth / 2 - DOOR), look.y, viewWidth, viewHeight, indoors);
+    const shows = (one: number, half: number) => Math.abs(one - x) <= half;
+    return shows(toPoint(door!).x, viewWidth / 2) && shows(at.x, (viewWidth / 2) * LEAN) && shows(heart.x, viewWidth / 2) ? { x, y: look.y } : look;
 }

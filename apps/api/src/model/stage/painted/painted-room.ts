@@ -158,6 +158,12 @@ export interface PaintedTownspeople {
     inside: PaintedSeconds;
 }
 
+/** A good spot for a Character without a saved one. How they are given out: .scratch/painted-rooms/spec.md, "Where Characters stand". */
+export interface PaintedStanding extends PaintedStand {
+    /** The name of the one Character it is for; nobody else is put there. */
+    for?: string;
+}
+
 /** The lights of an indoor Room; each Time of day has one of them (the web's own mapping, as outdoors). */
 export interface PaintedByLook<T> {
     day: T;
@@ -293,6 +299,8 @@ export interface PaintedRoomData {
     doors: PaintedDoor[];
     uses: PaintedUse[];
     townspeople: PaintedTownspeople;
+    /** The best first; left out: the web picks a spot near the owner. */
+    standing?: PaintedStanding[];
     /** Only a Room indoors has it. */
     indoors?: PaintedIndoors;
     /** Outdoors: every light of the Room, as `indoors.lights`; the things' own `lights` are then not drawn. Left out: the things' own are. */

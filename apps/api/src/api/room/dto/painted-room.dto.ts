@@ -28,6 +28,7 @@ import type {
     PaintedSeconds,
     PaintedSpot,
     PaintedStand,
+    PaintedStanding,
     PaintedSteam,
     PaintedStop,
     PaintedSwarm,
@@ -85,6 +86,11 @@ export class PaintedSpotDTO implements PaintedSpot {
 export class PaintedStandDTO extends PaintedSpotDTO implements PaintedStand {
     @ApiProperty({ enum: PAINTED_FACES, description: "On the screen: along a column is 'se' or 'nw', along a row 'sw' or 'ne', straight down 's'." })
     face: PaintedFace;
+}
+
+export class PaintedStandingDTO extends PaintedStandDTO implements PaintedStanding {
+    @ApiPropertyOptional({ description: 'The name of the one Character it is for, as the Story gives it; nobody else is put there.' })
+    for?: string;
 }
 
 export class PaintedArtDTO implements PaintedArt {
@@ -544,6 +550,9 @@ export class PaintedRoomResponseBodyDTO implements PaintedRoom {
 
     @ApiProperty({ type: PaintedTownspeopleDTO })
     townspeople: PaintedTownspeopleDTO;
+
+    @ApiPropertyOptional({ type: [PaintedStandingDTO], description: 'Where a Character without a saved spot stands, the best first. Left out: near the owner.' })
+    standing?: PaintedStandingDTO[];
 
     @ApiPropertyOptional({ type: PaintedIndoorsDTO, description: 'Only for a Room indoors: its walls and its light.' })
     indoors?: PaintedIndoorsDTO;

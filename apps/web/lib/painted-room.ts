@@ -101,12 +101,20 @@ export interface PaintedTownspeople {
     inside: PaintedSeconds;
 }
 
+/** A good spot for a Character to stand; with `for`, the Character's whose own it is. */
+export interface PaintedStanding extends Spot {
+    face: Face;
+    for?: string;
+}
+
 /** GET /painted-rooms/:key */
 export interface PaintedRoomData extends PaintedMoves {
     key: string;
     name: string;
     art: PaintedArt;
     start: Spot & { face: Face };
+    /** Where Characters stand who have no saved spot, the best first; a Room without it lets chance choose. */
+    standing?: PaintedStanding[];
     ground: PaintedGround;
     doors: PaintedDoor[];
     uses: PaintedUse[];

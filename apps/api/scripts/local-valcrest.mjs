@@ -10,7 +10,7 @@
  * stays open. --time is dawn, morning, noon, afternoon, evening, night or none. --key is the layout of
  * the town; left out, a Place keeps the one it has, and a new one gets valcrest-2.
  * --indoors joins the other painted Rooms to it: the Cathedral, and Brambleford with the Tea House behind
- * its door, Brambleford Green, The Hushwood, the Lakeside Cottage beyond it and Mirror Lake. Their other neighbours
+ * its door, the Guild Hall, Brambleford Green, The Hushwood, the Lakeside Cottage beyond it and Mirror Lake. Their other neighbours
  * are grid Rooms; each without a layout gets its doors back to them. All are open. A Room somebody laid out on
  * the grid stays as it is. It also puts the smaller Places of The Silver Fox inside their bigger ones, for the World Map,
  * with Beneath Mirror Lake hidden until the Chat has been there, and gives the Story its painted World Map.
@@ -33,6 +33,7 @@ const WOOD = 'The Hushwood';
 const WOOD_KEY = 'hushwood-1';
 const LAKE = 'Mirror Lake';
 const GREEN = 'Brambleford Green';
+const HALL = 'Brambleford Guild Hall';
 /** The World Map of The Silver Fox: the smaller Places, by the bigger one each lies inside. */
 const INSIDE = {
     [PLACE]: ['The Opal Palace', 'The Royal Archives', 'The Cathedral of Saint Lumen', 'Valcrest Guild Headquarters', 'The Aurum Exchange', 'Azure Order Chapter House', 'Croix Townhouse'],
@@ -100,7 +101,7 @@ try {
     const around = values.indoors ? (await call('GET', `/painted-rooms/${VILLAGE_KEY}`)).doors.map((door) => door.place) : [];
     const byLake = values.indoors ? (await call('GET', `/painted-rooms/${COTTAGE_KEY}`)).doors.map((door) => door.place) : [];
     const inWood = values.indoors ? (await call('GET', `/painted-rooms/${WOOD_KEY}`)).doors.map((door) => door.place) : [];
-    const outdoors = values.indoors ? [VILLAGE, COTTAGE, WOOD, LAKE, GREEN] : [];
+    const outdoors = values.indoors ? [VILLAGE, COTTAGE, WOOD, LAKE, GREEN, HALL] : [];
     const onGrid = [...new Set([...around, ...byLake, ...inWood])].filter((name) => name !== PLACE && !inside.includes(name) && !outdoors.includes(name));
     for (const name of new Set([PLACE, ...painted.doors.map((door) => door.place), ...inside, ...around, ...outdoors, ...onGrid, ...(values.indoors ? Object.values(INSIDE).flat() : [])])) {
         if (!named(name)) ({ places } = await call('POST', `/stories/${storyId}/places`, { name }));
@@ -130,8 +131,8 @@ try {
         const woodStopgap = woodRoom?.pieces.length === 0 && woodRoom.doors.length > 0 && woodRoom.doors.every((door) => [VILLAGE, COTTAGE].some((name, i) => same(door, back(name, i))));
         if (woodStopgap) await call('PUT', `${wood}/room`, { room: null });
         if (!woodRoom || woodStopgap) await call('PUT', `${wood}/painted-room`, { key: WOOD_KEY });
-        // The same for the two that came last, with the doors each had on the grid.
-        for (const [name, key, before] of [[LAKE, 'mirror-lake-1', [COTTAGE, WOOD]], [GREEN, 'brambleford-green-1', [VILLAGE]]]) {
+        // The same for the three that came last, with the doors each had on the grid.
+        for (const [name, key, before] of [[LAKE, 'mirror-lake-1', [COTTAGE, WOOD]], [GREEN, 'brambleford-green-1', [VILLAGE]], [HALL, 'brambleford-guild-hall-1', [VILLAGE]]]) {
             const place = `/stories/${storyId}/places/${named(name).id}`;
             const { room: laid } = await call('GET', `${place}/room`);
             const ours = laid?.pieces.length === 0 && laid.doors.length > 0 && laid.doors.every((door) => before.some((to, i) => same(door, back(to, i))));

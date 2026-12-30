@@ -235,7 +235,8 @@ export class Stage {
         const { art, indoors } = this.files.data;
         const { zoom } = this;
         const { at } = this.town.owner;
-        if (indoors) return indoorAim(at, AIM_UP, this.width / zoom, this.height / zoom, this.closer, indoors);
+        // The way out is in the first look, and the camera as ever from the first step on.
+        if (indoors) return indoorAim(at, AIM_UP, this.width / zoom, this.height / zoom, this.closer, indoors, this.town.stepped ? null : (this.town.wayOut?.door ?? null));
         const { x, y } = toPoint(at);
         return keepInside(x, y - AIM_UP, this.width / zoom, this.height / zoom, art);
     }

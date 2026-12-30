@@ -10,7 +10,7 @@ import { AIM_UP, CLOSEST, Ground, PaintedRoomData, Spot, toPoint } from '../lib/
 import { Town } from '../lib/painted-town';
 import { characterSheet, ownerSheet } from '../lib/walk-sheet';
 
-const KEYS = ['cathedral-1', 'brambleford-tea-house-1'] as const;
+const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1'] as const;
 const rooms = KEYS.map((key) => {
     const room = paintedRoomOf(key) as PaintedRoomData;
     return { key, room, indoors: room.indoors as PaintedIndoors, folder: path.resolve(import.meta.dirname, '../public/room/painted', key) };
@@ -93,6 +93,24 @@ describe('the camera', () => {
                 expect(on(toPoint(at)).x, `${width}`).toBeGreaterThan(30);
             }
         }
+    });
+
+    it.each(rooms)('has the way out, the owner and the hearth or altar of $key in the first look on every phone', ({ room, indoors }) => {
+        for (const [width, height] of PHONES) {
+            const zoom = indoorZoom(width, height, indoors);
+            const middle = indoorAim(room.start, AIM_UP, width / zoom, height / zoom, 1, indoors, room.doors[0]);
+            for (const { x } of [toPoint(room.doors[0]), toPoint(room.start), heartOf(indoors)!]) expect(Math.abs(x - middle.x) * zoom, `${width}`).toBeLessThan(width / 2 - 10);
+        }
+    });
+
+    it('looks as ever at a room whose way out is in sight already, and at an owner who stands too far from it', () => {
+        const look = (one: (typeof rooms)[number], at: Spot, width: number, height: number, door?: Spot) => {
+            const zoom = indoorZoom(width, height, one.indoors);
+            return indoorAim(at, AIM_UP, width / zoom, height / zoom, 1, one.indoors, door);
+        };
+        expect(look(cathedral, cathedral.room.start, 390, 844, cathedral.room.doors[0])).toEqual(look(cathedral, cathedral.room.start, 390, 844));
+        expect(look(rooms[1], { col: 9.5, row: 1.5 }, 390, 844, rooms[1].room.doors[0])).toEqual(look(rooms[1], { col: 9.5, row: 1.5 }, 390, 844));
+        expect(look(rooms[1], rooms[1].room.start, 1440, 900, rooms[1].room.doors[0])).toEqual(look(rooms[1], rooms[1].room.start, 1440, 900));
     });
 
     it.each(rooms)('keeps the owner in sight wherever they can stand in $key, near or far', (one) => {

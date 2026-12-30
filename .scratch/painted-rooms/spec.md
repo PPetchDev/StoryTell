@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30, not committed.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` came after it and is not committed.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -125,10 +125,27 @@ A door with `hidden: true` in its data file is told of only when it is open (`.s
 
 ## `mirror-lake-1` and `brambleford-green-1`
 
-Made by the town kit, by the rules above; neither has a field of its own. Not on live.
+Made by the town kit, by the rules above; neither has a field of its own.
 
 - **Mirror Lake:** nobody walks there, its water is still. Doors to the Cottage, first, as the first door is the one the screen names at the first look, and The Hushwood, both painted; and the hidden one to Beneath Mirror Lake, where "Look into the water" is. **The lake gives no light:** none of its `lights` lies on open water. Its mist lies on `water.webp`, which for this Room is painted by hand (`water-mask` in the kit's form).
 - **Brambleford Green:** the festival green, with four townspeople who walk in the village too. One door, to Brambleford. Its painted lanterns are lit by `lanterns` with `on`, so what they hang on must not sway.
+
+## `brambleford-guild-hall-1`
+
+A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `guild-hall` leads in. Four townspeople; Hob and Jory are there at night. June is a Character, never one of them.
+
+## Where Characters stand
+
+One field is new, left out where a Room has none: `standing`: `[{ col, row, face, for? }]`, the best first. `for` is a Character's name as the Story gives it. The API only serves it; the web gives the spots out when the Room opens, to each Character in turn:
+
+1. The saved spot, when it can be used, as in every Room. Nothing here moves whoever has one.
+2. Else the spot `for` them. The name is compared as a door's Place is: any case or spacing.
+3. Else the first spot without `for` that is free by the web's own rule: clear of the owner, of the other Characters and of the townspeople.
+4. Else as in a Room without the field, but never on a spot `for` somebody else, nor within 1.5 tiles of it.
+
+Who has a spot `for` them gets it before the others are placed. They look `face` when put there, and stroll at most 1 tile from it; the others stroll as ever. A Character who is renamed is one without a spot of their own. In the kit's form: `standing 3 1.5 sw for <name>`; `town.py check` holds the spots against the ground, the start, the doorways and each other.
+
+The Guild Hall is the first: June behind her counter, three good spots before it. It is scenery like the rest: in no prompt and in no table until the web saves where somebody stands.
 
 ## Database
 
@@ -138,7 +155,7 @@ Made by the town kit, by the rules above; neither has a field of its own. Not on
 
 `node apps/api/scripts/local-valcrest.mjs --time night --open cathedral,guild` with `npm run dev` running. It makes a Story whose Chat is in Valcrest and prints the page's address; `--story` and `--chat` change the light or doors of one it made; `--key` picks the layout, and without it a Place keeps the one it has. It refuses anything but a local dev or test database.
 
-`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake and Brambleford Green to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
+`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake, Brambleford Green and the Guild Hall to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
 
 ## Out of scope
 
@@ -146,4 +163,4 @@ The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

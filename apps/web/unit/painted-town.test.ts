@@ -209,3 +209,63 @@ describe('what is saved', () => {
         }
     });
 });
+
+describe('a Room that says where Characters stand', () => {
+    const hall = paintedRoomOf('brambleford-guild-hall-1') as PaintedRoomData;
+    const [counter, ...good] = hall.standing!;
+    const JUNE = 'juniper  "June" Verdane ';
+    const times = ['morning', 'noon', 'evening', 'night'] as const;
+    const open = (characters: Array<[string, Spot | null]>, seed: number, time: (typeof times)[number] = 'night', data = hall, owner: Spot | null = null) =>
+        new Town(data, { key: hall.key, timeOfDay: time, doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner, from: null, characters: characters.map(([name, at], id) => ({ id, name, at, look: `letter-${id}` })) }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(seed));
+    const seeds = Array.from({ length: 40 }, (_, i) => i * 77 + 5);
+
+    it('keeps the counter for June, whoever comes before her in the list and whoever stands before it', () => {
+        for (const time of times)
+            for (const seed of seeds) {
+                const { characters } = open([['Nara', null], [JUNE, null], ['Hazel', null]], seed, time);
+                expect(characters.map((one) => one.id)).toEqual([0, 1, 2]);
+                expect(characters[1]).toMatchObject({ at: { col: counter.col, row: counter.row }, face: counter.face });
+                // Her letter is over the counter, not behind it.
+                expect(characters.map((one) => one.lift > 0)).toEqual([false, true, false]);
+                for (const one of [characters[0], characters[2]]) expect(distance(one.at, counter)).toBeGreaterThanOrEqual(1.5);
+            }
+    });
+
+    it('gives the others the good spots in turn, and with somebody before those a free one no further to the side', () => {
+        const quiet: PaintedRoomData = { ...hall, townspeople: { ...hall.townspeople, walkers: [] } };
+        expect(open([['Nara', null], ['Hazel', null], ['Tobin', null]], 5, 'night', quiet).characters.map(({ at, face }) => ({ ...at, face }))).toEqual(good.map(({ col, row, face }) => ({ col, row, face })));
+        const across = good.map((spot) => spot.col - spot.row);
+        for (const time of times)
+            for (const seed of seeds) {
+                const { characters } = open([['Nara', null], [JUNE, null], ['Hazel', null], ['Tobin', null]], seed, time);
+                expect(characters).toHaveLength(4);
+                for (const { at } of characters.filter((one) => one.id !== 1)) {
+                    expect(at.col - at.row).toBeGreaterThanOrEqual(Math.min(...across));
+                    expect(at.col - at.row).toBeLessThanOrEqual(Math.max(...across));
+                }
+            }
+    });
+
+    it('moves nobody from a saved spot: not for a good one, and not for whoever has none', () => {
+        const saved = { col: good[0].col, row: good[0].row };
+        const quiet: PaintedRoomData = { ...hall, townspeople: { ...hall.townspeople, walkers: [] } };
+        const { characters } = open([['Nara', null], ['Hazel', saved], [JUNE, { col: 8, row: 10.5 }]], 5, 'night', quiet);
+        expect(characters[1].at).toEqual(saved);
+        expect(characters[1].face, 'as when put there').toBe(good[0].face);
+        expect(characters[2].at).toEqual({ col: 8, row: 10.5 });
+        expect(characters[0].at).toEqual({ col: good[1].col, row: good[1].row });
+    });
+
+    it('has June stroll a tile from her counter at most, also with the owner before it', () => {
+        for (const owner of [null, { col: 4.5, row: 5 }]) {
+            const one = open([[JUNE, null], ['Nara', null]], 9, 'noon', hall, owner);
+            let walked = 0;
+            for (let i = 0; i < 300 * 20; i++) {
+                one.step(1 / 20, null);
+                expect(distance(one.characters[0].at, counter)).toBeLessThanOrEqual(1.001);
+                walked = Math.max(walked, distance(one.characters[0].at, counter));
+            }
+            expect(walked, 'but she does stroll').toBeGreaterThan(0.4);
+        }
+    });
+});
