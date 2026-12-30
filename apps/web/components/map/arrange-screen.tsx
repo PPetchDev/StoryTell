@@ -57,7 +57,7 @@ function Frame({ storyId, status, children }: { storyId: string; status?: Status
                 <Link href={back} className="bare-button press focus-ring grid size-11 flex-none place-items-center rounded-full text-text lg:hidden" aria-label="Back">
                     <ChevronLeftIcon size={22} strokeWidth={2} />
                 </Link>
-                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2 font-semibold not-italic">Arrange Map</h1>
+                <h1 className="m-0 min-w-0 flex-1 truncate text-xl lg:pl-2 font-semibold not-italic">Arrange World Map</h1>
                 <span role="status" className="flex-none text-sm text-muted max-[339px]:sr-only">
                     {status === 'saving' ? 'Saving…' : status === 'saved' ? 'Saved' : ''}
                 </span>
@@ -224,7 +224,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
         );
     };
     const dropAt = (place: Place, spot: Spot) => spotChange(place, spot, `Dropped ${place.name} at across ${spot.x}, down ${spot.y}. Saved.`);
-    const takeOff = (place: Place) => spotChange(place, null, `${place.name} is off the Map. Saved.`);
+    const takeOff = (place: Place) => spotChange(place, null, `${place.name} is off the World Map. Saved.`);
 
     // ---- touch and mouse ----------------------------------------------------------------------------------
 
@@ -453,7 +453,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
 
     const dotLabel = (place: Place) => {
         const spot = isPlaced(place) ? place : null;
-        const where = spot ? `across ${spot.x}, down ${spot.y}` : 'not on the Map';
+        const where = spot ? `across ${spot.x}, down ${spot.y}` : 'not on the World Map';
         return `${place.name}, ${numberOf(place)} of ${total}, ${where}`;
     };
 
@@ -490,7 +490,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
             </p>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 min-[1200px]:grid-cols-[642px_320px] min-[1200px]:justify-center min-[1200px]:gap-8">
                 <div className="min-w-0">
-                    <MapView win={win} label="Places on the Map" panFromDots={false} isHolding={holdingNow} canvasStyle={DOT_GRID}>
+                    <MapView win={win} label="Places on the World Map" panFromDots={false} isHolding={holdingNow} canvasStyle={DOT_GRID}>
                         {placedCount === 0 && lift === null && (
                             <span className="pointer-events-none absolute inset-0 grid place-items-center text-md text-faint" aria-hidden="true">
                                 Drag Places here.
@@ -542,11 +542,11 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
 
                     <section className="order-2 lg:order-3" aria-labelledby={`${hintId}-tray`}>
                         <h2 id={`${hintId}-tray`} className="m-0 mb-1 text-md font-bold text-muted">
-                            Not on the Map yet
+                            Not on the World Map yet
                         </h2>
                         <div ref={trayRef} className="flex min-h-14 items-center gap-2 overflow-x-auto p-1.5 lg:flex-wrap lg:overflow-visible">
                             {inTray.length === 0 ? (
-                                <p className="m-0 text-sm text-muted">Every Place is on the Map.</p>
+                                <p className="m-0 text-sm text-muted">Every Place is on the World Map.</p>
                             ) : (
                                 inTray.map((place) => (
                                     <button
@@ -620,7 +620,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
 
                         {isPlaced(selected) ? (
                             <button type="button" className="button button-quiet w-full" onClick={() => takeOff(selected)}>
-                                Take off the Map
+                                Take off the World Map
                             </button>
                         ) : (
                             <button
@@ -631,7 +631,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
                                     spotChange(selected, spot, `Dropped ${selected.name} at across ${spot.x}, down ${spot.y}. Saved.`);
                                 }}
                             >
-                                Put on the Map
+                                Put on the World Map
                             </button>
                         )}
 
@@ -655,7 +655,7 @@ function Arranger({ storyId, first }: { storyId: string; first: Place[] }) {
                                     </label>
                                 ))}
                             </div>
-                            {selected.floor === null && <p className="hint m-0">Not chosen. The room will use Stone.</p>}
+                            {selected.floor === null && <p className="hint m-0">Not chosen. This Place will use Stone.</p>}
                         </fieldset>
                     </section>
 

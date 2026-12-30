@@ -301,9 +301,17 @@ _Avoid_: Clock, hour, daytime
 Where a Chat's story is right now, in a few words ("the lamp room"), or none until the story makes it clear; like the Time of day it changes only when an AI Message moves the story somewhere else, and taking that Message back takes the change back. A Place is a spot in the story at this moment, where the Setting is the world the whole Story happens in.
 _Avoid_: Location, setting, scene
 
-**Map**:
-A picture of a Story's Places laid out on one page, opened from a Chat or from the Story, showing which Place the Chat is at now and which Characters are in the story there. It is a view of Places, never a new kind of Place: the Place is still the one the story names, and only the story moves it (a later step lets the user walk the Map, and what they do there is told to the Narrator like a Now note). Characters on the Map are small pixel pictures, clothed and friendly, drawn from the Character's Outfit.
-_Avoid_: Place (a Place is one spot, the Map is all of them), world map, floor plan, minimap
+**World Map** (the Map, in code and older notes):
+A picture of a Story's Places, but those inside another, laid out on one page, opened from a Chat or from the Story, showing which Place the Chat is at now and which Characters are in the story there. It is a view of Places, never a new kind of Place: the Place is still the one the story names, and only the story moves it (a later step lets the user walk the Map, and what they do there is told to the Narrator like a Now note). Characters on the Map are small pixel pictures, clothed and friendly, drawn from the Character's Outfit.
+_Avoid_: Place (a Place is one spot, the World Map is all the big ones), floor plan, minimap
+
+**Inside** (a Place inside another):
+A smaller Place that lies within a bigger one of the same Story, as a tavern lies in its village, set by the author; one step deep only. The World Map shows the Places that lie inside none; the others are met by going into the bigger one. Going into a Place inside opens the bigger one too. Each stays a Place of its own: the story can be at either.
+_Avoid_: Sub-place, child Place, room, area
+
+**Hidden Place**:
+A Place the author hides until the Chat has been there, because its name alone would give something away: until then that Chat is told nothing of it, no name, door or number, nor of what lies inside it. After that it is a Place like any other. The author always sees it, and the Judge knows its name as it knows every Place's.
+_Avoid_: Secret (a Secret is what a Character knows), locked Place, closed Place (a closed Place is shown, and says that the Chat has not been there)
 
 **Terrain**:
 The ground of the Map itself, between the Places — grass, water and road — drawn by the author cell by cell, or plain grass until they draw it. A Room keeps its own Floor.

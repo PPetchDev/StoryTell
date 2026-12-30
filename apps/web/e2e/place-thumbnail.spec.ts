@@ -60,7 +60,7 @@ async function mockPlaces(page: Page, request: APIRequestContext, storyId: numbe
         y: [20, 20, 20][index] ?? 50,
         pictures: pictures[place.name as string] ? { day: { status: 'ready', imagePath: pictures[place.name as string] }, evening: null, night: null } : null,
     }));
-    await page.route(/\/api\/stories\/\d+\/places$/, async (route) => {
+    await page.route(/\/api\/stories\/\d+\/(chats\/\d+\/)?places$/, async (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         await route.fulfill({ json: { places: state, met: [] } });
     });
@@ -92,7 +92,7 @@ test('the Map asks its thumbnails at 320: a Place with a picture shows it, one w
     await servePictures(page);
 
     await page.goto(`/stories/${storyId}/map?chat=${chatId}`);
-    const lamp = page.getByRole('button', { name: 'The lamp room, you are here' });
+    const lamp = page.getByRole('button', { name: 'The lamp room. The story is here.' });
     const cellar = page.getByRole('button', { name: 'The cellar', exact: true });
     await expect(lamp.locator('img')).toHaveCount(1);
     await expect(lamp.locator('img')).toHaveAttribute('src', '/api/images/test/lamp-room.png?w=320');
@@ -124,7 +124,7 @@ test('a thumbnail the API refuses shows the pin, not a broken picture: once, no 
     const asked = askedFor(page, 'lamp-room.png');
 
     await page.goto(`/stories/${storyId}/map?chat=${chatId}`);
-    const lamp = page.getByRole('button', { name: 'The lamp room, you are here' });
+    const lamp = page.getByRole('button', { name: 'The lamp room. The story is here.' });
     const cellar = page.getByRole('button', { name: 'The cellar', exact: true });
     // The broken picture goes and the pin stands in its place.
     await expect(lamp.locator('img')).toHaveCount(0);
@@ -151,7 +151,7 @@ test('the Place sheet shows its quiet pin when its 640 picture fails: once, no r
     const asked = askedFor(page, 'lamp-room.png?w=640');
 
     await page.goto(`/stories/${storyId}/map?chat=${chatId}`);
-    const lamp = page.getByRole('button', { name: 'The lamp room, you are here' });
+    const lamp = page.getByRole('button', { name: 'The lamp room. The story is here.' });
     // Only the sheet's 640 ask is refused; the dot's 320 picture still loads.
     await expect(lamp.locator('img')).toHaveAttribute('src', '/api/images/test/lamp-room.png?w=320');
 

@@ -1,4 +1,5 @@
 import { apiFetch, apiSend } from './api';
+import type { PaintedMapData } from './painted-map';
 
 // Mirrors apps/api's PlacesResponseBodyDTO (.scratch/places-ahead/spec.md).
 
@@ -27,6 +28,10 @@ export interface Place {
     x: number | null;
     y: number | null;
     floor: PlaceFloor | null;
+    /** The bigger Place it lies inside (CONTEXT.md, "Inside"); null for one the World Map shows. */
+    insideId: number | null;
+    /** Only in the author's list: a Chat is told nothing of it before it has been there. */
+    hiddenUntilVisited?: boolean;
     pictures: PlacePictures;
 }
 
@@ -47,7 +52,12 @@ export interface MetPlace {
 export interface Places {
     places: Place[];
     met: MetPlace[];
+    /** Only a Story with a painted World Map has it. */
+    worldMap?: PaintedMapData;
 }
+
+/** The Places a Chat is told of. `/stories/:id/places` is the author's list and names the hidden ones: no page of a Chat reads it. */
+export const chatPlacesPath = (storyId: number | string, chatId: number | string) => `/stories/${storyId}/chats/${chatId}/places`;
 
 export const PLACE_NAME_MAX = 120;
 export const PLACE_LOOKS_MAX = 600;

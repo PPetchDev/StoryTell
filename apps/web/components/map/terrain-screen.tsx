@@ -34,7 +34,7 @@ export function TerrainScreen({ storyId }: { storyId: string }) {
                         Try again
                     </button>
                     <Link href={`/stories/${storyId}/map`} className="button button-quiet">
-                        Back to the Map
+                        Back to the World Map
                     </Link>
                 </div>
             </main>

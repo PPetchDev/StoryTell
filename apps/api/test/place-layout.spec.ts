@@ -78,7 +78,7 @@ describe('Map: Places laid out by the author (HTTP)', () => {
     it('a new Place has no position and no floor, and the list says so with nulls', async () => {
         const storyId = await createStory();
         const [house] = await addPlaces(storyId, "Rin's tree-house");
-        expect(house).toEqual({ id: expect.any(Number), name: "Rin's tree-house", looks: '', x: null, y: null, floor: null, pictures: { day: null, evening: null, night: null } });
+        expect(house).toEqual({ id: expect.any(Number), name: "Rin's tree-house", looks: '', x: null, y: null, floor: null, insideId: null, hiddenUntilVisited: false, pictures: { day: null, evening: null, night: null } });
         expect((await listed(storyId)).places[0]).toMatchObject({ x: null, y: null, floor: null });
     });
 

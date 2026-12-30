@@ -88,6 +88,8 @@ export interface PaintedDoor extends PaintedSpot {
     tapHeight: number;
     /** Where the owner stands after coming back through it. */
     step: PaintedStand;
+    /** Nobody is told of it before the Chat has been behind it: not in the data that is served, only in that Chat's answer. */
+    hidden?: true;
 }
 
 /** A thing to use: shows one line, nothing more. */
@@ -248,6 +250,27 @@ export interface PaintedSteam {
     to: number;
 }
 
+/** Fireflies that keep to one spot: the middle of it and how far they go to each side, in px of the drawing. */
+export interface PaintedSwarm {
+    x: number;
+    y: number;
+    across: number;
+    down: number;
+    count: number;
+}
+
+/** Small lights that wander and glow by turns, over everybody. How they fly: .scratch/painted-rooms/spec.md, "Fireflies". */
+export interface PaintedFireflies {
+    /** Added as it is, whatever the hour. */
+    colour: PaintedColour;
+    /** How brightly they shine at most, 0 to 1. */
+    alpha: PaintedByLook<number>;
+    /** How wide the dot is, and the halo round it, in px of the drawing. */
+    size: number;
+    halo: number;
+    swarms: PaintedSwarm[];
+}
+
 /** What only a Room indoors has: its walls and its light. How it is drawn: .scratch/painted-rooms/spec.md, "Indoors". */
 export interface PaintedIndoors {
     /** Two back walls, from the corner at 0, 0 along the columns and the rows; height in px of the drawing. The other two sides are open. */
@@ -279,6 +302,7 @@ export interface PaintedRoomData {
     fire?: PaintedFire;
     mist?: PaintedMist;
     steam?: PaintedSteam[];
+    fireflies?: PaintedFireflies;
     /** Which way its river or stream runs on the screen, one way for the whole Room; left out without water, and when it is still. */
     flow?: PaintedFace;
     /** Where smoke leaves the roofs, in px of the drawing. */
@@ -303,6 +327,11 @@ export interface PaintedGround {
 /** A painted Room as it is served: its data with the ground worked out. */
 export interface PaintedRoom extends Omit<PaintedRoomData, 'walkable' | 'closed' | 'hidden' | 'shade'> {
     ground: PaintedGround;
+}
+
+/** The Room as anyone may read it: without its hidden doors. */
+export function openlyTold(room: PaintedRoom): PaintedRoom {
+    return room.doors.some((door) => door.hidden) ? { ...room, doors: room.doors.filter((door) => !door.hidden) } : room;
 }
 
 const within = (area: PaintedArea, col: number, row: number) => col >= area.fromCol && col <= area.toCol && row >= area.fromRow && row <= area.toRow;

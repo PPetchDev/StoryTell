@@ -98,6 +98,8 @@ import { Introductions1764820000000 } from './1764820000000-Introductions.js';
 import { IntroducedAs1764830000000 } from './1764830000000-IntroducedAs.js';
 import { Signature1764840000000 } from './1764840000000-Signature.js';
 import { PaintedRooms1764850000000 } from './1764850000000-PaintedRooms.js';
+import { PlacesInside1764860000000 } from './1764860000000-PlacesInside.js';
+import { PaintedMap1764870000000 } from './1764870000000-PaintedMap.js';
 import { UsageMessage1764330000000 } from './1764330000000-UsageMessage.js';
 import { MessageBookmarks1764340000000 } from './1764340000000-MessageBookmarks.js';
 import { PushSubscriptions1764350000000 } from './1764350000000-PushSubscriptions.js';
@@ -227,4 +229,6 @@ export const migrations = [
     IntroducedAs1764830000000,
     Signature1764840000000,
     PaintedRooms1764850000000,
+    PlacesInside1764860000000,
+    PaintedMap1764870000000,
 ];

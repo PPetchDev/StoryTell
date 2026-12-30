@@ -1,13 +1,10 @@
-import { fillPools, Look, lookNow, PaintedIndoors, PoolMap, poolMap } from '@/lib/painted-indoors';
+import { Look, lookNow, PaintedIndoors } from '@/lib/painted-indoors';
 import { PaintedArt } from '@/lib/painted-room';
+import { BREATH, LightPools } from './pools';
 
 // The light of a painted Room indoors (.scratch/painted-rooms/spec.md, "Indoors"), in the painter's own two draw calls: no
 // sky, no wind and no lens. Window glass and its patch of sun are pictures; the lamps, candles and hearth are added up into
-// two small maps when the light changes, so a hall with forty flames costs no more a frame than one with none.
-
-/** How fine the maps are, in px of the drawing: a pool of light is soft, the shine round a flame is 20 px. */
-const POOL_STEP = 6;
-const HALO_STEP = 2;
+// two small maps when the light changes (pools.ts).
 
 const LIGHT = `
 uniform vec4 uArt;
@@ -21,11 +18,7 @@ uniform sampler2D uHalo;
 uniform vec2 uHaloSize;
 uniform float uTime;
 uniform float uFlicker;
-
-/** The flames breathe, each a little out of step with those further off. */
-float breath(vec2 world, float fast) {
-    return sin(uTime * 1.9 * fast + world.x * 0.013 + world.y * 0.017) * 0.6 + sin(uTime * 4.7 * fast - world.x * 0.011 + world.y * 0.007) * 0.4;
-}
+${BREATH}
 vec3 sunAt(vec2 at) {
     vec3 sun = vec3(0.0);
     if (uSun.x > 0.0) sun += texture(uSunDay, at).rgb * uSun.x;
@@ -119,8 +112,7 @@ export interface IndoorPictures<T> {
 export class IndoorLight {
     private readonly programs: Array<{ program: WebGLProgram; at: Record<Name, WebGLUniformLocation | null> }>;
     private maps: IndoorPictures<WebGLTexture> | null = null;
-    private pools: Array<{ map: PoolMap; texture: WebGLTexture; halo: boolean }> = [];
-    private filledFor: Look | null = null;
+    private pools: LightPools | null = null;
 
     /** `background` and `pieces` are the two programs above, on the painter's own corners. */
     constructor(
@@ -134,45 +126,24 @@ export class IndoorLight {
     }
 
     show(maps: IndoorPictures<WebGLTexture>): void {
-        const { gl, art } = this;
+        const { gl, art, indoors } = this;
         this.free();
         this.maps = maps;
-        this.pools = [POOL_STEP, HALO_STEP].map((step) => {
-            const map = poolMap(art, step);
-            const texture = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            // More light than 1 is usual beside a lamp.
-            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, map.width, map.height);
-            for (const [name, value] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
-            return { map, texture, halo: step === HALO_STEP };
-        });
-        this.filledFor = null;
-    }
-
-    private fill(look: Look): void {
-        const before = this.filledFor;
-        if (before && before.day === look.day && before.evening === look.evening && before.night === look.night) return;
-        this.filledFor = look;
-        const { gl } = this;
-        for (const { map, texture, halo } of this.pools) {
-            fillPools(map, this.art, this.indoors.lights.filter((one) => (one.halo ?? false) === halo), look);
-            gl.bindTexture(gl.TEXTURE_2D, texture);
-            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, map.width, map.height, gl.RGBA, gl.FLOAT, map.light);
-        }
+        this.pools = new LightPools(gl, art, indoors.lights);
     }
 
     /** Draws the room, then what stands in it, by the two calls given. */
     draw(scene: { look: Look; time: number; still: boolean; view: [number, number, number, number] }, background: WebGLTexture, things: WebGLTexture, drawBackground: () => void, drawPieces: () => void): void {
         const { gl, art, indoors, maps, pools } = this;
-        if (!maps) return;
+        if (!maps || !pools) return;
         gl.activeTexture(gl.TEXTURE0);
-        this.fill(scene.look);
+        pools.fill(scene.look);
         const now = lookNow(indoors, scene.look);
         const fire = indoors.fire ?? { x: 0, y: 0, width: 0, height: 0 };
         [background, things].forEach((own, i) => {
             const { program, at } = this.programs[i];
             gl.useProgram(program);
-            const textures: Array<[Name, WebGLTexture]> = [['uMap', own], ['uSunDay', maps.sunDay], ['uSunEvening', maps.sunEvening], ['uPool', pools[0].texture], ['uHalo', pools[1].texture], ['uGlassMap', maps.glass], ['uFireMap', maps.fire]];
+            const textures: Array<[Name, WebGLTexture]> = [['uMap', own], ['uSunDay', maps.sunDay], ['uSunEvening', maps.sunEvening], ['uPool', pools.pool.texture], ['uHalo', pools.halo.texture], ['uGlassMap', maps.glass], ['uFireMap', maps.fire]];
             textures.forEach(([name, texture], unit) => {
                 gl.activeTexture(gl.TEXTURE0 + unit);
                 gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -180,8 +151,8 @@ export class IndoorLight {
             });
             gl.uniform4f(at.uView, ...scene.view);
             gl.uniform4f(at.uArt, art.left, art.top, art.width / art.scale, art.height / art.scale);
-            gl.uniform2f(at.uPoolSize, pools[0].map.width * POOL_STEP, pools[0].map.height * POOL_STEP);
-            gl.uniform2f(at.uHaloSize, pools[1].map.width * HALO_STEP, pools[1].map.height * HALO_STEP);
+            gl.uniform2f(at.uPoolSize, ...pools.pool.size);
+            gl.uniform2f(at.uHaloSize, ...pools.halo.size);
             gl.uniform3f(at.uColour, ...now.colour);
             gl.uniform3f(at.uGlass, ...now.glass);
             gl.uniform3f(at.uGlimmer, ...now.glimmer);
@@ -196,9 +167,9 @@ export class IndoorLight {
     }
 
     private free(): void {
-        for (const { texture } of this.pools) this.gl.deleteTexture(texture);
+        this.pools?.dispose();
         if (this.maps) for (const map of Object.values(this.maps)) this.gl.deleteTexture(map);
-        this.pools = [];
+        this.pools = null;
         this.maps = null;
     }
 

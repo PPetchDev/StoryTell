@@ -15,6 +15,7 @@ import type {
     PaintedFire,
     PaintedGround,
     PaintedIndoors,
+    PaintedFireflies,
     PaintedLantern,
     PaintedLook,
     PaintedMist,
@@ -29,6 +30,7 @@ import type {
     PaintedStand,
     PaintedSteam,
     PaintedStop,
+    PaintedSwarm,
     PaintedSways,
     PaintedThing,
     PaintedTownspeople,
@@ -53,6 +55,12 @@ export class PaintedDoorInChatDTO implements PaintedDoorView {
 
     @ApiProperty({ description: 'True when that Place is open to this Chat, as in the list of rooms.' })
     open: boolean;
+
+    @ApiPropertyOptional({
+        type: () => PaintedDoorDTO,
+        description: "Only for a door that is not in the painted Room's data: add it to the doors there. Before the Chat has been behind it, it is in no answer at all.",
+    })
+    door?: PaintedDoorView['door'];
 }
 
 export class PaintedRoomInChatDTO implements PaintedRoomInChatView {
@@ -459,6 +467,34 @@ export class PaintedSteamDTO extends PaintedLightDTO implements PaintedSteam {
     to: number;
 }
 
+export class PaintedSwarmDTO extends PaintedLightDTO implements PaintedSwarm {
+    @ApiProperty({ description: 'How far they go to either side of x, in px of the drawing.' })
+    across: number;
+
+    @ApiProperty({ description: 'And up and down from y.' })
+    down: number;
+
+    @ApiProperty({ description: 'How many fly here.' })
+    count: number;
+}
+
+export class PaintedFirefliesDTO implements PaintedFireflies {
+    @ApiProperty({ ...COLOUR, description: 'Added as it is, whatever the hour.' })
+    colour: PaintedColour;
+
+    @ApiProperty({ type: PaintedBurnsDTO, description: 'How brightly they shine at most, 0 to 1.' })
+    alpha: PaintedBurnsDTO;
+
+    @ApiProperty({ description: 'How wide the dot is, in px of the drawing.' })
+    size: number;
+
+    @ApiProperty({ description: 'And the halo round it.' })
+    halo: number;
+
+    @ApiProperty({ type: [PaintedSwarmDTO] })
+    swarms: PaintedSwarmDTO[];
+}
+
 export class PaintedWallsDTO {
     @ApiProperty({ description: 'How far the back wall runs along the columns, from the corner at 0, 0.' })
     cols: number;
@@ -526,6 +562,9 @@ export class PaintedRoomResponseBodyDTO implements PaintedRoom {
 
     @ApiPropertyOptional({ type: [PaintedSteamDTO] })
     steam?: PaintedSteamDTO[];
+
+    @ApiPropertyOptional({ type: PaintedFirefliesDTO, description: 'Small lights that wander and glow by turns, over everybody.' })
+    fireflies?: PaintedFirefliesDTO;
 
     @ApiPropertyOptional({ enum: PAINTED_FACES, description: "Which way its river or stream runs on the screen: 'se' is 2 px across to 1 down. Left out without water, and when it is still." })
     flow?: PaintedFace;

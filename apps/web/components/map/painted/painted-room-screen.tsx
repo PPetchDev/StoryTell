@@ -5,16 +5,18 @@ import { useRouter } from 'next/navigation';
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { ChevronLeftIcon, CloseIcon, LockIcon } from '@/components/icons';
-import { CharacterLetter, warmOwnerSprite } from '@/components/map/room-parts';
+import { warmOwnerSprite } from '@/components/map/room-parts';
+import { NoWays, wayBack, Ways, WhoIsHere } from '@/components/map/ways';
 import { Sheet } from '@/components/sheet/sheet';
 import { apiFetch } from '@/lib/api';
 import { lightOf, paintedArtPath, PaintedRoomInChat } from '@/lib/painted-room';
 import { Push, Said, Town, Usable } from '@/lib/painted-town';
 import { Places } from '@/lib/places';
-import { mapHref, roomHref, roomPath, RoomView, saveRoomState } from '@/lib/room';
+import { mapHref, roomHref, roomPath, RoomsList, RoomView, saveRoomState } from '@/lib/room';
 import { characterSprite } from '@/lib/room-iso';
 import { TextSize, useTextSize } from '@/lib/text-size';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { towardsStory, waysOf, wayToStory, whereTheStoryIs } from '@/lib/world-map';
 import { OPENING, RoomLoader } from './files';
 import { leaving as left } from './leaving';
 import { Badge } from './painter';
@@ -71,12 +73,13 @@ interface Props {
     chatId: string;
     view: RoomView;
     painted: PaintedRoomInChat;
-    /** Null until they have come: only the story's own line needs a Place's name. */
+    /** Both null until they have come: only what is said of the story and of the Places inside needs them. */
     places: Places | null;
+    rooms: RoomsList | null;
     from: number | null;
 }
 
-export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from }: Props) {
+export function PaintedRoomScreen({ storyId, chatId, view, painted, places, rooms, from }: Props) {
     const router = useRouter();
     const reduced = useReducedMotion();
     const placeId = view.place.id;
@@ -90,11 +93,14 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
     const picture = useRef<HTMLDivElement>(null);
     const topBar = useRef<HTMLElement>(null);
     const labelRef = useRef<HTMLButtonElement>(null);
+    const wayRef = useRef<HTMLButtonElement>(null);
     const chipRef = useRef<HTMLDivElement>(null);
     const hintRef = useRef<HTMLDivElement>(null);
     const padRef = useRef<HTMLDivElement>(null);
 
     const [label, setLabel] = useState<{ usable: Usable; words: string } | null>(null);
+    /** Until the first step: the door the way out goes through; 'none' while no door is open. */
+    const [way, setWay] = useState<{ usable: Usable; words: string } | 'none' | null>(null);
     const [said, setSaid] = useState<Said | null>(null);
     const [chip, setChip] = useState<{ n: number; text: string } | null>(null);
     const [listOpen, setListOpen] = useState(false);
@@ -108,6 +114,12 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
     const [light, setLight] = useState(() => lightOf(painted.timeOfDay));
     const [speed, setSpeed] = useState<Speed | null>(null);
     const [showSpeed] = useState(() => new URLSearchParams(window.location.search).has('fps'));
+    /** Where the label at first look leads, for a Town that is made while the pictures come. */
+    const towards = useRef<readonly number[]>([]);
+    useEffect(() => {
+        towards.current = towardsStory(places?.places ?? [], placeId, currentPlaceId);
+        if (townRef.current) townRef.current.towards = towards.current;
+    }, [currentPlaceId, placeId, places]);
     /** The ring around the whole picture waits for a first key: opening the Room focuses the picture, whoever opened it. */
     const [keyed, setKeyed] = useState(false);
 
@@ -184,6 +196,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                     effect: (kind, at) => stage.current?.effect(kind, at),
                 },
             );
+            next.towards = towards.current;
             next.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             const badges = [badge('owner', null), ...next.characters.map((one) => badge(one.look, letterOf(one.name)))];
             const opened = await Stage.open(
@@ -192,10 +205,11 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                 next,
                 files,
                 badges,
-                () => ({ label: labelRef.current, chip: chipRef.current, top: topBar.current, hint: hintRef.current, pad: padRef.current }),
+                () => ({ label: labelRef.current, way: wayRef.current, chip: chipRef.current, top: topBar.current, hint: hintRef.current, pad: padRef.current }),
                 light,
                 {
                     label: setLabel,
+                    way: setWay,
                     inTheWay: ({ name }) => {
                         setChip((old) => ({ n: (old?.n ?? 0) + 1, text: `${name} is in the way.` }));
                         say(`${name} is in the way.`);
@@ -313,17 +327,34 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
         });
     };
 
-    const currentName = currentPlaceId === null || currentPlaceId === placeId ? null : (places?.places.find((one) => one.id === currentPlaceId)?.name ?? null);
-    const storyLine = currentPlaceId === placeId ? 'The story is here.' : currentName && `The story is at ${currentName}.`;
+    const storyLine = whereTheStoryIs(places?.places ?? [], placeId, currentPlaceId);
+    /** Into a Place that no door here leads to: at once. */
+    const goInto = (to: { placeId: number; name: string }) => {
+        saveNow(true);
+        say(`You walk into ${to.name}.`);
+        left.through = { from: placeId, toPlaceId: to.placeId, to: to.name };
+        router.replace(roomHref(storyId, chatId, to.placeId, placeId));
+    };
+    const storyWay = () => wayToStory(places?.places ?? [], placeId, currentPlaceId, town?.doors.map((one) => one.door) ?? []);
+    const goToStory = () => {
+        const to = storyWay();
+        if (to?.by === 'door') walkToUse(town?.doors.find((one) => one.door === to.door));
+        else if (to?.by === 'inside') goInto(to);
+        else if (to) router.push(mapHref(storyId, chatId));
+    };
     const open = phase.kind === 'open' && town !== null;
     // Opened, or back after a failure whose own button had the focus: the keys work at once.
     useEffect(() => {
         const { activeElement } = document;
         if (open && (activeElement === null || activeElement === document.body)) picture.current?.focus({ preventScroll: true });
     }, [open]);
-    const back = mapHref(storyId, chatId);
-    const showHint = open && !said && (saveFailed || cameBy || !walked);
-    useEffect(() => stage.current?.overlayChanged(), [open, said, showHint, hintTop, saveFailed, storyLine, walked]);
+    const back = wayBack(storyId, chatId, placeId, places);
+    const onBack = () => {
+        if (back.bigger) left.through = { from: placeId, toPlaceId: back.bigger.id, to: back.bigger.name };
+    };
+    const noWayOut = way === 'none';
+    const showHint = open && !said && (saveFailed || cameBy || noWayOut || !walked);
+    useEffect(() => stage.current?.overlayChanged(), [open, said, showHint, hintTop, saveFailed, storyLine, walked, noWayOut, cameBy]);
 
     return (
         <main data-painted-room={painted.key} data-light={light} className="fixed inset-0 left-(--rail-width) isolate m-0 max-w-none z-raised overflow-hidden overscroll-none bg-viewer-stage font-sans text-on-picture-text select-none [-webkit-touch-callout:none]">
@@ -338,21 +369,29 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
 
             {/* Back or Close is first for the keyboard and last to the eye on a wide screen. */}
             <header ref={topBar} className="pointer-events-none absolute inset-x-3 top-[calc(0.75rem+env(safe-area-inset-top))] z-popover flex items-start gap-2 *:pointer-events-auto max-lg:pl-[env(safe-area-inset-left)] max-lg:pr-[env(safe-area-inset-right)]">
-                <Link href={back} aria-label="Close" className={`${PLATE} ${RING} press order-3 hidden size-[3.25rem] flex-none place-items-center lg:grid ${open ? '' : 'ml-auto'}`}>
+                <Link href={mapHref(storyId, chatId)} aria-label="Close" className={`${PLATE} ${RING} press order-3 hidden size-[3.25rem] flex-none place-items-center lg:grid ${open ? '' : 'ml-auto'}`}>
                     <CloseIcon size={20} strokeWidth={2} />
                 </Link>
                 <div className={`${PLATE} order-1 flex min-h-[3.25rem] min-w-0 items-center max-lg:pr-4 lg:px-4`}>
-                    <Link href={back} aria-label="Back to Map" className={`press ${RING} grid size-11 flex-none place-items-center rounded-md text-on-picture-text lg:hidden`}>
+                    <Link href={back.href} aria-label={back.words} onClick={onBack} className={`press ${RING} grid size-11 flex-none place-items-center rounded-md text-on-picture-text lg:hidden`}>
                         <ChevronLeftIcon size={22} strokeWidth={2} />
                     </Link>
                     <div className="min-w-0 py-1">
                         <h1 className="m-0 line-clamp-2 text-lg leading-tight font-semibold not-italic [overflow-wrap:anywhere]">{view.place.name}</h1>
-                        {phase.kind !== 'failed' && storyLine && <p data-story-chip="" className="m-0 line-clamp-2 text-xs leading-snug text-painted-muted [overflow-wrap:anywhere]">{storyLine}</p>}
+                        {phase.kind !== 'failed' && storyLine &&
+                            (open && storyWay() ? (
+                                // As high as a finger, over the name, which is no button.
+                                <button type="button" data-story-chip="" className={`bare-button relative m-0 block cursor-pointer p-0 text-left text-xs leading-snug text-painted-muted underline underline-offset-2 [overflow-wrap:anywhere] before:absolute before:-inset-x-2 before:-top-6 before:-bottom-2 ${RING}`} onClick={goToStory}>
+                                    {storyLine}
+                                </button>
+                            ) : (
+                                <p data-story-chip="" className="m-0 line-clamp-2 text-xs leading-snug text-painted-muted [overflow-wrap:anywhere]">{storyLine}</p>
+                            ))}
                     </div>
                 </div>
                 {open && (
                     <button type="button" aria-haspopup="dialog" className={`${PLATE} ${RING} press order-2 ml-auto min-h-[3.25rem] flex-none cursor-pointer px-3.5 text-md font-semibold`} onClick={() => setListOpen(true)}>
-                        In this room
+                        In this Place
                     </button>
                 )}
             </header>
@@ -360,7 +399,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
             <div
                 ref={picture}
                 role="application"
-                aria-label={`Room of ${view.place.name}`}
+                aria-label={view.place.name}
                 tabIndex={open ? 0 : -1}
                 onKeyDown={onKeyDown}
                 onKeyUp={(event) => stage.current?.keyUp(keyOf(event))}
@@ -381,6 +420,18 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                     <span className="min-w-0">{label.words}</span>
                 </button>
             )}
+            {open && way && way !== 'none' && !said && (
+                <button
+                    ref={wayRef}
+                    type="button"
+                    data-words={way.words}
+                    data-way=""
+                    className={`${PLATE} ${RING} press invisible absolute top-0 left-0 z-raised flex min-h-11 max-w-[calc(100%-1.25rem)] cursor-pointer items-center px-3.5 py-1.5 text-note font-medium`}
+                    onClick={() => walkToUse(way.usable)}
+                >
+                    <span className="min-w-0">{way.words}</span>
+                </button>
+            )}
             {chip && (
                 <div key={chip.n} ref={chipRef} data-chip="" aria-hidden="true" className={`${PLATE} pointer-events-none invisible absolute top-0 left-0 z-raised w-max max-w-56 px-3 py-1.5 text-sm`}>
                     {chip.text}
@@ -389,7 +440,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
 
             {phase.kind === 'loading' && from === null && (
                 <div role="status" className="absolute inset-0 grid place-content-center justify-items-center gap-4 [text-shadow:0_1px_6px_var(--painted-plate)]">
-                    <p className="m-0 text-md font-semibold">Opening the room…</p>
+                    <p className="m-0 text-md font-semibold">Opening the Place…</p>
                     <div className="h-1 w-44 overflow-hidden rounded-full bg-painted-plate" aria-hidden="true">
                         <div data-progress="" className="h-full origin-left bg-painted-name" style={{ transform: `scaleX(${phase.share})` }} />
                     </div>
@@ -397,7 +448,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
             )}
             {phase.kind === 'failed' && (
                 <div role="alert" className="picture-keys absolute inset-0 grid bg-painted-plate place-content-center justify-items-center gap-3 px-4 text-center">
-                    <p className="m-0 text-md font-semibold">Couldn&apos;t open this room.</p>
+                    <p className="m-0 text-md font-semibold">Couldn&apos;t open this Place.</p>
                     <div className="flex flex-wrap justify-center gap-2">
                         <button
                             type="button"
@@ -405,14 +456,15 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                             onClick={() => {
                                 setPhase({ kind: 'loading', share: 0 });
                                 setLabel(null);
+                                setWay(null);
                                 setSaid(null);
                                 setAttempt((count) => count + 1);
                             }}
                         >
                             Try again
                         </button>
-                        <Link href={back} className="button button-quiet button-small">
-                            Back to Map
+                        <Link href={back.href} className="button button-quiet button-small" onClick={onBack}>
+                            {back.words}
                         </Link>
                     </div>
                 </div>
@@ -436,6 +488,14 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
                             </div>
                         ) : cameBy ? (
                             `You walk into ${view.place.name}`
+                        ) : noWayOut ? (
+                            // Every Room has a way back: whoever finds no open door is given it here.
+                            <div data-no-way-out="" className="flex flex-col items-start gap-2">
+                                <span>No door here is open yet. You can look around, or go back.</span>
+                                <Link href={back.href} className="button button-quiet button-small !m-0" onClick={onBack}>
+                                    {back.words}
+                                </Link>
+                            </div>
                         ) : (
                             <>
                                 <span className="pointer-fine:hidden">Tap to walk, or hold the arrows. Tap a label to use it.</span>
@@ -474,8 +534,8 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, from
             </p>
 
             {listOpen && town && (
-                <Sheet label="In this room" title="In this room" onClose={() => setListOpen(false)}>
-                    <Lists town={town} onPick={walkToUse} />
+                <Sheet label="In this Place" title="In this Place" onClose={() => setListOpen(false)}>
+                    <Lists town={town} name={view.place.name} placeId={placeId} current={currentPlaceId} places={places} rooms={rooms} back={back} onPick={walkToUse} onGo={goInto} say={say} />
                 </Sheet>
             )}
         </main>
@@ -580,8 +640,12 @@ const Heading = ({ children }: { children: ReactNode }) => <h3 className="m-0 mt
 const ROW = 'button button-quiet button-small !m-0 w-full !justify-start text-left';
 
 /** Everything the picture holds, without walking by hand: a row walks the owner there and uses it. */
-function Lists({ town, onPick }: { town: Town; onPick(usable: Usable | undefined): void }) {
-    const doors = town.doors.flatMap((usable) => (usable.kind === 'door' ? [{ usable, door: usable.door }] : []));
+function Lists({ town, name, placeId, current, places, rooms, back, onPick, onGo, say }: { town: Town; name: string; placeId: number; current: number | null; places: Places | null; rooms: RoomsList | null; back: { href: string; words: string }; onPick(usable: Usable | undefined): void; onGo(to: { placeId: number; name: string }): void; say(words: string): void }) {
+    const doors = town.doors.map((one) => one.door);
+    // While the Places have not come, or never do, the doors say their own names.
+    const known = places?.places ?? doors.map((door) => ({ id: door.toPlaceId, name: door.place, insideId: null }));
+    const ways = waysOf(placeId, doors, { places: known, rooms: rooms?.places ?? [], current });
+    const walkTo = (door: (typeof doors)[number]) => onPick(town.doors.find((one) => one.door === door));
     const people = town.data.townspeople.people;
     // They go in and out while the list is open.
     const namesOutside = useCallback(() => people.flatMap((person) => (town.personNamed(person.name) ? [person.name] : [])).join('\n'), [people, town]);
@@ -593,43 +657,9 @@ function Lists({ town, onPick }: { town: Town; onPick(usable: Usable | undefined
     const isOutside = (name: string) => outside.split('\n').includes(name);
     return (
         <div className="pb-2">
-            {town.characters.length > 0 ? (
-                <ul aria-label="Characters here" className="m-0 flex list-none flex-col gap-1 p-0">
-                    {town.characters.map((one) => (
-                        <li key={one.id} className="flex min-h-9 items-center gap-2">
-                            <CharacterLetter name={one.name} />
-                            <span className="min-w-0 truncate" title={one.name}>
-                                {one.name}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-            ) : (
-                <p className="m-0 text-sm text-muted">Nobody is here right now.</p>
-            )}
-            <section aria-label="Doors">
-                <Heading>Doors ({doors.length})</Heading>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                    {doors.length === 0 && <li className="text-sm text-muted">This room has no doors yet.</li>}
-                    {[...doors.filter(({ door }) => door.open), ...doors.filter(({ door }) => !door.open)].map(({ usable, door }) => (
-                        <li key={door.key}>
-                            {door.open ? (
-                                <button type="button" className={ROW} onClick={() => onPick(usable)}>
-                                    <span className="min-w-0 [overflow-wrap:anywhere]">{door.place}</span>
-                                </button>
-                            ) : (
-                                <button type="button" className="press focus-ring flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md border border-dashed border-line bg-quiet-fill px-3 py-1 text-left" onClick={() => onPick(usable)}>
-                                    <span className="flex min-w-0 flex-1 flex-col">
-                                        <span className="text-muted [overflow-wrap:anywhere]">{door.place}</span>
-                                        <span className="text-sm text-faint">Not visited yet</span>
-                                    </span>
-                                    <LockIcon size={16} className="flex-none text-faint" />
-                                </button>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            </section>
+            <WhoIsHere characters={town.characters.map((one) => ({ characterId: one.id, name: one.name }))} />
+            <Ways name={name} ways={ways} heading="h3" say={say} onGo={(row) => (row.door ? walkTo(row.door) : onGo(row))} onClosed={(row) => walkTo(row.door)} />
+            {ways.inside.length + ways.out.length === 0 && <NoWays href={back.href} words={back.words} />}
             <section aria-label="Things to use">
                 <Heading>Things to use ({town.things.length})</Heading>
                 <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
@@ -644,25 +674,27 @@ function Lists({ town, onPick }: { town: Town; onPick(usable: Usable | undefined
                     )}
                 </ul>
             </section>
-            <section aria-label="Townspeople">
-                <Heading>Townspeople ({people.length})</Heading>
-                <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                    {people.map((person) => (
-                        <li key={person.key}>
-                            {isOutside(person.name) ? (
-                                <button type="button" className={ROW} onClick={() => onPick(town.personNamed(person.name))}>
-                                    {person.name}
-                                </button>
-                            ) : (
-                                <div className="flex min-h-11 flex-col justify-center rounded-md border border-dashed border-line bg-quiet-fill px-3 py-1">
-                                    <span className="text-muted [overflow-wrap:anywhere]">{person.name}</span>
-                                    <span className="text-sm text-faint">{town.data.indoors ? 'Not here right now.' : 'Not outside right now.'}</span>
-                                </div>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            </section>
+            {people.length > 0 && (
+                <section aria-label="Townspeople">
+                    <Heading>Townspeople ({people.length})</Heading>
+                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                        {people.map((person) => (
+                            <li key={person.key}>
+                                {isOutside(person.name) ? (
+                                    <button type="button" className={ROW} onClick={() => onPick(town.personNamed(person.name))}>
+                                        {person.name}
+                                    </button>
+                                ) : (
+                                    <div className="flex min-h-11 flex-col justify-center rounded-md border border-dashed border-line bg-quiet-fill px-3 py-1">
+                                        <span className="text-muted [overflow-wrap:anywhere]">{person.name}</span>
+                                        <span className="text-sm text-faint">{town.data.indoors ? 'Not here right now.' : 'Not outside right now.'}</span>
+                                    </div>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
         </div>
     );
 }

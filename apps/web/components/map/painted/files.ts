@@ -30,6 +30,8 @@ export interface RoomFiles {
     fountain: Blob | null;
     /** Only of a Room indoors, which has none of the three above; each may be missing. */
     indoors: IndoorPictures<Blob | null> | null;
+    /** The pictures on black of a Room outdoors, its flames and lanterns; one that did not come is left out. */
+    flames: Array<{ name: string; blob: Blob }>;
     sheets: Array<WalkSheet & { blob: Blob }>;
 }
 
@@ -93,7 +95,8 @@ export class RoomLoader {
             const [glass, sunDay, sunEvening, flames] = await Promise.all(['glass', looks.day.sun?.picture, looks.evening.sun?.picture, fire?.picture].map(maybe));
             return { glass, sunDay, sunEvening, fire: flames };
         });
-        const [data, atlas, background, things, glow, water, fountain, indoors, ...sheets] = await Promise.all([
+        const burning = about.then(({ fire, lanterns = [] }) => Promise.all([...new Set([...(fire ? [fire] : []), ...lanterns].map((one) => one.picture))].map(async (name) => ({ name, blob: await maybe(name) })))).then((all) => all.flatMap(({ name, blob }) => (blob ? [{ name, blob }] : [])));
+        const [data, atlas, background, things, glow, water, fountain, indoors, flames, ...sheets] = await Promise.all([
             about,
             where,
             art('background.webp'),
@@ -102,13 +105,14 @@ export class RoomLoader {
             outdoors('water'),
             outdoors('fountain'),
             inside,
+            burning,
             ...this.sheets.map(walking),
         ].map((one, i) => Promise.resolve(one).then((value) => {
             if (i === 0) this.data = value as PaintedRoomData;
             if (i === 1) this.atlas = value as Atlas;
             return value;
-        }))) as [PaintedRoomData, Atlas, Blob, Blob, Blob | null, Blob | null, Blob | null, RoomFiles['indoors'], ...RoomFiles['sheets'][]];
+        }))) as [PaintedRoomData, Atlas, Blob, Blob, Blob | null, Blob | null, Blob | null, RoomFiles['indoors'], RoomFiles['flames'], ...RoomFiles['sheets'][]];
         signal.throwIfAborted();
-        return { data, atlas, background, things, glow, water, fountain, indoors, sheets: sheets.flat() };
+        return { data, atlas, background, things, glow, water, fountain, indoors, flames, sheets: sheets.flat() };
     }
 }

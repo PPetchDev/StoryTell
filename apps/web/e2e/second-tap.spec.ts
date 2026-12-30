@@ -79,7 +79,7 @@ for (const gap of GAPS) {
         await expect(page.getByRole('dialog')).toHaveCount(0);
 
         await page.evaluate(() => window.scrollTo(0, 0));
-        await twice(page, (await openStoryMenu(page)).getByRole('link', { name: /^Map/ }), gap);
+        await twice(page, (await openStoryMenu(page)).getByRole('link', { name: /^World Map/ }), gap);
         await expect(page).toHaveURL(`/stories/${storyId}/map`);
 
         const draft = await makeStory(request, false);

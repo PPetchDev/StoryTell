@@ -38,7 +38,7 @@ export function towards(now: Look, to: LightName, part: number): Look {
     return next[to] > 0.998 ? onlyLook(to) : next;
 }
 
-const blend = (look: Look, of: (name: LightName) => number) => NAMES.reduce((sum, name) => sum + look[name] * of(name), 0);
+export const blend = (look: Look, of: (name: LightName) => number) => NAMES.reduce((sum, name) => sum + look[name] * of(name), 0);
 
 /** The numbers the whole picture shares. */
 export function lookNow({ looks, fire }: PaintedIndoors, look: Look) {

@@ -80,7 +80,7 @@ test('the Room is a 482 x 578 window around the 792 x 444 iso canvas, which pans
     await rooms(page, made);
     await page.goto(`/stories/${made.storyId}/chats/${made.chatId}/map/room/${made.ids[0]}`);
 
-    const window_ = page.getByRole('application', { name: 'Room of The lamp room' });
+    const window_ = page.getByRole('application', { name: 'The lamp room', exact: true });
     await expect(window_).toBeVisible();
     expect(await size(window_)).toEqual({ w: 482, h: 578 });
     // The canvas is the one child of the window that carries the tiles: the iso world (lib/room-iso.ts).
@@ -108,10 +108,10 @@ test('the Map is a 642 x 802 window around a 640 x 800 canvas', async ({ page, r
     // Places are on the Map only when they have a spot: give the real Places one, in the shape of the API.
     const real = (await (await request.get(`/api/stories/${made.storyId}/places`)).json()).places as Array<Record<string, unknown>>;
     const spots = real.map((place, index) => ({ ...place, x: 30 + index * 40, y: 40, floor: null }));
-    await page.route(/\/api\/stories\/\d+\/places$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { places: spots, met: [] } }) : route.fallback()));
+    await page.route(/\/api\/stories\/\d+\/(chats\/\d+\/)?places$/, (route) => (route.request().method() === 'GET' ? route.fulfill({ json: { places: spots, met: [] } }) : route.fallback()));
     await page.goto(`/stories/${made.storyId}/map?chat=${made.chatId}`);
 
-    const canvas = page.getByRole('group', { name: 'Places on the Map' });
+    const canvas = page.getByRole('group', { name: 'Places on the World Map' });
     await expect(canvas).toBeVisible();
     expect(await size(canvas)).toEqual({ w: 640, h: 800 });
     const window_ = canvas.locator('xpath=..');

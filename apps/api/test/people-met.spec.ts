@@ -564,6 +564,8 @@ describe('People met: the migration', () => {
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             const again = new pg.Client({ connectionString: t.databaseUrl });
             await again.connect();
             try {
@@ -589,6 +591,8 @@ describe('People met: the migration', () => {
                 'IntroducedAs1764830000000',
                 'Signature1764840000000',
                 'PaintedRooms1764850000000',
+                'PlacesInside1764860000000',
+                'PaintedMap1764870000000',
             ]);
         } finally {
             await dataSource.destroy();

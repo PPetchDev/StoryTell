@@ -26,7 +26,8 @@ export function PlaceSheet({
     name: string;
     looks: string;
     pictureUrl: string | null;
-    current: boolean;
+    /** What is said of the Place where the story is; null for the others. */
+    current: string | null;
     /** First names of the Characters in the story here, in cast order. */
     here: string[];
     onClose(): void;
@@ -38,7 +39,7 @@ export function PlaceSheet({
                 {looks.trim() !== '' && <p className="m-0 text-md [overflow-wrap:anywhere] whitespace-pre-line">{looks}</p>}
                 {current && (
                     <p className="m-0 text-md font-semibold">
-                        Chat is here now.
+                        {current}.
                         {here.length > 0 && <span className="block font-normal text-muted">Here: {hereNames(here)}</span>}
                     </p>
                 )}

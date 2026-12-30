@@ -7,15 +7,21 @@ import { MetPlace, Place, PLACE_LIGHTS, PlacePictures } from './places';
 export type MapView = 'map' | 'list';
 
 /** Which view of the Map this device last used; the Map by default. */
-const mapView = devicePreference<MapView>({
-    key: 'storytell.mapView',
-    fallback: 'map',
-    parse: (stored) => (stored === 'list' || stored === 'map' ? stored : null),
-    serialise: (view) => (view === 'list' ? 'list' : null),
-});
+const viewKeptAs = (key: string) =>
+    devicePreference<MapView>({
+        key,
+        fallback: 'map',
+        parse: (stored) => (stored === 'list' || stored === 'map' ? stored : null),
+        serialise: (view) => (view === 'list' ? 'list' : null),
+    });
+const mapView = viewKeptAs('storytell.mapView');
+/** Its own: a List chosen on the Map of dots says nothing of the painting, which its first opening must show. */
+const paintedMapView = viewKeptAs('storytell.paintedMapView');
 
 export const setMapView = mapView.set;
 export const useMapView = mapView.useValue;
+export const setPaintedMapView = paintedMapView.set;
+export const usePaintedMapView = paintedMapView.useValue;
 
 /** Characters on a Map cell: the first few, then a "+N" chip for the rest. */
 export const MAP_BADGES_SHOWN = 3;

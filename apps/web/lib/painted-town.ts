@@ -1,5 +1,6 @@
 import { apart, covers, Day, isOutside, MAKE_ROOM, Townsperson } from './painted-day';
 import { closedDoorWords, distance, faceOf, fromLine, Ground, InReach, labelled, PaintedDoor, PaintedRoomData, PaintedRoomInChat, PaintedUse, Spot } from './painted-room';
+import { firstWay } from './world-map';
 import { advance, ON_TOP, ROOM_TO_STAND, turn, turnTo, Walker, walker } from './painted-walker';
 
 // Everyone who walks in a painted Room and what the owner can use there (brief 2026-12-29-valcrest-painted-room-brief,
@@ -26,6 +27,8 @@ export interface CharacterWalker extends Walker {
 }
 
 export type OpenDoor = PaintedDoor & { toPlaceId: number; open: boolean };
+
+export type DoorWay = Extract<Usable, { kind: 'door' }>;
 
 /** Something the owner can use; there is one object a door, a thing and a townsperson for as long as the Room is open. */
 export type Usable =
@@ -54,6 +57,7 @@ export interface Push {
 }
 
 const DOOR_LABEL_HEIGHT = 96;
+const doorWay = (door: PaintedDoor, toPlaceId: number, open: boolean): DoorWay => ({ kind: 'door', door: { ...door, toPlaceId, open }, reach: door.reach, height: DOOR_LABEL_HEIGHT });
 
 export class Town {
     readonly ground: Ground;
@@ -61,7 +65,9 @@ export class Town {
     readonly people: readonly Townsperson[];
     readonly characters: CharacterWalker[] = [];
     private readonly day: Day;
-    readonly doors: Usable[];
+    readonly doors: DoorWay[];
+    /** The Places a door towards the story leads to, the best first (lib/world-map). */
+    towards: readonly number[] = [];
     readonly things: Usable[];
     private readonly persons: Usable[];
     /** What has the label. */
@@ -70,10 +76,14 @@ export class Town {
     busy = false;
     rose = false;
     private goal: Usable | null = null;
-    private readonly used = new Map<string, number>();
+    /** How often the owner used each thing, by its key. */
+    readonly used = new Map<string, number>();
     /** What is left of a short tap on the pad, in tiles. */
     private tap: { push: Push; left: number } | null = null;
     private jumpIn = 0;
+    /** Where the owner stood when the Room opened, and whether they have left it since. */
+    private readonly opened: Spot;
+    stepped = false;
 
     constructor(
         readonly data: PaintedRoomData,
@@ -83,11 +93,11 @@ export class Town {
         private readonly random: () => number = Math.random,
     ) {
         this.ground = new Ground(data.ground);
-        this.doors = data.doors.flatMap((door) => {
+        this.doors = [...data.doors, ...inChat.doors.flatMap((one) => one.door ?? [])].flatMap((door) => {
             const leads = inChat.doors.find((one) => one.key === door.key);
             // A door to a Place this Story has not got is painted wall.
             if (!leads || leads.toPlaceId === null) return [];
-            return [{ kind: 'door' as const, door: { ...door, toPlaceId: leads.toPlaceId, open: leads.open }, reach: door.reach, height: DOOR_LABEL_HEIGHT }];
+            return [doorWay(door, leads.toPlaceId, leads.open)];
         });
         this.things = data.uses.map((use) => ({ kind: 'thing', use, reach: use.reach, height: use.labelHeight }));
 
@@ -95,6 +105,7 @@ export class Town {
         const saved = start.owner && this.ground.isGround(start.owner) ? { ...start.owner, face: data.start.face } : null;
         const stand = cameThrough?.kind === 'door' ? cameThrough.door.step : (saved ?? data.start);
         this.owner = walker('owner', stand, OWNER_SPEED, stand.face);
+        this.opened = this.owner.at;
 
         const clearOfOwner = (spot: Spot) => apart(spot, this.owner.at);
         this.day = new Day(this.ground, data.townspeople, inChat.timeOfDay, this.owner, this.characters, random);
@@ -140,6 +151,17 @@ export class Town {
         return usable.kind === 'door' ? usable.door : usable.kind === 'thing' ? usable.use : usable.who.at;
     }
 
+    /** The door named at first look: towards the story, else the first open one; null when none is open. */
+    get wayOut(): DoorWay | null {
+        const door = firstWay(this.doors.map((one) => one.door), this.towards);
+        return this.doors.find((one) => one.door === door) ?? null;
+    }
+
+    /** The owner's way to a door's step, from where they stand. */
+    wayTo({ step }: OpenDoor): Spot[] {
+        return [this.owner.at, ...this.ground.route(this.owner.at, step)];
+    }
+
     label(usable: Usable): string {
         if (usable.kind === 'door') return usable.door.open ? usable.door.label : `${usable.door.place} (closed)`;
         if (usable.kind === 'thing') return usable.use.label;
@@ -149,7 +171,9 @@ export class Town {
     /** The story moved on while the Room was open: its doors, and the townspeople's day. */
     follow(inChat: PaintedRoomInChat): void {
         this.day.setTime(inChat.timeOfDay);
-        for (const one of this.doors) if (one.kind === 'door') one.door.open = inChat.doors.find((door) => door.key === one.door.key)?.open ?? one.door.open;
+        for (const one of this.doors) one.door.open = inChat.doors.find((door) => door.key === one.door.key)?.open ?? one.door.open;
+        // One the Chat was not told of when the Room opened.
+        for (const { key, toPlaceId, open, door } of inChat.doors) if (door && toPlaceId !== null && !this.doors.some((one) => one.door.key === key)) this.doors.push(doorWay(door, toPlaceId, open));
     }
 
     /** The townspeople who can be talked to now: nobody at a door, or indoors. */
@@ -336,6 +360,11 @@ export class Town {
     // ---- a frame ------------------------------------------------------------------------------------------------
 
     step(seconds: number, held: Push | null): void {
+        this.walk(seconds, held);
+        this.stepped ||= distance(this.owner.at, this.opened) > 0.05;
+    }
+
+    private walk(seconds: number, held: Push | null): void {
         const { owner } = this;
         const wasMoving = owner.moving;
         const push = this.busy ? null : (this.tap?.push ?? held);

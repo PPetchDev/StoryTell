@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, Unique } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryColumn, PrimaryGeneratedColumn, Unique } from 'typeorm';
 
 import type { PlaceRoom } from './room-layout.js';
 
@@ -152,6 +152,29 @@ export class StoryPlaceEntity {
     @Column({ name: 'painted_room', type: 'text', nullable: true })
     paintedRoom: string | null;
 
+    /** The bigger Place of the Story it lies inside, which lies inside none itself; null for one of its own on the World Map. */
+    @Column({ name: 'inside_id', type: 'integer', nullable: true })
+    insideId: number | null;
+
+    /** A Chat that has not been there is told nothing of it (.scratch/world-map/spec.md). */
+    @Column({ name: 'hidden_until_visited', type: 'boolean', default: false })
+    hiddenUntilVisited: boolean;
+
     @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
     createdAt: Date;
+}
+
+/** A Story's painted World Map (.scratch/world-map/spec.md); a Story without a row has none. */
+@Entity('story_painted_map')
+export class StoryPaintedMapEntity {
+    @PrimaryColumn({ name: 'story_id', type: 'integer' })
+    storyId: number;
+
+    /** One of the list in painted-map/index.ts. */
+    @Column({ type: 'text' })
+    key: string;
+
+    /** The id of the Story's Place at each spot, by the spot's key; one that is gone counts for nothing. */
+    @Column({ type: 'jsonb' })
+    places: Record<string, number>;
 }

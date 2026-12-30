@@ -307,6 +307,13 @@ export class PaintedRoomNotFoundError extends AppError {
     }
 }
 
+/** A key that is not one of the painted World Maps (.scratch/world-map/spec.md). Nothing changes. */
+export class PaintedMapNotFoundError extends AppError {
+    constructor() {
+        super('404.003.181', 'There is no painted World Map with that key.');
+    }
+}
+
 /** A Place has a grid Room or a painted Room (.scratch/painted-rooms/spec.md): the one it has goes first. Nothing changes. */
 export class PlaceHasOtherRoomError extends AppError {
     constructor(has: 'grid' | 'painted') {

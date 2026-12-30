@@ -1,9 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 
-import type { MetPlaceView, PlacePictures, PlacesView, PlaceView } from '../../../manager/place/place.service.js';
+import type { MetPlaceView, PlacePictures, PlacesView, PlaceView, WorldMapPlaceView, WorldMapView } from '../../../manager/place/place.service.js';
+import type { ChatPlacesView, ChatPlaceView } from '../../../manager/room/room.service.js';
 import { MAX_PLACES, PLACE_LOOKS_MAX, PLACE_NAME_MAX } from '../../../manager/place/place.service.js';
+import { PAINTED_MAP_KEYS } from '../../../model/stage/painted-map/index.js';
+import type { PaintedMapArea, PaintedMapCloud, PaintedMapPoint, PaintedMapVeil } from '../../../model/stage/painted-map/painted-map.js';
 import { MAP_MAX, PLACE_FLOORS } from '../../../model/stage/stage.entities.js';
 import type { PlaceFloor, StageLight } from '../../../model/stage/stage.entities.js';
 
@@ -32,6 +35,20 @@ export class ChangePlaceRequestBodyDTO {
     @IsString()
     @MaxLength(PLACE_LOOKS_MAX)
     looks?: string;
+
+    @ApiPropertyOptional({
+        type: Number,
+        nullable: true,
+        description: 'The id of the bigger Place of this Story it lies inside, null for none. The bigger one lies inside none, and a Place with others inside it cannot lie inside another (422.003.161).',
+    })
+    @IsOptional()
+    @IsInt()
+    insideId?: number | null;
+
+    @ApiPropertyOptional({ description: 'True: a Chat that has not been there gets no name, door or count of it.' })
+    @ValidateIf((_, value) => value !== undefined)
+    @IsBoolean()
+    hiddenUntilVisited?: boolean;
 }
 
 export class DrawPlaceRequestBodyDTO {
@@ -126,6 +143,12 @@ export class PlaceDTO implements PlaceView {
     @ApiProperty({ enum: PLACE_FLOORS, nullable: true })
     floor: PlaceFloor | null;
 
+    @ApiProperty({ type: Number, nullable: true, description: 'The bigger Place it lies inside; null for one that lies inside none, which is what the World Map shows.' })
+    insideId: number | null;
+
+    @ApiProperty({ description: 'A Chat that has not been there gets no name, door or count of it. This list is for whoever makes the Story and has every Place.' })
+    hiddenUntilVisited: boolean;
+
     @ApiProperty({ type: PlacePicturesDTO })
     pictures: PlacePicturesDTO;
 }
@@ -138,10 +161,119 @@ export class MetPlaceDTO implements MetPlaceView {
     pictures: PlacePicturesDTO;
 }
 
+export class SetPaintedMapRequestBodyDTO {
+    @ApiProperty({ type: String, nullable: true, enum: PAINTED_MAP_KEYS, description: 'The painted World Map; null takes it off. The key is required.' })
+    @ValidateIf((_, value) => value !== null)
+    @IsString()
+    @MaxLength(100)
+    key: string | null;
+}
+
+export class MapPointDTO implements PaintedMapPoint {
+    @ApiProperty()
+    x: number;
+
+    @ApiProperty()
+    y: number;
+}
+
+export class MapAreaDTO implements PaintedMapArea {
+    @ApiProperty()
+    left: number;
+
+    @ApiProperty()
+    top: number;
+
+    @ApiProperty()
+    right: number;
+
+    @ApiProperty()
+    bottom: number;
+}
+
+export class MapVeilDTO extends MapPointDTO implements PaintedMapVeil {
+    @ApiProperty({ description: 'From its middle to its edge.' })
+    across: number;
+
+    @ApiProperty()
+    down: number;
+}
+
+export class MapCloudDTO extends MapPointDTO implements PaintedMapCloud {
+    @ApiProperty({ description: "The cloud's picture, by its name; x, y is its middle." })
+    picture: string;
+
+    @ApiProperty()
+    width: number;
+
+    @ApiProperty({ description: '0 to 1.' })
+    strength: number;
+}
+
+export class WorldMapPlaceDTO implements WorldMapPlaceView {
+    @ApiProperty()
+    placeId: number;
+
+    @ApiProperty({ type: MapAreaDTO, description: 'The ground that answers a tap.' })
+    touch: MapAreaDTO;
+
+    @ApiProperty({ type: MapPointDTO, description: "The middle of the name's plate." })
+    nameAt: MapPointDTO;
+
+    @ApiProperty({ type: MapPointDTO, description: 'Where the pin stands when the story is there, or at a Place inside it.' })
+    pin: MapPointDTO;
+
+    @ApiProperty({ type: MapPointDTO, description: 'The middle of the ring round it.' })
+    ring: MapPointDTO;
+
+    @ApiProperty({ type: MapVeilDTO, description: 'With `mist`, what lies over it while the Chat has not been there.' })
+    veil: MapVeilDTO;
+
+    @ApiProperty({ type: [MapCloudDTO] })
+    mist: MapCloudDTO[];
+
+    @ApiProperty({ type: [MapPointDTO], description: 'These smoke only once the Chat has been there.' })
+    chimneys: MapPointDTO[];
+}
+
+export class WorldMapDTO implements WorldMapView {
+    @ApiProperty({ description: 'The folder of its pictures.' })
+    key: string;
+
+    @ApiProperty({ description: 'Of the painting, in px, as every number here.' })
+    width: number;
+
+    @ApiProperty()
+    height: number;
+
+    @ApiProperty({ type: [MapPointDTO], description: 'These always smoke.' })
+    chimneys: MapPointDTO[];
+
+    @ApiProperty({ type: [WorldMapPlaceDTO], description: "The Story's Places on it; one that is gone, or hidden from the Chat, is left out." })
+    places: WorldMapPlaceDTO[];
+}
+
 export class PlacesResponseBodyDTO implements PlacesView {
     @ApiProperty({ type: [PlaceDTO], description: "The Story's Places, in order." })
     places: PlaceDTO[];
 
     @ApiProperty({ type: [MetPlaceDTO], description: 'Places Chats drew in play that are not Places, with at least one picture drawn.' })
     met: MetPlaceDTO[];
+
+    @ApiPropertyOptional({ type: WorldMapDTO, description: 'Left out for a Story without a painted World Map.' })
+    worldMap?: WorldMapDTO;
+}
+
+/** A Place as a Chat is told of it. */
+export class ChatPlaceDTO extends OmitType(PlaceDTO, ['hiddenUntilVisited'] as const) implements ChatPlaceView {}
+
+export class ChatPlacesResponseBodyDTO implements ChatPlacesView {
+    @ApiProperty({ type: [ChatPlaceDTO], description: "The Story's Places, in order, without one that is hidden from this Chat." })
+    places: ChatPlaceDTO[];
+
+    @ApiProperty({ type: [MetPlaceDTO], description: 'Places this Chat has been at that are not Places of the Story, with at least one picture drawn.' })
+    met: MetPlaceDTO[];
+
+    @ApiPropertyOptional({ type: WorldMapDTO, description: 'Left out for a Story without a painted World Map.' })
+    worldMap?: WorldMapDTO;
 }

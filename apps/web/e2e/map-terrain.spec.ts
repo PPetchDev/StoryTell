@@ -349,7 +349,7 @@ test.describe('touch targets', () => {
     }
 
     const editorControls = (page: Page) => [
-        { name: 'Back to the Map', locator: page.getByRole('link', { name: 'Back to the Map' }) },
+        { name: 'Back to the World Map', locator: page.getByRole('link', { name: 'Back to the World Map' }) },
         { name: 'Grass', locator: page.getByRole('button', { name: 'Grass', exact: true }) },
         { name: 'Water', locator: page.getByRole('button', { name: 'Water', exact: true }) },
         { name: 'Road', locator: page.getByRole('button', { name: 'Road', exact: true }) },

@@ -72,7 +72,10 @@ test('Chapters, from What has happened, moves on to the next Scene, and the Chap
         const select = sheet.getByRole('combobox', { name: 'Move on to' });
         // The next Scene in order is chosen already.
         await expect(select).toHaveValue(/\d+/);
-        await expect(select.locator('option:checked')).toHaveText('The guest tent');
+        await expect(select.locator('option:checked')).toHaveText('The next Scene, not reached yet');
+        // The names of Scenes the Chat has not been in are nowhere: they may give the story away.
+        await expect(select.locator('option')).toHaveText(['The next Scene, not reached yet', '2 Scenes ahead, not reached yet', 'Free play (no Scene)']);
+        await expect(page.locator('body')).not.toContainText(/The guest tent|The fire/);
 
         await expectFits(page, sheet, 360);
         await expectFits(page, sheet, 320);
@@ -86,7 +89,8 @@ test('Chapters, from What has happened, moves on to the next Scene, and the Chap
         await expect(chapter.getByText(SUMMARY)).toBeVisible();
         await expect(chapter.getByText('You moved on')).toBeVisible();
         // The next Scene is now the one after.
-        await expect(select.locator('option:checked')).toHaveText('The fire');
+        await expect(select.locator('option:checked')).toHaveText('The next Scene, not reached yet');
+        await expect(select.locator('option')).toHaveText(["Mare's milk", 'The next Scene, not reached yet', 'Free play (no Scene)']);
 
         await chapter.getByRole('button', { name: 'Edit Chapter 1' }).tap();
         await chapter.getByRole('textbox', { name: 'Chapter 1 summary' }).fill('Ash tasted the milk; Nara laughed at the face they made.');
@@ -98,6 +102,27 @@ test('Chapters, from What has happened, moves on to the next Scene, and the Chap
         await page.reload();
         await (await doorItem(page, 'Chapters')).tap();
         await expect(page.getByRole('dialog', { name: 'Chapters' }).getByText('Ash tasted the milk; Nara laughed at the face they made.')).toBeVisible();
+    } finally {
+        await request.delete(`/api/stories/${storyId}`);
+    }
+});
+
+test('a Scene not reached is chosen without its name, and passed over ones stay unnamed; the name shows once the Chat is there', async ({ page, request }) => {
+    await request.delete('/api/testing/fake-gateway');
+    const { storyId, chatId } = await createChat(request);
+    try {
+        await script(request, 'chapter_summary', [SUMMARY]);
+        await page.goto(`/stories/${storyId}/chats/${chatId}`);
+        // Nor in the door, on its way there.
+        await (await doorItem(page, 'Move on')).tap();
+        const sheet = page.getByRole('dialog', { name: 'Chapters' });
+        const select = sheet.getByRole('combobox', { name: 'Move on to' });
+        await select.selectOption({ label: '2 Scenes ahead, not reached yet' });
+        await expect(page.locator('body')).not.toContainText(/The guest tent|The fire/);
+        await sheet.getByRole('button', { name: 'Move on' }).tap();
+        await expect(sheet.getByRole('heading', { name: 'Chapter 2 · The fire (now)' })).toBeVisible();
+        await expect(select.locator('option')).toHaveText(["Mare's milk", '1 Scene back, not reached yet', 'Free play (no Scene)']);
+        await expect(page.locator('body')).not.toContainText('The guest tent');
     } finally {
         await request.delete(`/api/stories/${storyId}`);
     }
@@ -119,7 +144,7 @@ test('Move on, in Steer the story, opens the same Chapters; a chosen move into f
         await expect(chapter.getByText('Couldn’t write this one.')).toBeVisible();
         // From free play, the first Scene is offered, and free play isn't.
         await expect(sheet.getByRole('combobox', { name: 'Move on to' }).locator('option:checked')).toHaveText("Mare's milk");
-        await expect(sheet.getByRole('combobox', { name: 'Move on to' }).locator('option')).toHaveText(["Mare's milk", 'The guest tent', 'The fire']);
+        await expect(sheet.getByRole('combobox', { name: 'Move on to' }).locator('option')).toHaveText(["Mare's milk", 'The next Scene, not reached yet', '2 Scenes ahead, not reached yet']);
 
         await script(request, 'chapter_summary', [SUMMARY]);
         await chapter.getByRole('button', { name: 'Try again' }).tap();

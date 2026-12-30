@@ -1,4 +1,5 @@
 import type { PaintedIndoors } from './painted-indoors';
+import type { PaintedMoves, PaintedSway } from './painted-moves';
 
 // A painted Room (CONTEXT.md; .scratch/painted-rooms/spec.md; brief 2026-12-29-valcrest-painted-room-brief): one large
 // picture with loose things, doors, things to use and townspeople. This module is its numbers and rules only: no React, no
@@ -30,6 +31,7 @@ export interface PaintedThing extends Spot {
     tall?: boolean;
     lights?: { x: number; y: number }[];
     use?: string;
+    sways?: PaintedSway;
 }
 
 export interface PaintedDoor extends Spot {
@@ -100,7 +102,7 @@ export interface PaintedTownspeople {
 }
 
 /** GET /painted-rooms/:key */
-export interface PaintedRoomData {
+export interface PaintedRoomData extends PaintedMoves {
     key: string;
     name: string;
     art: PaintedArt;
@@ -122,7 +124,8 @@ export interface PaintedRoomData {
 export interface PaintedRoomInChat {
     key: string;
     timeOfDay: TimeOfDay | null;
-    doors: Array<{ key: string; toPlaceId: number | null; open: boolean }>;
+    /** `door` is all of one that is in no Room's data, as its Place is hidden until the Chat has been there. */
+    doors: Array<{ key: string; toPlaceId: number | null; open: boolean; door?: PaintedDoor }>;
 }
 
 export const paintedRoomPath = (key: string) => `/painted-rooms/${key}`;
@@ -404,6 +407,8 @@ class Heap {
 
 /** A loose thing with its picture's size in px of the drawing. */
 export interface PlacedThing extends PaintedThing {
+    /** Its place in the data's `things`. */
+    index: number;
     /** The middle of its picture. */
     x: number;
     /** Where its picture ends below: a little in front of the middle of its footprint. */
@@ -432,14 +437,14 @@ export interface PictureSize {
 /** The things of the Room, by their middles, the furthest back first. One without a picture is left out. */
 export function placeThings(things: readonly PaintedThing[], sizeOf: (picture: string) => PictureSize | null): PlacedThing[] {
     return things
-        .flatMap((thing) => {
+        .flatMap((thing, index) => {
             const size = sizeOf(thing.picture);
             if (!size) return [];
             const { width, height, middle } = size;
             const { x, y } = toPoint(thing);
             // The painted base on the footprint, or it floats off it.
             const placed = middle ? { x: x + (width / 2 - middle[0]) * (thing.mirrored ? -1 : 1), foot: y + height - middle[1] } : { x, foot: y + (thing.tall ? 0.3 : 0.5) * (thing.w + thing.h) * 5 };
-            return [{ ...thing, ...placed, width, height, depth: thing.col + thing.row + (thing.tall ? 0.2 : 0) }];
+            return [{ ...thing, ...placed, index, width, height, depth: thing.col + thing.row + (thing.tall ? 0.2 : 0) }];
         })
         .sort((a, b) => a.depth - b.depth);
 }

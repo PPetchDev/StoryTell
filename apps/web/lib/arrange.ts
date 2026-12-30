@@ -20,12 +20,12 @@ export interface Spot {
 
 export const isPlaced = (place: Place): place is Place & Spot => place.x !== null && place.y !== null;
 
-/** "5 of 12 Places are on the Map." and its two ends. */
+/** "5 of 12 Places are on the World Map." and its two ends. */
 export function onMapLine(placed: number, total: number): string {
-    if (total === 1) return placed === 1 ? 'The Place is on the Map.' : 'The Place is not on the Map.';
-    if (placed === 0) return `None of the ${total} Places are on the Map.`;
-    if (placed === total) return `All ${total} Places are on the Map.`;
-    return `${placed} of ${total} Places are on the Map.`;
+    if (total === 1) return placed === 1 ? 'The Place is on the World Map.' : 'The Place is not on the World Map.';
+    if (placed === 0) return `None of the ${total} Places are on the World Map.`;
+    if (placed === total) return `All ${total} Places are on the World Map.`;
+    return `${placed} of ${total} Places are on the World Map.`;
 }
 
 /** On the 480 x 600 canvas two 44px dots touch closer than 10 units across or 8 down. */

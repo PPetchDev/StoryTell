@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, and the village `brambleford-2` are built since 2026-12-30, not on live.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30, not committed.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -84,7 +84,7 @@ How the light is drawn, for each pixel. `p` is the picture there, things and peo
 
 ## The village: `brambleford-2`
 
-Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. Valcrest and the Tea House are painted and lead back to it. The other four are grid Rooms; the author's own doors lead back from them. The roof of the Guild may still become straw: that is a picture, not data.
+Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. Valcrest, the Tea House and The Hushwood are painted and lead back to it. The other three are grid Rooms; the author's own doors lead back from them. The roof of the Guild may still become straw: that is a picture, not data.
 
 ## Water: `flow`
 
@@ -94,9 +94,9 @@ Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everythi
 - Left out: a Room without water, and still water such as a lake. Nothing in it moves then, no bend and no strokes: the still water is painted. `water.webp` still says where lamps shine in it and where mist lies.
 - The kit writes it from the form's `water` line, first point to last, by the stretches no house covers.
 
-## What moves, and light outdoors
+## What moves, and light outdoors: `lakeside-cottage-1`
 
-Fields for the Rooms to come. No Room on the list has them yet, and the screen does not draw them yet.
+Rin's Lakeside Cottage: her room without its roof, porch, garden and shore in one Room outdoors. Doors to The Hushwood, painted, and Mirror Lake, a grid Room. Nobody walks there: `people` and `walkers` are empty. Made by the town kit; the picture to reach is Nao's, `town-kit/cottage/cottage-all.jpg`.
 
 All of these are left out where a Room has none. Places and sizes are px of the drawing, `burns` and `alpha` are by `day`, `evening`, `night`; `light` is what is drawn so far, 0 to 1, `t` the time in seconds.
 
@@ -106,8 +106,29 @@ All of these are left out where a Room has none. Places and sizes are px of the 
 - `mist`: over the water only (times `water.webp`), under people and things. A bank is `(1 - d2)^2`, d2 from 0 in the middle to 1 at the rim of `width` x `height`. Its x goes `drift * sin(2 pi (t / seconds + phase))`; its thickness is `alpha * (1 - breathes / 2 + breathes / 2 * sin(2 pi (t / 23 + phase)))`. Banks lie over each other as `1 - (1 - a)(1 - b)`. Its `colour` is times the colour of the hour.
 - `steam`: a list. Puff k of `puffs` has the age `a = (t / seconds + k / puffs) mod 1`; it lies at `x + spread * (((k * 0.618) mod 1) * 2 - 1) + 3 sin(6 a + k)`, `y - rise * a`, is `from + (to - from) * a` wide, soft as a bank of mist, and `alpha * min(1, 5 a) * (1 - a)` thick. Its `colour` is times the colour of the hour, but never under half.
 - `things[].sways`: the thing hangs from the top edge of its picture. Each row goes sideways by `A * down * sin(2 pi t / seconds)`, `down` 0 at the top and 1 at the lowest edge. A is `most`; after the owner used the thing (`use`) it is `pushed`, and back at `most` in `dies` seconds.
-- Smoke is in `chimneys`, as everywhere. Still water: see "Water".
+- Smoke is in `chimneys`, as everywhere; that of the Cottage is a thin thread, so it is the second of `steam` and `chimneys` is empty. Still water: see "Water".
 - With reduced motion mist, steam, flames and swing stand still.
+
+## Fireflies: `hushwood-1`
+
+The Hushwood: an old wood round one great oak, outdoors, with nobody walking in it. Doors to Brambleford and the Cottage, both painted, and Mirror Lake, a grid Room. Its brook flows `w`, and it has `lights`, `lanterns` and `mist` by the rules above; sunbeams and moonbeams are `lanterns` without `on`, so they lie on the painted wood and under everything loose. Made by the town kit; the picture to reach is Nao's, `town-kit/hushwood/hushwood-all.jpg`.
+
+One field is new, left out where a Room has none: `fireflies`: `{ colour, alpha: { day, evening, night }, size, halo, swarms: [{ x, y, across, down, count }] }`, in px of the drawing. Fly k of a swarm, from 0, has `p = k * 0.618 mod 1`, `q = k * 0.382 mod 1`, `s = k * 0.271 mod 1`; `t` is the time in seconds:
+
+- It is at `x + across * (2 p - 1 + 0.25 sin(2 pi (t / (9 + 4 q) + s)))`, `y + down * (2 q - 1 + 0.3 sin(2 pi (t / (7 + 3 p) + s)))`.
+- It shines `alpha * max(0, sin(2 pi (t / (4 + 3 s) + p))) ^ 2`. Two round lights are added there, each `(1 - far) ^ 1.6`, `far` 0 in the middle to 1 at the rim: the halo, `halo` wide, at 0.35 of the shine; and the dot, 1.6 times `size` wide at 1.6 times the shine, so that its bright middle looks `size` wide. So the accepted picture is drawn.
+- Both are `colour` added, not times the colour of the hour, and drawn last, over people and things. With reduced motion `t` is 9.3, when some are lit in every view.
+
+## A hidden door
+
+A door with `hidden: true` in its data file is told of only when it is open (`.scratch/world-map/spec.md`). `GET /api/painted-rooms/:key` leaves it out, whole. The Chat's answer leaves it out of `painted.doors` too, until the Chat has been behind it; then it is there as `{ key, toPlaceId, open: true, door }`, and `door` is the door as the Room's data would have it. The web adds that one to the Room's doors and keeps nothing of it in its own files. In the kit's form: `door <key> at ... hidden to <Place>`, without a `closed` line. Mirror Lake's way to Beneath Mirror Lake is the first.
+
+## `mirror-lake-1` and `brambleford-green-1`
+
+Made by the town kit, by the rules above; neither has a field of its own. Not on live.
+
+- **Mirror Lake:** nobody walks there, its water is still. Doors to the Cottage, first, as the first door is the one the screen names at the first look, and The Hushwood, both painted; and the hidden one to Beneath Mirror Lake, where "Look into the water" is. **The lake gives no light:** none of its `lights` lies on open water. Its mist lies on `water.webp`, which for this Room is painted by hand (`water-mask` in the kit's form).
+- **Brambleford Green:** the festival green, with four townspeople who walk in the village too. One door, to Brambleford. Its painted lanterns are lit by `lanterns` with `on`, so what they hang on must not sway.
 
 ## Database
 
@@ -117,7 +138,7 @@ All of these are left out where a Room has none. Places and sizes are px of the 
 
 `node apps/api/scripts/local-valcrest.mjs --time night --open cathedral,guild` with `npm run dev` running. It makes a Story whose Chat is in Valcrest and prints the page's address; `--story` and `--chat` change the light or doors of one it made; `--key` picks the layout, and without it a Place keeps the one it has. It refuses anything but a local dev or test database.
 
-`--indoors` joins the Cathedral, Brambleford and the Tea House to that Story, and the other neighbours of the village on the grid, each with a door back when it has no layout. It prints their addresses too.
+`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake and Brambleford Green to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
 
 ## Out of scope
 
@@ -125,4 +146,4 @@ The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

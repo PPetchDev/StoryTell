@@ -90,7 +90,7 @@ export function PlacesCard({ storyId, loreNames }: PlacesCardProps) {
                         <div className="mb-3">
                             <Link href={`/stories/${storyId}/map/arrange`} className="button button-quiet inline-flex min-h-11 items-center gap-2">
                                 <MapIcon size={20} />
-                                Arrange on the Map
+                                Arrange the World Map
                             </Link>
                             <p className="hint">{onMapLine(data.places.filter(isPlaced).length, data.places.length)}</p>
                         </div>

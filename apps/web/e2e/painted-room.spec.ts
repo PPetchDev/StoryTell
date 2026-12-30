@@ -1,5 +1,8 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
 
+import { fliesNow, FLIES_STAND_AT } from '../lib/painted-moves';
+import type { PaintedRoomData } from '../lib/painted-room';
+
 // The painted Room (brief 2026-12-29-valcrest-painted-room-brief). The Story, its Places, the Chat, the painted Room's key and
 // its data are real; the Chat's own rooms are answered here in the API's shape, as in story-map-room.spec.ts: which Places a
 // Chat has been at is written by a Judge turn, which a test cannot play. What the walking and the drawing order do by
@@ -66,7 +69,7 @@ async function rooms(page: Page, made: Made, room: Room = {}) {
         const place = { id: placeId, name, floor: 'stone', x: null, y: null };
         // The Cathedral has a grid Room.
         if (key !== 'valcrest') {
-            return route.fulfill({ json: { place, room: { pieces: [], doors: [{ col: 6, row: 17, w: 2, h: 1, toPlaceId: made.places.valcrest }] }, currentPlaceId, owner: null, characters: [] } });
+            return route.fulfill({ json: { place, room: { pieces: [{ piece: 'barrel', col: 3, row: 3, w: 1, h: 1 }], doors: [{ col: 6, row: 17, w: 2, h: 1, toPlaceId: made.places.valcrest }] }, currentPlaceId, owner: null, characters: [] } });
         }
         const [col, row] = room.owner ?? [null, null];
         return route.fulfill({
@@ -88,8 +91,8 @@ async function rooms(page: Page, made: Made, room: Room = {}) {
 }
 
 const href = (made: Made, place: Key = 'valcrest') => `/stories/${made.storyId}/chats/${made.chatId}/map/room/${made.places[place]}`;
-const picture = (page: Page) => page.getByRole('application', { name: 'Room of Valcrest' });
-const listButton = (page: Page) => page.getByRole('button', { name: 'In this room' });
+const picture = (page: Page) => page.getByRole('application', { name: 'Valcrest', exact: true });
+const listButton = (page: Page) => page.getByRole('button', { name: 'In this Place' });
 const label = (page: Page) => page.locator('[data-label]');
 const talk = (page: Page) => page.getByRole('dialog');
 const ready = (page: Page) => expect(listButton(page)).toBeVisible({ timeout: 60_000 });
@@ -114,7 +117,7 @@ test('on a phone it fills the screen: the bars lie on top, nothing scrolls, a ta
 
     await expect(page.getByRole('heading', { name: 'Valcrest', level: 1 })).toBeVisible();
     await expect(page.getByText('The story is here.')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Back to Map' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to the World Map' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main' })).toBeHidden();
     // Nara had no spot, so one is found near the owner and kept.
     await expect.poll(() => saves.length).toBeGreaterThan(0);
@@ -200,7 +203,7 @@ test('doors: an open one leads on and back to its step; a closed one says so; on
     const door = await pointOf(page, [1.9, 12], 130);
     await page.touchscreen.tap(door.x, door.y);
     await expect(page.getByText(`You walk into ${NAMES.cathedral}`).first()).toBeAttached();
-    await expect(page.getByRole('application', { name: `Room of ${NAMES.cathedral}` })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('application', { name: NAMES.cathedral, exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('navigation', { name: 'Main' }), 'a grid Room keeps the bar').toBeVisible();
     expect(saves.map((one) => one.owner), 'remembered on the step').toContainEqual({ col: 2, row: 13 });
 
@@ -211,8 +214,8 @@ test('doors: an open one leads on and back to its step; a closed one says so; on
     await expect(page).toHaveURL(new RegExp(`${href(made)}$`));
 
     await listButton(page).tap();
-    const list = page.getByRole('dialog', { name: 'In this room' });
-    await expect(list.getByRole('region', { name: 'Doors' }).getByRole('button')).toHaveText([NAMES.cathedral, `${NAMES.guild}Not visited yet`, `${NAMES['east-road']}Not visited yet`]);
+    const list = page.getByRole('dialog', { name: 'In this Place' });
+    await expect(list.getByRole('region', { name: 'Ways out' }).getByRole('button')).toHaveText([NAMES.cathedral, `${NAMES.guild}Not visited yet`, `${NAMES['east-road']}Not visited yet`]);
     await expect(list.getByText('The Opal Palace')).toHaveCount(0);
     await list.getByRole('button', { name: NAMES.guild }).tap();
     await expect(list).toBeHidden();
@@ -228,7 +231,7 @@ test('In this room reaches everything: 16 things and 13 townspeople; a row walks
     await page.goto(href(made));
     await ready(page);
     await listButton(page).tap();
-    const list = page.getByRole('dialog', { name: 'In this room' });
+    const list = page.getByRole('dialog', { name: 'In this Place' });
     await expect(list.getByText('Nara')).toBeVisible();
     await expect(list.getByRole('region', { name: 'Things to use' }).getByRole('button')).toHaveCount(16);
     await expect(list.getByRole('region', { name: 'Townspeople' }).getByRole('listitem')).toHaveCount(13);
@@ -309,7 +312,7 @@ test('in the light theme what lies on the picture looks as in the dark one, and 
     await page.reload();
     await ready(page);
     await listButton(page).tap();
-    const row = page.getByRole('dialog', { name: 'In this room' }).getByRole('button', { name: 'Signpost' });
+    const row = page.getByRole('dialog', { name: 'In this Place' }).getByRole('button', { name: 'Signpost' });
     expect(await row.evaluate((element) => getComputedStyle(element).color)).not.toBe(dark.pad.colour);
 });
 
@@ -344,8 +347,10 @@ test.describe('on a desk', () => {
         await page.keyboard.up('s');
         await page.waitForTimeout(400);
         const stands = await tileOf(page);
-        // Close, In this room, the picture, its label, the pad.
+        // Close, the way to the story, In this Place, the picture, its label, the pad.
         await page.getByRole('link', { name: 'Close' }).focus();
+        await page.keyboard.press('Tab');
+        await expect(page.getByRole('button', { name: `The story is at ${NAMES.guild}.` })).toBeFocused();
         await page.keyboard.press('Tab');
         await expect(listButton(page)).toBeFocused();
         await page.keyboard.down('d');
@@ -465,11 +470,14 @@ test('the town lives: water, leaves and smoke move by themselves, and stand stil
     const room: Room = {};
     await rooms(page, made, room);
     /** How many of a picture's small squares differ a second later. */
-    const moves = async (at: { x: number; y: number }, size: number) => {
+    const moves = async (at: { x: number; y: number }, size: number, still: boolean): Promise<number> => {
         const clip = { x: at.x - size / 2, y: at.y - size / 2, width: size, height: size };
+        const without = await picture(page).getAttribute('data-without');
         const before = await page.screenshot({ clip });
         await page.waitForTimeout(1000);
         const after = await page.screenshot({ clip });
+        // This slow browser leaves out one extra after another, a lamp's streak on the river first: that is no movement.
+        if (still && (await picture(page).getAttribute('data-without')) !== without) return moves(at, size, still);
         return page.evaluate(
             async (shots) => {
                 const [a, b] = await Promise.all(
@@ -503,7 +511,7 @@ test('the town lives: water, leaves and smoke move by themselves, and stand stil
             await page.goto(href(made));
             await ready(page);
             await page.waitForTimeout(500);
-            const share = await moves(await pointOf(page, spot, up), size);
+            const share = await moves(await pointOf(page, spot, up), size, motion === 'reduce');
             if (motion === 'reduce') expect(share, `${name} with reduced motion`).toBe(0);
             else expect(share, name).toBeGreaterThan(0.02);
         }
@@ -559,7 +567,7 @@ test('at night a name with nobody outside is greyed in the list, and says why', 
     await page.goto(href(made));
     await ready(page);
     await listButton(page).tap();
-    const people = page.getByRole('dialog', { name: 'In this room' }).getByRole('region', { name: 'Townspeople' });
+    const people = page.getByRole('dialog', { name: 'In this Place' }).getByRole('region', { name: 'Townspeople' });
     await expect(people.getByRole('listitem')).toHaveCount(13);
     await expect(people.getByRole('listitem').filter({ hasText: 'Elsbeth' })).toHaveText('ElsbethNot outside right now.');
     await expect(people.getByRole('button', { name: 'Elsbeth' })).toHaveCount(0);
@@ -577,8 +585,8 @@ test('what fails to come: the failed screen, and Try again asks only for what is
         return broken && /background/.test(route.request().url()) ? route.abort() : route.fallback();
     });
     await page.goto(href(made));
-    await expect(page.getByRole('alert').filter({ hasText: "Couldn't open this room." })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('link', { name: 'Back to Map' })).toHaveCount(2);
+    await expect(page.getByRole('alert').filter({ hasText: "Couldn't open this Place." })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('link', { name: 'Back to the World Map' })).toHaveCount(2);
     await expect(page.locator('[data-dpad]')).toHaveCount(0);
     // The others go on coming behind the failed screen.
     await page.waitForTimeout(1500);
@@ -620,7 +628,7 @@ test('the phone drops the drawing: it is drawn again by itself', async ({ page, 
     await expect(page.getByRole('alert').filter({ hasText: "Couldn't open" })).toHaveCount(0);
 });
 
-const failedScreen = (page: Page) => page.getByRole('alert').filter({ hasText: "Couldn't open this room." });
+const failedScreen = (page: Page) => page.getByRole('alert').filter({ hasText: "Couldn't open this Place." });
 const drop = (page: Page) =>
     page.evaluate(() => {
         const lose = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
@@ -697,7 +705,7 @@ test('a grid Room asks for nothing of a painted one', async ({ page, request }) 
     const asked: string[] = [];
     page.on('request', (one) => asked.push(one.url()));
     await page.goto(href(made, 'cathedral'));
-    await expect(page.getByRole('application', { name: `Room of ${NAMES.cathedral}` })).toBeVisible();
+    await expect(page.getByRole('application', { name: NAMES.cathedral, exact: true })).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(asked.filter((url) => /\/room\/painted\/|painted-rooms/.test(url))).toEqual([]);
     await expect(page.locator('[data-painted-room]')).toHaveCount(0);
@@ -714,7 +722,7 @@ async function indoors(page: Page, made: Made, time: string | null = null) {
         const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
         const place = (Object.keys(INDOORS) as Array<keyof typeof INDOORS>).find((one) => made.places[one] === placeId);
         if (placeId === made.places.guild) {
-            const room = { pieces: [], doors: [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: made.places['east-road'] }] };
+            const room = { pieces: [{ piece: 'barrel', col: 3, row: 3, w: 1, h: 1 }], doors: [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: made.places['east-road'] }] };
             return route.fulfill({ json: { place: { id: placeId, name: NAMES.guild, floor: 'stone', x: null, y: null }, room, currentPlaceId: made.places.valcrest, owner: null, characters: [] } });
         }
         if (!place) return route.fallback();
@@ -732,7 +740,7 @@ async function indoors(page: Page, made: Made, time: string | null = null) {
         });
     });
 }
-const roomOf = (page: Page, place: Key) => page.getByRole('application', { name: `Room of ${NAMES[place]}` });
+const roomOf = (page: Page, place: Key) => page.getByRole('application', { name: NAMES[place], exact: true });
 
 /** The mean brightness, 0 to 255, of the drawing around a place on the screen, given in parts of it. */
 const brightness = (page: Page, [x, y]: [number, number]) =>
@@ -822,13 +830,13 @@ test('from a grid Room into another, after it once led to a painted one: the wor
         if (!place) return route.fallback();
         // Slow enough to read what the page says meanwhile.
         if (place === 'cathedral') await new Promise((resolve) => setTimeout(resolve, 2000));
-        await route.fulfill({ json: { place: { id: placeId, name: NAMES[place], floor: 'stone', x: null, y: null }, room: { pieces: [], doors: place === 'guild' ? doors : [] }, currentPlaceId: made.places.valcrest, owner, characters: [] } });
+        await route.fulfill({ json: { place: { id: placeId, name: NAMES[place], floor: 'stone', x: null, y: null }, room: { pieces: [{ piece: 'barrel', col: 3, row: 3, w: 1, h: 1 }], doors: place === 'guild' ? doors : [] }, currentPlaceId: made.places.valcrest, owner, characters: [] } });
     });
     await page.goto(href(made, 'guild'));
     await page.getByRole('button', { name: 'Walk up' }).tap();
     await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', '1,9.5', { timeout: 60_000 });
     await ready(page);
-    await page.getByRole('link', { name: 'Back to Map' }).tap();
+    await page.getByRole('link', { name: 'Back to the World Map' }).tap();
     await page.waitForURL(/\/map(\?|$)/);
     owner = { col: 6, row: 16 };
     // As a tap on the Map's own row does: the page is not loaded again.
@@ -836,7 +844,7 @@ test('from a grid Room into another, after it once led to a painted one: the wor
     await expect(page.getByText(/You are at column 6, row 16\./)).toBeAttached({ timeout: 60_000 });
     await page.waitForTimeout(500);
     await page.getByRole('button', { name: 'Walk down' }).tap();
-    await expect(page.getByText('Opening the room…')).toBeVisible();
+    await expect(page.getByText('Opening the Place…')).toBeVisible();
     await expect(page.getByText(/You walk into Brambleford/)).toHaveCount(0);
     await expect(roomOf(page, 'cathedral')).toBeVisible({ timeout: 60_000 });
 });
@@ -896,7 +904,7 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
     await page.evaluate(() => ((window as unknown as { seen: string[] }).seen.length = 0));
     const through = async (to: Key, tile: string) => {
         await listButton(page).tap();
-        await page.getByRole('region', { name: 'Doors' }).getByRole('button', { name: NAMES[to], exact: true }).tap();
+        await page.getByRole('region', { name: 'Ways out' }).getByRole('button', { name: new RegExp(`^${NAMES[to]}`) }).tap();
         await expect(roomOf(page, to)).toHaveAttribute('data-tile', tile, { timeout: 60_000 });
         await ready(page);
     };
@@ -916,4 +924,355 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
     await ready(page);
     await through('valcrest', '59,17');
     expect(missing).toEqual([]);
+});
+
+// ---- the Cottage -----------------------------------------------------------------------------------------------------
+
+/** Rin's Lakeside Cottage in Brambleford's place; its two doors lead to grid Rooms, the Guild and the Cathedral, each with a door back. */
+async function cottage(page: Page, made: Made, time: string, owner: [number, number] | null = null) {
+    await rooms(page, made, { open: ['cathedral', 'guild', 'east-road'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const name = Object.entries(NAMES).find(([one]) => made.places[one as Key] === placeId)![1];
+        const about = { currentPlaceId: made.places.valcrest, characters: [] };
+        if (placeId !== made.places['east-road']) {
+            const room = { pieces: [{ piece: 'barrel', col: 3, row: 3, w: 1, h: 1 }], doors: [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: made.places['east-road'] }] };
+            return route.fulfill({ json: { ...about, place: { id: placeId, name, floor: 'grass', x: null, y: null }, room, owner: null } });
+        }
+        const doors = ([['hushwood-path', 'guild'], ['shore-path', 'cathedral']] as const).map(([key, to]) => ({ key, toPlaceId: made.places[to], open: true }));
+        await route.fulfill({ json: { ...about, place: { id: placeId, name, floor: null, x: null, y: null }, room: null, owner: owner && { col: owner[0], row: owner[1] }, kind: 'painted', painted: { key: 'lakeside-cottage-1', timeOfDay: time, doors } } });
+    });
+}
+
+test('the Cottage: out by both paths to grid Rooms and back in, at the path each time, and nothing asked for that is not there', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await cottage(page, made, 'night');
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    const asked: string[] = [];
+    page.on('request', (one) => asked.push(new URL(one.url()).pathname));
+    for (const [to, tile, words] of [['guild', '-9,13.5', /Take the path into the wood/], ['cathedral', '17,-9', /Follow the shore to Mirror Lake/]] as const) {
+        await page.goto(`${href(made, 'east-road')}?from=${made.places[to]}`);
+        await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', tile, { timeout: 60_000 });
+        await expect(label(page)).toHaveText(words);
+        await label(page).tap();
+        await expect(roomOf(page, to)).toBeVisible({ timeout: 60_000 });
+        await expect(page.locator('[data-painted-room]')).toHaveCount(0);
+        await page.waitForTimeout(500);
+        await page.getByRole('button', { name: 'Walk up' }).tap();
+        await expect(roomOf(page, 'east-road')).toHaveAttribute('data-tile', tile, { timeout: 60_000 });
+        await ready(page);
+    }
+    await listButton(page).tap();
+    await expect(page.getByRole('region', { name: 'Ways out' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Townspeople' }), 'nobody lives here').toHaveCount(0);
+    expect(missing).toEqual([]);
+    expect(asked.filter((one) => /\/(fire|moon|float|jar|lantern-round|lantern-long)\.webp$/.test(one)).length).toBeGreaterThanOrEqual(6);
+});
+
+test('light outdoors: at night the Cottage is lit by its own lamps and the wood is dark, and nothing moves with reduced motion', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const got: Record<string, { floor: number; wood: number }> = {};
+    // The owner, and a place on the screen beside them: the boards before the hearth, and the grass by the path into the wood.
+    const at = { floor: { owner: [8.5, 6.5], look: [0.4, 0.45] }, wood: { owner: [-9, 13.5], look: [0.2, 0.43] } } as const;
+    for (const time of ['noon', 'night']) {
+        got[time] = { floor: 0, wood: 0 };
+        for (const place of ['floor', 'wood'] as const) {
+            await cottage(page, made, time, [...at[place].owner]);
+            await page.goto(href(made, 'east-road'));
+            await ready(page);
+            await page.waitForTimeout(500);
+            const look: [number, number] = [...at[place].look];
+            got[time][place] = await brightness(page, look);
+            const before = await brightness(page, [0.6, 0.3]);
+            await page.waitForTimeout(1200);
+            expect(await brightness(page, look), 'the lamps stand').toBeCloseTo(got[time][place], 5);
+            expect(await brightness(page, [0.6, 0.3])).toBeCloseTo(before, 5);
+        }
+    }
+    expect(got.night.floor).toBeGreaterThan(got.noon.floor * 0.75);
+    expect(got.night.wood).toBeLessThan(got.noon.wood * 0.6);
+});
+
+test('the swing: the owner gives it a push, and it swings wider than it hangs in the air', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await cottage(page, made, 'noon', [12.5, 36.5]);
+    await page.goto(href(made, 'east-road'));
+    await ready(page);
+    await expect(label(page)).toHaveText(/Give the swing a push/);
+    /** How far from side to side the seat's red cushion goes on the screen in some seconds, in px of the page: right of the owner, by the oak's foot. */
+    const swings = (seconds: number) =>
+        page.evaluate(
+            (long) =>
+                new Promise<number>((resolve) => {
+                    const canvas = document.querySelector('canvas')!;
+                    const small = document.createElement('canvas');
+                    const [width, height] = [(small.width = 66), (small.height = 44)];
+                    const pen = small.getContext('2d', { willReadFrequently: true })!;
+                    const seen: number[] = [];
+                    const from = performance.now();
+                    const look = () => {
+                        pen.drawImage(canvas, canvas.width * 0.55, canvas.height * 0.76, (width * canvas.width) / canvas.clientWidth, (height * canvas.width) / canvas.clientWidth, 0, 0, width, height);
+                        const { data } = pen.getImageData(0, 0, width, height);
+                        let [sum, count] = [0, 0];
+                        for (let i = 0; i < data.length; i += 4) {
+                            if (data[i] < 130 || data[i + 1] > data[i] * 0.42 || data[i + 2] > data[i] * 0.42) continue;
+                            sum += (i / 4) % width;
+                            count++;
+                        }
+                        if (count > 20) seen.push(sum / count);
+                        if (performance.now() - from < long * 1000) requestAnimationFrame(look);
+                        else resolve(Math.max(...seen) - Math.min(...seen));
+                    };
+                    requestAnimationFrame(look);
+                }),
+            seconds,
+        );
+    const hanging = await swings(5);
+    expect(hanging).toBeGreaterThan(2);
+    await label(page).tap();
+    await expect(talk(page)).toBeVisible();
+    expect(await swings(3)).toBeGreaterThan(hanging * 1.4);
+});
+
+/** The Room's own data, changed on its way here. */
+const changed = (page: Page, key: string, change: (data: PaintedRoomData) => void) =>
+    page.route(new RegExp(`/api/painted-rooms/${key}$`), async (route) => {
+        const answer = await route.fetch();
+        const data = (await answer.json()) as PaintedRoomData;
+        change(data);
+        await route.fulfill({ response: answer, json: data });
+    });
+
+test('a Room that names its lights: no lamp of a thing shines in the lake as well, and beside the hearth the owner is not lit to white', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    /** How much of the drawing in a box is so bright, 0 to 255, in its darkest colour. */
+    const share = (box: { x: number; y: number; width: number; height: number }, white: number) =>
+        page.evaluate(
+            ({ box, white }) =>
+                new Promise<number>((resolve) =>
+                    requestAnimationFrame(() => {
+                        const canvas = document.querySelector('canvas')!;
+                        const perPx = canvas.width / canvas.clientWidth;
+                        const copy = Object.assign(document.createElement('canvas'), { width: box.width, height: box.height });
+                        const pen = copy.getContext('2d')!;
+                        pen.drawImage(canvas, box.x * perPx, box.y * perPx, box.width * perPx, box.height * perPx, 0, 0, box.width, box.height);
+                        const { data } = pen.getImageData(0, 0, box.width, box.height);
+                        let count = 0;
+                        for (let i = 0; i < data.length; i += 4) if (Math.min(data[i], data[i + 1], data[i + 2]) > white) count++;
+                        resolve(count / (data.length / 4));
+                    }),
+                ),
+            { box, white },
+        );
+    await cottage(page, made, 'night', [5, 3.5]);
+    await page.goto(href(made, 'east-road'));
+    await ready(page);
+    await page.waitForTimeout(500);
+    // The owner is in the middle of the screen, 52 px of the drawing above their feet.
+    expect(await share({ x: 175, y: 395, width: 40, height: 60 }, 225), 'white on the owner').toBeLessThan(0.005);
+
+    await cottage(page, made, 'night', [24, 6]);
+    const lake = async () => {
+        await page.goto(href(made, 'east-road'));
+        await ready(page);
+        // At once: a slow browser leaves the lamps in the water out first.
+        return page.locator('canvas').screenshot();
+    };
+    await expect(async () => {
+        await page.unroute(/\/api\/painted-rooms\/lakeside-cottage-1$/);
+        const own = await lake();
+        await changed(page, 'lakeside-cottage-1', (data) => data.things.forEach((thing) => delete thing.lights));
+        expect((await lake()).equals(own), 'the same without the lamps of the things').toBe(true);
+    }).toPass({ timeout: 90_000 });
+});
+
+// ---- The Hushwood ----------------------------------------------------------------------------------------------------
+
+/** Three painted Rooms on the places of this Story: the way home from the village through the wood. */
+const WAY_HOME = {
+    'east-road': { key: 'brambleford-2', name: 'Brambleford', doors: { 'hushwood-road': 'guild' } },
+    guild: { key: 'hushwood-1', name: 'The Hushwood', doors: { 'forest-road': 'east-road', 'home-path': 'cathedral' } },
+    cathedral: { key: 'lakeside-cottage-1', name: "Rin's Lakeside Cottage", doors: { 'hushwood-path': 'guild' } },
+} as const;
+
+async function wayHome(page: Page, made: Made, time: string, owner: [number, number] | null = null, closed: readonly string[] = [], current: Key = 'valcrest') {
+    await rooms(page, made, { open: ['cathedral', 'guild', 'east-road'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const one = (Object.keys(WAY_HOME) as Array<keyof typeof WAY_HOME>).find((place) => made.places[place] === placeId)!;
+        const { key, name, doors } = WAY_HOME[one];
+        await route.fulfill({
+            json: {
+                place: { id: placeId, name, floor: null, x: null, y: null },
+                room: null,
+                currentPlaceId: made.places[current],
+                owner: owner && { col: owner[0], row: owner[1] },
+                characters: [],
+                kind: 'painted',
+                painted: { key, timeOfDay: time, doors: Object.entries(doors).map(([door, to]) => ({ key: door, toPlaceId: made.places[to as Key], open: !closed.includes(door) })) },
+            },
+        });
+    });
+    // The lists go by the names the Chat is told.
+    await page.route(/\/chats\/\d+\/places$/, async (route) => {
+        // The page may have moved on by then.
+        const answer = await route.fetch().catch(() => null);
+        const told = (await answer?.json().catch(() => null)) as { places: Array<{ id: number; name: string }> } | null;
+        if (!answer || !told) return;
+        for (const [place, { name }] of Object.entries(WAY_HOME)) for (const one of told.places) if (one.id === made.places[place as Key]) one.name = name;
+        await route.fulfill({ response: answer, json: told }).catch(() => {});
+    });
+}
+
+test('the way home: from Brambleford through The Hushwood to the Cottage and back, by the paths each time, and nothing asked for that is not there', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await wayHome(page, made, 'evening');
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    await page.goto(`${href(made, 'east-road')}?from=${made.places.guild}`);
+    await ready(page);
+    for (const [name, tile] of [
+        ['The Hushwood', '1,40'],
+        ["Rin's Lakeside Cottage", '-9,13.5'],
+        ['The Hushwood', '52.5,35'],
+        ['Brambleford', '19.5,-5.5'],
+    ]) {
+        await listButton(page).tap();
+        await page.getByRole('region', { name: 'Ways out' }).getByRole('button', { name, exact: true }).tap();
+        await expect(page.getByRole('application', { name: name, exact: true })).toHaveAttribute('data-tile', tile, { timeout: 60_000 });
+        await ready(page);
+    }
+    expect(missing).toEqual([]);
+});
+
+test('fireflies: they shine over the wood at night, none by day, and stand with reduced motion', async ({ page, request }) => {
+    const made = await makeStory(request);
+    // On the path that is on no map, dark at night.
+    const owner: [number, number] = [4.5, 28.5];
+    const middle = { x: (owner[0] - owner[1]) * 24, y: (owner[0] + owner[1]) * 12 - 52 };
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { fireflies } = (await (await request.get('/api/painted-rooms/hushwood-1')).json()) as PaintedRoomData;
+    const near = fliesNow(fireflies!, { day: 0, evening: 0, night: 1 }, FLIES_STAND_AT).filter(({ x, y }) => Math.abs(x - middle.x) < 150 && Math.abs(y - middle.y) < 110 && Math.hypot(x - middle.x, y - middle.y) > 60);
+    const fly = near.reduce((best, one) => (one.shine > best.shine ? one : best));
+    /** The light in the middle of that one, of 255. */
+    const shine = () =>
+        page.evaluate(
+            ({ x, y }) =>
+                new Promise<number>((resolve) =>
+                    requestAnimationFrame(() => {
+                        const canvas = document.querySelector('canvas')!;
+                        // As large as a phone shows a town.
+                        const zoom = Math.min(1.7, canvas.clientHeight / 800) * (canvas.width / canvas.clientWidth);
+                        const copy = Object.assign(document.createElement('canvas'), { width: 5, height: 5 });
+                        const pen = copy.getContext('2d')!;
+                        pen.drawImage(canvas, canvas.width / 2 + x * zoom - 2.5, canvas.height / 2 + y * zoom - 2.5, 5, 5, 0, 0, 5, 5);
+                        const { data } = pen.getImageData(0, 0, 5, 5);
+                        resolve(Math.max(...Array.from({ length: 25 }, (_, i) => (data[i * 4] + data[i * 4 + 1]) / 2)));
+                    }),
+                ),
+            { x: fly.x - middle.x, y: fly.y - middle.y },
+        );
+    const open = async (time: string) => {
+        await wayHome(page, made, time, owner);
+        await page.goto(href(made, 'guild'));
+        await ready(page);
+        await page.waitForTimeout(500);
+        return shine();
+    };
+    const [noon, night] = [await open('noon'), await open('night')];
+    await page.waitForTimeout(1200);
+    expect(await shine(), 'it stands').toBeCloseTo(night, 5);
+    await changed(page, 'hushwood-1', (data) => delete data.fireflies);
+    expect(night, 'brighter than the ground there').toBeGreaterThan((await open('night')) + 60);
+    expect(await open('noon'), 'none by day').toBeCloseTo(noon, 5);
+});
+
+// ---- the way out at first look ---------------------------------------------------------------------------------------
+
+const wayOut = (page: Page) => page.locator('[data-way]');
+
+test('whoever opens a Room sees a way out of it: never over the owner or a button, gone with the first step, and a tap on it walks there', async ({ page, request }) => {
+    const made = await makeStory(request);
+    /** The middle of the glade, by the bridge, and low on the screen where the picture ends. */
+    for (const owner of [null, [37, 30], [36, 45.5]] as Array<[number, number] | null>) {
+        await wayHome(page, made, 'evening', owner);
+        for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
+            await page.goto(href(made, 'guild'));
+            await ready(page);
+            await expect(wayOut(page)).toHaveText('Take the road to Brambleford');
+            await expect(wayOut(page)).toBeVisible();
+            const on = await wayOut(page).evaluate((label) => {
+                const { left, top, right, bottom } = label.getBoundingClientRect();
+                const others = [...document.querySelectorAll('header > *, [data-hint], [data-dpad], [data-label]')].filter((one) => {
+                    const box = one.getBoundingClientRect();
+                    return box.width > 0 && left < box.right && right > box.left && top < box.bottom && bottom > box.top;
+                });
+                return { others: others.map((one) => one.textContent), inside: left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight };
+            });
+            expect(on).toEqual({ others: [], inside: true });
+        }
+    }
+    await page.setViewportSize(PHONE.viewport);
+    await wayHome(page, made, 'evening');
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    // The owner is in the middle, 52 px of the drawing over their feet.
+    const box = (await wayOut(page).boundingBox())!;
+    expect(box.x > 195 + 19 || box.x + box.width < 195 - 19 || box.y > 422 + 56 || box.y + box.height < 422 - 15).toBe(true);
+    await page.getByRole('button', { name: 'Walk up and right' }).tap();
+    await expect(wayOut(page)).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    await expect(wayOut(page), 'only at first look').toHaveCount(0);
+
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    await wayOut(page).tap();
+    await expect(page.getByRole('application', { name: 'Brambleford', exact: true })).toBeVisible({ timeout: 60_000 });
+    await ready(page);
+    // They stand at the road back; the village's own first open door is that one.
+    await expect(label(page)).toHaveAttribute('data-words', 'Take the forest road');
+    await expect(wayOut(page), 'not twice').toHaveCount(0);
+});
+
+test('the door to where the story is comes before the first one', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await wayHome(page, made, 'noon', null, [], 'cathedral');
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    await expect(wayOut(page)).toHaveText('Go home');
+    const line = page.locator('[data-story-chip]');
+    await expect(line).toHaveText("The story is at Rin's Lakeside Cottage.");
+    await line.tap();
+    await expect(page.getByRole('application', { name: "Rin's Lakeside Cottage", exact: true })).toBeVisible({ timeout: 60_000 });
+});
+
+test('with no door towards the story, the line that says where it is leads to the World Map', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await wayHome(page, made, 'noon', null, [], 'valcrest');
+    await page.goto(href(made, 'cathedral'));
+    await ready(page);
+    await page.getByRole('button', { name: 'The story is at Valcrest.' }).tap();
+    await expect(page).toHaveURL(new RegExp(`/stories/${made.storyId}/map\\?chat=${made.chatId}$`));
+    await page.goBack();
+    await expect(page.getByRole('application', { name: "Rin's Lakeside Cottage", exact: true })).toBeVisible({ timeout: 60_000 });
+});
+
+test('a Room with a closed first door shows the next; with none open it says so and leads back to the World Map', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await wayHome(page, made, 'noon', null, ['forest-road']);
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    await expect(wayOut(page)).toHaveText('Go home');
+    await wayHome(page, made, 'noon', null, ['forest-road', 'home-path']);
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    const hint = page.locator('[data-hint]');
+    await expect(hint).toContainText('No door here is open yet.');
+    await expect(wayOut(page)).toHaveCount(0);
+    await hint.getByRole('link', { name: 'Back to the World Map' }).tap();
+    await expect(page).toHaveURL(new RegExp(`/stories/${made.storyId}/map`));
 });

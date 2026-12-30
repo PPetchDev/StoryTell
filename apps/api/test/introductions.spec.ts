@@ -270,13 +270,17 @@ describe('Introductions (HTTP)', () => {
             // PaintedRooms and the Signature follow them, so they come down first (their own tests: painted-rooms.spec.ts, signature.spec.ts).
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             const filled = await rows();
             // Introduced as comes down alone first, and only its column goes.
             await dataSource.undoLastMigration({ transaction: 'all' });
             const { introduced_as: introducedAs, ...naraWithout } = filled[1];
             expect(introducedAs).toBe(AS_NARA);
             expect(await rows()).toEqual([filled[0], naraWithout]);
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['IntroducedAs1764830000000', 'Signature1764840000000', 'PaintedRooms1764850000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['IntroducedAs1764830000000', 'Signature1764840000000', 'PaintedRooms1764850000000', 'PlacesInside1764860000000', 'PaintedMap1764870000000']);
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             expect(await rows()).toEqual([filled[0], { ...filled[1], introduced_as: '' }]);
@@ -292,7 +296,7 @@ describe('Introductions (HTTP)', () => {
                 expect(introduction).not.toBe('');
                 expect(row).toEqual(rest);
             }
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Introductions1764820000000', 'IntroducedAs1764830000000', 'Signature1764840000000', 'PaintedRooms1764850000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Introductions1764820000000', 'IntroducedAs1764830000000', 'Signature1764840000000', 'PaintedRooms1764850000000', 'PlacesInside1764860000000', 'PaintedMap1764870000000']);
             expect(await rows()).toEqual([{ ...without[0], introduction: '' }, { ...without[1], introduction: '', introduced_as: '', signature_colour: null, signature_piece: null }]);
         } finally {
             await client.end();

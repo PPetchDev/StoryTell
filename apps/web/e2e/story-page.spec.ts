@@ -199,7 +199,7 @@ test('a played Story: what it is about, Continue, New Chat, All Chats, Pictures,
     const menu = await openStoryMenu(page);
     await expect(menu.getByRole('link', { name: 'Edit Story' })).toHaveAttribute('href', `/stories/${storyId}`);
     await expect(menu.getByRole('button', { name: 'Duplicate' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: /^Map/ })).toHaveAttribute('href', `/stories/${storyId}/map?chat=${latest}`);
+    await expect(menu.getByRole('link', { name: /^World Map/ })).toHaveAttribute('href', `/stories/${storyId}/map?chat=${latest}`);
     await menu.getByRole('button', { name: 'Close' }).tap();
 
     await foot(page).getByRole('button', { name: 'New Chat' }).tap();
@@ -276,8 +276,8 @@ test('the old addresses open what they opened', async ({ page, request }) => {
         [`${base}/new-chat`, 'New Chat'],
         [`${base}/gallery?chat=${chatId}`, 'Gallery'],
         ['/gallery', 'Gallery'],
-        [`${base}/map`, 'Map'],
-        [`${base}/map?chat=${chatId}`, 'Map'],
+        [`${base}/map`, 'World Map'],
+        [`${base}/map?chat=${chatId}`, 'World Map'],
     ] as const) {
         await page.goto(path);
         await expect(page.getByRole('heading', { name: heading, level: 1 }), path).toBeVisible();
@@ -926,7 +926,7 @@ test('below 360 the credit line is one line; from 1024 the ⋯ menu opens under 
     expect(under.y - (over.y + over.height)).toBeGreaterThanOrEqual(0);
     expect(under.y - (over.y + over.height)).toBeLessThanOrEqual(12);
     expect(Math.abs(under.x + under.width - (over.x + over.width))).toBeLessThanOrEqual(1);
-    for (const name of ['Edit Story', 'Map']) await expect(menu.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
+    for (const name of ['Edit Story', 'World Map']) await expect(menu.getByRole('link', { name: new RegExp(`^${name}`) })).toBeVisible();
     await expect(menu.getByRole('button', { name: 'Duplicate' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);

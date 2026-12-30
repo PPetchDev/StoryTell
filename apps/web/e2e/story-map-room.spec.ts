@@ -133,7 +133,7 @@ test('the Room at 360 and 320: a window of the page column, 44px D-pad, tap walk
 
     await expect(page.getByRole('heading', { name: 'The lamp room', level: 1 })).toBeVisible();
     await expect(page.getByText('The story is here.')).toBeVisible();
-    const window_ = page.getByRole('application', { name: 'Room of The lamp room' });
+    const window_ = page.getByRole('application', { name: 'The lamp room', exact: true });
     await expect(window_).toBeVisible();
     const box = (await window_.boundingBox())!;
     expect(box.width, 'the window is the page column at 360').toBeGreaterThanOrEqual(320);
@@ -146,8 +146,8 @@ test('the Room at 360 and 320: a window of the page column, 44px D-pad, tap walk
         expect(b.height).toBeGreaterThanOrEqual(44);
     }
     await expect(page.getByText('Tap the floor to walk. Drag to look around.')).toBeVisible();
-    await expect(page.getByText('In this room')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'In this room' })).toContainText('Mira');
+    await expect(page.getByText('In this Place')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'In this Place' })).toContainText('Mira');
     await noSidewaysScroll(page);
 
     // The D-pad steps one tile.
@@ -194,9 +194,7 @@ test('a door to an open Place walks through; a closed door blocks and says so', 
     await page.goto(room(made, lamp));
     await expect(owner(page)).toBeVisible();
 
-    const doors = page.getByRole('button', { name: /^Doors \(2\)/ });
-    await expect(doors).toBeVisible();
-    await doors.tap();
+    await expect(page.getByRole('heading', { name: 'Ways out (2)' })).toBeVisible();
     // The closed door is listed after the open one, and tapping it only says so.
     const closed = page.getByRole('button', { name: /The jetty/ });
     await expect(closed).toHaveAttribute('aria-disabled', 'true');
@@ -207,12 +205,38 @@ test('a door to an open Place walks through; a closed door blocks and says so', 
     await expect(page).toHaveURL(new RegExp(`/room/${lamp}$`));
 
     // The open door: a walk, a line, and the cellar.
-    await page.getByRole('button', { name: 'The cellar' }).tap();
+    await page.getByRole('button', { name: 'The cellar', exact: true }).tap();
     await expect(page).toHaveURL(new RegExp(`/room/${cellar}`), { timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'The cellar', level: 1 })).toBeVisible();
     await expect(page.getByText('The story is at The lamp room.')).toBeVisible();
     // The owner stands on the doorstep of the door back to the lamp room (columns 6 to 7, row 1).
     await expect(owner(page)).toHaveAttribute('data-tile', /^[67],1$/);
+});
+
+test('a door in a back wall: a tap on the door itself walks there and out, and says so when it is closed', async ({ page, request }) => {
+    const made = await makeStory(request);
+    const [lamp, cellar, jetty] = made.ids;
+    await rooms(page, made, { open: [lamp, cellar], current: lamp });
+    /** The middle of the opening on the wall, where its arrow or lock is drawn. */
+    const tapDoor = async (to: number) => {
+        const door = page.locator(`[data-door="${to}"]`);
+        await door.evaluate((node) => node.scrollIntoView({ block: 'center', inline: 'center' }));
+        await tapsCount(page);
+        const box = (await door.boundingBox())!;
+        await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await page.goto(room(made, lamp));
+    await expect(owner(page)).toBeVisible();
+    await tapDoor(jetty);
+    await expect(page.locator('[data-chip]')).toContainText('The door to The jetty is closed.', { timeout: 10_000 });
+    await expect(owner(page)).toHaveAttribute('data-tile', /^[67],1$/);
+    await expect(page).toHaveURL(new RegExp(`/room/${lamp}$`));
+
+    await page.goto(room(made, cellar));
+    await expect(owner(page)).toBeVisible();
+    await tapDoor(lamp);
+    await expect(page).toHaveURL(new RegExp(`/room/${lamp}`), { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: 'The lamp room', level: 1 })).toBeVisible();
 });
 
 test('a Place the Chat has not reached: the words and the way back, no floor', async ({ page, request }) => {
@@ -222,7 +246,7 @@ test('a Place the Chat has not reached: the words and the way back, no floor', a
     await expect(page.getByText("You haven't been to this Place yet.")).toBeVisible();
     await expect(page.locator('[data-floor]')).toHaveCount(0);
     await expect(page.locator('[data-dpad]')).toHaveCount(0);
-    await page.getByRole('link', { name: 'Back to Map' }).first().tap();
+    await page.getByRole('link', { name: 'Back to the World Map' }).first().tap();
     await expect(page).toHaveURL(`/stories/${made.storyId}/map?chat=${made.chatId}`);
 });
 
@@ -245,7 +269,7 @@ test('the Map: an open Place opens its room, a closed one only says it is closed
     // The List view says the same.
     await page.getByRole('button', { name: 'List', exact: true }).tap();
     await expect(page.getByRole('button', { name: 'The jetty. Not visited yet.' })).toContainText('Not visited yet');
-    await page.getByRole('button', { name: 'The cellar. Open the room.' }).tap();
+    await page.getByRole('button', { name: 'The cellar. Go in.' }).tap();
     await expect(page).toHaveURL(room(made, cellar));
     expect(jetty).toBeGreaterThan(0);
     await expect(page.getByRole('heading', { name: 'The cellar', level: 1 })).toBeVisible();
@@ -255,7 +279,7 @@ test('the Map says when no room is open yet', async ({ page, request }) => {
     const made = await makeStory(request);
     await rooms(page, made, { open: [], current: null }, { chatName: '' });
     await page.goto(`/stories/${made.storyId}/map?chat=${made.chatId}`);
-    await expect(page.getByText('No room is open yet. Places open as the story reaches them.')).toBeVisible();
+    await expect(page.getByText('No Place is open yet. Places open as the story reaches them.')).toBeVisible();
     for (const name of NAMES) await expect(page.getByRole('button', { name: `${name}. Not visited yet.` })).toHaveAttribute('aria-disabled', 'true');
 });
 
@@ -408,13 +432,13 @@ test.describe('wide', () => {
         const made = await makeStory(request);
         await rooms(page, made, { open: [made.ids[0], made.ids[1]], current: made.ids[0] });
         await page.goto(room(made, made.ids[0]));
-        const window_ = page.getByRole('application', { name: 'Room of The lamp room' });
+        const window_ = page.getByRole('application', { name: 'The lamp room', exact: true });
         await expect(window_).toBeVisible();
         const box = (await window_.boundingBox())!;
         expect(box.width).toBeGreaterThanOrEqual(480);
         expect(box.width).toBeLessThanOrEqual(484);
         await expect(page.getByText('Tap the floor to walk. Drag to look around.')).toBeVisible();
-        await expect(page.getByRole('button', { name: /^Doors \(2\)/ })).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.getByRole('region', { name: 'Ways out' }).getByRole('button')).toHaveCount(2);
         await expect(page.getByRole('link', { name: 'Close' })).toBeVisible();
         // Arrow keys walk.
         await window_.focus();

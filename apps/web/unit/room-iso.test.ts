@@ -21,8 +21,10 @@ import {
     isoCellAt,
     isoCentre,
     isoDepth,
+    isoDoorAt,
     isoDrawOrder,
     isoTap,
+    isoTop,
     mirroredInstance,
     mirroredWalkDir,
     ownerHidden,
@@ -170,5 +172,38 @@ describe('a Character\'s own sprite', () => {
         const files = characterSpriteFiles('liora');
         expect(new Set(files).size).toBe(36);
         for (const file of files) expect(existsSync(new URL(`../public${file}`, import.meta.url)), file).toBe(true);
+    });
+});
+
+describe('a tap on a door in a back wall', () => {
+    const top = { col: 6, row: 0, w: 2, h: 1 };
+    const left = { col: 0, row: 5, w: 1, h: 2 };
+    const near = { col: 6, row: ROWS - 1, w: 2, h: 1 };
+    const doors = [near, top, left];
+    /** The middle of the opening, on the wall. */
+    const middle = (from: { x: number; y: number }, to: { x: number; y: number }) => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 - ISO_WALL_H / 2 });
+    const onTop = middle(isoTop(6, 0), isoTop(8, 0));
+    const onLeft = middle(isoTop(0, 5), isoTop(0, 7));
+
+    it('is for the door, though no diamond of the Floor is there', () => {
+        expect(isoCellAt(onTop.x, onTop.y)).toBeNull();
+        expect(isoDoorAt(onTop.x, onTop.y, doors)).toBe(top);
+        expect(isoCellAt(onLeft.x, onLeft.y)).toBeNull();
+        expect(isoDoorAt(onLeft.x, onLeft.y, doors)).toBe(left);
+    });
+
+    it('is not for one beside it, unless the finger only just missed', () => {
+        expect(isoDoorAt(onTop.x + 32, onTop.y + 16, doors)).toBeNull();
+        expect(isoDoorAt(onTop.x + 32, onTop.y + 16, doors, 12)).toBe(top);
+        expect(isoDoorAt(onTop.x, onTop.y - 20, doors)).toBeNull();
+        expect(isoDoorAt(onTop.x, onTop.y - 20, doors, 12)).toBe(top);
+        expect(isoDoorAt(onTop.x + 72, onTop.y + 36, doors, 12)).toBeNull();
+    });
+
+    it('never takes a diamond of the Floor, nor a mat at a near edge', () => {
+        for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+            const { x, y } = isoCentre({ col, row });
+            expect(isoDoorAt(x, y, doors)).toBeNull();
+        }
     });
 });

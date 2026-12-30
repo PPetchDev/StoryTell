@@ -249,6 +249,8 @@ describe('Map Terrain', () => {
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             expect(await dataSource.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'story_map_terrain'`)).toEqual([]);
             expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual([
                 'MapTerrain1764730000000',
@@ -264,6 +266,8 @@ describe('Map Terrain', () => {
                 'IntroducedAs1764830000000',
                 'Signature1764840000000',
                 'PaintedRooms1764850000000',
+                'PlacesInside1764860000000',
+                'PaintedMap1764870000000',
             ]);
         } finally {
             await dataSource.destroy();

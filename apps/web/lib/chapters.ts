@@ -51,3 +51,22 @@ export function defaultMoveTarget(scenes: readonly { id: number }[], currentScen
     if (index === -1) return scenes[0]?.id ?? null;
     return scenes[index + 1]?.id ?? null;
 }
+
+/** "The next Scene", "3 Scenes ahead" or "1 Scene back": never a number of the Scene itself, as the Chapters above count what was played. */
+function sceneAway(steps: number): string {
+    if (steps === 1) return 'The next Scene';
+    const far = Math.abs(steps);
+    return `${far} ${far === 1 ? 'Scene' : 'Scenes'} ${steps > 0 ? 'ahead' : 'back'}`;
+}
+
+/**
+ * Where Move on may go, in the Story's order: every Scene but the current one. One this Chat has not been in goes by how
+ * far it is, counted from the Scene it is on, or in free play from the last it was in: its name alone may give the story
+ * away. A Chapter keeps the name it was played under, so a Scene renamed since then counts as one not reached.
+ */
+export function moveTargets(scenes: readonly { id: number; name: string }[], currentSceneId: number | null, chapters: readonly Pick<Chapter, 'sceneName'>[]): Array<{ id: number; label: string }> {
+    const been = new Set(chapters.map((chapter) => chapter.sceneName));
+    const lastName = chapters.findLast((chapter) => scenes.some((scene) => scene.name === chapter.sceneName))?.sceneName;
+    const from = scenes.findIndex((scene) => (currentSceneId === null ? scene.name === lastName : scene.id === currentSceneId));
+    return scenes.flatMap(({ id, name }, i) => (id === currentSceneId ? [] : [{ id, label: been.has(name) ? name : `${sceneAway(i - from)}, not reached yet` }]));
+}

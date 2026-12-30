@@ -518,6 +518,8 @@ describe('Company and quiet: the API and migration', () => {
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
             await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             const gone = new pg.Client({ connectionString: t.databaseUrl });
             await gone.connect();
             try {
@@ -538,6 +540,8 @@ describe('Company and quiet: the API and migration', () => {
                 'IntroducedAs1764830000000',
                 'Signature1764840000000',
                 'PaintedRooms1764850000000',
+                'PlacesInside1764860000000',
+                'PaintedMap1764870000000',
             ]);
             expect((await t.http.get(`/api/stories/${story.id}`).expect(200)).body.style.company).toBe('natural');
         } finally {

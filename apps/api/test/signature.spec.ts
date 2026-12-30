@@ -118,8 +118,10 @@ describe('Signature and the last line (HTTP)', () => {
                 });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
                 expect(await rows()).toEqual(rest);
-                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Signature1764840000000', 'PaintedRooms1764850000000']);
+                expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['Signature1764840000000', 'PaintedRooms1764850000000', 'PlacesInside1764860000000', 'PaintedMap1764870000000']);
                 expect(await rows()).toEqual(rest.map((others) => ({ ...others, signature_colour: null, signature_piece: null })));
                 await client.query(`INSERT INTO "character" ("story_id", "position", "name") VALUES ($1, 1, 'Kai')`, [storyId]);
                 await client.query(`WITH "new_story" AS (INSERT INTO "story" ("title", "user_id") SELECT 'Older', "user_id" FROM "story" WHERE "id" = $1 RETURNING "id") INSERT INTO "role" ("story_id") SELECT "id" FROM "new_story"`, [storyId]);

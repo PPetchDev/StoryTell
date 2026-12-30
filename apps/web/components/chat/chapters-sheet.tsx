@@ -8,7 +8,7 @@ import { Loading } from '@/components/query-state';
 import { Sheet } from '@/components/sheet/sheet';
 import { ApiError, apiFetch, ApiUnreachableError } from '@/lib/api';
 import { bookHref } from '@/lib/book';
-import { Chapter, Chapters, chaptersApi, defaultMoveTarget } from '@/lib/chapters';
+import { Chapter, Chapters, chaptersApi, defaultMoveTarget, moveTargets } from '@/lib/chapters';
 import { Chat } from '@/lib/chat';
 import { Scene } from '@/lib/story';
 
@@ -120,8 +120,8 @@ export function ChaptersSheet({ chat, scenes, busy, onMoved, onClose }: Chapters
     const retry = (chapter: Chapter) =>
         run(async () => setData(await chaptersApi.retry(chat.storyId, chat.id, chapter.id)), 'Could not write the Chapter.');
 
-    // Every other Scene, then free play unless the Chat is in it.
-    const targets = scenes.filter((scene) => scene.id !== currentSceneId);
+    // Every other Scene, those not reached without their names, then free play unless the Chat is in it.
+    const targets = moveTargets(scenes, currentSceneId, data?.chapters ?? []);
     const current = data?.current;
 
     return (
@@ -219,9 +219,9 @@ export function ChaptersSheet({ chat, scenes, busy, onMoved, onClose }: Chapters
                                     disabled={working}
                                     onChange={(event) => setTarget(event.target.value)}
                                 >
-                                    {targets.map((scene) => (
-                                        <option key={scene.id} value={String(scene.id)}>
-                                            {scene.name}
+                                    {targets.map(({ id, label }) => (
+                                        <option key={id} value={String(id)}>
+                                            {label}
                                         </option>
                                     ))}
                                     {currentSceneId !== null && <option value={FREE_PLAY}>Free play (no Scene)</option>}

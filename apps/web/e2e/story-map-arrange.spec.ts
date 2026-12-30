@@ -42,7 +42,7 @@ async function mockPlaces(page: Page, request: APIRequestContext, storyId: numbe
     const state: MockPlace[] = real.map((place, index) => ({ ...place, x: null, y: null, floor: null, ...start[index] }));
     const writes: Array<{ id: number; x?: number | null; y?: number | null; floor?: string | null }[]> = [];
     const control = { failNext: false, delayMs: 0 };
-    await page.route(/\/api\/stories\/\d+\/places(\/layout)?$/, async (route) => {
+    await page.route(/\/api\/stories\/\d+\/(chats\/\d+\/)?places(\/layout)?$/, async (route) => {
         const call = route.request();
         if (call.method() === 'GET') return route.fulfill({ json: { places: state, met: [] } });
         if (call.method() !== 'PATCH') return route.fallback();
@@ -65,10 +65,10 @@ async function mockPlaces(page: Page, request: APIRequestContext, storyId: numbe
 const NAMES = ['The lamp room', 'The cellar', 'The jetty', 'The stairs'];
 
 const dot = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name},`) });
-const canvas = (page: Page) => page.getByRole('group', { name: 'Places on the Map' });
+const canvas = (page: Page) => page.getByRole('group', { name: 'Places on the World Map' });
 const win = (page: Page) => canvas(page).locator('xpath=..');
 const scrollOf = (page: Page) => win(page).evaluate((el) => ({ left: Math.round(el.scrollLeft), top: Math.round(el.scrollTop) }));
-const tray = (page: Page) => page.getByRole('region', { name: 'Not on the Map yet' });
+const tray = (page: Page) => page.getByRole('region', { name: 'Not on the World Map yet' });
 
 /** No sideways scroll, and every button, link and field 44px tall, at 360 and 320. */
 async function fits(page: Page) {
@@ -114,9 +114,9 @@ test('the Places card has the door with its count, and it opens the Arrange page
 
     await page.goto(`/stories/${storyId}?tab=style`);
     const card = await openCard(page, 'Places');
-    const door = card.getByRole('link', { name: 'Arrange on the Map' });
+    const door = card.getByRole('link', { name: 'Arrange the World Map' });
     await expect(door).toBeVisible();
-    await expect(card.getByText('2 of 4 Places are on the Map.')).toBeVisible();
+    await expect(card.getByText('2 of 4 Places are on the World Map.')).toBeVisible();
     for (const width of [360, 320]) {
         await page.setViewportSize({ width, height: 740 });
         const box = (await door.boundingBox())!;
@@ -128,7 +128,7 @@ test('the Places card has the door with its count, and it opens the Arrange page
     await page.setViewportSize({ width: 360, height: 780 });
     await door.tap();
     await expect(page).toHaveURL(`/stories/${storyId}/map/arrange`);
-    await expect(page.getByRole('heading', { name: 'Arrange Map', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Arrange World Map', level: 1 })).toBeVisible();
     await page.getByRole('link', { name: 'Back' }).tap();
     await expect(page).toHaveURL(new RegExp(`/stories/${storyId}$`));
 });
@@ -138,7 +138,7 @@ test('no Place yet: the card has no door; opened by address the page says so', a
     await mockPlaces(page, request, storyId);
     await page.goto(`/stories/${storyId}?tab=style`);
     const card = await openCard(page, 'Places');
-    await expect(card.getByRole('link', { name: 'Arrange on the Map' })).toHaveCount(0);
+    await expect(card.getByRole('link', { name: 'Arrange the World Map' })).toHaveCount(0);
 
     await page.goto(`/stories/${storyId}/map/arrange`);
     const none = page.getByRole('region', { name: 'No Places yet' });
@@ -155,14 +155,14 @@ test('nothing placed: all in the tray, the canvas says drag here, Reset is off; 
 
     await expect(canvas(page).getByText('Drag Places here.')).toBeVisible();
     await expect(tray(page).getByRole('button')).toHaveCount(4);
-    await expect(tray(page).getByRole('button').first()).toHaveAccessibleName('The lamp room, 1 of 4, not on the Map');
+    await expect(tray(page).getByRole('button').first()).toHaveAccessibleName('The lamp room, 1 of 4, not on the World Map');
     await expect(page.getByRole('button', { name: 'Reset to auto layout' })).toBeDisabled();
     await expect(page.getByText('Drag empty space to look around. Hold a Place a moment, then drag it. Or pick one and type where it goes.')).toBeVisible();
     await expect(page.locator('[data-locator]')).toBeVisible();
-    await expect(page.getByText('Not chosen. The room will use Stone.')).toBeVisible();
+    await expect(page.getByText('Not chosen. This Place will use Stone.')).toBeVisible();
     await fits(page);
     await page.setViewportSize({ width: 320, height: 740 });
-    expect((await page.getByRole('heading', { name: 'Arrange Map' }).boundingBox())!.width, 'the title at 320').toBeGreaterThanOrEqual(72);
+    expect((await page.getByRole('heading', { name: 'Arrange World Map' }).boundingBox())!.width, 'the title at 320').toBeGreaterThanOrEqual(72);
     // The canvas is 640x800 at every width; the window is the page column and clamp(320, 100svh - 200, 802) high.
     const canvasBox = (await canvas(page).boundingBox())!;
     expect(Math.round(canvasBox.width)).toBe(640);
@@ -299,12 +299,12 @@ test('the number fields: put on the Map, type where it goes, a bad number saves 
     await expect(page.getByText('Use a whole number from 0 to 100.')).toBeVisible();
     expect(writes.length, 'a bad number saves nothing').toBe(before);
 
-    await page.getByRole('button', { name: 'Take off the Map' }).tap();
-    await expect(tray(page).getByRole('button', { name: 'The cellar, 2 of 4, not on the Map' })).toBeVisible();
+    await page.getByRole('button', { name: 'Take off the World Map' }).tap();
+    await expect(tray(page).getByRole('button', { name: 'The cellar, 2 of 4, not on the World Map' })).toBeVisible();
     expect(writes.at(-1)).toEqual([{ id: state[1].id, x: null, y: null }]);
 
-    // "Put on the Map" lands on a free spot near the middle.
-    await page.getByRole('button', { name: 'Put on the Map' }).tap();
+    // "Put on the World Map" lands on a free spot near the middle.
+    await page.getByRole('button', { name: 'Put on the World Map' }).tap();
     await expect(canvas(page).getByRole('button', { name: /^The cellar, 2 of 4, across/ })).toBeVisible();
     expect(state[1].x).toBe(50);
     expect(state[1].y).toBe(50);
@@ -347,7 +347,7 @@ test('a mouse drags a Place from the tray to the canvas, off it again by the tra
     await page.mouse.move(placed.x + 5, placed.y + 5, { steps: 2 });
     await page.mouse.move(tr.x, tr.y, { steps: 8 });
     await page.mouse.up();
-    await expect(tray(page).getByRole('button', { name: 'The jetty, 3 of 4, not on the Map' })).toBeVisible();
+    await expect(tray(page).getByRole('button', { name: 'The jetty, 3 of 4, not on the World Map' })).toBeVisible();
     expect(writes.at(-1)).toEqual([{ id: state[2].id, x: null, y: null }]);
 
     // A click without moving only picks it.
@@ -435,7 +435,7 @@ test('the floor: nothing chosen at first, a pick saves at once, a failed save pu
     await expect(floor.getByRole('radio', { checked: true })).toHaveCount(0);
     await floor.getByText('Wood').tap();
     await expect(floor.getByRole('radio', { name: 'Wood' })).toBeChecked();
-    await expect(page.getByText('Not chosen. The room will use Stone.')).toHaveCount(0);
+    await expect(page.getByText('Not chosen. This Place will use Stone.')).toHaveCount(0);
     expect(writes.at(-1)).toEqual([{ id: state[0].id, floor: 'wood' }]);
     for (const label of await floor.locator('label').all()) expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
@@ -496,7 +496,7 @@ test('the states: loading, load error with Try again', async ({ page, request })
     let hold: () => void = () => {};
     const gate = new Promise<void>((resolve) => (hold = resolve));
     let failing = true;
-    await page.route(/\/api\/stories\/\d+\/places$/, async (route) => {
+    await page.route(/\/api\/stories\/\d+\/(chats\/\d+\/)?places$/, async (route) => {
         if (route.request().method() !== 'GET') return route.fallback();
         await gate;
         if (failing) return route.fulfill({ status: 500, json: { error: { code: '500.000.001', message: 'Something went wrong.' } } });
@@ -531,7 +531,7 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     await page.goto(`/stories/${storyId}/map?chat=${chatId}`);
     const map = canvas(page);
     // Desktop-size canvas in a window: it opens centred on the current Place, with the hint and the locator.
-    await expect(page.getByText('Drag the Map to look around.')).toBeVisible();
+    await expect(page.getByText('Drag the World Map to look around.')).toBeVisible();
     await expect(page.locator('[data-locator]')).toBeVisible();
     const mapWin = map.locator('xpath=..');
     expect(Math.round((await mapWin.boundingBox())!.width)).toBe(328);
@@ -539,7 +539,7 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     expect(Math.abs(open.left - (0.55 * 640 - 164))).toBeLessThanOrEqual(3);
     expect(Math.abs(open.top - (0.5 * 800 - 290))).toBeLessThanOrEqual(12);
     await expect(map.getByRole('button')).toHaveCount(2);
-    await expect(map.getByRole('button', { name: 'The cellar, you are here' })).toContainText('You are here');
+    await expect(map.getByRole('button', { name: 'The cellar. The story is here.' })).toContainText('The story is here');
     await expect(map.getByRole('button', { name: 'The lamp room', exact: true })).toContainText('The lamp roo…');
     await expect(page.getByRole('heading', { name: 'Not placed yet' })).toBeVisible();
     await expect(page.getByRole('list', { name: 'Places not placed yet' }).getByRole('button')).toHaveText([/The jetty/, /The stairs/]);
@@ -562,10 +562,10 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     // List never changes.
     await page.getByRole('button', { name: 'List', exact: true }).tap();
     await expect(page.getByRole('list', { name: 'Places', exact: true }).locator(':scope > li > button')).toHaveCount(4);
-    await page.getByRole('button', { name: 'Map', exact: true }).tap();
+    await page.getByRole('button', { name: 'World Map', exact: true }).tap();
 
     // Every Place placed: no "Not placed yet".
-    await page.unroute(/\/api\/stories\/\d+\/places(\/layout)?$/);
+    await page.unroute(/\/api\/stories\/\d+\/(chats\/\d+\/)?places(\/layout)?$/);
     await mockPlaces(page, request, storyId, [{ x: 10, y: 10 }, { x: 55, y: 50 }, { x: 90, y: 90 }, { x: 0, y: 100 }]);
     await page.reload();
     await expect(canvas(page).getByRole('button')).toHaveCount(4);
@@ -573,7 +573,7 @@ test('the Map shows saved spots as dots, the rest under "Not placed yet"; with n
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
     // None placed: the step 1 grid, no canvas.
-    await page.unroute(/\/api\/stories\/\d+\/places(\/layout)?$/);
+    await page.unroute(/\/api\/stories\/\d+\/(chats\/\d+\/)?places(\/layout)?$/);
     await mockPlaces(page, request, storyId);
     await page.reload();
     await expect(page.getByRole('list', { name: 'Places', exact: true }).locator(':scope > li > button')).toHaveCount(4);

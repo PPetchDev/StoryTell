@@ -3,7 +3,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 
 import type { PlaceRoom } from './room-layout.js';
-import { OutfitSpriteEntity, PlaceFloor, PlaceLook, PlacePictureEntity, StageLight, StoryPlaceEntity } from './stage.entities.js';
+import { OutfitSpriteEntity, PlaceFloor, PlaceLook, PlacePictureEntity, StageLight, StoryPaintedMapEntity, StoryPlaceEntity } from './stage.entities.js';
 
 /** One Place's new spot and floor on the Map; undefined leaves that field as it is, null clears it. */
 export interface PlaceArrangement {
@@ -32,6 +32,7 @@ export class StageModelService {
         @InjectRepository(PlacePictureEntity) private readonly places: Repository<PlacePictureEntity>,
         @InjectRepository(OutfitSpriteEntity) private readonly sprites: Repository<OutfitSpriteEntity>,
         @InjectRepository(StoryPlaceEntity) private readonly storyPlaces: Repository<StoryPlaceEntity>,
+        @InjectRepository(StoryPaintedMapEntity) private readonly paintedMaps: Repository<StoryPaintedMapEntity>,
         @InjectDataSource() private readonly dataSource: DataSource,
     ) {}
 
@@ -200,13 +201,24 @@ export class StageModelService {
         return this.storyPlaces.findOneBy({ storyId, id });
     }
 
+    /** The Story's painted World Map (.scratch/world-map/spec.md), or null. */
+    paintedMapOf(storyId: number): Promise<StoryPaintedMapEntity | null> {
+        return this.paintedMaps.findOneBy({ storyId });
+    }
+
+    /** Gives a Story that painted World Map in place of any it has; null takes it off. Checked by the caller. */
+    async setPaintedMap(storyId: number, map: { key: string; places: Record<string, number> } | null): Promise<void> {
+        if (map === null) await this.paintedMaps.delete({ storyId });
+        else await this.paintedMaps.upsert({ storyId, ...map }, ['storyId']);
+    }
+
     async addPlace(storyId: number, place: { name: string; placeKey: string; looks: string }): Promise<StoryPlaceEntity> {
         const last = await this.storyPlaces.findOne({ where: { storyId }, order: { position: 'DESC' } });
         return this.storyPlaces.save(this.storyPlaces.create({ storyId, ...place, position: (last?.position ?? -1) + 1 }));
     }
 
     /** Changes a Place; a new name takes its pictures along, unless the new key has pictures of its own. */
-    async changePlace(place: StoryPlaceEntity, change: { name: string; placeKey: string; looks: string }): Promise<void> {
+    async changePlace(place: StoryPlaceEntity, change: { name: string; placeKey: string; looks: string; insideId: number | null; hiddenUntilVisited: boolean }): Promise<void> {
         await this.dataSource.transaction(async (manager) => {
             if (change.placeKey !== place.placeKey) {
                 await manager.query(

@@ -3,7 +3,7 @@
 // this module adds the iso world beside them, and never edits them. Pure maths only: no React and no clock,
 // so the walking logic in room-walk.ts keeps working on the same 15 x 18 grid.
 
-import { COLS, Dir, inRoom, isWalkable, PIECE_SIZE, ROWS, RoomPiece, Tile } from './room-walk';
+import { COLS, Dir, doorSide, inRoom, isWalkable, PIECE_SIZE, ROWS, RoomDoor, RoomPiece, Tile } from './room-walk';
 
 /** One diamond of the Floor: 48 wide, 24 high (the 2:1 iso ratio). */
 export const ISO_W = 48;
@@ -57,6 +57,21 @@ export const isoCellAt = (x: number, y: number): Tile | null => {
 
 /** A tap on the screen, by the Floor's rectangle (which moves when the window pans). */
 export const isoTap = (clientX: number, clientY: number, rect: { left: number; top: number }): Tile | null => isoCellAt(clientX - rect.left, clientY - rect.top);
+
+/** A door in a back wall by its opening: a point of the world on it, or at most `slack` px beside or above it. A mat at a near edge is Floor, so never here. */
+export function isoDoorAt<T extends Pick<RoomDoor, 'col' | 'row' | 'w' | 'h'>>(x: number, y: number, doors: readonly T[], slack = 0): T | null {
+    for (const door of doors) {
+        const side = doorSide(door);
+        if (side !== 'top' && side !== 'left') continue;
+        const from = side === 'top' ? isoTop(door.col, 0) : isoTop(0, door.row);
+        const to = side === 'top' ? isoTop(door.col + door.w, 0) : isoTop(0, door.row + door.h);
+        const along = (x - from.x) / (to.x - from.x);
+        const past = slack / Math.abs(to.x - from.x);
+        const foot = from.y + (to.y - from.y) * along;
+        if (along >= -past && along <= 1 + past && y <= foot && y >= foot - ISO_WALL_H - slack) return door;
+    }
+    return null;
+}
 
 /** A drawn box's corners: its footprint diamond (T top, R right, B bottom, L left) and its screen rectangle. */
 export function isoBox(box: { col: number; row: number; w?: number; h?: number }, height = 0) {

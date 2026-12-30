@@ -16,6 +16,7 @@ import {
     PlaceLayoutRequestBodyDTO,
     PlacesResponseBodyDTO,
     RemoveMetPlaceRequestBodyDTO,
+    SetPaintedMapRequestBodyDTO,
     UploadPlaceRequestBodyDTO,
 } from './dto/place.dto.js';
 
@@ -66,8 +67,20 @@ export class PlaceApiController {
         return this.places.arrange(storyId, body.places);
     }
 
+    /** One word after "places", so never an id: every PUT of a Place has more. */
+    @Put('world-map')
+    @ApiOkResponse({
+        type: PlacesResponseBodyDTO,
+        description:
+            "Gives the Story a painted World Map by its key, each spot tied to the Story's Place of that name, or none with key null. " +
+            'Refused with a key that is not one (404.003.181), or when the Story has none of its Places (422.003.161).',
+    })
+    setPaintedMap(@Id('storyId') storyId: number, @Body() body: SetPaintedMapRequestBodyDTO): Promise<PlacesResponseBodyDTO> {
+        return this.places.setPaintedMap(storyId, body.key);
+    }
+
     @Patch(':placeId')
-    @ApiOkResponse({ type: PlacesResponseBodyDTO, description: 'A new name takes its pictures along.' })
+    @ApiOkResponse({ type: PlacesResponseBodyDTO, description: 'A new name takes its pictures along. Refused with a bigger Place outside the Story (404.003.160), or one it cannot lie inside (422.003.161).' })
     change(@Id('storyId') storyId: number, @Id('placeId') placeId: number, @Body() body: ChangePlaceRequestBodyDTO): Promise<PlacesResponseBodyDTO> {
         return this.places.change(storyId, placeId, body);
     }

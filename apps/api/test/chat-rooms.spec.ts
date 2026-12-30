@@ -378,6 +378,8 @@ describe('Rooms of Places (HTTP)', () => {
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
                 await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
+                await dataSource.undoLastMigration({ transaction: 'all' });
                 const terrain: unknown[] = await dataSource.query(`SELECT 1 FROM information_schema.tables WHERE table_name = 'story_map_terrain'`);
                 expect(terrain).toEqual([]);
                 await dataSource.undoLastMigration({ transaction: 'all' });
@@ -400,6 +402,8 @@ describe('Rooms of Places (HTTP)', () => {
                     'IntroducedAs1764830000000',
                     'Signature1764840000000',
                     'PaintedRooms1764850000000',
+                    'PlacesInside1764860000000',
+                    'PaintedMap1764870000000',
                 ]);
             } finally {
                 await dataSource.destroy();

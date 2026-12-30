@@ -20,6 +20,7 @@ import { goingBackTo, useReturnPlace } from '@/lib/page-return';
 import { placePicturePath, placePictureUrl } from '@/lib/map';
 import type { Places } from '@/lib/places';
 import { mapHref } from '@/lib/room';
+import { openlyShown } from '@/lib/world-map';
 import { galleryPath } from '@/lib/snapshot';
 import { Story, storyApi, StorySummary, storyTitle } from '@/lib/story';
 import { asIntroduced, castOf, CHARACTER_PARAM, chatsLine, lastPlayed, snapshotsLine, storyPageHref } from '@/lib/story-page';
@@ -141,7 +142,7 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
     // Both come after the page: the place behind the cast, and how many Snapshots there are.
     const places = useApiQuery<Places>(`/stories/${story.id}/places`);
     const snapshots = useApiQuery<{ snapshots: unknown[] }>(galleryPath(story.id, null));
-    const placePath = places.status === 'ready' ? (places.data.places.map((place) => placePicturePath(place.pictures)).find((path) => path !== null) ?? null) : null;
+    const placePath = places.status === 'ready' ? (openlyShown(places.data.places).map((place) => placePicturePath(place.pictures)).find((path) => path !== null) ?? null) : null;
     const placeUrl = placePictureUrl(placePath, 1280);
     const character = useCharacterInHistory(story.id, cast);
     useReturnPlace(storyPageHref(story.id), true);
@@ -223,7 +224,7 @@ function Page({ story, chats, shape }: { story: Story; chats: ChatListResponse; 
             </li>
             <li>
                 <Link href={latest ? mapHref(story.id, latest.id) : `/stories/${story.id}/map`} className={MENU_ROW}>
-                    Map
+                    World Map
                     <span className="text-sm font-normal text-muted">
                         {latest ? 'Walk into the Places of your latest Chat.' : 'Look at the Places before you start a Chat.'}
                     </span>

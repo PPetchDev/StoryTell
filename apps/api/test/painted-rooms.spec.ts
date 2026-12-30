@@ -584,6 +584,8 @@ describe('Painted Rooms (HTTP)', () => {
         await dataSource.initialize();
         try {
             await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
+            await dataSource.undoLastMigration({ transaction: 'all' });
             expect(await dataSource.query(`SELECT 1 FROM information_schema.columns WHERE table_name = 'story_place' AND column_name = 'painted_room'`)).toEqual([]);
             const types: { type: string }[] = await dataSource.query(
                 `SELECT data_type AS type FROM information_schema.columns WHERE (table_name = 'chat_room_state' AND column_name IN ('owner_col', 'owner_row')) OR (table_name = 'chat_room_character' AND column_name IN ('col', 'row'))`,
@@ -592,7 +594,7 @@ describe('Painted Rooms (HTTP)', () => {
             expect(await dataSource.query(`SELECT "place_id", "owner_col", "owner_row" FROM "chat_room_state" WHERE "chat_id" = $1`, [chatId])).toEqual([{ place_id: gate, owner_col: 14, owner_row: 17 }]);
             expect(await dataSource.query(`SELECT "place_id", "col", "row" FROM "chat_room_character" WHERE "chat_id" = $1`, [chatId])).toEqual([{ place_id: gate, col: 3, row: 4 }]);
             await expect(dataSource.query(`UPDATE "chat_room_state" SET "owner_col" = 15 WHERE "chat_id" = $1`, [chatId])).rejects.toThrow('chk_chat_room_state_col');
-            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['PaintedRooms1764850000000']);
+            expect((await dataSource.runMigrations({ transaction: 'each' })).map((migration) => migration.name)).toEqual(['PaintedRooms1764850000000', 'PlacesInside1764860000000', 'PaintedMap1764870000000']);
             await expect(dataSource.query(`UPDATE "chat_room_state" SET "owner_col" = 2.25 WHERE "chat_id" = $1`, [chatId])).rejects.toThrow('chk_chat_room_state_col');
             await expect(dataSource.query(`UPDATE "story_place" SET "painted_room" = 'x', "room" = '{}' WHERE "id" = $1`, [gate])).rejects.toThrow('chk_story_place_one_room');
         } finally {

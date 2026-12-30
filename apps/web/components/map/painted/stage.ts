@@ -1,7 +1,8 @@
 import { indoorAim, indoorZoom, insideRoom, Look, onlyLook, towards } from '@/lib/painted-indoors';
 import { AIM_UP, CLOSEST, distance, keepInside, Light, LIGHTS, LightName, Spot, startZoom, toPoint, toSpot } from '@/lib/painted-room';
-import { Push, Town, Usable } from '@/lib/painted-town';
+import { DoorWay, Push, Town, Usable } from '@/lib/painted-town';
 import { Walker } from '@/lib/painted-walker';
+import { Box, clearSpot, leavesAt, Point } from '@/lib/painted-way';
 import { RoomFiles } from './files';
 import { Badge, EXTRAS, Extra, INDOOR_EXTRAS, Painter, Spark } from './painter';
 
@@ -16,6 +17,9 @@ const SMOOTH = 55;
 const WATCH_SECONDS = 2;
 /** Opening the Room costs a few slow frames that say nothing about walking. */
 const SETTLE_SECONDS = 1.5;
+/** The label at first look stands this far above the way to its door, and from whatever else lies on the picture. */
+const OVER_WAY = 14;
+const WAY_AIR = 8;
 /** How long the phone gets to give the drawing back. */
 const RESTORE_MS = 5000;
 
@@ -36,6 +40,8 @@ export interface Speed {
 export interface StageEvents {
     /** The label moved to another thing, or its words changed. */
     label(label: { usable: Usable; words: string } | null): void;
+    /** Until the owner's first step: the first open door, when it is not the one with the label; 'none' when no door is open. */
+    way(way: { usable: Usable; words: string } | 'none' | null): void;
     /** Somebody who cannot be used was tapped. */
     inTheWay(who: { name: string }): void;
     /** The owner first moved: the hint has been read. */
@@ -54,6 +60,7 @@ export interface StageEvents {
 /** What lies over the picture, for the label to stay clear of. */
 export interface Overlay {
     label: HTMLElement | null;
+    way: HTMLElement | null;
     chip: HTMLElement | null;
     top: HTMLElement | null;
     hint: HTMLElement | null;
@@ -82,6 +89,9 @@ export class Stage {
     private ring: { at: Spot; left: number } | null = null;
     private labelIs: { usable: Usable | null; words: string } = { usable: null, words: '' };
     private labelSize = { width: 0, height: 0 };
+    private wayIs: { door: DoorWay | 'none' | null; words: string; size: { width: number; height: number }; spots: readonly Spot[] } = { door: null, words: '', size: { width: 0, height: 0 }, spots: [] };
+    /** Where its label stands, and what for: it stays there while that is free. */
+    private wayAt: { wanted: Point; at: Point } | null = null;
     private bars: { top: number; hint: DOMRect | null; pad: DOMRect | null; box: DOMRect } | null = null;
     private hintTop: number | null = null;
     private chipOver: Walker | null = null;
@@ -461,12 +471,50 @@ export class Stage {
             }
             element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
             element.style.visibility = 'visible';
+            return { left: x, top: y, right: x + size.width, bottom: y + size.height };
         };
+        let labelBox: Box | null = null;
         if (usable && overlay.label && overlay.label.dataset.words === words) {
             if (this.labelSize.width === 0) this.labelSize = { width: overlay.label.offsetWidth, height: overlay.label.offsetHeight };
-            place(overlay.label, town.spotOf(usable), usable.height, this.labelSize);
+            labelBox = place(overlay.label, town.spotOf(usable), usable.height, this.labelSize);
         }
         if (this.chipOver && overlay.chip) place(overlay.chip, this.chipOver.at, 78, { width: overlay.chip.offsetWidth, height: overlay.chip.offsetHeight });
+        this.wayOut(zoom, overlay, labelBox);
+    }
+
+    /** Whoever opens the Room sees a way out of it: the label of its first open door, where the way there leaves the screen, until their first step. */
+    private wayOut(zoom: number, overlay: Overlay, labelBox: Box | null): void {
+        const { town } = this;
+        const first = town.wayOut ?? 'none';
+        const door = town.stepped || town.busy || first === town.current ? null : first;
+        const words = door && door !== 'none' ? town.label(door) : '';
+        if (door !== this.wayIs.door || words !== this.wayIs.words) {
+            this.wayIs = { door, words, size: { width: 0, height: 0 }, spots: door && door !== 'none' ? town.wayTo(door.door) : [] };
+            this.wayAt = null;
+            this.events.way(door && door !== 'none' ? { usable: door, words } : door);
+        }
+        const element = overlay.way;
+        if (!door || door === 'none' || !element || element.dataset.words !== words) return;
+        if (this.wayIs.size.width === 0) this.wayIs.size = { width: element.offsetWidth, height: element.offsetHeight };
+        const { size } = this.wayIs;
+        const { box, top, hint, pad } = this.measured(overlay);
+        const onScreen = (spot: Spot, up = 0) => {
+            const { x, y } = toPoint(spot);
+            return { x: (x - this.camera.x) * zoom + this.width / 2, y: (y - up - this.camera.y) * zoom + this.height / 2 };
+        };
+        const end = leavesAt(this.wayIs.spots.map((spot) => onScreen(spot)), { left: 0, top: top - box.top, right: this.width, bottom: this.height });
+        const over = end.leaves ? { x: end.x, y: end.y - OVER_WAY } : onScreen(town.spotOf(door), door.height);
+        const wanted = { x: over.x - size.width / 2, y: over.y - size.height };
+        const inPicture = (one: Box): Box => ({ left: one.left - box.left, top: one.top - box.top, right: one.right - box.left, bottom: one.bottom - box.top });
+        const others = [inPicture(this.ownerOnPage(false)), ...[hint, pad].flatMap((one) => (one && one.width > 0 ? [inPicture(one)] : [])), ...(labelBox ? [labelBox] : [])];
+        const area = { left: 10, top: top - box.top + 8, right: this.width - 10, bottom: this.height - 10 };
+        const before = this.wayAt;
+        // Beside somebody's label that walks about it does not follow every step of theirs.
+        const stays = before !== null && Math.hypot(before.wanted.x - wanted.x, before.wanted.y - wanted.y) < 1 && clearSpot(before.at, size, area, others, WAY_AIR - 1);
+        const at = stays && Math.hypot(stays.x - before!.at.x, stays.y - before!.at.y) < 0.5 ? before!.at : clearSpot(wanted, size, area, others, WAY_AIR);
+        this.wayAt = at && { wanted, at };
+        element.style.visibility = at ? 'visible' : 'hidden';
+        if (at) element.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     }
 
     private measured(overlay: Overlay): NonNullable<Stage['bars']> {

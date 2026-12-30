@@ -1,13 +1,15 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 
-import { InvalidPlaceError, InvalidRoomError, NoDayPlacePictureError, PaintedRoomNotFoundError, PlaceBeingDrawnError, PlaceHasOtherRoomError, PlaceNotFoundError } from '../../errors/story.errors.js';
+import { InvalidPlaceError, InvalidRoomError, NoDayPlacePictureError, PaintedMapNotFoundError, PaintedRoomNotFoundError, PlaceBeingDrawnError, PlaceHasOtherRoomError, PlaceNotFoundError } from '../../errors/story.errors.js';
 import { UnsupportedImageError } from '../../errors/image.errors.js';
 import { OutOfCreditError } from '../../errors/model-gateway.errors.js';
+import { paintedMapOf } from '../../model/stage/painted-map/index.js';
+import type { PaintedMapLook, PaintedMapPoint } from '../../model/stage/painted-map/painted-map.js';
 import { paintedRoomOf } from '../../model/stage/painted/index.js';
 import { roomProblems } from '../../model/stage/room-layout.js';
 import type { PlaceRoom } from '../../model/stage/room-layout.js';
-import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
+import type { PlaceFloor, PlacePictureEntity, StageLight, StoryPaintedMapEntity, StoryPlaceEntity } from '../../model/stage/stage.entities.js';
 import { SettingsModelService } from '../../model/settings/settings.service.js';
 import { StageModelService } from '../../model/stage/stage.service.js';
 import type { PlaceArrangement } from '../../model/stage/stage.service.js';
@@ -40,6 +42,10 @@ export interface PlaceView {
     x: number | null;
     y: number | null;
     floor: PlaceFloor | null;
+    /** The bigger Place it lies inside; null for one that lies inside none. */
+    insideId: number | null;
+    /** A Chat that has not been there is told nothing of it. */
+    hiddenUntilVisited: boolean;
     pictures: PlacePictures;
 }
 
@@ -57,9 +63,25 @@ export interface PlaceRoomView {
     paintedRoom?: string;
 }
 
+/** Where one of the Story's Places lies on its painted World Map, and how it looks there. */
+export interface WorldMapPlaceView extends PaintedMapLook {
+    placeId: number;
+}
+
+/** A Story's painted World Map (.scratch/world-map/spec.md), in px of the painting. */
+export interface WorldMapView {
+    key: string;
+    width: number;
+    height: number;
+    chimneys: PaintedMapPoint[];
+    places: WorldMapPlaceView[];
+}
+
 export interface PlacesView {
     places: PlaceView[];
     met: MetPlaceView[];
+    /** Left out for a Story without a painted World Map. */
+    worldMap?: WorldMapView;
 }
 
 /**
@@ -98,11 +120,27 @@ export class PlaceManagerService {
         return this.view(storyId);
     }
 
-    async change(storyId: number, placeId: number, fields: { name?: string; looks?: string }): Promise<PlacesView> {
+    /**
+     * Changes what the fields name. `insideId` is the bigger Place it lies inside (.scratch/world-map/spec.md),
+     * null for none: one step deep only, so the bigger one lies inside none, and a Place with others inside it stays out.
+     */
+    async change(storyId: number, placeId: number, fields: { name?: string; looks?: string; insideId?: number | null; hiddenUntilVisited?: boolean }): Promise<PlacesView> {
         await this.storyManager.getStory(storyId);
         const place = await this.found(storyId, placeId);
-        const checked = this.checked(await this.stage.placesOf(storyId), fields.name ?? place.name, fields.looks ?? place.looks, place.id);
-        await this.stage.changePlace(place, checked);
+        const places = await this.stage.placesOf(storyId);
+        const checked = this.checked(places, fields.name ?? place.name, fields.looks ?? place.looks, place.id);
+        if (fields.insideId != null) {
+            const bigger = places.find((one) => one.id === fields.insideId);
+            if (!bigger) throw new PlaceNotFoundError();
+            if (bigger.id === place.id) throw new InvalidPlaceError('A Place cannot lie inside itself.');
+            if (bigger.insideId !== null) throw new InvalidPlaceError(`"${bigger.name}" lies inside another Place, so nothing can lie inside it.`);
+            if (places.some((one) => one.insideId === place.id)) throw new InvalidPlaceError(`Places lie inside "${place.name}", so it cannot lie inside another.`);
+        }
+        await this.stage.changePlace(place, {
+            ...checked,
+            insideId: fields.insideId === undefined ? place.insideId : fields.insideId,
+            hiddenUntilVisited: fields.hiddenUntilVisited ?? place.hiddenUntilVisited,
+        });
         return this.view(storyId);
     }
 
@@ -187,6 +225,33 @@ export class PlaceManagerService {
         const sameTown = key !== null && paintedRoomOf(key)?.name === paintedRoomOf(place.paintedRoom)?.name;
         if (key !== place.paintedRoom) await this.stage.setPaintedRoom(place.id, key, sameTown);
         return { placeId: place.id, room: place.room, ...(key === null ? {} : { paintedRoom: key }) };
+    }
+
+    /**
+     * Gives the Story the painted World Map with that key (.scratch/world-map/spec.md), or none with null.
+     * Each spot is tied to the Story's Place of its name; the same map given again leaves a spot with the
+     * Place it has while that is there, whatever it is called now. A key not on the list is
+     * PaintedMapNotFoundError; a Story with none of the Places on it is InvalidPlaceError.
+     */
+    async setPaintedMap(storyId: number, key: string | null): Promise<PlacesView> {
+        await this.storyManager.getStory(storyId);
+        if (key === null) {
+            await this.stage.setPaintedMap(storyId, null);
+            return this.view(storyId);
+        }
+        const map = paintedMapOf(key);
+        if (!map) throw new PaintedMapNotFoundError();
+        const [places, now] = await Promise.all([this.stage.placesOf(storyId), this.stage.paintedMapOf(storyId)]);
+        const ids = new Set(places.map((place) => place.id));
+        const kept = now?.key === key ? now.places : {};
+        const spots: Record<string, number> = {};
+        for (const spot of map.spots) {
+            const id = ids.has(kept[spot.key]) ? kept[spot.key] : places.find((place) => place.placeKey === stageKey(spot.place))?.id;
+            if (id !== undefined && !Object.values(spots).includes(id)) spots[spot.key] = id;
+        }
+        if (Object.keys(spots).length === 0) throw new InvalidPlaceError('The Story has none of the Places on that World Map.');
+        await this.stage.setPaintedMap(storyId, { key, places: spots });
+        return this.view(storyId);
     }
 
     /** Removes the Place and its pictures, files included; doors to it in other rooms go too. */
@@ -299,7 +364,7 @@ export class PlaceManagerService {
 
     private async view(storyId: number): Promise<PlacesView> {
         const places = await this.stage.placesOf(storyId);
-        const pictures = await this.stage.picturesOf(storyId);
+        const [pictures, painted] = await Promise.all([this.stage.picturesOf(storyId), this.stage.paintedMapOf(storyId)]);
         const byKey = new Map<string, PlacePictureEntity[]>();
         for (const picture of pictures) byKey.set(picture.placeKey, [...(byKey.get(picture.placeKey) ?? []), picture]);
         const named = new Set(places.map((place) => place.placeKey));
@@ -311,11 +376,14 @@ export class PlaceManagerService {
                 x: place.x,
                 y: place.y,
                 floor: place.floor,
+                insideId: place.insideId,
+                hiddenUntilVisited: place.hiddenUntilVisited,
                 pictures: inLights(byKey.get(place.placeKey) ?? []),
             })),
             met: [...byKey.entries()]
                 .filter(([key, rows]) => !named.has(key) && rows.some((row) => row.status === 'ready'))
                 .map(([key, rows]) => ({ key, pictures: inLights(rows) })),
+            ...worldMapOf(painted, places),
         };
     }
 
@@ -324,6 +392,15 @@ export class PlaceManagerService {
             await this.imageStore.remove(file).catch((error: unknown) => this.logger.warn(`Could not remove ${file}: ${error instanceof Error ? error.message : String(error)}`));
         }
     }
+}
+
+/** The Story's painted World Map with the Places it has now; nothing for a Story without one. */
+function worldMapOf(painted: StoryPaintedMapEntity | null, places: StoryPlaceEntity[]): { worldMap?: WorldMapView } {
+    const map = paintedMapOf(painted?.key ?? null);
+    if (!map || !painted) return {};
+    const { key, width, height, chimneys } = map;
+    const spots = map.spots.flatMap(({ key: spot, place: _, ...look }) => (places.some((place) => place.id === painted.places[spot]) ? [{ placeId: painted.places[spot], ...look }] : []));
+    return { worldMap: { key, width, height, chimneys, places: spots } };
 }
 
 /** What the picture is drawn from: the name, and how it looks when the author said. */

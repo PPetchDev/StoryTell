@@ -22,7 +22,8 @@ export function PlaceDisc({ url, current, met, size = 56 }: { url: string | null
 export interface PlaceCellProps {
     name: string;
     url: string | null;
-    current: boolean;
+    /** What is said of the Place where the story is; null for the others. */
+    current: string | null;
     met?: boolean;
     /** Not visited yet: the closed look, no room to open (open-places amendment). */
     closed?: boolean;
@@ -36,7 +37,7 @@ export interface PlaceCellProps {
  * their own buttons. The current one spans both columns of its row, so the badges fit.
  */
 export function PlaceCell({ name, url, current, met, closed, onOpen, children }: PlaceCellProps) {
-    const label = closed ? `${name}. Not visited yet.` : [name, met ? 'met on the way' : null, current ? 'you are here' : null].filter(Boolean).join(', ');
+    const label = closed ? `${name}. Not visited yet.` : [name, met ? 'Met on the way' : null, current].filter((one) => one !== null).join('. ') + (met || current ? '.' : '');
     return (
         <li className={`flex min-w-0 flex-col items-center gap-2 ${current ? 'col-span-2 max-md:mt-0' : 'max-md:even:mt-3 md:max-lg:[&:nth-child(3n+2)]:mt-3 lg:[&:nth-child(4n+2)]:mt-3'}`}>
             <button
@@ -46,13 +47,13 @@ export function PlaceCell({ name, url, current, met, closed, onOpen, children }:
                 aria-disabled={closed ? true : undefined}
                 onClick={onOpen}
             >
-                {closed ? <ClosedDot name={name} size={56} /> : <PlaceDisc url={url} current={current} met={met} />}
+                {closed ? <ClosedDot name={name} size={56} /> : <PlaceDisc url={url} current={current !== null} met={met} />}
                 <span className="line-clamp-2 max-w-full text-center text-sm leading-snug [overflow-wrap:anywhere]" title={name}>
                     {name}
                 </span>
                 {closed && <span className="text-xs font-bold text-faint">Not visited yet</span>}
                 {met && <span className="text-xs font-bold text-muted">Met on the way</span>}
-                {current && <span className="text-xs font-bold text-rewrite-text">You are here</span>}
+                {current && <span className="text-xs font-bold text-center text-rewrite-text [overflow-wrap:anywhere]">{current}</span>}
             </button>
             {children}
         </li>

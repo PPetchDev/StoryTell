@@ -1,11 +1,13 @@
 import { pictureOf } from '@/lib/painted-picture';
 import { streakOf, Streak } from '@/lib/painted-river';
 import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, placeThings, Spot, toPoint } from '@/lib/painted-room';
-import { fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
+import { blend, fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
+import { banksNow, fliesNow, FLIES_STAND_AT, PaintedFireflies, PaintedFlame, PaintedLantern, PaintedMist, PaintedSteam, puffsNow, Swinging, swayNow, swingOn } from '@/lib/painted-moves';
 import { Town } from '@/lib/painted-town';
 import { gust, lean } from '@/lib/painted-wind';
 import { Atlas, Rect, RoomFiles } from './files';
 import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight } from './indoors';
+import { BREATH, LightPools } from './pools';
 
 // Draws a painted Room with WebGL (brief 2026-12-29-valcrest-painted-room-brief, sections 8 to 10). A frame is two draw
 // calls: the background, then every thing, person, shadow and light from one atlas, back to front.
@@ -16,7 +18,8 @@ import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight } from './indoors';
 // smaller copies the graphics card keeps of each picture (mipmaps), made once.
 //
 // What moves by itself (brief 2026-12-29-valcrest-round-2-brief, section 4) is worked out in the shader as well: the river
-// and the fountain from two small masks, the leaves by bending their own picture, the smoke out of nothing.
+// and the fountain from two small masks, the leaves by bending their own picture, the smoke, the mist
+// and the steam out of nothing.
 
 /** What goes first when a phone is too slow, in the briefs' order. The fountain never goes. */
 export const EXTRAS = ['streaks', 'glints', 'tremble', 'puffs', 'motes', 'rays', 'sway', 'sharp', 'blur'] as const;
@@ -38,11 +41,13 @@ const LIT = [255, 243, 222] as const;
 const DIM = [176, 180, 226] as const;
 const PLAIN = [255, 255, 255] as const;
 /** What the wind moves. */
-const LEAFY: ReadonlySet<string> = new Set(['lime', 'oak', 'birch', 'cypress', 'planter', 'bushes', 'apple']);
+const LEAFY: ReadonlySet<string> = new Set(['lime', 'oak', 'birch', 'cypress', 'planter', 'bushes', 'bushes-autumn', 'apple']);
 /** Px of its picture the water runs a second. The painted strokes lie flat, so straight up or down they go slower. */
 const FLOWS: Readonly<Record<Face, readonly [number, number]>> = { se: [26.8, 13.4], sw: [-26.8, 13.4], nw: [-26.8, -13.4], ne: [26.8, -13.4], e: [30, 0], w: [-30, 0], s: [0, 15], n: [0, -15] };
 /** How a piece lives; the same numbers are in the shader. */
-const LIFE = { none: 0, leaves: 1, fountain: 2, smoke: 3, streak: 4 } as const;
+const LIFE = { none: 0, person: 0.5, leaves: 1, fountain: 2, smoke: 3, streak: 4, veil: 5, flame: 6, firefly: 7 } as const;
+/** A firefly's dot is drawn this much larger and brighter, so that its bright middle looks as wide as the data says; and how much of its shine the halo has. */
+const FLY = { dot: 1.6, halo: 0.35 };
 /** A lantern in the river: half as wide as its piece, in px of the drawing. */
 const STREAK_WIDTH = 44;
 /** Smoke: puffs a chimney, seconds from start to gone, and how far each rises and drifts, in px of the drawing. */
@@ -62,10 +67,19 @@ uniform vec2 uSize;
 uniform vec4 uArt;
 uniform sampler2D uGlowMap;
 uniform float uBlurLevel;
+uniform float uBreath;
 uniform float uBlur;
 uniform sampler2D uLampMap;
 uniform vec2 uLampSize;
 uniform float uLamps;
+uniform sampler2D uHaloMap;
+uniform vec2 uHaloSize;
+/** A Room that names every light of its own has shines in the air too, and all of them breathe. */
+uniform float uHalos;
+${BREATH}
+vec3 shine(vec2 world) {
+    return uHalos > 0.0 ? texture(uHaloMap, (world - uArt.xy) / uHaloSize).rgb * (1.0 + 0.16 * uBreath * breath(world * 5.0, 1.7)) : vec3(0.0);
+}
 
 /** 0 sharp to 1 blurred: the top quarter and the bottom fifth, as a lens held over a model. */
 float softness(float y) {
@@ -84,11 +98,13 @@ vec4 look(sampler2D map, vec2 at, float y, float keepSharp) {
     return mix(sharp, blurred, soft);
 }
 /** The Time of day and the windows. Colours are already multiplied with their alpha. */
-vec3 lit(vec3 colour, float alpha, vec2 world) {
+vec3 lit(vec3 colour, float alpha, vec2 world, bool person) {
     vec3 glow = texture(uGlowMap, (world - uArt.xy) / uArt.zw).rgb * uGlow;
     vec3 light = uColour;
-    if (uLamps > 0.0) light += texture(uLampMap, (world - uArt.xy) / uLampSize).rgb * uLamps;
-    return min(colour * light + glow * alpha, vec3(alpha));
+    if (uLamps > 0.0) light += texture(uLampMap, (world - uArt.xy) / uLampSize).rgb * uLamps * (1.0 + 0.05 * uBreath * breath(world, 1.0));
+    // Beside a hearth nobody is lit to white; the hue stays. Moonlight is strong in blue alone, which whitens nobody.
+    if (person) light *= min(1.0, 1.15 / max(light.r, light.g));
+    return min(colour * light + (glow + shine(world)) * alpha, vec3(alpha));
 }
 /** The low sun from the top left, its rays, and the dark corners. */
 vec3 lens(vec3 colour, float alpha, vec2 at) {
@@ -165,7 +181,7 @@ void main() {
     vec3 paint = look(uMap, at, vAt.y, 0.0).rgb;
     // None in the dark under a bridge.
     paint = max(paint + light * smoothstep(0.2, 0.4, paint.b) * vec3(0.8, 1.0, 0.95), 0.0);
-    colour = vec4(lens(lit(paint, 1.0, vWorld), 1.0, vAt), 1.0);
+    colour = vec4(lens(lit(paint, 1.0, vWorld, false), 1.0, vAt), 1.0);
 }`;
 
 const PIECE_VERTEX = `#version 300 es
@@ -259,6 +275,22 @@ float fountain() {
     float shimmer = clamp(sin(at.x * 0.13 + uTime * 1.7) * sin(at.y * 0.31 - uTime * 2.1) - 0.45, 0.0, 1.0) * 0.24;
     return (streak * 0.55 * water.r + (rings + shimmer) * water.g) * uFlow;
 }
+/** A bank of mist or a puff of steam. Mist lies over the water only. */
+vec4 veil() {
+    float soft = max(0.0, 1.0 - dot(vIn, vIn));
+    return vec4(soft * soft * (vLife.y > 0.5 ? texture(uRiver, (vWorld - uArt.xy) / uArt.zw).r : 1.0));
+}
+/** A hearth's fire: the tongues sway and stretch, the logs under them do not. */
+vec4 flame() {
+    float up = 1.0 - vIn.y;
+    vec2 tongue = up * uFlow * vec2(0.05 * sin(up * 8.0 - uTime * 7.0) + 0.03 * sin(up * 15.0 - uTime * 11.0 + vIn.x * 9.0), 0.07 * sin(uTime * 5.3 + vIn.x * 11.0));
+    vec2 whole = vec2(dFdx(vMap.x) / dFdx(vIn.x), dFdy(vMap.y) / dFdy(vIn.y));
+    return look(uMap, vMap + tongue * whole, vAt.y, vKind.w) * (1.0 + 0.08 * uFlow * breath(vWorld, 2.0));
+}
+/** The dot or the halo of a firefly: round, brightest in its middle. */
+vec4 firefly() {
+    return vec4(pow(max(0.0, 1.0 - length(vIn)), 1.6) * vLife.y);
+}
 /** A soft round puff, lit from the upper left. */
 vec4 smoke() {
     float far = dot(vIn, vIn);
@@ -268,7 +300,10 @@ vec4 smoke() {
 }
 void main() {
     vec4 paint;
-    if (vLife.x > 3.5) paint = streak();
+    if (vLife.x > 6.5) paint = firefly();
+    else if (vLife.x > 5.5) paint = flame();
+    else if (vLife.x > 4.5) paint = veil();
+    else if (vLife.x > 3.5) paint = streak();
     else if (vLife.x > 2.5) paint = smoke();
     else {
         vec2 at = vMap;
@@ -278,12 +313,14 @@ void main() {
     }
     float alpha = paint.a * vColour.a;
     vec3 rgb = mix(paint.rgb, vec3(paint.a), vKind.x) * vColour.rgb * vColour.a;
-    if (vKind.y > 0.5) rgb = vKind.z > 0.5 ? rgb * uColour : lit(rgb, alpha, vWorld);
+    // Lamps shine in the mist on the water; steam is never darker than half.
+    if (vLife.x > 4.5 && vLife.x < 5.5) rgb = vLife.y > 0.5 ? min(rgb * uColour + shine(vWorld) * alpha, vec3(alpha)) : rgb * max(uColour, vec3(0.5));
+    else if (vKind.y > 0.5) rgb = vKind.z > 0.5 ? rgb * uColour : lit(rgb, alpha, vWorld, vLife.x == 0.5);
     if (vKind.z > 0.5) alpha = 0.0;
     colour = vec4(lens(rgb, alpha, vAt), alpha);
 }`;
 
-const UNIFORMS = ['uView', 'uMap', 'uColour', 'uGlow', 'uSun', 'uRays', 'uSize', 'uArt', 'uGlowMap', 'uBlurLevel', 'uBlur', 'uMask', 'uTime', 'uFlow', 'uGlints', 'uTremble', 'uScale', 'uRiver', 'uStream', 'uLampMap', 'uLampSize', 'uLamps'] as const;
+const UNIFORMS = ['uView', 'uMap', 'uColour', 'uGlow', 'uSun', 'uRays', 'uSize', 'uArt', 'uGlowMap', 'uBlurLevel', 'uBlur', 'uMask', 'uTime', 'uFlow', 'uGlints', 'uTremble', 'uScale', 'uRiver', 'uStream', 'uLampMap', 'uLampSize', 'uLamps', 'uHaloMap', 'uHaloSize', 'uHalos', 'uBreath'] as const;
 interface Program {
     program: WebGLProgram;
     at: Record<(typeof UNIFORMS)[number], WebGLUniformLocation | null>;
@@ -309,7 +346,7 @@ export interface Scene {
     time: number;
     passed: number;
     light: Light;
-    /** The same for a Room indoors. */
+    /** The same in parts of day, evening and night, for what a Room's own data gives by them. */
     look: Look;
     still: boolean;
     without: ReadonlySet<Extra>;
@@ -322,6 +359,10 @@ export interface Badge {
     name: string;
     picture: HTMLCanvasElement;
 }
+
+const bytesOf = (colour: Colour): Colour => [colour[0] * 255, colour[1] * 255, colour[2] * 255];
+/** The atlas has things of the same name. */
+const flameName = (picture: string) => `${picture}.webp`;
 
 export class Painter {
     private readonly gl: WebGL2RenderingContext;
@@ -336,6 +377,8 @@ export class Painter {
     /** The same memory, for four bytes at once: every machine a browser runs on has the lowest first. */
     private readonly whole = new Uint32Array(this.bytes);
     private count = 0;
+    /** Which pieces are laid over as light, with black as nothing (`screen`): 1 for each. */
+    private readonly screens = new Uint8Array(MOST_PIECES);
     private maps: { background: WebGLTexture; things: WebGLTexture; glow: WebGLTexture; water: WebGLTexture; fountain: WebGLTexture; lamps: WebGLTexture } | null = null;
     private rects: Record<string, Rect> = {};
     private atlasSize = { width: 1, height: 1 };
@@ -347,6 +390,16 @@ export class Painter {
     private streaks: Streak[] = [];
     /** What the map of the lamplight covers, in px of the drawing; null in a Room without such lamps. */
     private lampSize: readonly [number, number] | null = null;
+    /** Every light of a Room outdoors that names its own; else null, and its things' lamps shine as in Valcrest. */
+    private pools: LightPools | null = null;
+    private fire: PaintedFlame | null = null;
+    private lanterns: readonly PaintedLantern[] = [];
+    private mist: PaintedMist | null = null;
+    private fireflies: PaintedFireflies | null = null;
+    /** Each with the thing it rises from, by its place in `things`; -1 for none. */
+    private steams: Array<{ steam: PaintedSteam; from: number }> = [];
+    /** What hangs, by its place in `things`: how it swings, and how often it had been used by the last frame. */
+    private readonly swings = new Map<number, Swinging & { used: number }>();
     private flow: readonly [number, number] = [0, 0];
     private chimneys: readonly { x: number; y: number }[] = [];
     private lamps: Array<{ x: number; y: number; size: number; footX: number; footY: number; pool: boolean; seed: number }> = [];
@@ -424,7 +477,7 @@ export class Painter {
         const most = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
         const open = (blob: Blob) => createImageBitmap(blob, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
         const maybe = (blob: Blob | null) => (blob ? open(blob).catch(() => null) : null);
-        const [background, things, glow, water, fountain, glass, sunDay, sunEvening, fire, sheets] = await Promise.all([
+        const [background, things, glow, water, fountain, glass, sunDay, sunEvening, fire, flames, sheets] = await Promise.all([
             open(files.background),
             open(files.things),
             maybe(files.glow),
@@ -434,15 +487,17 @@ export class Painter {
             maybe(files.indoors?.sunDay ?? null),
             maybe(files.indoors?.sunEvening ?? null),
             maybe(files.indoors?.fire ?? null),
+            Promise.all(files.flames.map(async ({ name, blob }) => ({ name, picture: await maybe(blob) }))),
             Promise.all(files.sheets.map(async (one) => ({ ...one, picture: await open(one.blob) }))),
         ]);
         this.art = files.data.art;
         this.rects = { ...files.atlas.rects };
         this.badges = new Set(badges.map((one) => one.name));
 
-        // The walking sprites and the badges go under the atlas' own pictures, in the same texture.
+        // The walking sprites, the badges and the flames go under the atlas' own pictures, in the same texture.
         const extra = [
             ...sheets.flatMap(({ pictures, picture }) => pictures.map((one) => ({ ...one, from: picture as ImageBitmap | HTMLCanvasElement }))),
+            ...flames.flatMap(({ name, picture }) => (picture ? [{ name: flameName(name), x: 0, y: 0, width: picture.width, height: picture.height, foot: [picture.width / 2, picture.height] as [number, number], from: picture }] : [])),
             ...badges.map(({ name, picture }) => ({ name, x: 0, y: 0, width: picture.width, height: picture.height, foot: [picture.width / 2, picture.height] as [number, number], from: picture })),
         ].sort((a, b) => b.height - a.height);
         const places: Array<{ from: ImageBitmap | HTMLCanvasElement; fromX: number; fromY: number; width: number; height: number; x: number; y: number }> = [];
@@ -496,7 +551,7 @@ export class Painter {
         this.indoors?.show({ glass: small(glass), sunDay: small(sunDay), sunEvening: small(sunEvening), fire: small(fire) });
         if (gl.isContextLost()) throw new Error('The drawing was dropped');
         const river = water && this.reader(water);
-        for (const picture of [background, fits, things, glow, water, fountain, glass, sunDay, sunEvening, fire, ...sheets.map((one) => one.picture)]) picture?.close();
+        for (const picture of [background, fits, things, glow, water, fountain, glass, sunDay, sunEvening, fire, ...[...sheets, ...flames].map((one) => one.picture)]) picture?.close();
 
         this.things = placeThings(files.data.things, (name) => {
             const rect = this.rects[name];
@@ -506,15 +561,25 @@ export class Painter {
         this.shown = this.things.map(() => 1);
         this.onScreen = new Uint8Array(this.things.length);
         this.chimneys = files.data.chimneys;
+        const { lights, mist, steam = [], lanterns = [] } = files.data;
+        this.pools?.dispose();
+        this.pools = lights && !this.indoors ? new LightPools(gl, this.art, lights) : null;
+        this.fire = files.data.fire ?? null;
+        this.lanterns = lanterns;
+        this.mist = mist ?? null;
+        this.fireflies = files.data.fireflies ?? null;
+        this.steams = steam.map((one) => ({ steam: one, from: this.things.findLastIndex(({ x, foot, width, height }) => Math.abs(x - one.x) < width / 2 && one.y < foot && one.y > foot - height) }));
+        this.swings.clear();
         this.flow = files.data.flow ? FLOWS[files.data.flow] : [0, 0];
-        this.streaks = river
+        // Where the Room names its lights, what shines in its water is among those.
+        this.streaks = river && !this.pools
             ? this.things.flatMap((thing) => {
                   const { x, y } = toPoint(thing);
                   return (thing.lights ?? []).flatMap((light) => streakOf({ x: x + light.x, y }, river) ?? []);
               })
             : [];
-        // Indoors every flame is in the Room's own light.
-        this.lamps = (this.indoors ? [] : this.things).flatMap((thing) =>
+        // Indoors, and wherever the Room names its lights, every flame is among those.
+        this.lamps = (this.indoors || this.pools ? [] : this.things).flatMap((thing) =>
             // From the front of its footprint, however its picture lies on it.
             (thing.lights ?? []).map((light, i, all) => ({
                 x: toPoint(thing).x + light.x,
@@ -546,7 +611,7 @@ export class Painter {
     }
 
     /** One picture. Lying, it is the shadow a low sun throws of it. */
-    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; width?: number; height?: number; life?: number; moment?: number }): void {
+    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; screen?: boolean; sway?: number; width?: number; height?: number; life?: number; moment?: number }): void {
         const rect = this.rects[name];
         if (!rect || this.count >= MOST_PIECES) return;
         const [left, top, width, height, footX, footY, scale] = rect;
@@ -560,10 +625,11 @@ export class Painter {
         const life = kind.life ?? LIFE.none;
         const moment = kind.moment ?? 0;
         // Made by the shader, from the middle out.
-        const middle = life >= LIFE.smoke;
+        const middle = life >= LIFE.smoke && life !== LIFE.flame;
         const tint = colour[0] | (colour[1] << 8) | (colour[2] << 16) | (Math.round(Math.min(1, Math.max(0, alpha)) * 255) << 24);
         const how = (kind.flat ? 0xff : 0) | (kind.lit ? 0xff00 : 0) | (kind.adds ? 0xff0000 : 0) | (kind.sharp ? 0xff000000 : 0);
         let at = this.count * STRIDE;
+        this.screens[this.count] = kind.screen ? 1 : 0;
         for (let corner = 0; corner < 4; corner++) {
             const u = corner & 1 ? width + air : -air;
             const v = corner >> 1 ? height + air : -air;
@@ -573,6 +639,8 @@ export class Painter {
                 px -= 0.74 * py;
                 py *= -0.17;
             }
+            // It hangs from the top edge of its picture.
+            if (kind.sway) px += (kind.sway * v) / height;
             floats[at] = x + px;
             floats[at + 1] = y + py;
             floats[at + 2] = (left + u) / this.atlasSize.width;
@@ -610,6 +678,25 @@ export class Painter {
             }
         }
 
+        const look = scene.look;
+        const moves = still ? 0 : time;
+        if (this.mist) {
+            for (const { x, y, width, height, alpha } of banksNow(this.mist, look, moves)) {
+                if (seen(x, y, width / 2)) this.piece('dot', x, y, bytesOf(this.mist.colour), alpha, { width, height, life: LIFE.veil, moment: 1 });
+            }
+        }
+        const burn = (one: PaintedFlame, life: number) => {
+            const burns = blend(look, (name) => one.burns[name]);
+            if (burns > 0 && seen(one.x, one.y + one.height / 2, Math.max(one.width, one.height))) this.piece(flameName(one.picture), one.x, one.y, PLAIN, burns, { adds: true, screen: true, width: one.width, height: one.height, life });
+        };
+        for (const lantern of this.lanterns) if (lantern.on === undefined) burn(lantern, LIFE.none);
+        if (this.fire) burn(this.fire, LIFE.flame);
+        const rise = (from: number) => {
+            for (const { steam } of this.steams.filter((one) => one.from === from)) {
+                for (const { x, y, width, height, alpha } of puffsNow(steam, look, moves)) if (seen(x, y, width / 2)) this.piece('dot', x, y, bytesOf(steam.colour), alpha, { width, height, life: LIFE.veil });
+            }
+        };
+
         const everyone = town.everyone
             .map((who) => {
                 const { x, y } = toPoint(who.at);
@@ -632,7 +719,7 @@ export class Painter {
             if (place >= this.things.length) {
                 const { who, x, y, name, mirrored, shade } = everyone[place - this.things.length];
                 // The owner is found at a glance, in the blur as well.
-                this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : lit, who.shown, { lit: true, mirrored, sharp: who === town.owner });
+                this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : lit, who.shown, { lit: true, mirrored, sharp: who === town.owner, life: this.pools ? LIFE.person : LIFE.none });
                 continue;
             }
             const thing = this.things[place];
@@ -641,8 +728,12 @@ export class Painter {
             const leafy = LEAFY.has(thing.picture);
             const push = leafy && moving ? gust(thing.x, thing.foot, time) : 0;
             const life = leafy ? LIFE.leaves + Math.min(0.9, push / 2) : thing.picture === 'fountain' ? LIFE.fountain : LIFE.none;
-            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0 });
+            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0, sway: still ? 0 : this.swing(place, town, scene) });
+            for (const lantern of this.lanterns) if (lantern.on === thing.index) burn(lantern, LIFE.none);
+            rise(place);
         }
+
+        rise(-1);
 
         // Smoke over the roofs, the oldest puff first. With reduced motion one plume stands.
         const smokeTime = still ? 0 : time / SMOKE.seconds;
@@ -663,6 +754,13 @@ export class Painter {
                 const flicker = moving ? 0.94 + 0.06 * Math.sin(time * 1.6 + lamp.seed) : 1;
                 this.piece('halo', lamp.x, lamp.y, PLAIN, light.lamps * 0.85 * flicker, { adds: true, width: lamp.size * 3, height: lamp.size * 3 });
                 if (lamp.pool) this.piece('halo', lamp.footX, lamp.footY, PLAIN, light.lamps * 0.34 * flicker, { adds: true, width: 240, height: 120 });
+            }
+        }
+        if (this.fireflies) {
+            const { colour, size, halo } = this.fireflies;
+            for (const { x, y, shine } of fliesNow(this.fireflies, look, still ? FLIES_STAND_AT : time)) {
+                if (!seen(x, y, halo)) continue;
+                for (const [wide, much] of [[halo, FLY.halo], [size * FLY.dot, FLY.dot]]) this.piece('dot', x, y, bytesOf(colour), 1, { adds: true, width: wide, height: wide, life: LIFE.firefly, moment: shine * much });
             }
         }
         for (const spark of scene.sparks) this.dot(spark.x, spark.y, 2.4, 2.4, spark.colour, spark.left, {});
@@ -691,7 +789,13 @@ export class Painter {
             gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
             gl.bufferData(gl.ARRAY_BUFFER, this.bytes.byteLength, gl.STREAM_DRAW);
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.floats, 0, this.count * STRIDE);
-            gl.drawElements(gl.TRIANGLES, this.count * 6, gl.UNSIGNED_SHORT, 0);
+            // In one call, but where light is laid over between two things.
+            for (let from = 0, to = 0; from < this.count; from = to) {
+                const screen = this.screens[from];
+                while (to < this.count && this.screens[to] === screen) to++;
+                gl.blendFunc(gl.ONE, screen ? gl.ONE_MINUS_SRC_COLOR : gl.ONE_MINUS_SRC_ALPHA);
+                gl.drawElements(gl.TRIANGLES, (to - from) * 6, gl.UNSIGNED_SHORT, from * 12);
+            }
         };
         indoors?.draw({ look: scene.look, time, still, view: [left, top, scene.width, scene.height] }, maps.background, maps.things, drawBackground, drawPieces);
         if (!outdoors) return;
@@ -699,7 +803,9 @@ export class Painter {
         // A blur of 3.2 px of the page, as the prototype's: which smaller copy is as soft as that.
         const perPixel = (scene.width * this.art.scale) / this.canvas.clientWidth;
         const level = Math.max(0, Math.log2((3.2 * perPixel) / 0.707));
-        const use = ({ program, at }: Program, map: WebGLTexture, mask: WebGLTexture) => {
+        gl.activeTexture(gl.TEXTURE4);
+        this.pools?.fill(look);
+        const use = ({ program, at }: Program, map: WebGLTexture, mask: WebGLTexture, flows: boolean) => {
             gl.useProgram(program);
             gl.activeTexture(gl.TEXTURE0);
             gl.bindTexture(gl.TEXTURE_2D, map);
@@ -714,13 +820,19 @@ export class Painter {
             gl.bindTexture(gl.TEXTURE_2D, maps.water);
             gl.uniform1i(at.uRiver, 3);
             gl.activeTexture(gl.TEXTURE4);
-            gl.bindTexture(gl.TEXTURE_2D, maps.lamps);
+            gl.bindTexture(gl.TEXTURE_2D, this.pools?.pool.texture ?? maps.lamps);
             gl.uniform1i(at.uLampMap, 4);
-            gl.uniform2f(at.uLampSize, ...(this.lampSize ?? [1, 1]));
-            gl.uniform1f(at.uLamps, this.lampSize ? light.lamps * (moving ? 0.97 + 0.03 * Math.sin(time * 1.6) : 1) : 0);
+            gl.uniform2f(at.uLampSize, ...(this.pools?.pool.size ?? this.lampSize ?? [1, 1]));
+            gl.activeTexture(gl.TEXTURE5);
+            gl.bindTexture(gl.TEXTURE_2D, this.pools?.halo.texture ?? maps.lamps);
+            gl.uniform1i(at.uHaloMap, 5);
+            gl.uniform2f(at.uHaloSize, ...(this.pools?.halo.size ?? [1, 1]));
+            gl.uniform1f(at.uHalos, this.pools ? 1 : 0);
+            gl.uniform1f(at.uBreath, this.pools && !still ? 1 : 0);
+            gl.uniform1f(at.uLamps, this.pools ? 1 : this.lampSize ? light.lamps * (moving ? 0.97 + 0.03 * Math.sin(time * 1.6) : 1) : 0);
             // Begins again every hour: a phone's sums get coarse far from 0.
             gl.uniform1f(at.uTime, time % 3600);
-            gl.uniform1f(at.uFlow, still ? 0 : 1);
+            gl.uniform1f(at.uFlow, still || !flows ? 0 : 1);
             gl.uniform1f(at.uGlints, without.has('glints') ? 0 : 1);
             gl.uniform1f(at.uTremble, still || without.has('tremble') ? 0 : 1);
             gl.uniform1f(at.uScale, this.art.scale);
@@ -735,10 +847,21 @@ export class Painter {
             gl.uniform1f(at.uBlurLevel, level);
             gl.uniform1f(at.uBlur, without.has('blur') ? 0 : 1);
         };
-        use(outdoors.background, maps.background, maps.water);
+        use(outdoors.background, maps.background, maps.water, this.flow.some((one) => one !== 0));
         drawBackground();
-        use(outdoors.pieces, maps.things, maps.fountain);
+        use(outdoors.pieces, maps.things, maps.fountain, true);
         drawPieces();
+    }
+
+    /** How far the lowest edge of a thing is to the side, in px of the drawing: 0 for one that does not hang. */
+    private swing(place: number, town: Town, { time, passed }: Scene): number {
+        const { sways, use } = this.things[place];
+        if (!sways) return 0;
+        const used = use ? (town.used.get(use) ?? 0) : 0;
+        const before = this.swings.get(place) ?? { left: 0, felt: 0, used };
+        const now = swingOn(before, sways, passed, used !== before.used);
+        this.swings.set(place, { ...now, used });
+        return swayNow(sways, now, time);
     }
 
     private dot(x: number, y: number, width: number, height: number, colour: Colour, alpha: number, kind: { lit?: boolean; adds?: boolean }): void {
@@ -760,6 +883,8 @@ export class Painter {
         this.maps = null;
         gl.deleteBuffer(this.buffer);
         this.indoors?.dispose();
+        this.pools?.dispose();
+        this.pools = null;
         for (const { program } of Object.values(this.outdoors ?? {})) gl.deleteProgram(program);
     }
 }
