@@ -284,11 +284,26 @@ export interface PromptDetails {
     goals?: Array<{ name: string; goal: string }>;
     /** How many Messages ago the Place was noted (`placeAge`); an old one is left out of the reminder. Left out, it counts as new. */
     placeAge?: number | null;
+    /** How the Story says that Place looks (.scratch/place-looks/spec.md); empty, null or left out, and only its name is told. */
+    placeLooks?: string | null;
     /** The same for the Weather. */
     weatherAge?: number | null;
 }
 
 const isOld = (age: number | null | undefined): boolean => age != null && age >= PLACE_AGE_SHOWN;
+
+/**
+ * Said right after how the Place looks (.scratch/place-looks/spec.md): the user sees the room beside the reply, so what is told has
+ * to fit it, and the line is in every prompt while the story is there, so it must not come back as a description in every reply.
+ */
+export const PLACE_LOOKS_RULE = 'Keep what you tell of it to this, and describe it only where it is new or matters now.';
+
+/** The Place, with how it looks when the Story says so. */
+function placeTold(place: string, looks: string | null | undefined): string {
+    const line = (looks ?? '').replace(/\s+/g, ' ').trim();
+    if (line === '') return `Place: ${place}.`;
+    return `Place: ${place}. How it looks: ${/[.!?]$/.test(line) ? line : `${line}.`} ${PLACE_LOOKS_RULE}`;
+}
 
 /** The Chat's details with each Outfit under its Character's name, in cast order; a Character gone from the cast is left out. */
 export function promptDetails(details: ChatDetails, cast: readonly DetailsCastMember[]): PromptDetails {
@@ -317,7 +332,7 @@ export function detailsReminder(
     if (!details) return { where: [], wearing: null, goals: null };
     const where: string[] = [];
     // An old Place or Weather is left out: the replies show where things are now (.scratch/cache-and-voices/spec.md).
-    if (details.place && !isOld(details.placeAge)) where.push(`Place: ${details.place}.`);
+    if (details.place && !isOld(details.placeAge)) where.push(placeTold(details.place, details.placeLooks));
     if (details.weather && !isOld(details.weatherAge)) where.push(`Weather: ${details.weather}.`);
     const outfits = details.outfits.filter((entry) => present.includes(entry.name));
     const wearing =

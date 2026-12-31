@@ -16,7 +16,7 @@ export class AddPlaceRequestBodyDTO {
     @MaxLength(PLACE_NAME_MAX)
     name: string;
 
-    @ApiPropertyOptional({ description: 'How it looks, in a few words; what its picture is drawn from with its name.' })
+    @ApiPropertyOptional({ description: 'How it looks, in a few words; what its picture is drawn from with its name, and what the Narrator is told of it while the story is there.' })
     @IsOptional()
     @IsString()
     @MaxLength(PLACE_LOOKS_MAX)

@@ -33,6 +33,7 @@ import {
 import { OutOfCreditError, UnparseableOutputError } from '../../errors/model-gateway.errors.js';
 import { WatchNeedsYouError } from '../../errors/watch.errors.js';
 import { SpendCap } from '../../service/model-gateway/spend-cap.js';
+import { stageKey } from './stage/outfit.js';
 import { ChatStage, chatStage, StageManagerService } from './stage/stage.service.js';
 import { StageModelService } from '../../model/stage/stage.service.js';
 import { ImageStoreService } from '../../store/image/image-store.service.js';
@@ -113,6 +114,7 @@ import { SpeechRepairManagerService } from './speech/speech-repair.service.js';
 import { repeatedOpenings } from './speech/repeated-openings.js';
 import { repairLogLine, spokenPart } from './speech/speech-repair.js';
 import { thinkers, ThoughtPromptInput } from './thoughts/thoughts.js';
+import { foreignFaults, foreignWords, KnownWords, slipSize } from './thoughts/foreign-letters.js';
 import { ReplyFault } from './thoughts/reply-check.js';
 import type { MessageThoughtEntity } from '../../model/chat/entities/message-thought.entity.js';
 import { renderUser } from './memory/render-user.js';
@@ -493,6 +495,14 @@ export interface ChatFields {
 /** The story so far as it was told, oldest first, the user's lines under the name they play. */
 function toldLines(history: PromptHistoryMessage[], identityName: string): string[] {
     return history.map((message) => (message.role === 'user' ? `${identityName}: ${message.text}` : message.text));
+}
+
+/** Fields that are not told: what brings a Lore entry in (often Thai words), what the user keeps for typing, and rules. */
+const NOT_TOLD = new Set(['keywords', 'secondaryKeywords', 'patterns', 'savedReplies', 'replaceRules', 'hardLimits']);
+
+/** Every word of the Story that may come up in a reply, in no order (thoughts/foreign-letters.ts). */
+function storyWords(story: StoryEntity): string {
+    return JSON.stringify(story.toResponse(), (key, value: unknown) => (NOT_TOLD.has(key) ? undefined : value));
 }
 
 /** A reply after Line repair: its parts, what was done to them, and what to log if it is the reply kept. */
@@ -1025,12 +1035,13 @@ export class ChatManagerService {
      * The Reply check (.scratch/characters-think-first/spec.md): the reply read against the story
      * for continuity mistakes and, when it has any, written once more with them named. A check or
      * rewrite that fails or is late leaves the reply as written. What was found is logged, so the
-     * check can be judged on live.
+     * check can be judged on live. Letters of another language that slipped in ("Foreign letters")
+     * are found by code and named in the same rewrite, whatever became of the check.
      */
     private async checkAndRewrite(
         story: StoryEntity,
         chat: ChatEntity,
-        context: { identity: WornIdentity; state: LedgerState; history: PromptHistoryMessage[]; userText: string | null; sittingOut: CastName[] },
+        context: { identity: WornIdentity; state: LedgerState; history: PromptHistoryMessage[]; userText: string | null; sittingOut: CastName[]; known: KnownWords },
         request: TextCompletionRequest,
         draft: TextCompletionResult,
         /** The user's Stop: neither call is waited on once it comes, and the turn then stores nothing. */
@@ -1051,20 +1062,26 @@ export class ChatManagerService {
             signal,
         ));
         if (signal?.aborted) throw new TurnStoppedError();
-        if (faults === null) {
-            this.logger.warn(`Chat ${chat.id}: the Reply check dropped: ${error}`);
+        if (faults === null) this.logger.warn(`Chat ${chat.id}: the Reply check dropped: ${error}`);
+        const slipped = foreignWords(draft.text, context.known);
+        const all = [...(faults ?? []), ...foreignFaults(slipped)];
+        if (all.length === 0) {
+            if (faults !== null) this.logger.log(`Chat ${chat.id}: the Reply check found nothing`);
             return draft;
         }
-        if (faults.length === 0) {
-            this.logger.log(`Chat ${chat.id}: the Reply check found nothing`);
-            return draft;
-        }
-        const found = faults.map((fault: ReplyFault) => ({ kind: fault.kind, who: fault.who, quote: fault.quote, why: fault.why }));
-        const again = await turnTrace().time('rewrite', () => this.thinker.rewrite(request, draft.text, faults, signal));
+        const found = all.map((fault: ReplyFault) => ({ kind: fault.kind, who: fault.who, quote: fault.quote, why: fault.why }));
+        const again = await turnTrace().time('rewrite', () => this.thinker.rewrite(request, draft.text, all, signal));
         if (signal?.aborted) throw new TurnStoppedError();
         if (again.result === null) {
             this.logger.warn(`Chat ${chat.id}: the Reply check found ${JSON.stringify(found)}; the rewrite failed (${again.error}), kept as written`);
             return draft;
+        }
+        // There is no third try: of two that slipped, the one that slipped less is shown.
+        const slippedAgain = foreignWords(again.result.text, context.known);
+        if (slippedAgain.length > 0) {
+            const kept = slipSize(slippedAgain) > slipSize(slipped) ? draft : again.result;
+            this.logger.warn(`Chat ${chat.id}: the rewrite has foreign letters ${JSON.stringify(slippedAgain.flatMap(({ words }) => words))}; ${kept === draft ? 'the reply kept as written' : 'kept all the same'}`);
+            if (kept === draft) return draft;
         }
         this.logger.log(`Chat ${chat.id}: the Reply check found ${JSON.stringify(found)}; written again ${JSON.stringify({ written: draft.text, kept: again.result.text })}`);
         return again.result;
@@ -2573,6 +2590,7 @@ export class ChatManagerService {
         const pressingRead = userText === null ? [] : pressingOf(state.detailChanges, newestAiMessage(chat)?.id ?? null, story.characters);
         // The play model's budget: less than TURN_PROMPT_TOKEN_BUDGET for one that reads less (.scratch/kyrune-provider/spec.md).
         const tokenBudget = await this.promptBudget();
+        const details = await this.detailsWithPlace(story, chat, state);
         const prompt = buildTurnPrompt({
             story,
             identity,
@@ -2582,7 +2600,7 @@ export class ChatManagerService {
             diaries: promptDiaries(story, chat, entries),
             storySoFar: promptStorySoFar(chat),
             timeOfDay: chat.timeOfDay,
-            details: detailsFor(story, chat, state),
+            details,
             // The facts, and the slips of the newest reply before this one (.scratch/story-quality/spec.md).
             facts: promptFacts(state.detailChanges, newestAiMessage(chat)?.id ?? null),
             // And what a Character pressed the user for in that reply, told once (.scratch/reply-repair/spec.md).
@@ -2656,7 +2674,13 @@ export class ChatManagerService {
         // The draft's lines are repaired beside the Reply check, not after it (.scratch/speed/issues/04-checked-then-streamed.md): most
         // drafts are kept, and their lines are then ready. A reply written again is repaired anew, and the draft's repair is dropped.
         const drafted = repair(draft.text);
-        const result = checking ? await this.checkAndRewrite(story, chat, { identity, state, history, userText, sittingOut }, request, draft, stream?.signal) : draft;
+        const known: KnownWords = {
+            // With what else the author and the user gave the Narrator to write from; a Place's name only when it is the Story's own.
+            story: () => [storyWords(story), identity.name, identity.description, chat.authorsNote, ...(details.placeLooks ? [details.place, details.placeLooks] : []), ...documents.passages.map((passage) => passage.text)].join('\n'),
+            replies: history.filter((message) => message.role === 'assistant').map((message) => message.text),
+            said: [userText, cue].join('\n'),
+        };
+        const result = checking ? await this.checkAndRewrite(story, chat, { identity, state, history, userText, sittingOut, known }, request, draft, stream?.signal) : draft;
         const { reply, unechoed, mended, spoken: repairing } = result === draft ? drafted : repair(result.text);
 
         for (const name of reply.unknownSpeakers) {
@@ -2816,7 +2840,7 @@ export class ChatManagerService {
             diaries: promptDiaries(story, chat, entries),
             storySoFar: promptStorySoFar(chat),
             timeOfDay: chat.timeOfDay,
-            details: detailsFor(story, chat, state),
+            details: await this.detailsWithPlace(story, chat, state),
             facts: promptFacts(state.detailChanges, newest?.id ?? null),
             items: currentItems(state.detailChanges),
             people: currentPeople(state.detailChanges),
@@ -2937,6 +2961,15 @@ export class ChatManagerService {
         const credit = await this.gateway.remainingCredit();
         const out = (remaining: number | null) => remaining !== null && remaining <= 0;
         return { text: out(credit.text.remainingUsd), image: out(credit.image.remainingUsd) };
+    }
+
+    /**
+     * `detailsFor`, with how the Story says the Place looks (.scratch/place-looks/spec.md). Only the Place the story is at is ever
+     * read, so no other Place, and none hidden from the Chat, comes into a prompt.
+     */
+    private async detailsWithPlace(story: StoryEntity, chat: ChatEntity, state: LedgerState) {
+        const details = detailsFor(story, chat, state);
+        return { ...details, placeLooks: details.place === null ? null : await this.stageModel.looksOf(story.id, stageKey(details.place)) };
     }
 
     /** The current play model's prompt budget (`promptBudgetFor`). */

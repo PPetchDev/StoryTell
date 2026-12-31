@@ -23,13 +23,24 @@ Two play-model calls around each reply.
 - The reply's usual repairs (an echoed user message, speech lines, line repair) run on whichever reply is kept.
 - What the check found, and the draft and rewrite, are logged, so the check can be judged on live.
 
+## Foreign letters (2026-12-31)
+
+GLM-5.3 lets a word of another language slip into an English reply now and then: Chinese in 7 of 202 eval replies on 2026-12-24, and one Chinese letter, one Russian word and one Thai heading in the run of 2026-12-31. The check is not asked to look for it. Code does (`thoughts/foreign-letters.ts`), in the same step:
+
+- A letter that is not Latin is a slip when its writing (Han, Cyrillic, Thai ...) is in none of these: what the user just wrote; the Story's own words, with the worn identity, the Author's note, the Place's `looks` and the Document passages in play; the language of the telling. Lore keywords do not count as the Story's words.
+- The language of the telling is a writing with 5% or more of the letters of the newest 6 replies, or half or more of the reply's own: a reply told whole in Thai because the user asked for it is no slip. So a reply told whole in the wrong language is not caught.
+- Latin letters are never a slip, so a story told in Thai is not touched for its Thai or for a name in it.
+- A slip is one more fault for the one rewrite there is, also when the check failed or found nothing. A reply without one costs no call.
+- When the rewrite has foreign letters too, whichever of the two has fewer is shown. There is no third try, and a rewrite that fails leaves the reply as written.
+- With "Check each reply" off, and on an Epilogue, nothing is looked for: such a reply is on the screen as it is written.
+
 ## Testing Decisions
 
 The tests sit at three seams:
 
 1. the pure prompt builders and readers (`scene-note.spec.ts`, `reply-check.spec.ts`);
 2. the turn prompt builder, for the note's block;
-3. the send-a-Message HTTP path with the fake gateway (`scene-note-reply-check.spec.ts`, plus the muted stream in `streaming.spec.ts`).
+3. the send-a-Message HTTP path with the fake gateway (`scene-note-reply-check.spec.ts`, `foreign-letters.spec.ts`, plus the muted stream in `streaming.spec.ts`).
 
 ## Out of Scope
 

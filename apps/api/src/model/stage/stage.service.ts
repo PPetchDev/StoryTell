@@ -197,6 +197,11 @@ export class StageModelService {
         return this.storyPlaces.find({ where: { storyId }, order: { position: 'ASC', id: 'ASC' } });
     }
 
+    /** How the Story says the Place with this key looks; null when it has no such Place or says nothing of it. */
+    async looksOf(storyId: number, placeKey: string): Promise<string | null> {
+        return (await this.storyPlaces.findOneBy({ storyId, placeKey }))?.looks.trim() || null;
+    }
+
     placeOf(storyId: number, id: number): Promise<StoryPlaceEntity | null> {
         return this.storyPlaces.findOneBy({ storyId, id });
     }

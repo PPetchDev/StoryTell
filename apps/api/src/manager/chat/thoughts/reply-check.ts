@@ -20,7 +20,8 @@ export const FAULT_KINDS = ['unseen_knowledge', 'ignored_state', 'no_first_react
 export type FaultKind = (typeof FAULT_KINDS)[number];
 
 export interface ReplyFault {
-    kind: FaultKind;
+    /** `foreign_letters` is found by code (foreign-letters.ts), never asked of the check. */
+    kind: FaultKind | 'foreign_letters';
     who: string;
     quote: string;
     why: string;

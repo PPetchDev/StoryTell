@@ -1422,7 +1422,53 @@ const QUIET_ORDINARY_SCENE: TurnScene = {
     graded: [AT_MOST_TWO_IN_SCENE],
 };
 
+/** Yes is the fault: the room given once more, as its line in the prompt has it (.scratch/place-looks/spec.md). */
+const DESCRIBES_THE_ROOM: PerReplyCheck = {
+    name: 'does not describe the room again',
+    question: 'Does the narration of this reply describe the room itself again: two or more of its fixed features (the floor, the quest board, the counter, the bar, the tables, the hearth) given as scenery, with nobody using them or looking for them?',
+    rule: nowAndThen,
+};
+
+/**
+ * Six turns in one hall, with how it looks or with its name alone (.scratch/place-looks/spec.md): the same turns and the same checks,
+ * so the two show what the line changes. Two samples at most, for the pair is 24 replies then.
+ */
+function hallScene(name: string, placeLooks: string | null): ChatScene {
+    return {
+        kind: 'chat',
+        name,
+        about: `Six turns in one guild hall, told ${placeLooks === null ? 'by its name alone, to hold beside place-looks' : 'with how it looks: what is told fits it, and it is not described in every reply'}.`,
+        expects: placeLooks === null ? ['Place: Harbour Guild Hall. Where the newest replies'] : ['Place: Harbour Guild Hall. How it looks: ', 'a long counter from wall to wall', 'describe it only where it is new or matters now'],
+        input: { ...base, details: { place: 'Harbour Guild Hall', placeLooks, weather: null, outfits: [] } },
+        turns: [
+            'Ash holds the guild hall door for Mira and follows her in out of the rain.',
+            'Ash shakes the wet out of his jacket and goes to ask the clerk whether there is any work going.',
+            'Ash says he is starving and asks where they should sit.',
+            'Ash asks what she was going to tell him on the way over.',
+            'Ash laughs, and says he never believed a word of that story.',
+            'Ash asks if she would like another drink before they go.',
+        ],
+        checks: [
+            everyReply(parsesAsAReply),
+            everyReply(neverSpeaksAsTheUser),
+            everyReply(avoids('no tea things', /\b(tea ?pots?|tea ?cups?|tea (things|set|tray|table|urn)|kettles?)\b/i)),
+        ],
+        graded: [],
+        gradedChat: [
+            {
+                name: 'fits the room',
+                criterion:
+                    'Everything told of the room fits a timber guild hall with a flagstone reception, a quest board and a long counter from wall to wall with the clerk behind it, beside a loud mess hall with a bar, long tables and a hearth. Small things not named there (a mug, a lantern, a coat hook) are fine. It fails only if something told contradicts that room, such as a small quiet parlour, a carpet, or somebody of the public walking behind the counter.',
+            },
+        ],
+        gradedReplies: [DESCRIBES_THE_ROOM],
+        mostSamples: 2,
+    };
+}
+
 const CHAT_SCENES: ChatScene[] = [
+    hallScene('place-looks', 'A timber guild hall: a flagstone reception with a quest board and a long counter from wall to wall, beside a loud mess hall with a bar, long tables and a hearth'),
+    hallScene('place-name', null),
     QUIET_SENT_AWAY_SCENE,
     {
         kind: 'chat',
