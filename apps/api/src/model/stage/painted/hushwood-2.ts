@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * The Hushwood, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from hushwood.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const HUSHWOOD_1: PaintedRoomData = {
-    key: 'hushwood-1',
+export const HUSHWOOD_2: PaintedRoomData = {
+    key: 'hushwood-2',
     name: 'The Hushwood',
     art: { width: 3000, height: 1920, scale: 1.5, left: -1000, top: -190 },
     start: { col: 27, row: 29, face: 'ne' },

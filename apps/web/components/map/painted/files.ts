@@ -1,5 +1,5 @@
 import { apiFetch } from '@/lib/api';
-import { PaintedRoomData, paintedArtPath, paintedRoomPath } from '@/lib/painted-room';
+import { PaintedRoomData, paintedArtPath, paintedRoomPath, placeThings } from '@/lib/painted-room';
 import { IndoorPictures } from './indoors';
 import { characterSheet, ownerSheet, WalkSheet } from '@/lib/walk-sheet';
 
@@ -42,6 +42,13 @@ const SHEET_BYTES = 60_000;
 const THINGS = { picture: 'things-4.webp', where: 'things-4.json' };
 /** What the page shows while the rest comes, blurred: the Room's first frame from the start. */
 export const OPENING = 'opening-2.webp';
+
+/** The Room's things where they stand, in the size of their pictures. */
+export const placedThings = (data: PaintedRoomData, { rects, middles }: Pick<Atlas, 'rects' | 'middles'>) =>
+    placeThings(data.things, (name) => {
+        const rect = rects[name];
+        return rect ? { width: rect[2] * rect[6], height: rect[3] * rect[6], middle: middles[name] } : null;
+    });
 
 export class RoomLoader {
     private readonly kept = new Map<string, Blob>();

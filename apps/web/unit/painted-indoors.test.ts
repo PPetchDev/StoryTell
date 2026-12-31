@@ -10,7 +10,7 @@ import { AIM_UP, CLOSEST, Ground, PaintedRoomData, Spot, toPoint } from '../lib/
 import { Town } from '../lib/painted-town';
 import { characterSheet, ownerSheet } from '../lib/walk-sheet';
 
-const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1'] as const;
+const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-4', 'thornburys-store-2'] as const;
 const rooms = KEYS.map((key) => {
     const room = paintedRoomOf(key) as PaintedRoomData;
     return { key, room, indoors: room.indoors as PaintedIndoors, folder: path.resolve(import.meta.dirname, '../public/room/painted', key) };

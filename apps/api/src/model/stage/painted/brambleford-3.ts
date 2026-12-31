@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * Brambleford, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from brambleford-2.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const BRAMBLEFORD_2: PaintedRoomData = {
-    key: 'brambleford-2',
+export const BRAMBLEFORD_3: PaintedRoomData = {
+    key: 'brambleford-3',
     name: 'Brambleford',
     art: { width: 3720, height: 3000, scale: 1.5, left: -1180, top: -600 },
     start: { col: 21, row: 30.5, face: 'ne' },

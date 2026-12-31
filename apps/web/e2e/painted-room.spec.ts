@@ -876,7 +876,7 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
     await rooms(page, made, { open: ['east-road', 'cathedral'] });
     // The Cathedral's Place stands in for the Tea House.
     const painted: Partial<Record<Key, { key: string; doors: Record<string, Key> }>> = {
-        'east-road': { key: 'brambleford-2', doors: { 'valcrest-road': 'valcrest', 'tea-house': 'cathedral' } },
+        'east-road': { key: 'brambleford-3', doors: { 'valcrest-road': 'valcrest', 'tea-house': 'cathedral' } },
         cathedral: { key: 'brambleford-tea-house-1', doors: { village: 'east-road' } },
     };
     await page.route(/\/rooms\/\d+$/, async (route) => {
@@ -909,7 +909,7 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
         await ready(page);
     };
     await expect(picture(page)).toHaveAttribute('data-tile', '59,17');
-    await page.route(/\/api\/painted-rooms\/brambleford-2$/, async (route) => {
+    await page.route(/\/api\/painted-rooms\/brambleford-3$/, async (route) => {
         // The door's own words name the Tea House; the list goes by them.
         const answer = await route.fetch();
         const data = (await answer.json()) as { doors: Array<{ key: string; place: string }> };
@@ -932,7 +932,7 @@ test('the Guild Hall: into it from the village and out again; June behind her co
     const made = await makeStory(request);
     // The Cathedral's Place stands in for the Guild Hall.
     const painted: Partial<Record<Key, { key: string; door: string; to: Key }>> = {
-        'east-road': { key: 'brambleford-2', door: 'guild-hall', to: 'cathedral' },
+        'east-road': { key: 'brambleford-3', door: 'guild-hall', to: 'cathedral' },
         cathedral: { key: 'brambleford-guild-hall-1', door: 'village', to: 'east-road' },
     };
     const june = made.nara + 1;
@@ -973,6 +973,123 @@ test('the Guild Hall: into it from the village and out again; June behind her co
     expect(missing).toEqual([]);
 });
 
+test('the larger Guild Hall: June is talked to across her closed counter, stays behind it, and what she says is in the Chat; a tap far off leads through the low wall', async ({ page, request }) => {
+    const made = await makeStory(request);
+    const june = made.nara + 1;
+    await rooms(page, made, { open: ['east-road', 'cathedral'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        if (placeId !== made.places.cathedral) return route.fallback();
+        const characters = [{ characterId: june, name: 'Juniper "June" Verdane', col: null, row: null }];
+        await route.fulfill({
+            json: { place: { id: placeId, name: NAMES.cathedral, floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key: 'brambleford-guild-hall-4', timeOfDay: 'night', doors: [{ key: 'village', toPlaceId: made.places['east-road'], open: true }] } },
+        });
+    });
+    // Nobody stands before the counter, or on the way.
+    await changed(page, 'brambleford-guild-hall-4', (data) => {
+        data.townspeople.walkers = [];
+    });
+    const saves: Saved[] = [];
+    page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.cathedral}/state`) && saves.push(one.postDataJSON() as Saved));
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    const hall = roomOf(page, 'cathedral');
+
+    await page.goto(href(made, 'cathedral'));
+    await ready(page);
+    await expect(hall).toHaveAttribute('data-tile', '3,11');
+    await expect(wayOut(page)).toHaveText('Go out to the village');
+    await expect.poll(() => saves.length).toBeGreaterThan(0);
+    expect(saves[0].characters).toEqual([{ characterId: june, col: 4, row: 2 }]);
+
+    await listButton(page).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'Talk to June' }).tap();
+    const said = page.locator('[data-talk]');
+    await expect(said).toContainText('June answers in the Chat, where the story is told.', { timeout: 20_000 });
+    await expect(hall).toHaveAttribute('data-tile', '4,4.5');
+    await expect(said.getByRole('link', { name: 'Back to the Chat' })).toHaveAttribute('href', `/stories/${made.storyId}/chats/${made.chatId}`);
+    await expect(said.getByRole('button', { name: 'Close' })).toBeFocused();
+    await said.getByRole('button', { name: 'Close' }).tap();
+    await expect(label(page)).toHaveAttribute('data-words', 'Talk to June');
+
+    // Up against the counter for a while: it stays closed.
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('ArrowUp');
+    expect((await hall.getAttribute('data-tile'))!.split(',').map(Number)[1]).toBeGreaterThanOrEqual(4.5);
+
+    await listButton(page).tap();
+    await page.getByRole('dialog').getByRole('button', { name: 'The fireplace' }).tap();
+    await expect(said).toContainText('Three tankards', { timeout: 30_000 });
+    expect((await hall.getAttribute('data-tile'))!.split(',').map(Number)[0]).toBeGreaterThan(18);
+    expect(missing).toEqual([]);
+});
+
+// ---- the Store -------------------------------------------------------------------------------------------------------
+
+test("Thornbury's Store: into it from the village and out again; Hazel behind her counter with no label over her, the door in sight, and a long name in the title whole", async ({ page, request }) => {
+    const made = await makeStory(request);
+    // The Guild's Place stands in for the Store: its name is a long one.
+    const painted: Partial<Record<Key, { key: string; door: string; to: Key }>> = {
+        'east-road': { key: 'brambleford-3', door: 'store', to: 'guild' },
+        guild: { key: 'thornburys-store-2', door: 'village', to: 'east-road' },
+    };
+    let hazel: Array<{ characterId: number; name: string; col: null; row: null }> = [{ characterId: made.nara, name: 'Hazel Thornbury', col: null, row: null }];
+    await rooms(page, made, { open: ['east-road', 'guild'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        const placeId = Number(new URL(route.request().url()).pathname.split('/').pop());
+        const place = (Object.keys(painted) as Key[]).find((one) => made.places[one] === placeId);
+        if (!place) return route.fallback();
+        const { key, door, to } = painted[place]!;
+        await route.fulfill({
+            json: { place: { id: placeId, name: NAMES[place], floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: place === 'guild' ? { col: 5, row: 5 } : null, characters: place === 'guild' ? hazel : [], kind: 'painted', painted: { key, timeOfDay: 'evening', doors: [{ key: door, toPlaceId: made.places[to], open: true }] } },
+        });
+    });
+    // One townsperson, right before her: the label over them would lie on her.
+    await changed(page, 'thornburys-store-2', (data) => {
+        const [maud] = data.townspeople.walkers;
+        const rounds = Object.fromEntries(Object.keys(maud.rounds).map((time) => [time, [{ stop: 'counter-end' }]])) as typeof maud.rounds;
+        data.townspeople.walkers = [{ ...maud, rounds }];
+    });
+    const saves: Saved[] = [];
+    page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.guild}/state`) && saves.push(one.postDataJSON() as Saved));
+    const missing: string[] = [];
+    page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+    // Nobody strolls.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const boxOf = async (one: ReturnType<Page['locator']>) => (await one.boundingBox())!;
+    const open = async () => {
+        await page.goto(href(made, 'guild'));
+        await ready(page);
+        await expect(label(page)).toHaveAttribute('data-words', 'Talk to Maud');
+        await expect(wayOut(page)).toHaveText('Go out to the village');
+        await expect(label(page)).toBeVisible();
+        await page.waitForTimeout(300);
+    };
+
+    await open();
+    await expect(roomOf(page, 'guild')).toHaveAttribute('data-tile', '5,5');
+    await expect.poll(() => saves.length).toBeGreaterThan(0);
+    expect(saves[0].characters).toEqual([{ characterId: made.nara, col: 3.5, row: 1.5 }]);
+    const [over, way] = [await boxOf(label(page)), await boxOf(wayOut(page))];
+    expect(way.x < over.x + over.width && way.x + way.width > over.x && way.y < over.y + over.height && way.y + way.height > over.y, 'one label over the other').toBe(false);
+    hazel = [];
+    await open();
+    expect(over.y + over.height, 'higher than without her').toBeLessThan((await boxOf(label(page))).y + (await boxOf(label(page))).height - 8);
+
+    for (const width of [390, 320]) {
+        await page.setViewportSize({ width, height: 640 });
+        expect(await page.getByRole('heading', { level: 1 }).evaluate((one) => [getComputedStyle(one).webkitLineClamp, one.scrollWidth - one.clientWidth])).toEqual(['none', 0]);
+    }
+    await wayOut(page).tap();
+    await expect(roomOf(page, 'east-road')).toBeVisible({ timeout: 60_000 });
+    await ready(page);
+    await expect(label(page)).toHaveAttribute('data-words', 'Go into the store');
+    await label(page).tap();
+    await expect(roomOf(page, 'guild')).toHaveAttribute('data-tile', '1,7', { timeout: 60_000 });
+    expect(missing).toEqual([]);
+});
+
 // ---- the Cottage -----------------------------------------------------------------------------------------------------
 
 /** Rin's Lakeside Cottage in Brambleford's place; its two doors lead to grid Rooms, the Guild and the Cathedral, each with a door back. */
@@ -987,7 +1104,7 @@ async function cottage(page: Page, made: Made, time: string, owner: [number, num
             return route.fulfill({ json: { ...about, place: { id: placeId, name, floor: 'grass', x: null, y: null }, room, owner: null } });
         }
         const doors = ([['hushwood-path', 'guild'], ['shore-path', 'cathedral']] as const).map(([key, to]) => ({ key, toPlaceId: made.places[to], open: true }));
-        await route.fulfill({ json: { ...about, place: { id: placeId, name, floor: null, x: null, y: null }, room: null, owner: owner && { col: owner[0], row: owner[1] }, kind: 'painted', painted: { key: 'lakeside-cottage-1', timeOfDay: time, doors } } });
+        await route.fulfill({ json: { ...about, place: { id: placeId, name, floor: null, x: null, y: null }, room: null, owner: owner && { col: owner[0], row: owner[1] }, kind: 'painted', painted: { key: 'lakeside-cottage-2', timeOfDay: time, doors } } });
     });
 }
 
@@ -1129,9 +1246,9 @@ test('a Room that names its lights: no lamp of a thing shines in the lake as wel
         return page.locator('canvas').screenshot();
     };
     await expect(async () => {
-        await page.unroute(/\/api\/painted-rooms\/lakeside-cottage-1$/);
+        await page.unroute(/\/api\/painted-rooms\/lakeside-cottage-2$/);
         const own = await lake();
-        await changed(page, 'lakeside-cottage-1', (data) => data.things.forEach((thing) => delete thing.lights));
+        await changed(page, 'lakeside-cottage-2', (data) => data.things.forEach((thing) => delete thing.lights));
         expect((await lake()).equals(own), 'the same without the lamps of the things').toBe(true);
     }).toPass({ timeout: 90_000 });
 });
@@ -1140,9 +1257,9 @@ test('a Room that names its lights: no lamp of a thing shines in the lake as wel
 
 /** Three painted Rooms on the places of this Story: the way home from the village through the wood. */
 const WAY_HOME = {
-    'east-road': { key: 'brambleford-2', name: 'Brambleford', doors: { 'hushwood-road': 'guild' } },
-    guild: { key: 'hushwood-1', name: 'The Hushwood', doors: { 'forest-road': 'east-road', 'home-path': 'cathedral' } },
-    cathedral: { key: 'lakeside-cottage-1', name: "Rin's Lakeside Cottage", doors: { 'hushwood-path': 'guild' } },
+    'east-road': { key: 'brambleford-3', name: 'Brambleford', doors: { 'hushwood-road': 'guild' } },
+    guild: { key: 'hushwood-2', name: 'The Hushwood', doors: { 'forest-road': 'east-road', 'home-path': 'cathedral' } },
+    cathedral: { key: 'lakeside-cottage-2', name: "Rin's Lakeside Cottage", doors: { 'hushwood-path': 'guild' } },
 } as const;
 
 async function wayHome(page: Page, made: Made, time: string, owner: [number, number] | null = null, closed: readonly string[] = [], current: Key = 'valcrest') {
@@ -1201,7 +1318,7 @@ test('fireflies: they shine over the wood at night, none by day, and stand with 
     const owner: [number, number] = [4.5, 28.5];
     const middle = { x: (owner[0] - owner[1]) * 24, y: (owner[0] + owner[1]) * 12 - 52 };
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    const { fireflies } = (await (await request.get('/api/painted-rooms/hushwood-1')).json()) as PaintedRoomData;
+    const { fireflies } = (await (await request.get('/api/painted-rooms/hushwood-2')).json()) as PaintedRoomData;
     const near = fliesNow(fireflies!, { day: 0, evening: 0, night: 1 }, FLIES_STAND_AT).filter(({ x, y }) => Math.abs(x - middle.x) < 150 && Math.abs(y - middle.y) < 110 && Math.hypot(x - middle.x, y - middle.y) > 60);
     const fly = near.reduce((best, one) => (one.shine > best.shine ? one : best));
     /** The light in the middle of that one, of 255. */
@@ -1232,7 +1349,7 @@ test('fireflies: they shine over the wood at night, none by day, and stand with 
     const [noon, night] = [await open('noon'), await open('night')];
     await page.waitForTimeout(1200);
     expect(await shine(), 'it stands').toBeCloseTo(night, 5);
-    await changed(page, 'hushwood-1', (data) => delete data.fireflies);
+    await changed(page, 'hushwood-2', (data) => delete data.fireflies);
     expect(night, 'brighter than the ground there').toBeGreaterThan((await open('night')) + 60);
     expect(await open('noon'), 'none by day').toBeCloseTo(noon, 5);
 });
@@ -1303,7 +1420,7 @@ test('with no door towards the story, the line that says where it is leads to th
     await page.goto(href(made, 'cathedral'));
     await ready(page);
     await page.getByRole('button', { name: 'The story is at Valcrest.' }).tap();
-    await expect(page).toHaveURL(new RegExp(`/stories/${made.storyId}/map\\?chat=${made.chatId}$`));
+    await expect(page).toHaveURL(new RegExp(`/stories/${made.storyId}/map\\?chat=${made.chatId}$`), { timeout: 60_000 });
     await page.goBack();
     await expect(page.getByRole('application', { name: "Rin's Lakeside Cottage", exact: true })).toBeVisible({ timeout: 60_000 });
 });

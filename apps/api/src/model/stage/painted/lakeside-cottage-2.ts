@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * Rin's Lakeside Cottage, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from lakeside-cottage.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const LAKESIDE_COTTAGE_1: PaintedRoomData = {
-    key: 'lakeside-cottage-1',
+export const LAKESIDE_COTTAGE_2: PaintedRoomData = {
+    key: 'lakeside-cottage-2',
     name: "Rin's Lakeside Cottage",
     art: { width: 2580, height: 1500, scale: 1.5, left: -850, top: -305 },
     start: { col: 8.5, row: 6.5, face: 'se' },

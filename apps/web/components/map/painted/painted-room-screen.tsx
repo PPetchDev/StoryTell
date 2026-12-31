@@ -9,7 +9,7 @@ import { warmOwnerSprite } from '@/components/map/room-parts';
 import { NoWays, wayBack, Ways, WhoIsHere } from '@/components/map/ways';
 import { Sheet } from '@/components/sheet/sheet';
 import { apiFetch } from '@/lib/api';
-import { lightOf, paintedArtPath, PaintedRoomInChat } from '@/lib/painted-room';
+import { lightOf, paintedArtPath, PaintedRoomInChat, tucksAway } from '@/lib/painted-room';
 import { Push, Said, Town, Usable } from '@/lib/painted-town';
 import { Places } from '@/lib/places';
 import { mapHref, roomHref, roomPath, RoomsList, RoomView, saveRoomState } from '@/lib/room';
@@ -17,7 +17,7 @@ import { characterSprite } from '@/lib/room-iso';
 import { TextSize, useTextSize } from '@/lib/text-size';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { towardsStory, waysOf, wayToStory, whereTheStoryIs } from '@/lib/world-map';
-import { OPENING, RoomLoader } from './files';
+import { OPENING, placedThings, RoomLoader } from './files';
 import { leaving as left } from './leaving';
 import { Badge } from './painter';
 import { isWalkingKey, keyOf, Speed, Stage } from './stage';
@@ -182,10 +182,11 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
         (async () => {
             const files = await loader.load(signal, (share) => !signal.aborted && setPhase((old) => (old.kind !== 'loading' || share - old.share < 0.02 ? old : { kind: 'loading', share })));
             // After the drawing was dropped the town goes on where it was: who stands where, and which doors are open now.
+            const things = placedThings(files.data, files.atlas);
             const next = townRef.current ?? new Town(
                 files.data,
                 painted,
-                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: characterSprite(one.name) ?? `letter-${one.characterId}` })) },
+                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: characterSprite(one.name) ?? `letter-${one.characterId}` })), hidden: (spot) => things.some((thing) => tucksAway(thing, spot)) },
                 {
                     say: (words) => {
                         stage.current?.letGo();
@@ -377,7 +378,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
                         <ChevronLeftIcon size={22} strokeWidth={2} />
                     </Link>
                     <div className="min-w-0 py-1">
-                        <h1 className="m-0 line-clamp-2 text-lg leading-tight font-semibold not-italic [overflow-wrap:anywhere]">{view.place.name}</h1>
+                        <h1 className="m-0 text-lg leading-tight font-semibold not-italic [overflow-wrap:anywhere]">{view.place.name}</h1>
                         {phase.kind !== 'failed' && storyLine &&
                             (open && storyWay() ? (
                                 // As high as a finger, over the name, which is no button.
@@ -507,7 +508,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
                 </div>
             )}
 
-            {open && said && <Talk said={said} onClose={closeTalk} topFor={(box) => stage.current?.talkTop(box) ?? null} />}
+            {open && said && <Talk said={said} onClose={closeTalk} toChat={said.inChat ? `/stories/${storyId}/chats/${chatId}` : null} topFor={(box) => stage.current?.talkTop(box) ?? null} />}
             {showSpeed && speed && (
                 <p data-speed="" className={`${PLATE} pointer-events-none absolute top-[calc(5rem+env(safe-area-inset-top))] right-3 m-0 px-2.5 py-1 text-xs tabular-nums`}>
                     {Math.round(speed.fps)} fps, lowest {Math.round(speed.lowest)}
@@ -546,7 +547,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
 const SAID_SIZE: Record<TextSize, string> = { S: 'text-base', M: 'text-[1.0625rem]', L: 'text-xl' };
 
 /** One thing said, and Close. The town goes on behind it. */
-function Talk({ said, onClose, topFor }: { said: Said; onClose(): void; topFor(atBottom: DOMRect): number | null }) {
+function Talk({ said, onClose, toChat, topFor }: { said: Said; onClose(): void; toChat: string | null; topFor(atBottom: DOMRect): number | null }) {
     const box = useRef<HTMLDivElement>(null);
     const close = useRef<HTMLButtonElement>(null);
     const size = useTextSize();
@@ -587,9 +588,16 @@ function Talk({ said, onClose, topFor }: { said: Said; onClose(): void; topFor(a
                 <p className="m-0">{said.line}</p>
                 {said.more && <p className="m-0 mt-2 text-note text-painted-muted">{said.more}</p>}
             </div>
-            <button ref={close} type="button" className="button button-quiet button-small mt-3 flex-none self-start" onClick={onClose}>
-                Close
-            </button>
+            <div className="mt-3 flex flex-none flex-wrap gap-2">
+                {toChat && (
+                    <Link href={toChat} className="button button-quiet button-small !m-0">
+                        Back to the Chat
+                    </Link>
+                )}
+                <button ref={close} type="button" className="button button-quiet button-small !m-0" onClick={onClose}>
+                    Close
+                </button>
+            </div>
         </div>
     );
 }
@@ -658,6 +666,11 @@ function Lists({ town, name, placeId, current, places, rooms, back, onPick, onGo
     return (
         <div className="pb-2">
             <WhoIsHere characters={town.characters.map((one) => ({ characterId: one.id, name: one.name }))} />
+            {town.across.map((one) => (
+                <button key={one.who.id} type="button" className={`${ROW} mt-1.5!`} onClick={() => onPick(one)}>
+                    {town.label(one)}
+                </button>
+            ))}
             <Ways name={name} ways={ways} heading="h3" say={say} onGo={(row) => (row.door ? walkTo(row.door) : onGo(row))} onClosed={(row) => walkTo(row.door)} />
             {ways.inside.length + ways.out.length === 0 && <NoWays href={back.href} words={back.words} />}
             <section aria-label="Things to use">

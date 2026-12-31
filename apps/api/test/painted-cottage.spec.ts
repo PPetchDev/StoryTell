@@ -9,7 +9,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // Rin's Lakeside Cottage (.scratch/painted-rooms/spec.md, "What moves, and light outdoors"): a painted Room outdoors with nobody
 // in it, its own lights, mist, steam, fire and a swing. Its two neighbours are grid Rooms here. What holds for every painted Room is in painted-rooms.spec.ts.
 
-const KEY = 'lakeside-cottage-1';
+const KEY = 'lakeside-cottage-2';
 const COTTAGE = "Rin's Lakeside Cottage";
 const DOORS = [['hushwood-path', 'The Hushwood'], ['shore-path', 'Mirror Lake']];
 const ON_GRID = DOORS.map(([, place]) => place);
@@ -20,7 +20,7 @@ const judged = (place: string | null) => JSON.stringify({ bond_changes: [], arc_
 const room = paintedRoomOf(KEY)!;
 
 it('is on the list beside the others', () => {
-    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-2', KEY]));
+    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-3', KEY]));
 });
 
 describe('the data of the Cottage', () => {

@@ -59,7 +59,7 @@ describe('where its label stands', () => {
 });
 
 describe('the way out of a painted Room', () => {
-    const KEYS = ['valcrest-2', 'brambleford-2', 'brambleford-tea-house-1', 'cathedral-1', 'lakeside-cottage-1', 'hushwood-1'];
+    const KEYS = ['valcrest-2', 'brambleford-3', 'brambleford-tea-house-1', 'cathedral-1', 'lakeside-cottage-2', 'hushwood-2'];
     const open = (key: string, doors: (key: string, i: number) => boolean) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         return new Town(data, { key, timeOfDay: 'noon', doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i + 1, open: doors(door.key, i) })) }, { owner: null, from: null, characters: [] }, { say: vi.fn(), enter: vi.fn(), stopped: vi.fn(), effect: vi.fn() }, () => 0.5);
@@ -74,15 +74,15 @@ describe('the way out of a painted Room', () => {
     });
 
     it('is the next one when the first is closed, and none when all are; it opens with the story', () => {
-        expect(open('hushwood-1', (_, i) => i > 0).wayOut!.door.key).toBe('home-path');
-        const town = open('hushwood-1', () => false);
+        expect(open('hushwood-2', (_, i) => i > 0).wayOut!.door.key).toBe('home-path');
+        const town = open('hushwood-2', () => false);
         expect(town.wayOut).toBeNull();
-        town.follow({ key: 'hushwood-1', timeOfDay: 'noon', doors: [{ key: 'lake-path', toPlaceId: 3, open: true }] });
+        town.follow({ key: 'hushwood-2', timeOfDay: 'noon', doors: [{ key: 'lake-path', toPlaceId: 3, open: true }] });
         expect(town.wayOut!.door.key).toBe('lake-path');
     });
 
     it('is only for the first look: a step ends it, standing or bumping into somebody does not', () => {
-        const town = open('hushwood-1', () => true);
+        const town = open('hushwood-2', () => true);
         for (let i = 0; i < 60; i++) town.step(1 / 60, null);
         expect(town.stepped).toBe(false);
         town.tapPush({ cols: 0, rows: -1 });

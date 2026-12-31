@@ -133,6 +133,8 @@ export function heartOf({ lights }: PaintedIndoors): { x: number; y: number } | 
 const DOOR = 38;
 /** With less than this of it on the screen past its middle, a door is as good as out of sight. */
 const DOOR_SEEN = 12;
+/** The owner's feet stay this far above the lower edge, also in the far corner of a long room on a phone held sideways. */
+const FEET = 12;
 
 /**
  * Where the camera looks: between the owner and the heart of the room, with the owner always well in view. Closer up, more at the owner.
@@ -145,7 +147,7 @@ export function indoorAim(owner: Spot, up: number, viewWidth: number, viewHeight
         const most = ((view / 2) * LEAN) / closer;
         return from + Math.min(most, Math.max(-most, (to - from) / 2 / closer));
     };
-    const look = insideRoom(lean(at.x, heart.x, viewWidth), lean(at.y - up, heart.y, viewHeight), viewWidth, viewHeight, indoors);
+    const look = insideRoom(lean(at.x, heart.x, viewWidth), Math.max(lean(at.y - up, heart.y, viewHeight), at.y + FEET - viewHeight / 2), viewWidth, viewHeight, indoors);
     const out = door ? toPoint(door).x - look.x : 0;
     if (Math.abs(out) <= viewWidth / 2 - DOOR_SEEN) return look;
     const { x } = insideRoom(look.x + out - Math.sign(out) * (viewWidth / 2 - DOOR), look.y, viewWidth, viewHeight, indoors);

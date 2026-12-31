@@ -11,8 +11,8 @@ import { PaintedRoomData, placeThings } from '../lib/painted-room';
 import { Town } from '../lib/painted-town';
 import { characterSheet, ownerSheet } from '../lib/walk-sheet';
 
-const cottage = paintedRoomOf('lakeside-cottage-1') as PaintedRoomData;
-const hushwood = paintedRoomOf('hushwood-1') as PaintedRoomData;
+const cottage = paintedRoomOf('lakeside-cottage-2') as PaintedRoomData;
+const hushwood = paintedRoomOf('hushwood-2') as PaintedRoomData;
 
 describe('the pictures', () => {
     it.each([['the Cottage', cottage], ['The Hushwood', hushwood]])('of %s: one for every thing, flame and lantern, and light enough for a first visit with Liora there', (_, room) => {

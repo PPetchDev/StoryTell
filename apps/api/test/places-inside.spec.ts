@@ -17,9 +17,9 @@ const HIDDEN_DOOR = vi.hoisted(() => ({
 }));
 
 // No painted Room has a hidden door yet (Mirror Lake will be the first): the Cottage gets one, for this file only.
-vi.mock('../src/model/stage/painted/lakeside-cottage-1.js', async (original) => {
-    const { LAKESIDE_COTTAGE_1 } = await original<typeof import('../src/model/stage/painted/lakeside-cottage-1.js')>();
-    return { LAKESIDE_COTTAGE_1: { ...LAKESIDE_COTTAGE_1, doors: [...LAKESIDE_COTTAGE_1.doors, { ...HIDDEN_DOOR, hidden: true }] } };
+vi.mock('../src/model/stage/painted/lakeside-cottage-2.js', async (original) => {
+    const { LAKESIDE_COTTAGE_2 } = await original<typeof import('../src/model/stage/painted/lakeside-cottage-2.js')>();
+    return { LAKESIDE_COTTAGE_2: { ...LAKESIDE_COTTAGE_2, doors: [...LAKESIDE_COTTAGE_2.doors, { ...HIDDEN_DOOR, hidden: true }] } };
 });
 
 const NO_OPS = '{"operations":[]}';
@@ -90,7 +90,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
         const door = (row: number, toPlaceId: number) => ({ col: 6, row, w: 2, h: 1, toPlaceId });
         const layout = { pieces: [], doors: [door(0, ids[WOOD]), door(17, ids[UNDER])] };
         await t.http.put(`${places(storyId)}/${ids[LAKE]}/room`).send({ room: layout }).expect(200);
-        await t.http.put(`${places(storyId)}/${ids["Rin's Lakeside Cottage"]}/painted-room`).send({ key: 'lakeside-cottage-1' }).expect(200);
+        await t.http.put(`${places(storyId)}/${ids["Rin's Lakeside Cottage"]}/painted-room`).send({ key: 'lakeside-cottage-2' }).expect(200);
         return { ...story, layout, cottage: ids["Rin's Lakeside Cottage"] };
     }
 
@@ -112,7 +112,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
             `${chat}/rooms`,
             `${chat}/rooms/${ids[LAKE]}`,
             `${chat}/rooms/${cottage}`,
-            '/api/painted-rooms/lakeside-cottage-1',
+            '/api/painted-rooms/lakeside-cottage-2',
         ];
         const seen = await Promise.all(answers.map(async (url) => ({ url, answer: await t.http.get(url) })));
         expect(seen.filter(({ answer }) => answer.status !== 200).map(({ url, answer }) => `${answer.status} ${url}`)).toEqual([]);
@@ -153,7 +153,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
         expect((await t.http.get(`${chat}/rooms/${ids[LAKE]}`).expect(200)).body.room).toEqual(layout);
         // The hidden door comes whole, as the painted Room's own data still says nothing of it.
         expect((await t.http.get(`${chat}/rooms/${cottage}`).expect(200)).body.painted.doors.at(-1)).toEqual({ key: 'under-path', toPlaceId: ids[UNDER], open: true, door: HIDDEN_DOOR });
-        expect((await t.http.get('/api/painted-rooms/lakeside-cottage-1').expect(200)).text).not.toMatch(/beneath/i);
+        expect((await t.http.get('/api/painted-rooms/lakeside-cottage-2').expect(200)).text).not.toMatch(/beneath/i);
         expect((await told(storyId, other)).places.map((one) => one.name)).toEqual([LAKE, WOOD, "Rin's Lakeside Cottage"]);
     });
 
@@ -200,7 +200,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
 
     it('lets a Chat that has been to Brambleford Green and never to Brambleford out of its door into the painted village', async () => {
         const { storyId, chatId, ids } = await createStory(['Brambleford', 'Brambleford Green', 'The Hushwood']);
-        await t.http.put(`${places(storyId)}/${ids.Brambleford}/painted-room`).send({ key: 'brambleford-2' }).expect(200);
+        await t.http.put(`${places(storyId)}/${ids.Brambleford}/painted-room`).send({ key: 'brambleford-3' }).expect(200);
         const door = { col: 0, row: 5, w: 1, h: 2, toPlaceId: ids.Brambleford };
         await t.http.put(`${places(storyId)}/${ids['Brambleford Green']}/room`).send({ room: { pieces: [], doors: [door] } }).expect(200);
         await play(storyId, chatId, 'Brambleford Green');
@@ -216,7 +216,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
         expect(currentPlaceId).toBe(ids['Brambleford Green']);
         const doors = Object.fromEntries((painted.doors as { key: string; toPlaceId: number | null; open: boolean }[]).map((one) => [one.key, [one.toPlaceId, one.open]]));
         expect(doors).toMatchObject({ 'green-lane': [ids['Brambleford Green'], true], 'hushwood-road': [ids['The Hushwood'], false] });
-        const { step } = (await t.http.get('/api/painted-rooms/brambleford-2').expect(200)).body.doors.find((one: { key: string }) => one.key === 'green-lane');
+        const { step } = (await t.http.get('/api/painted-rooms/brambleford-3').expect(200)).body.doors.find((one: { key: string }) => one.key === 'green-lane');
         await t.http.put(`${village}/state`).send({ owner: { col: step.col, row: step.row } }).expect(200);
     });
 

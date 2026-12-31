@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` came after it and is not committed.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` is on live since that night. `brambleford-guild-hall-4`, `thornburys-store-2` and the new pictures of four Rooms ("A new key for new pictures") came after it and are not committed.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -27,7 +27,7 @@ A Place has a **grid Room** or a **painted Room** (CONTEXT.md). A painted Room i
 - `PUT /api/stories/:storyId/places/:placeId/painted-room` with `{ "key": "valcrest-2" }`, or `{ "key": null }` for a grid Room again. A change clears where people stood there, but for another layout of the same town.
 - `GET` and `PUT …/places/:placeId/room` answer `paintedRoom` too when there is one.
 - `GET /api/stories/:storyId/chats/:chatId/rooms/:placeId` adds `kind: "painted"` and `painted: { key, timeOfDay, doors: [{ key, toPlaceId, open }] }`. A grid Room's answer has neither field: byte for byte what it was.
-- `PUT …/rooms/:placeId/state` takes half tiles on the ground in a painted Room, below 0 too, and whole tiles on the grid in a grid Room.
+- `PUT …/rooms/:placeId/state` takes half tiles on the ground in a painted Room (and a Character's own behind a closed counter), below 0 too, and whole tiles on the grid in a grid Room.
 - `GET /api/painted-rooms/:key`: the data.
 - Refusals: `404.003.179`, `409.003.180`, `422.004.149` (`docs/error-codes.md`).
 
@@ -82,19 +82,19 @@ How the light is drawn, for each pixel. `p` is the picture there, things and peo
 
 **Doors.** Valcrest and the Cathedral lead to each other. The Tea House and Brambleford lead to each other. Each `step` lies right before the painted door and faces the room; the web stands whoever comes through there, by `?from=`.
 
-## The village: `brambleford-2`
+## The village: `brambleford-3`
 
-Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. Valcrest, the Tea House and The Hushwood are painted and lead back to it. The other three are grid Rooms; the author's own doors lead back from them. The roof of the Guild may still become straw: that is a picture, not data.
+Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. All six are painted and lead back to it. The roof of the Guild may still become straw: that is a picture, not data.
 
 ## Water: `flow`
 
 `flow` in the data and the answer says which way the river or stream runs on the screen, in the words of `face`: `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`. Along a column or a row that is 2 px across to 1 down or up (`se` is 2, 1; `nw` is -2, -1), `e` and `w` straight across, `n` and `s` straight up and down. It is one way for the whole Room; the speed is the web's.
 
-- `valcrest-2`: `se`, as it was drawn before there was a field. `brambleford-2`: `w`, out of Mirror Lake, which lies to the right. Its stream bends, so `w` is the way between: the painted stream lies up to about 30 degrees off it, 26 at the stone bridge.
+- `valcrest-2`: `se`, as it was drawn before there was a field. `brambleford-3`: `w`, out of Mirror Lake, which lies to the right. Its stream bends, so `w` is the way between: the painted stream lies up to about 30 degrees off it, 26 at the stone bridge.
 - Left out: a Room without water, and still water such as a lake. Nothing in it moves then, no bend and no strokes: the still water is painted. `water.webp` still says where lamps shine in it and where mist lies.
 - The kit writes it from the form's `water` line, first point to last, by the stretches no house covers.
 
-## What moves, and light outdoors: `lakeside-cottage-1`
+## What moves, and light outdoors: `lakeside-cottage-2`
 
 Rin's Lakeside Cottage: her room without its roof, porch, garden and shore in one Room outdoors. Doors to The Hushwood, painted, and Mirror Lake, a grid Room. Nobody walks there: `people` and `walkers` are empty. Made by the town kit; the picture to reach is Nao's, `town-kit/cottage/cottage-all.jpg`.
 
@@ -109,7 +109,7 @@ All of these are left out where a Room has none. Places and sizes are px of the 
 - Smoke is in `chimneys`, as everywhere; that of the Cottage is a thin thread, so it is the second of `steam` and `chimneys` is empty. Still water: see "Water".
 - With reduced motion mist, steam, flames and swing stand still.
 
-## Fireflies: `hushwood-1`
+## Fireflies: `hushwood-2`
 
 The Hushwood: an old wood round one great oak, outdoors, with nobody walking in it. Doors to Brambleford and the Cottage, both painted, and Mirror Lake, a grid Room. Its brook flows `w`, and it has `lights`, `lanterns` and `mist` by the rules above; sunbeams and moonbeams are `lanterns` without `on`, so they lie on the painted wood and under everything loose. Made by the town kit; the picture to reach is Nao's, `town-kit/hushwood/hushwood-all.jpg`.
 
@@ -123,7 +123,7 @@ One field is new, left out where a Room has none: `fireflies`: `{ colour, alpha:
 
 A door with `hidden: true` in its data file is told of only when it is open (`.scratch/world-map/spec.md`). `GET /api/painted-rooms/:key` leaves it out, whole. The Chat's answer leaves it out of `painted.doors` too, until the Chat has been behind it; then it is there as `{ key, toPlaceId, open: true, door }`, and `door` is the door as the Room's data would have it. The web adds that one to the Room's doors and keeps nothing of it in its own files. In the kit's form: `door <key> at ... hidden to <Place>`, without a `closed` line. Mirror Lake's way to Beneath Mirror Lake is the first.
 
-## `mirror-lake-1` and `brambleford-green-1`
+## `mirror-lake-2` and `brambleford-green-1`
 
 Made by the town kit, by the rules above; neither has a field of its own.
 
@@ -134,18 +134,48 @@ Made by the town kit, by the rules above; neither has a field of its own.
 
 A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `guild-hall` leads in. Four townspeople; Hob and Jory are there at night. June is a Character, never one of them.
 
+## `brambleford-guild-hall-4`
+
+The larger one that takes its place, 25 x 17 tiles: Reception and Mess hall, with a low wall between them. The same name, door and rules; what is said and who walks there is its own, seven townspeople. Twelve adventurers sit at the tables: they are painted on their benches, things like any other. June is behind a closed counter. The first Hall stays in the API for as long as a Place has its key, and its pictures in the web. `-2` and `-3` were drawings that never came into the app.
+
+A Place that goes from one to the other needs its painted Room taken out in between (`key: null`): the two have one name, so its spots would be kept, and they mean nothing in the other.
+
+## `thornburys-store-2`
+
+A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `store` leads in. Four townspeople; Old Tobin and Jory are there at night, until they go home. Hazel is a Character, never one of them: she has the first of its four `standing` spots, behind her closed counter; shelves, jars and oven are used across it. `thornburys-store-1` had an open counter and never was on live.
+
+## A new key for new pictures
+
+The browser keeps what is under `/room/` for a year, so a Room whose pictures change gets a new key and its pictures a new folder, also when its data is the same. On 2026-12-30: `brambleford-2` to `-3` (bread in the shop window; a dark shadow at the inn), and `lakeside-cottage-1`, `hushwood-1` and `mirror-lake-1` to `-2` (the lantern post; in the Cottage the bookcase too). Nothing else in their data changed.
+
+The former keys stay on the list in `index.ts`, as the new Room under the old key, and the web keeps their pictures: a Place has its key until it is given the new one, after the release. That change keeps where people stand, as every change to a Room of the same name does. Once no Place has a former key, it and its pictures may go.
+
 ## Where Characters stand
 
 One field is new, left out where a Room has none: `standing`: `[{ col, row, face, for? }]`, the best first. `for` is a Character's name as the Story gives it. The API only serves it; the web gives the spots out when the Room opens, to each Character in turn:
 
 1. The saved spot, when it can be used, as in every Room. Nothing here moves whoever has one.
-2. Else the spot `for` them. The name is compared as a door's Place is: any case or spacing.
+2. Else the spot `for` them, also with a townsperson before the counter; with the owner or a Character on it, the nearest free half tile of their own ground. The name is compared as a door's Place is: any case or spacing.
 3. Else the first spot without `for` that is free by the web's own rule: clear of the owner, of the other Characters and of the townspeople.
-4. Else as in a Room without the field, but never on a spot `for` somebody else, nor within 1.5 tiles of it.
+4. Else the free half tile nearest to one of those spots, no further to a side of the screen than they are.
+5. Else as in a Room without the field. In a small Room with many in it, a tile from everybody will do: nobody is left out.
 
-Who has a spot `for` them gets it before the others are placed. They look `face` when put there, and stroll at most 1 tile from it; the others stroll as ever. A Character who is renamed is one without a spot of their own. In the kit's form: `standing 3 1.5 sw for <name>`; `town.py check` holds the spots against the ground, the start, the doorways and each other.
+**Somebody's own ground** is all within 3.5 tiles' walk of the spot `for` them, less what is under a tile from a stop of the townspeople. So it ends at the counter's end, not at a ring around the spot. Nobody else is put there by 3 to 5 or strolls there, Characters and townspeople alike; the owner may walk in where the ground is open. In a Room with `standing`, 4 and 5 leave out half tiles where a thing hides whoever stands there, and no Character strolls to one.
 
-The Guild Hall is the first: June behind her counter, three good spots before it. It is scenery like the rest: in no prompt and in no table until the web saves where somebody stands.
+Who has a saved spot is placed first, then who has a spot `for` them, then the others. On their own ground they look `face` when put there, and stroll at most 1 tile from their spot; the others stroll as ever. A Character who is renamed is one without a spot of their own. In the kit's form: `standing 3 1.5 sw for <name>`; `town.py check` holds the spots against the ground, the start, the doorways and each other.
+
+The Guild Hall is the first: June behind her counter, good spots before it. Thornbury's Store is the second, with Hazel behind hers. It is scenery like the rest: in no prompt and in no table until the web saves where somebody stands.
+
+### Behind a closed counter
+
+A counter may run from wall to wall, so that nobody walks round it. Whoever it belongs to then stands on ground of their own that the start does not reach. Such a spot is served with one more field, `rows`: strings as `ground.rows`, on the same half tiles, `1` where that Character can walk to from their spot.
+
+- `rows` is there only on a spot `for` somebody, and only when the start does not reach it. A spot the start does reach, such as June's in `brambleford-guild-hall-1`, is served as before.
+- No half tile of `rows` is in `ground.rows`, so every rule that reads the ground keeps the owner, the townspeople and the other Characters out.
+- The API works it out, as it does the ground, by the same rule: walkable, not closed, clear of every footprint, inside the picture, not hidden by a house. A spot in a wall or a thing gets no `rows`.
+- `PUT …/state` takes a half tile of `rows` for that Character only; for the owner or anybody else it is `422.004.149`, and nothing of that request is saved. `GET …/rooms/:placeId` answers it as saved. A Character who is renamed is answered the nearest ground before the counter.
+
+In the kit's form the floor behind the counter needs a `walk` line of its own. `town.py check` counts the spot as closed off, still refuses one in a wall or a thing or without a name, and holds that the owner comes within 3 tiles of it, to talk across.
 
 ## Database
 
@@ -155,7 +185,7 @@ The Guild Hall is the first: June behind her counter, three good spots before it
 
 `node apps/api/scripts/local-valcrest.mjs --time night --open cathedral,guild` with `npm run dev` running. It makes a Story whose Chat is in Valcrest and prints the page's address; `--story` and `--chat` change the light or doors of one it made; `--key` picks the layout, and without it a Place keeps the one it has. It refuses anything but a local dev or test database.
 
-`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake, Brambleford Green and the Guild Hall to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
+`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake, Brambleford Green, the Guild Hall and Thornbury's Store to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
 
 ## Out of scope
 
@@ -163,4 +193,4 @@ The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`, for Thornbury's Store, `painted-store.spec.ts`, for a closed counter, `painted-closed-counter.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

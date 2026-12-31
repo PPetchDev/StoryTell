@@ -105,6 +105,8 @@ export interface PaintedTownspeople {
 export interface PaintedStanding extends Spot {
     face: Face;
     for?: string;
+    /** Only behind a closed counter: the half tiles they walk on from there, as `ground.rows`. None is in the ground, so nobody else gets there. */
+    rows?: string[];
 }
 
 /** GET /painted-rooms/:key */
@@ -197,6 +199,31 @@ export class Ground {
         const bits = (lines: string[]) => Uint8Array.from(lines.join(''), (one) => (one === '1' ? 1 : 0));
         this.open = bits(data.rows);
         this.shaded = bits(data.shade);
+    }
+
+    /** The same ground with some of it closed. */
+    without(closed: (spot: Spot) => boolean): Ground {
+        return new Ground({ ...this.data, rows: this.data.rows.map((line, j) => Array.from(line, (one, i) => (one === '1' && !closed(this.spotOf(j * this.cols + i)) ? '1' : '0')).join('')) });
+    }
+
+    /** The ground no more than `far` tiles' walk from a spot of it, by half tiles straight and across. */
+    around(from: Spot, far: number): Ground {
+        const walk = new Map([[this.cell(from.col, from.row), 0]]);
+        const next = [...walk.keys()];
+        for (const cell of next) {
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    const to = cell + dy * this.cols + dx;
+                    const all = walk.get(cell)! + Math.hypot(dx, dy) * this.data.step;
+                    // Never between two corners that touch.
+                    if (!this.open[to] || Math.abs((to % this.cols) - (cell % this.cols)) > 1 || (dx && dy && (!this.open[cell + dx] || !this.open[cell + dy * this.cols]))) continue;
+                    if (all > far || all >= (walk.get(to) ?? Infinity) - 1e-6) continue;
+                    walk.set(to, all);
+                    next.push(to);
+                }
+            }
+        }
+        return this.without((spot) => !walk.has(this.cell(spot.col, spot.row)));
     }
 
     private cell(col: number, row: number): number {
@@ -535,11 +562,24 @@ export class DrawOrder {
     }
 }
 
+/** Behind a table with things on it, so much of the picture's top is beside whoever stands there, not over them. */
+const OVER_EDGE = 26;
+
 /** Whether a thing over 70 px high hides someone who stands behind it, so it turns see-through. */
 export function hides(thing: PlacedThing, spot: Spot): boolean {
     if (thing.height <= 70 || inFrontOf(spot, thing)) return false;
     const { x, y } = toPoint(spot);
-    return Math.abs(thing.x - x) < thing.width * 0.42 && y < thing.foot && y > thing.foot - thing.height + 14;
+    return Math.abs(thing.x - x) < thing.width * 0.42 && y < thing.foot && y > thing.foot - thing.height + OVER_EDGE;
+}
+
+/** So much of somebody's feet and legs may be behind a thing, in px of the drawing; a letter badge is no higher than this twice. */
+const LEGS = 16;
+
+/** Whether a thing of any height, such as a table with jars, covers more of someone who stands there than their legs. */
+export function tucksAway(thing: PlacedThing, spot: Spot): boolean {
+    if (inFrontOf(spot, thing)) return false;
+    const { x, y } = toPoint(spot);
+    return Math.abs(thing.x - x) < thing.width / 2 && y - LEGS > thing.foot - thing.height && y - PERSON.up < thing.foot;
 }
 
 // ---- light ----------------------------------------------------------------------------------------------------------

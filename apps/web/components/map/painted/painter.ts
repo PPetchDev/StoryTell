@@ -1,11 +1,11 @@
 import { pictureOf } from '@/lib/painted-picture';
 import { streakOf, Streak } from '@/lib/painted-river';
-import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, placeThings, Spot, toPoint } from '@/lib/painted-room';
+import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, Spot, toPoint } from '@/lib/painted-room';
 import { blend, fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
 import { banksNow, fliesNow, FLIES_STAND_AT, PaintedFireflies, PaintedFlame, PaintedLantern, PaintedMist, PaintedSteam, puffsNow, Swinging, swayNow, swingOn } from '@/lib/painted-moves';
 import { Town } from '@/lib/painted-town';
 import { gust, lean } from '@/lib/painted-wind';
-import { Atlas, Rect, RoomFiles } from './files';
+import { Atlas, placedThings, Rect, RoomFiles } from './files';
 import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight } from './indoors';
 import { BREATH, LightPools } from './pools';
 
@@ -553,10 +553,7 @@ export class Painter {
         const river = water && this.reader(water);
         for (const picture of [background, fits, things, glow, water, fountain, glass, sunDay, sunEvening, fire, ...[...sheets, ...flames].map((one) => one.picture)]) picture?.close();
 
-        this.things = placeThings(files.data.things, (name) => {
-            const rect = this.rects[name];
-            return rect ? { width: rect[2] * rect[6], height: rect[3] * rect[6], middle: files.atlas.middles[name] } : null;
-        });
+        this.things = placedThings(files.data, { rects: this.rects, middles: files.atlas.middles });
         this.order = new DrawOrder(this.things);
         this.shown = this.things.map(() => 1);
         this.onScreen = new Uint8Array(this.things.length);

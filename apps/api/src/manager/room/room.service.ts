@@ -139,10 +139,11 @@ export class RoomManagerService {
      */
     async setState(storyId: number, chatId: number, placeId: number, owner: RoomSpot | null | undefined, characters: RoomState['characters']): Promise<ChatRoomView> {
         const found = await this.openPlace(storyId, chatId, placeId);
-        const ids = new Set(found.cast.map((character) => character.id));
-        if (characters.some((spot) => !ids.has(spot.characterId))) throw new CharacterNotFoundError();
+        const names = new Map(found.cast.map((character) => [character.id, character.name]));
+        if (characters.some((spot) => !names.has(spot.characterId))) throw new CharacterNotFoundError();
         const painted = paintedRoomOf(found.place.paintedRoom);
-        if (painted && [...(owner ? [owner] : []), ...characters].some((spot) => !canStand(painted, spot))) throw new NobodyCanStandThereError();
+        // Behind a closed counter stands only whose it is.
+        if (painted && ((owner && !canStand(painted, owner)) || characters.some((spot) => !canStand(painted, spot, names.get(spot.characterId))))) throw new NobodyCanStandThereError();
         await this.rooms.saveState(chatId, found.place.id, owner, characters);
         return this.view(chatId, found);
     }
@@ -179,8 +180,9 @@ export class RoomManagerService {
         const state = await this.rooms.stateOf(chatId, place.id);
         const painted = paintedRoomOf(place.paintedRoom);
         // A spot saved before the painted Room's ground changed may be inside something now: the nearest ground then.
-        const kept = (spot: RoomSpot | null | undefined) => (spot && painted ? nearestGround(painted, spot) : (spot ?? null));
-        const spots = new Map(state.characters.map((spot) => [spot.characterId, kept(spot)]));
+        const kept = (spot: RoomSpot | null | undefined, name?: string) => (spot && painted ? nearestGround(painted, spot, name) : (spot ?? null));
+        const names = new Map(here.map((character) => [character.id, character.name]));
+        const spots = new Map(state.characters.map((spot) => [spot.characterId, kept(spot, names.get(spot.characterId))]));
         return {
             place: { id: place.id, name: place.name, floor: place.floor, x: place.x, y: place.y },
             room: place.room && { ...place.room, doors: place.room.doors.filter((door) => told.has(door.toPlaceId)) },

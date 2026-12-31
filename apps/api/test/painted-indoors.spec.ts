@@ -6,14 +6,16 @@ import { canStand } from '../src/model/stage/painted/painted-room.js';
 import type { PaintedRoom, PaintedStand } from '../src/model/stage/painted/painted-room.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
-// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House and the Guild Hall, and the way
+// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House, the Guild Hall and Thornbury's Store, and the way
 // between them, Valcrest and a grid Room. What holds for every painted Room is in painted-rooms.spec.ts.
 
 const CATHEDRAL = 'The Cathedral of Saint Lumen';
 const TEA_HOUSE = 'Brambleford Tea House';
 const HALL = 'Brambleford Guild Hall';
-const KEYS = { [CATHEDRAL]: 'cathedral-1', [TEA_HOUSE]: 'brambleford-tea-house-1', [HALL]: 'brambleford-guild-hall-1' };
-const INDOORS = Object.values(KEYS).map((key) => paintedRoomOf(key)!);
+const STORE = "Thornbury's Store";
+const KEYS = { [CATHEDRAL]: 'cathedral-1', [TEA_HOUSE]: 'brambleford-tea-house-1', [HALL]: 'brambleford-guild-hall-4', [STORE]: 'thornburys-store-2' };
+/** With the first Guild Hall, which is served until no Place has it. */
+const INDOORS = [...Object.values(KEYS), 'brambleford-guild-hall-1'].map((key) => paintedRoomOf(key)!);
 const TIMES = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night', 'none'] as const;
 const LOOKS = ['day', 'evening', 'night'] as const;
 const NO_OPS = '{"operations":[]}';
@@ -201,7 +203,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
     });
 
     it('never puts their townspeople or texts in a prompt or in the database', async () => {
-        const { storyId, chatId, room } = await createStory(['Valcrest', CATHEDRAL, TEA_HOUSE, HALL, 'Brambleford']);
+        const { storyId, chatId, room } = await createStory(['Valcrest', CATHEDRAL, TEA_HOUSE, HALL, STORE, 'Brambleford']);
         for (const [name, key] of Object.entries(KEYS)) {
             await play(storyId, chatId, name);
             await t.http.get(room(name)).expect(200);
@@ -210,7 +212,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
         }
         await play(storyId, chatId, 'Brambleford');
         const prompts = JSON.stringify(t.gateway.textCalls());
-        expect(t.gateway.textCalls('turn')).toHaveLength(7);
+        expect(t.gateway.textCalls('turn')).toHaveLength(9);
         const tables = await sql<{ name: string }>(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
         let stored = '';
         for (const { name } of tables) stored += (await sql<{ rows: string | null }>(`SELECT string_agg(to_jsonb(x.*)::text, ' ') AS rows FROM "${name}" x`))[0].rows ?? '';
@@ -222,7 +224,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
         expect(texts.length).toBeGreaterThan(45);
         expect(texts.filter(inside(prompts))).toEqual([]);
         expect(texts.filter(inside(stored))).toEqual([]);
-        expect(prompts).not.toMatch(/cathedral-1|tea-house-1|guild-hall-1/);
+        expect(prompts).not.toMatch(/cathedral-1|tea-house-1|guild-hall-\d|store-\d/);
         expect(prompts + stored).not.toMatch(/candles-end|by-the-fire|counter-low|"rounds"|sun-evening/);
     });
 });

@@ -28,7 +28,7 @@ import type {
     PaintedSeconds,
     PaintedSpot,
     PaintedStand,
-    PaintedStanding,
+    PaintedStandingServed,
     PaintedSteam,
     PaintedStop,
     PaintedSwarm,
@@ -88,9 +88,16 @@ export class PaintedStandDTO extends PaintedSpotDTO implements PaintedStand {
     face: PaintedFace;
 }
 
-export class PaintedStandingDTO extends PaintedStandDTO implements PaintedStanding {
+export class PaintedStandingDTO extends PaintedStandDTO implements PaintedStandingServed {
     @ApiPropertyOptional({ description: 'The name of the one Character it is for, as the Story gives it; nobody else is put there.' })
     for?: string;
+
+    @ApiPropertyOptional({
+        type: [String],
+        description:
+            "Only for a spot `for` somebody behind a closed counter: the half tiles they can walk to from there, as `ground.rows`. None of them is in `ground`: nobody else gets there, and only that Character's spot is saved on them.",
+    })
+    rows?: string[];
 }
 
 export class PaintedArtDTO implements PaintedArt {
@@ -120,7 +127,7 @@ export class PaintedGroundDTO implements PaintedGround {
     @ApiProperty({ description: 'Tiles between two characters or two strings: 0.5.' })
     step: number;
 
-    @ApiProperty({ type: [String], description: "A string a row, a character a column: '1' where feet may stand. A spot is saved only on one of these." })
+    @ApiProperty({ type: [String], description: "A string a row, a character a column: '1' where feet may stand. A spot is saved only on one of these, or on the `rows` of a Character's own `standing`." })
     rows: string[];
 
     @ApiProperty({ type: [String], description: "The same half tiles: '1' in the shadow of a house." })

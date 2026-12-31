@@ -12,7 +12,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // The village Brambleford (.scratch/painted-rooms/spec.md, "The village"): a painted Room outdoors, joined to Valcrest, the Tea
 // House and four grid Rooms. What holds for every painted Room is in painted-rooms.spec.ts, the Rooms indoors in painted-indoors.spec.ts.
 
-const KEY = 'brambleford-2';
+const KEY = 'brambleford-3';
 const VILLAGE = 'Brambleford';
 const TEA_HOUSE = 'Brambleford Tea House';
 const COTTAGE = "Rin's Lakeside Cottage";
@@ -178,6 +178,32 @@ describe('The village (HTTP)', () => {
         expect((await save({ col: 26, row: 22 }).expect(422)).body.error.code).toBe('422.004.149');
     });
 
+    it.each([
+        ['brambleford-2', KEY],
+        ['lakeside-cottage-1', 'lakeside-cottage-2'],
+        ['hushwood-1', 'hushwood-2'],
+        ['mirror-lake-1', 'mirror-lake-2'],
+    ])('serves %s until its Place has %s, the same but for its pictures: whoever stands there stays there, going and coming back', async (former, key) => {
+        const { name } = paintedRoomOf(key)!;
+        expect((await t.http.get(`/api/painted-rooms/${former}`).expect(200)).body).toEqual({ ...(await t.http.get(`/api/painted-rooms/${key}`).expect(200)).body, key: former });
+        const { storyId, chatId, ids, url, get } = await createStory([...new Set([name, VILLAGE])]);
+        const paint = (to: string | null) => t.http.put(`${places(storyId)}/${ids[name]}/painted-room`).send({ key: to }).expect(200);
+        if (!PAINTED[name]) await t.http.put(`${places(storyId)}/${ids[name]}/room`).send({ room: null }).expect(200);
+        await paint(former);
+        await play(storyId, chatId, name);
+        const nara = (await get(name)).characters[0].characterId as number;
+        const [owner, hers] = [paintedRoomOf(key)!.doors[0].step, paintedRoomOf(key)!.start].map(({ col, row }) => ({ col, row }));
+        await t.http.put(`${url(name)}/state`).send({ owner, characters: [{ characterId: nara, ...hers }] }).expect(200);
+        const spots = () => sql(`SELECT owner_col, owner_row, updated_at::text, c.col, c."row" FROM chat_room_state s JOIN chat_room_character c USING (chat_id, place_id) WHERE chat_id = ${chatId}`);
+        const stood = await spots();
+        expect(stood).toHaveLength(1);
+        for (const to of [key, former]) {
+            await paint(to);
+            expect(await get(name)).toMatchObject({ painted: { key: to }, owner, characters: [{ characterId: nara, ...hers }] });
+            expect(await spots()).toEqual(stood);
+        }
+    });
+
     it('never puts its villagers or texts in a prompt or in the database', async () => {
         const { storyId, chatId, get } = await createStory([VILLAGE, 'Valcrest']);
         await play(storyId, chatId, VILLAGE);
@@ -218,20 +244,18 @@ describe('The village (HTTP)', () => {
         const pages = Object.fromEntries([...stdout.matchAll(/^(.+): \S+\/room\/(\d+)$/gm)].map(([, name, id]) => [name, Number(id)]));
         expect(Object.keys(pages).slice(1)).toEqual([CATHEDRAL, TEA_HOUSE, VILLAGE, COTTAGE, ON_GRID[2], 'Mirror Lake', ON_GRID[3], ON_GRID[0], ON_GRID[1]]);
         const get = async (id: number) => (await t.http.get(`/api/stories/${storyId}/chats/${chatId}/rooms/${id}`).expect(200)).body;
-        const [square, cathedral, tea, village, cottage, wood, lake, green, hall, ...grid] = Object.values(pages);
+        const [square, cathedral, tea, village, cottage, wood, lake, green, hall, store] = Object.values(pages);
         const doorsOf = async (id: number) => (await get(id)).painted.doors.map((door: { toPlaceId: number; open: boolean }) => [door.toPlaceId, door.open]);
         expect(await doorsOf(square)).toEqual([[cathedral, true], [expect.any(Number), false], [expect.any(Number), false], [village, true]]);
         expect(await doorsOf(cathedral)).toEqual([[square, true]]);
         expect(await doorsOf(tea)).toEqual([[village, true]]);
-        expect(await doorsOf(village)).toEqual([[tea, true], [hall, true], [grid[0], true], [square, true], [wood, true], [green, true]]);
+        expect(await doorsOf(village)).toEqual([[tea, true], [hall, true], [store, true], [square, true], [wood, true], [green, true]]);
         expect(await doorsOf(cottage)).toEqual([[wood, true], [lake, true]]);
         expect(await doorsOf(wood)).toEqual([[village, true], [cottage, true], [lake, true]]);
         expect(await doorsOf(lake)).toEqual([[cottage, true], [wood, true]]);
         expect(await doorsOf(green)).toEqual([[village, true]]);
-        expect(await doorsOf(hall)).toEqual([[village, true]]);
-        expect(grid).toHaveLength(1);
+        for (const id of [hall, store]) expect(await doorsOf(id)).toEqual([[village, true]]);
         const front = (toPlaceId: number) => ({ col: 6, row: 17, w: 2, h: 1, toPlaceId });
-        for (const id of grid) expect((await get(id)).room.doors).toEqual([front(village)]);
         const { places: all } = (await t.http.get(places(storyId)).expect(200)).body as { places: { id: number; name: string; insideId: number | null; hiddenUntilVisited: boolean }[] };
         expect(all.filter((place) => place.insideId === null).map((place) => place.name).sort()).toEqual([VILLAGE, 'Mirror Lake', COTTAGE, 'The Hushwood', 'Valcrest']);
         expect([square, village, lake].map((id) => all.filter((place) => place.insideId === id).length)).toEqual([7, 4, 1]);
@@ -246,7 +270,7 @@ describe('The village (HTTP)', () => {
         await asGrid(wood, { pieces: [], doors: [front(village), { ...front(cottage), row: 0 }] });
         await asGrid(lake, { pieces: [], doors: [front(cottage), { ...front(wood), row: 0 }] });
         await asGrid(green, { pieces: [], doors: [front(village)] });
-        await asGrid(hall, { pieces: [], doors: [front(village)] });
+        for (const id of [hall, store]) await asGrid(id, { pieces: [], doors: [front(village)] });
 
         const lay = async (layout: object) => {
             await asGrid(village, layout);
@@ -255,10 +279,11 @@ describe('The village (HTTP)', () => {
         };
         const once = { pieces: [], doors: [{ col: 6, row: 0, w: 2, h: 1, toPlaceId: tea }, { col: 6, row: 17, w: 2, h: 1, toPlaceId: square }] };
         expect((await lay(once)).painted).toMatchObject({ key: KEY, timeOfDay: 'night' });
-        expect((await get(wood)).painted.key).toBe('hushwood-1');
-        expect((await get(lake)).painted.key).toBe('mirror-lake-1');
+        expect((await get(wood)).painted.key).toBe('hushwood-2');
+        expect((await get(lake)).painted.key).toBe('mirror-lake-2');
         expect((await get(green)).painted.key).toBe('brambleford-green-1');
-        expect((await get(hall)).painted.key).toBe('brambleford-guild-hall-1');
+        expect((await get(hall)).painted.key).toBe('brambleford-guild-hall-4');
+        expect((await get(store)).painted.key).toBe('thornburys-store-2');
         const mine = { pieces: [{ piece: 'well', col: 6, row: 8, w: 2, h: 2 }], doors: [] };
         await asGrid(wood, mine);
         await asGrid(green, mine);

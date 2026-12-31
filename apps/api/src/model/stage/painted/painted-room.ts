@@ -1,4 +1,5 @@
 import type { TimeOfDay } from '../../chat/time-of-day.js';
+import { placeKey } from '../room-layout.js';
 
 /**
  * Painted Rooms (.scratch/painted-rooms/spec.md): a Place drawn as one large picture with loose
@@ -162,6 +163,15 @@ export interface PaintedTownspeople {
 export interface PaintedStanding extends PaintedStand {
     /** The name of the one Character it is for; nobody else is put there. */
     for?: string;
+}
+
+/** The same as it is served. */
+export interface PaintedStandingServed extends PaintedStanding {
+    /**
+     * Only for a spot `for` somebody behind a closed counter: the half tiles they can walk to from there, as `ground.rows`.
+     * Theirs alone. None of them is in `ground`, so the owner and everybody else never gets there.
+     */
+    rows?: string[];
 }
 
 /** The lights of an indoor Room; each Time of day has one of them (the web's own mapping, as outdoors). */
@@ -333,8 +343,9 @@ export interface PaintedGround {
 }
 
 /** A painted Room as it is served: its data with the ground worked out. */
-export interface PaintedRoom extends Omit<PaintedRoomData, 'walkable' | 'closed' | 'hidden' | 'shade'> {
+export interface PaintedRoom extends Omit<PaintedRoomData, 'walkable' | 'closed' | 'hidden' | 'shade' | 'standing'> {
     ground: PaintedGround;
+    standing?: PaintedStandingServed[];
 }
 
 /** The Room as anyone may read it: without its hidden doors. */
@@ -347,6 +358,7 @@ const within = (area: PaintedArea, col: number, row: number) => col >= area.from
 /**
  * Works out where feet may stand: a half tile on a walkable area, off the closed ones, clear of
  * every footprint, inside the picture, not hidden by a painted house, and joined to the start.
+ * A spot `for` somebody on free half tiles the start does not reach gets those as its own `rows`.
  */
 export function paintedRoom(data: PaintedRoomData): PaintedRoom {
     const { walkable, closed, hidden, shade, ...rest } = data;
@@ -361,35 +373,58 @@ export function paintedRoom(data: PaintedRoomData): PaintedRoom {
         !data.things.some((thing) => Math.abs(col - thing.col) < thing.w / 2 + CLEAR && Math.abs(row - thing.row) < thing.h / 2 + CLEAR);
     const open = Array.from({ length: rows }, (_, j) => Array.from({ length: cols }, (__, i) => free(fromCol + i * step, fromRow + j * step, i, j)));
 
+    /** Every free half tile one can walk to from a spot, a string a row. */
+    const joined = (from: PaintedSpot) => {
+        const reached = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
+        const queue: [number, number][] = [[(from.col - fromCol) / step, (from.row - fromRow) / step]];
+        while (queue.length > 0) {
+            const [i, j] = queue.pop()!;
+            if (!open[j]?.[i] || reached[j][i]) continue;
+            reached[j][i] = true;
+            queue.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+        }
+        return reached.map((line) => line.map((one) => (one ? '1' : '0')).join(''));
+    };
     // Only what the start can reach is ground: a pocket behind a stall is not.
-    const joined = Array.from({ length: rows }, () => new Array<boolean>(cols).fill(false));
-    const queue: [number, number][] = [[(data.start.col - fromCol) / step, (data.start.row - fromRow) / step]];
-    while (queue.length > 0) {
-        const [i, j] = queue.pop()!;
-        if (!open[j]?.[i] || joined[j][i]) continue;
-        joined[j][i] = true;
-        queue.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
-    }
-    return { ...rest, ground: { fromCol, fromRow, step, rows: joined.map((line) => line.map((one) => (one ? '1' : '0')).join('')), shade } };
+    const ground = { fromCol, fromRow, step, rows: joined(data.start), shade };
+    const served = (one: PaintedStanding): PaintedStandingServed => {
+        if (one.for === undefined || standsOn(ground.rows, one)) return one;
+        const own = joined(one);
+        return standsOn(own, one) ? { ...one, rows: own } : one;
+    };
+    return { ...rest, ...(rest.standing ? { standing: rest.standing.map(served) } : {}), ground };
 }
 
-/** True for a half tile of the ground. */
-export function canStand(room: PaintedRoom, spot: PaintedSpot): boolean {
-    const { fromCol, fromRow, step, rows } = room.ground;
+/** Whether a spot is one of the half tiles in these rows. */
+function standsOn(rows: string[], spot: PaintedSpot): boolean {
+    const { fromCol, fromRow, step } = PAINTED_GRID;
     return rows[(spot.row - fromRow) / step]?.[(spot.col - fromCol) / step] === '1';
 }
 
-/** That spot when it is ground, else the nearest half tile that is. */
-export function nearestGround(room: PaintedRoom, to: PaintedSpot): PaintedSpot {
-    const { fromCol, fromRow, step, rows } = room.ground;
+/** The ground, and with a Character's name what is theirs alone behind a closed counter; names as the web compares them. */
+function groundsOf(room: PaintedRoom, name?: string): string[][] {
+    const own = name === undefined ? [] : (room.standing ?? []).filter((one) => one.rows && one.for !== undefined && placeKey(one.for) === placeKey(name));
+    return [room.ground.rows, ...own.map((one) => one.rows!)];
+}
+
+/** True for a half tile of the ground; with a Character's name, of the ground that is only theirs too. */
+export function canStand(room: PaintedRoom, spot: PaintedSpot, name?: string): boolean {
+    return groundsOf(room, name).some((rows) => standsOn(rows, spot));
+}
+
+/** That spot when one can stand there, as `canStand` has it, else the nearest half tile where one can. */
+export function nearestGround(room: PaintedRoom, to: PaintedSpot, name?: string): PaintedSpot {
+    const { fromCol, fromRow, step } = PAINTED_GRID;
     let nearest: PaintedSpot = { col: room.start.col, row: room.start.row };
     let least = Infinity;
-    rows.forEach((line, j) => {
-        for (let i = line.indexOf('1'); i !== -1; i = line.indexOf('1', i + 1)) {
-            const spot = { col: fromCol + i * step, row: fromRow + j * step };
-            const far = (spot.col - to.col) ** 2 + (spot.row - to.row) ** 2;
-            if (far < least) [nearest, least] = [spot, far];
-        }
-    });
+    for (const rows of groundsOf(room, name)) {
+        rows.forEach((line, j) => {
+            for (let i = line.indexOf('1'); i !== -1; i = line.indexOf('1', i + 1)) {
+                const spot = { col: fromCol + i * step, row: fromRow + j * step };
+                const far = (spot.col - to.col) ** 2 + (spot.row - to.row) ** 2;
+                if (far < least) [nearest, least] = [spot, far];
+            }
+        });
+    }
     return nearest;
 }

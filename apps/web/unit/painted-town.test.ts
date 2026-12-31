@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
 import { isOutside, Townsperson } from '../lib/painted-day';
-import { distance, PaintedRoomData, PaintedRoomInChat, Spot } from '../lib/painted-room';
+import { distance, Ground, PaintedRoomData, PaintedRoomInChat, placeThings, Spot, tucksAway } from '../lib/painted-room';
 import { Town, TownEvents } from '../lib/painted-town';
 
 const room = paintedRoomOf('valcrest-2') as PaintedRoomData;
@@ -268,4 +268,148 @@ describe('a Room that says where Characters stand', () => {
             expect(walked, 'but she does stroll').toBeGreaterThan(0.4);
         }
     });
+});
+
+describe.each([
+    ['brambleford-guild-hall-1', 'Juniper "June" Verdane', [{ col: 5, row: 1.5 }, { col: 1, row: 1 }], [{ col: 3, row: 4.5 }, { col: 6.5, row: 4.5 }]],
+    ['brambleford-guild-hall-4', 'Juniper "June" Verdane', [{ col: 1, row: 1 }, { col: 11, row: 2.5 }], [{ col: 2.5, row: 5 }, { col: 7.5, row: 5 }, { col: 14, row: 1.5 }]],
+    ['thornburys-store-2', 'Hazel Thornbury', [{ col: 1.5, row: 0.5 }, { col: 6.5, row: 1.5 }], [{ col: 2.5, row: 4 }, { col: 8, row: 3 }, { col: 8, row: 2 }]],
+] as const)('behind the counter of %s', (key, name, behind, before) => {
+    const data = paintedRoomOf(key) as PaintedRoomData;
+    const [own] = data.standing!;
+    const times = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night'] as const;
+    const others = ['Nara', 'Rin', 'Tobias'];
+    const open = (seed: number, time: (typeof times)[number], more: { owner?: Spot; from?: number; at?: Spot; hidden?: (spot: Spot) => boolean } = {}) =>
+        new Town(data, { key, timeOfDay: time, doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner: more.owner ?? null, from: more.from ?? null, hidden: more.hidden, characters: [...others, name].map((one, id) => ({ id, name: one, at: id === 0 ? (more.at ?? null) : null, look: `letter-${id}` })) }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(seed));
+    const closed = own.rows && new Ground({ ...data.ground, rows: own.rows });
+    const theirs = (one: Town, spot: Spot) => (closed ? closed.isGround(spot) : one.ground.isGround(spot) && !(one as unknown as { shared: Ground }).shared.isGround(spot));
+
+    it('is all of it theirs, nothing before it, and nothing a townsperson comes for', () => {
+        const one = open(1, 'noon');
+        expect(behind.map((spot) => theirs(one, spot))).toEqual(behind.map(() => true));
+        expect(before.map((spot) => theirs(one, spot))).toEqual(before.map(() => false));
+        expect(data.townspeople.stops.filter((stop) => theirs(one, stop))).toEqual([]);
+    });
+
+    it('stands whose it is, at every opening', { timeout: 60_000 }, () => {
+        for (const time of times) for (let i = 0; i < 60; i++) for (const from of [undefined, 1]) {
+            const { characters } = open(i * 77 + 5, time, { from });
+            expect(characters.map((one) => one.id), 'nobody is left out').toEqual([0, 1, 2, 3]);
+            expect(distance(characters[3].at, own)).toBe(0);
+        }
+    });
+
+    it.skipIf(closed)('makes room for whoever has the very spot already: they stand beside, still behind it', () => {
+        for (const more of [{ owner: own }, { at: own }]) {
+            const one = open(5, 'noon', more);
+            expect(theirs(one, one.characters[3].at)).toBe(true);
+            for (const other of [one.owner, one.characters[0]]) expect(distance(one.characters[3].at, other.at)).toBeGreaterThanOrEqual(1);
+        }
+    });
+
+    it('walks nobody else, and no Character stops behind a thing', { timeout: 60_000 }, () => {
+        const things = placeThings(data.things, () => ({ width: 60, height: 60 }));
+        const hidden = (spot: Spot) => things.some((thing) => tucksAway(thing, spot));
+        for (const time of times) {
+            const one = open(9, time, { hidden });
+            for (let i = 0; i < 240 * 20; i++) {
+                one.step(1 / 20, null);
+                const walking = [...one.people.filter(isOutside), ...one.characters.slice(0, 3)];
+                expect(walking.filter((who) => theirs(one, who.at)).map((who) => who.look)).toEqual([]);
+                expect(one.characters.slice(0, 3).filter((who) => !who.moving && distance(who.at, who.path.at(-1) ?? who.at) === 0 && hidden(who.at) && data.standing!.every((spot) => distance(spot, who.at) > 0)).map((who) => who.at)).toEqual([]);
+            }
+        }
+    });
+});
+
+describe.each([
+    ['brambleford-guild-hall-4', 'Juniper "June" Verdane', 'Talk to June', { col: 4, row: 4.5 }],
+    ['thornburys-store-2', 'Hazel Thornbury', 'Talk to Hazel', { col: 2.5, row: 4 }],
+] as const)('the closed counter of %s', (key, name, words, before) => {
+    const data = paintedRoomOf(key) as PaintedRoomData;
+    const [own] = data.standing!;
+    const theirs = new Ground({ ...data.ground, rows: own.rows! });
+    const open = (more: { owner?: Spot; at?: Spot; nara?: Spot; alone?: boolean } = {}) => {
+        const say = vi.fn<TownEvents['say']>();
+        const characters = [{ id: 1, name: 'Nara', at: more.nara ?? null, look: 'letter-1' }, { id: 2, name, at: more.at ?? null, look: 'letter-2' }];
+        const room = more.alone ? { ...data, townspeople: { ...data.townspeople, walkers: [] } } : data;
+        return { say, one: new Town(room, { key, timeOfDay: 'noon', doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner: more.owner ?? null, from: null, characters }, { say, enter() {}, stopped() {}, effect() {} }, numbers(3)) };
+    };
+
+    it('keeps the owner out, wherever they tap or push, and anybody else who was saved there', () => {
+        const { one } = open({ owner: own, nara: own });
+        expect(theirs.isGround(one.owner.at)).toBe(false);
+        expect(theirs.isGround(one.characters[0].at)).toBe(false);
+        expect(one.characters[1].at).toEqual({ col: own.col, row: own.row });
+        one.walkTo(own);
+        for (const push of [{ cols: -1, rows: -1 }, { cols: 0, rows: -1 }, { cols: 1, rows: -1 }, { cols: -1, rows: 0 }]) {
+            for (let i = 0; i < 60 * 8; i++) {
+                one.step(1 / 60, i < 60 * 4 ? null : push);
+                expect(theirs.isGround(one.owner.at)).toBe(false);
+            }
+        }
+    });
+
+    it('has them stroll behind it, saves their spot there, and puts them back on it', () => {
+        const { one } = open({ owner: own });
+        const who = one.characters[1];
+        let walked = 0;
+        for (let i = 0; i < 300 * 20; i++) {
+            one.step(1 / 20, null);
+            expect(theirs.isGround(who.at)).toBe(true);
+            expect(distance(who.at, own)).toBeLessThanOrEqual(1.001);
+            walked = Math.max(walked, distance(who.at, own));
+        }
+        expect(walked).toBeGreaterThan(0.4);
+        const saved = one.spots().characters[1];
+        expect(theirs.isGround(saved)).toBe(true);
+        const beside = { col: own.col + 0.5, row: own.row };
+        expect(open({ at: beside, owner: one.owner.at }).one.characters[1].at).toEqual(beside);
+    });
+
+    it('is talked across: the owner walks up to it, both turn to each other, and she waits until the box closes', () => {
+        const { one, say } = open();
+        const who = one.characters[1];
+        const [usable] = one.across;
+        expect(one.usableOf(who)).toBe(usable);
+        expect(one.usableOf(one.characters[0]), 'one on the same ground is only in the way').toBeUndefined();
+        expect(one.label(usable)).toBe(words);
+        one.walkToUse(usable);
+        for (let i = 0; i < 60 * 20 && !one.busy; i++) one.step(1 / 60, null);
+        expect(say).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name, inChat: true }));
+        expect(distance(one.owner.at, own)).toBeLessThanOrEqual(3);
+        expect(one.current).toBe(usable);
+        const at = { ...who.at };
+        run(one, 20);
+        expect(who.at).toEqual(at);
+        one.listenAgain();
+        expect(who.held).toBe(false);
+    });
+
+    it('has their label before the counter, without a tap', () => {
+        const { one } = open({ owner: before, alone: true });
+        run(one, 0.1);
+        expect(one.label(one.current!)).toBe(words);
+    });
+});
+
+it('from the door of the larger Guild Hall a tap at the far end of the Mess Hall walks there, through the way in the low wall', () => {
+    const data = paintedRoomOf('brambleford-guild-hall-4') as PaintedRoomData;
+    const one = new Town(data, { key: data.key, timeOfDay: 'noon', doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner: null, from: null, characters: [] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(3));
+    expect(one.walkTo({ col: 23, row: 3 })).toEqual({ col: 23, row: 3 });
+    const through: number[] = [];
+    for (let i = 0; i < 60 * 25 && distance(one.owner.at, { col: 23, row: 3 }) > 0.01; i++) {
+        one.step(1 / 60, null);
+        if (Math.abs(one.owner.at.col - 11.5) < 0.1) through.push(one.owner.at.row);
+    }
+    expect(one.owner.at).toEqual({ col: 23, row: 3 });
+    expect(through.length).toBeGreaterThan(0);
+    for (const row of through) expect(row >= 10 && row <= 12).toBe(true);
+});
+
+it('a thing tucks away who stands right behind it, not who shows over it, beside it or before it', () => {
+    const [table] = placeThings([{ picture: 'table', col: 5, row: 5, w: 2, h: 1 }], () => ({ width: 80, height: 60 }));
+    const at = (col: number, row: number) => tucksAway(table, { col, row });
+    expect([at(4.5, 4), at(3.5, 4)]).toEqual([true, true]);
+    expect([at(2, 2), at(7, 3), at(5, 6)]).toEqual([false, false, false]);
 });

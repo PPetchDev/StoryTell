@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * Mirror Lake, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from mirror-lake.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const MIRROR_LAKE_1: PaintedRoomData = {
-    key: 'mirror-lake-1',
+export const MIRROR_LAKE_2: PaintedRoomData = {
+    key: 'mirror-lake-2',
     name: 'Mirror Lake',
     art: { width: 3000, height: 1920, scale: 1.5, left: -1000, top: -130 },
     start: { col: 33, row: 37, face: 'ne' },

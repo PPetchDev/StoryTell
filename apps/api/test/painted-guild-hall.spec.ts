@@ -8,7 +8,9 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // every Room indoors, its texts kept out of prompts and tables too, is in painted-indoors.spec.ts.
 
 const HALL = 'Brambleford Guild Hall';
-const KEY = 'brambleford-guild-hall-1';
+const KEY = 'brambleford-guild-hall-4';
+/** The first one, on live before it: served until no Place has it. */
+const FIRST = 'brambleford-guild-hall-1';
 const VILLAGE = 'Brambleford';
 const JUNE = 'Juniper "June" Verdane';
 const NO_OPS = '{"operations":[]}';
@@ -19,27 +21,33 @@ const standing = hall.standing!;
 const far = (a: { col: number; row: number }, b: { col: number; row: number }) => Math.hypot(a.col - b.col, a.row - b.row);
 
 describe('where Characters stand', () => {
-    it('is told by the Guild Hall alone: June behind her counter, then three good spots for anyone', () => {
+    it('has June behind her closed counter in the Guild Hall, then four good spots for anyone', () => {
         expect(standing).toEqual([
-            { col: 3, row: 1.5, face: 'sw', for: JUNE },
-            { col: 6.5, row: 4.5, face: 'sw' },
-            { col: 2.5, row: 6.5, face: 'se' },
-            { col: 3.5, row: 9, face: 'ne' },
+            { col: 4, row: 2, face: 'sw', for: JUNE, rows: expect.any(Array) },
+            { col: 6, row: 5.5, face: 'sw' },
+            { col: 8, row: 10.5, face: 'nw' },
+            { col: 2.5, row: 8.5, face: 'se' },
+            { col: 5.5, row: 9, face: 'sw' },
         ]);
-        // Before the common table, not behind it, where it would be drawn see-through at the first look.
-        expect(hall.start).toEqual({ col: 4, row: 5.5, face: 'ne' });
-        expect(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.standing)).toEqual([KEY]);
+        expect(hall.start).toEqual({ col: 3, row: 11, face: 'ne' });
         // Behind it: the wall at her back, the counter before her.
         const counter = hall.things.find((thing) => thing.use === 'counter')!;
         expect(standing[0].row).toBeLessThan(counter.row - counter.h / 2);
     });
 
     it('is on the ground, clear of the start, the door, one another, and for June of every stop of the townspeople', () => {
-        expect(standing.filter((spot) => !canStand(hall, spot))).toEqual([]);
+        expect(standing.filter((spot) => !canStand(hall, spot, spot.for))).toEqual([]);
         for (const [i, spot] of standing.entries()) {
             for (const other of [hall.start, ...hall.doors.map((door) => door.step), ...standing.slice(0, i)]) expect(far(spot, other), JSON.stringify([spot, other])).toBeGreaterThanOrEqual(1.5);
         }
         expect(Math.min(...hall.townspeople.stops.map((stop) => far(standing[0], stop)))).toBeGreaterThanOrEqual(1.5);
+    });
+
+    it('still serves the first Hall as it is on live: June at the end of an open counter, on ground like any other', () => {
+        const first = paintedRoomOf(FIRST)!;
+        expect(first.standing![0]).toEqual({ col: 3, row: 1.5, face: 'sw', for: JUNE });
+        expect(canStand(first, first.standing![0])).toBe(true);
+        expect(first.name).toBe(hall.name);
     });
 });
 
@@ -71,7 +79,7 @@ describe('Brambleford Guild Hall (HTTP)', () => {
         const fieldsOf = (name: string) => Object.keys((schemas![name] as { properties: object }).properties);
         const told = fieldsOf('PaintedRoomResponseBodyDTO');
         for (const key of PAINTED_ROOM_KEYS) expect(Object.keys(paintedRoomOf(key)!).filter((field) => !told.includes(field)), key).toEqual([]);
-        expect(fieldsOf('PaintedStandingDTO').sort()).toEqual(['col', 'face', 'for', 'row']);
+        expect(fieldsOf('PaintedStandingDTO').sort()).toEqual(['col', 'face', 'for', 'row', 'rows']);
     });
 
     it('takes the place of its grid once that is out, joins Brambleford both ways, and leaves a spot to the web until one is saved', async () => {
@@ -82,7 +90,7 @@ describe('Brambleford Guild Hall (HTTP)', () => {
         const places = `/api/stories/${storyId}/places`;
         const add = async (name: string) => ((await t.http.post(places).send({ name }).expect(201)).body.places as { id: number }[]).at(-1)!.id;
         const [village, id] = [await add(VILLAGE), await add(HALL)];
-        await t.http.put(`${places}/${village}/painted-room`).send({ key: 'brambleford-2' }).expect(200);
+        await t.http.put(`${places}/${village}/painted-room`).send({ key: 'brambleford-3' }).expect(200);
         // The grid with one door that it has on live.
         await t.http.put(`${places}/${id}/room`).send({ room: { pieces: [], doors: [{ col: 0, row: 5, w: 1, h: 2, toPlaceId: village }] } }).expect(200);
         expect((await t.http.put(`${places}/${id}/painted-room`).send({ key: KEY }).expect(409)).body.error.code).toBe('409.003.180');
@@ -102,7 +110,7 @@ describe('Brambleford Guild Hall (HTTP)', () => {
         const june = body.characters.find((one: { name: string }) => one.name === standing[0].for);
         expect(june).toMatchObject({ col: null, row: null });
 
-        const elsewhere = { characterId: june.characterId, col: 6.5, row: 4.5 };
+        const elsewhere = { characterId: june.characterId, col: 6, row: 5.5 };
         await t.http.put(`${room(id)}/state`).send({ characters: [elsewhere] }).expect(200);
         expect((await t.http.get(room(id)).expect(200)).body.characters.find((one: { name: string }) => one.name === JUNE)).toMatchObject(elsewhere);
     });

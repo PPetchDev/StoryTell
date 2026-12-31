@@ -99,7 +99,7 @@ describe('a day for everybody', () => {
         }
     });
 
-    it.each(['valcrest-2', 'brambleford-2', 'cathedral-1', 'brambleford-tea-house-1'])('lets nobody who has stopped cover somebody else in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
+    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('lets nobody who has stopped cover somebody else in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const chat = { key, timeOfDay: null, doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i === 0 ? 7 : null, open: true })) };
         for (const time of ['morning', 'evening'] as const) {
@@ -124,7 +124,7 @@ describe('a day for everybody', () => {
         }
     });
 
-    it.each(['valcrest-2', 'brambleford-2', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
+    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const one = new Town(data, { key, timeOfDay: 'evening', doors: [] }, { owner: null, from: null, characters: [{ id: 1, name: 'Mother Liora Halvendel', at: null, look: 'liora' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
         const { owner } = one;
