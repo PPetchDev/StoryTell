@@ -81,6 +81,19 @@ describe('the way out of a painted Room', () => {
         expect(town.wayOut!.door.key).toBe('lake-path');
     });
 
+    it('is not named at another open door: each has its own label there; a closed one, or the only one, changes nothing', () => {
+        const data = paintedRoomOf('valcrest-3') as PaintedRoomData;
+        const at = (key: string, closed: readonly string[] = []) => {
+            const { step } = data.doors.find((door) => door.key === key)!;
+            return new Town(data, { key: data.key, timeOfDay: 'noon', doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i + 1, open: !closed.includes(door.key) })) }, { owner: step, from: null, characters: [] }, { say: vi.fn(), enter: vi.fn(), stopped: vi.fn(), effect: vi.fn() }, () => 0.5);
+        };
+        expect(data.doors.length).toBeGreaterThan(5);
+        expect(Object.fromEntries(data.doors.map(({ key }) => [key, at(key).atAnotherDoor]))).toEqual(Object.fromEntries(data.doors.map(({ key }, i) => [key, i > 0])));
+        expect(at('palace', ['palace']).atAnotherDoor).toBe(false);
+        expect(open('valcrest-3', () => true).atAnotherDoor, 'in the middle of the square').toBe(false);
+        for (const key of ['cathedral-1', 'brambleford-tea-house-1']) expect(open(key, () => true).atAnotherDoor).toBe(false);
+    });
+
     it('is only for the first look: a step ends it, standing or bumping into somebody does not', () => {
         const town = open('hushwood-2', () => true);
         for (let i = 0; i < 60; i++) town.step(1 / 60, null);

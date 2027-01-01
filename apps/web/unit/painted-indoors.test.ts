@@ -8,7 +8,7 @@ import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
 import { boxOf, fillPools, heartOf, indoorAim, indoorZoom, insideRoom, lookNow, onlyLook, PaintedIndoors, poolMap, towards, withThem } from '../lib/painted-indoors';
 import { AIM_UP, CLOSEST, Ground, PaintedRoomData, Spot, toPoint } from '../lib/painted-room';
 import { Town } from '../lib/painted-town';
-import { characterSheet, ownerSheet } from '../lib/walk-sheet';
+import { ownerSheet } from '../lib/walk-sheet';
 
 const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-5', 'thornburys-store-2', 'valcrest-guild-hq-3', 'aurum-exchange-1'] as const;
 const rooms = KEYS.map((key) => {
@@ -27,12 +27,11 @@ describe.each(rooms)('the pictures of $key', ({ room, indoors, folder }) => {
         expect([...room.things.map((thing) => thing.picture), ...people, 'dot', 'disc', 'ring'].filter((name) => !atlas.rects[name])).toEqual([]);
     });
 
-    it('has the window glass, the sun and the fire its data names, and weighs under 4 MB with everybody', () => {
+    it('has the window glass, the sun and the fire its data names, and weighs under 1.5 MB with the owner: all that the Room waits for', () => {
         const light = ['glass', indoors.looks.day.sun?.picture, indoors.looks.evening.sun?.picture, indoors.fire?.picture].flatMap((name) => (name ? [`${name}.webp`] : []));
         const own = [...Object.keys(atlas.bytes), ...light].map((name) => statSync(path.join(folder, name)).size);
         const owner = statSync(path.resolve(import.meta.dirname, `../public${ownerSheet.url}`)).size;
-        const liora = statSync(path.resolve(import.meta.dirname, `../public${characterSheet('liora').url}`)).size;
-        expect([...own, owner, liora].reduce((sum, one) => sum + one, 0)).toBeLessThan(1_500_000);
+        expect([...own, owner].reduce((sum, one) => sum + one, 0)).toBeLessThan(1_500_000);
     });
 });
 

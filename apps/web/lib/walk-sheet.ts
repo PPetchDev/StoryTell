@@ -1,7 +1,8 @@
-import { CHARACTER_WALK_FRAMES, OWNER_FEET_Y } from './room-iso';
+import { OWNER_FEET_Y } from './room-iso';
 
-// Everybody's walking pictures for a painted Room: one lossless sheet a person, made by scripts/walk-sheets.mjs. A quarter
-// of their size or less, and one file to ask for instead of 36. A way that is another one mirrored has no pictures here.
+// The owner's walking pictures for a painted Room: one lossless sheet, made by scripts/walk-sheets.mjs. A quarter of their
+// size or less, and one file to ask for instead of 36. A way that is another one mirrored has no pictures here. Everybody
+// else who has pictures of their own comes after the Room is open (lib/painted-people).
 
 /** One picture on a sheet: its name in the drawing, where it lies, and where its feet are, all in its own px. */
 export interface SheetPicture {
@@ -22,7 +23,6 @@ export interface WalkSheet {
 const FILE = 'walk-sheet-2.webp';
 
 type Canvas = Pick<SheetPicture, 'width' | 'height' | 'foot'>;
-/** Everybody stands on the same canvas, soles on the same line. */
 const STANDING: Canvas = { width: 128, height: 128, foot: [64, OWNER_FEET_Y * 2] };
 
 /** A row for each way: standing first, then the steps. */
@@ -48,9 +48,3 @@ export const ownerSheet: WalkSheet = {
         { name: 'owner_stand_sw', x: 8 * OWNER_CELL, y: 2 * OWNER_CELL, ...STANDING },
     ],
 };
-
-/** A Character has the four diagonals and the front. */
-export const characterSheet = (sprite: string): WalkSheet => ({
-    url: `/room/characters/${sprite}/${FILE}`,
-    pictures: ['ne', 'nw', 'se', 'sw', 's'].flatMap((face, i) => row(sprite, face, i * STANDING.height, STANDING.width, CHARACTER_WALK_FRAMES, STANDING)),
-});

@@ -4,14 +4,16 @@ import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, Spot, toPoint }
 import { blend, fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
 import { banksNow, fliesNow, FLIES_STAND_AT, PaintedFireflies, PaintedFlame, PaintedLantern, PaintedMist, PaintedSteam, puffsNow, Swinging, swayNow, swingOn } from '@/lib/painted-moves';
 import { glanceOf, poseOf, posePicture, seatedThing, SITTING_WIDTH, withSitters } from '@/lib/painted-seated';
-import { Town } from '@/lib/painted-town';
+import { CharacterWalker, Town } from '@/lib/painted-town';
 import { Walker } from '@/lib/painted-walker';
 import { Bend, bendOf } from '@/lib/painted-body';
 import { PersonFiles } from '@/lib/painted-people';
 import { gust, lean } from '@/lib/painted-wind';
+import { bubblesNow, Fish, PaintedBubbles, PaintedShoal, PaintedUnderwater, PaintedWeed, PaintedWell, Shoal, weedMoment } from '@/lib/painted-underwater';
 import { Atlas, placedThings, Rect, RoomFiles } from './files';
-import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight, PAST } from './indoors';
+import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight, PAST, WEED } from './indoors';
 import { BREATH, LightPools } from './pools';
+import { BUBBLE, FISH_PICTURE, fishName, TAILS, underwaterPictures } from './underwater';
 
 // Draws a painted Room with WebGL (brief 2026-12-29-valcrest-painted-room-brief, sections 8 to 10). A frame is two draw
 // calls: the background, then every thing, person, shadow and light from one atlas, back to front.
@@ -59,6 +61,8 @@ const STREAK_WIDTH = 44;
 /** Smoke: puffs a chimney, seconds from start to gone, and how far each rises and drifts, in px of the drawing. */
 const SMOKE = { puffs: 6, seconds: 6, rise: 84, drift: 30 };
 type Colour = readonly [number, number, number];
+/** A fish's shadow on the floor under it: how dark, and how long for a fish of one. */
+const FISH_SHADOW = { alpha: 0.3, long: 0.62 };
 /** The light a village lamp lays on whatever is painted round its foot, under its lantern; Valcrest's lamps lay a pale shine instead, which stays. */
 const LAMPLIGHT: { of: string } & Pick<PaintedPool, 'across' | 'down' | 'colour'> = { of: 'lamppost', across: 100, down: 62, colour: [0.92, 0.624, 0.336] };
 /** How fine its map is, in px of the drawing. */
@@ -438,7 +442,7 @@ export class Painter {
     /** And of whoever sits before them. */
     private readonly shownSitting = new WeakMap<Walker, number>();
     /** What somebody who does not walk showed in the last frame, and why: finding it again costs a slow phone more than drawing it. */
-    private showed = new WeakMap<Walker, { face: Face; side: string; lean: string; pose: string | null; shown: Shown; before: Shown | null; since: number; /** Their picture at rest, which says where all of them bend. */ rest: Rect | undefined }>();
+    private showed = new WeakMap<Walker, { look: string; face: Face; side: string; lean: string; pose: string | null; shown: Shown; before: Shown | null; since: number; /** Their picture at rest, which says where all of them bend. */ rest: Rect | undefined }>();
     private onScreen = new Uint8Array(0);
     private streaks: Streak[] = [];
     /** What the map of the lamplight covers, in px of the drawing; null in a Room without such lamps. */
@@ -451,6 +455,11 @@ export class Painter {
     private fireflies: PaintedFireflies | null = null;
     /** Each with the thing it rises from, by its place in `things`; -1 for none. */
     private steams: Array<{ steam: PaintedSteam; from: number }> = [];
+    private bubbles: PaintedBubbles | null = null;
+    /** Each with the thing it is on, by its place in `things`; -1 for none. */
+    private wells: Array<{ well: PaintedWell; from: number }> = [];
+    private shoals: Array<{ shoal: Shoal; data: PaintedShoal }> = [];
+    private weed: PaintedWeed | null = null;
     /** What hangs, by its place in `things`: how it swings, and how often it had been used by the last frame. */
     private readonly swings = new Map<number, Swinging & { used: number }>();
     private flow: readonly [number, number] = [0, 0];
@@ -463,12 +472,12 @@ export class Painter {
 
     constructor(
         readonly canvas: HTMLCanvasElement,
-        room: { indoors?: PaintedIndoors; art: PaintedArt },
+        room: { indoors?: PaintedIndoors; underwater?: PaintedUnderwater; art: PaintedArt },
     ) {
         const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
         if (!gl) throw new Error('No WebGL 2');
         this.gl = gl;
-        if (room.indoors) this.indoors = new IndoorLight(gl, room.indoors, room.art, this.program(BACKGROUND_VERTEX, INDOOR_BACKGROUND).program, this.program(PIECE_VERTEX, INDOOR_PIECE).program);
+        if (room.indoors) this.indoors = new IndoorLight(gl, room.indoors, room.art, room.underwater, this.program(BACKGROUND_VERTEX, INDOOR_BACKGROUND).program, this.program(PIECE_VERTEX, INDOOR_PIECE).program);
         else this.outdoors = { background: this.program(BACKGROUND_VERTEX, BACKGROUND_FRAGMENT), pieces: this.program(PIECE_VERTEX, PIECE_FRAGMENT) };
         this.nothing = gl.createVertexArray();
         this.array = gl.createVertexArray();
@@ -552,7 +561,7 @@ export class Painter {
         const extra = [
             ...sheets.flatMap(({ pictures, picture }) => pictures.map((one) => ({ ...one, from: picture as ImageBitmap | HTMLCanvasElement }))),
             ...flames.flatMap(({ name, picture }) => (picture ? [{ name: flameName(name), x: 0, y: 0, width: picture.width, height: picture.height, foot: [picture.width / 2, picture.height] as [number, number], from: picture }] : [])),
-            ...badges.map(({ name, picture }) => ({ name, x: 0, y: 0, width: picture.width, height: picture.height, foot: [picture.width / 2, picture.height] as [number, number], from: picture })),
+            ...[...badges, ...underwaterPictures(files.data.underwater ?? {})].map(({ name, picture }) => ({ name, x: 0, y: 0, width: picture.width, height: picture.height, foot: [picture.width / 2, picture.height] as [number, number], from: picture })),
         ].sort((a, b) => b.height - a.height);
         const places: Array<{ from: ImageBitmap | HTMLCanvasElement; fromX: number; fromY: number; width: number; height: number; x: number; y: number }> = [];
         let [x, y, shelf] = [0, 0, 0];
@@ -614,6 +623,12 @@ export class Painter {
         this.mist = mist ?? null;
         this.fireflies = files.data.fireflies ?? null;
         this.steams = steam.map((one) => ({ steam: one, from: this.things.findLastIndex(({ x, foot, width, height }) => Math.abs(x - one.x) < width / 2 && one.y < foot && one.y > foot - height) }));
+        const { bubbles, shoals = [], weed } = files.data.underwater ?? {};
+        this.bubbles = bubbles ?? null;
+        this.wells = (bubbles?.wells ?? []).map((well) => ({ well, from: this.things.findIndex((thing) => Math.abs(thing.col - well.col) <= thing.w / 2 && Math.abs(thing.row - well.row) <= thing.h / 2) }));
+        this.shoals = shoals.map((data) => ({ shoal: new Shoal(data), data }));
+        // Outdoors the wind moves what is green.
+        this.weed = this.indoors ? (weed ?? null) : null;
         this.swings.clear();
         this.flow = files.data.flow ? FLOWS[files.data.flow] : [0, 0];
         // Where the Room names its lights, what shines in its water is among those.
@@ -712,7 +727,7 @@ export class Painter {
     }
 
     /** One picture. Lying, it is the shadow a low sun throws of it. */
-    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; screen?: boolean; sway?: number; width?: number; height?: number; life?: number; moment?: number; stretch?: number; bend?: Bent; past?: Past }): void {
+    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; screen?: boolean; sway?: number; width?: number; height?: number; life?: number; moment?: number; stretch?: number; tilt?: number; bend?: Bent; past?: Past }): void {
         const rect = this.rects[name];
         if (!rect || this.count >= MOST_PIECES) return;
         const [left, top, width, height, footX, footY, scale] = rect;
@@ -727,7 +742,7 @@ export class Painter {
         const moment = kind.moment ?? 0;
         const past = kind.past ?? NO_PAST;
         // Made by the shader, from the middle out.
-        const middle = life >= LIFE.smoke && life !== LIFE.flame;
+        const middle = life >= LIFE.smoke && life !== LIFE.flame && life !== WEED;
         const tint = colour[0] | (colour[1] << 8) | (colour[2] << 16) | (Math.round(Math.min(1, Math.max(0, alpha)) * 255) << 24);
         const how = (kind.flat ? 0xff : 0) | (kind.lit ? 0xff00 : 0) | (kind.adds ? 0xff0000 : 0) | (kind.sharp ? 0xff000000 : 0);
         const page = this.onPage.get(name) ?? 0;
@@ -741,6 +756,7 @@ export class Painter {
             const v = corner >> 1 ? height + air : -air;
             let px = (u - midX) * side;
             let py = (v - midY) * down * (kind.stretch ?? 1);
+            if (kind.tilt) py += kind.tilt * px;
             if (kind.lying) {
                 px -= 0.74 * py;
                 py *= -0.17;
@@ -816,10 +832,10 @@ export class Painter {
         }
         const pose = who.stay && poseOf(who.stay, town.company.turns(who));
         const before = this.showed.get(who);
-        if (before && before.face === who.shows && before.side === who.side && before.lean === who.lean && before.pose === pose) return before.shown;
+        if (before && before.look === who.look && before.face === who.shows && before.side === who.side && before.lean === who.lean && before.pose === pose) return before.shown;
         const shown = pictureOf(who, has, pose);
-        const over = before !== undefined && before.face === who.shows && pose !== null && glanceOf(pose) === null && before.pose !== null && glanceOf(before.pose) === null;
-        this.showed.set(who, { face: who.shows, side: who.side, lean: who.lean, pose, shown, before: over ? before.shown : null, since: time, rest: who.stay ? this.rects[posePicture(who.look, who.face, 'rest', who.on !== null, has)?.name ?? shown.name] : undefined });
+        const over = before !== undefined && before.look === who.look && before.face === who.shows && pose !== null && glanceOf(pose) === null && before.pose !== null && glanceOf(before.pose) === null;
+        this.showed.set(who, { look: who.look, face: who.shows, side: who.side, lean: who.lean, pose, shown, before: over ? before.shown : null, since: time, rest: who.stay ? this.rects[posePicture(who.look, who.face, 'rest', who.on !== null, has)?.name ?? shown.name] : undefined });
         return shown;
     }
 
@@ -908,19 +924,47 @@ export class Painter {
             const showed = this.showed.get(who);
             const left = showed?.before && !still ? 1 - (time - showed.since) / GOES_OVER : 0;
             const past = left > 0 ? this.pastOf(showed!.before!, { name, mirrored }, left) : undefined;
+            // A Character's letter goes as they come.
+            if (there < who.shown && 'badge' in who) {
+                const { badge, lift } = who as CharacterWalker;
+                this.piece(badge.look, x, y + lift - badge.lift, PLAIN, (who.shown - there) * much, { lit: true, life: this.pools ? LIFE.person : LIFE.none });
+            }
             // The owner is found at a glance, in the blur as well.
             this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : indoors ? PLAIN : LIT, there * much, { lit: true, mirrored, sharp: who === town.owner, life: this.pools ? LIFE.person : LIFE.none, stretch, bend, past });
         };
+
+        const bubble = (well: PaintedWell) => {
+            for (const { x, y, size, alpha } of bubblesNow(this.bubbles!, well, look, time)) if (seen(x, y, size)) this.piece(BUBBLE, x, y, PLAIN, alpha, { width: size, height: size });
+        };
+        const swims = ({ at, up, look: which, tail, left: mirrored, shows, slope }: Fish, shoal: number, length: number) => {
+            const { x, y } = toPoint(at);
+            this.piece(fishName(shoal, which, Math.floor(tail * TAILS)), x, y - up, PLAIN, 1, { lit: true, mirrored, tilt: slope, width: length * FISH_PICTURE.wide * shows, height: length * FISH_PICTURE.high });
+        };
+        /** What is over a spot of the floor, and so before or behind things and people by that spot. */
+        const afloat: Array<{ at: Spot; draw: () => void }> = [];
+        if (!still) {
+            for (const one of this.wells) if (one.from < 0) afloat.push({ at: one.well, draw: () => bubble(one.well) });
+            const people = town.everyone.filter((who) => who.shown > 0).map((who) => who.at);
+            this.shoals.forEach(({ shoal, data: { length } }, i) => {
+                for (const one of shoal.now(time, scene.passed, people)) {
+                    const { x, y } = toPoint(one.at);
+                    if (!seen(x, y, length + one.up)) continue;
+                    this.piece('disc', x, y, SHADOW, FISH_SHADOW.alpha, { flat: true, width: length * FISH_SHADOW.long, height: length * FISH_SHADOW.long * 0.42 });
+                    afloat.push({ at: one.at, draw: () => swims(one, i, length) });
+                }
+            });
+        }
 
         const ease = still ? 1 : Math.min(1, scene.passed * 8);
         this.things.forEach((thing, i) => {
             this.onScreen[i] = seen(thing.x, thing.foot, Math.max(thing.width, thing.height)) ? 1 : 0;
         });
-        for (const place of this.order.of(walking.map((one) => one.who.at), this.onScreen)) {
+        for (const place of this.order.of([...walking.map((one) => one.who.at), ...afloat.map((one) => one.at)], this.onScreen)) {
             const lit = indoors ? PLAIN : LIT;
             if (place >= this.things.length) {
-                const one = walking[place - this.things.length];
-                person(one);
+                const one = place - this.things.length;
+                if (one < walking.length) person(walking[one]);
+                else afloat[one - walking.length].draw();
                 continue;
             }
             const thing = this.things[place];
@@ -928,8 +972,9 @@ export class Painter {
             const shade = !thing.tall && town.ground.inShade(thing);
             const leafy = LEAFY.has(thing.picture);
             const push = leafy && moving ? gust(thing.x, thing.foot, time) : 0;
-            const life = leafy ? LIFE.leaves + Math.min(0.9, push / 2) : thing.picture === 'fountain' ? LIFE.fountain : LIFE.none;
-            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0, sway: still ? 0 : this.swing(place, town, scene) });
+            const weed = this.weed?.pictures.includes(thing.picture) ?? false;
+            const life = weed ? WEED : leafy ? LIFE.leaves + Math.min(0.9, push / 2) : thing.picture === 'fountain' ? LIFE.fountain : LIFE.none;
+            this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: weed ? weedMoment(thing.x, thing.foot) : leafy && moving ? lean(thing.x, thing.foot, time, push) : 0, sway: still ? 0 : this.swing(place, town, scene) });
             for (const one of seated.get(thing.index) ?? []) {
                 const { who } = one;
                 const before = this.shownSitting.get(who) ?? 1;
@@ -939,9 +984,12 @@ export class Painter {
             }
             for (const lantern of this.lanterns) if (lantern.on === thing.index) burn(lantern, LIFE.none);
             rise(place);
+            if (!still) for (const one of this.wells) if (one.from === place) bubble(one.well);
         }
 
         rise(-1);
+        // What they rise from is off the screen, they are not.
+        if (!still) for (const one of this.wells) if (one.from >= 0 && !this.onScreen[one.from]) bubble(one.well);
 
         // Smoke over the roofs, the oldest puff first. With reduced motion one plume stands.
         const smokeTime = still ? 0 : time / SMOKE.seconds;

@@ -16,7 +16,7 @@ function numbers(seed: number) {
     return () => (at = (at * 16807) % 2147483647) / 2147483647;
 }
 function town(time: TimeOfDay | null, owner: Spot = { col: 20, row: 24 }, seed = 7) {
-    const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora' }];
+    const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }];
     return new Town(room, inChat(time), { owner, from: null, characters }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(seed));
 }
 /** Runs the town, `each` after every frame. */
@@ -117,34 +117,43 @@ describe('a day for everybody', () => {
         }
     });
 
-    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('lets nobody who has stopped cover somebody else in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
+    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('never lets somebody who has stopped cover somebody else for long in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const chat = { key, timeOfDay: null, doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i === 0 ? 7 : null, open: true })) };
+        const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }];
+        /** The longest in each run of five minutes that had one, with who and when. */
+        const faults: Array<{ seconds: number; what: string }> = [];
         for (const time of ['morning', 'evening'] as const) {
-            const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora' }];
-            const one = new Town(data, { ...chat, timeOfDay: time }, { owner: null, from: 7, characters }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(5));
-            const together = new Map<string, number>();
-            const faults = new Set<string>();
-            run(one, 300, () => {
-                const standing = one.everyone.filter((who) => who !== one.owner && !who.moving && who.shown === 1);
-                standing.forEach((who, i) => {
-                    for (const other of standing.slice(0, i)) {
-                        const [cols, rows] = [who.at.col - other.at.col, who.at.row - other.at.row];
-                        const pair = `${who.look} ${other.look}`;
-                        const covers = Math.abs(cols - rows) < 1.25 && Math.abs(cols + rows) < 5;
-                        together.set(pair, covers ? (together.get(pair) ?? 0) + 1 : 0);
-                        // A second to pass, and to wait for somebody who passes.
-                        if (together.get(pair)! > 45) faults.add(pair);
-                    }
+            for (let seed = 3; seed <= 7; seed++) {
+                const one = new Town(data, { ...chat, timeOfDay: time }, { owner: null, from: 7, characters }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(seed));
+                const together = new Map<string, number>();
+                let longest = { seconds: 0, what: '' };
+                run(one, 300, () => {
+                    const standing = one.everyone.filter((who) => who !== one.owner && !who.moving && who.shown === 1);
+                    const now = new Map<string, number>();
+                    standing.forEach((who, i) => {
+                        for (const other of standing.slice(0, i)) {
+                            const [cols, rows] = [who.at.col - other.at.col, who.at.row - other.at.row];
+                            if (Math.abs(cols - rows) >= 1.25 || Math.abs(cols + rows) >= 5) continue;
+                            const pair = `${who.look} ${other.look}`;
+                            const frames = (together.get(pair) ?? 0) + 1;
+                            now.set(pair, frames);
+                            if (frames / 30 > longest.seconds) longest = { seconds: frames / 30, what: `${pair}, ${time}, seed ${seed}` };
+                        }
+                    });
+                    together.clear();
+                    now.forEach((frames, pair) => together.set(pair, frames));
                 });
-            });
-            expect([...faults], time).toEqual([]);
+                // A second to pass, and to wait for somebody who passes.
+                if (longest.seconds > 1.5) faults.push(longest);
+            }
         }
+        expect(faults).toEqual([]);
     });
 
     it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
-        const one = new Town(data, { key, timeOfDay: 'evening', doors: [] }, { owner: null, from: null, characters: [{ id: 1, name: 'Mother Liora Halvendel', at: null, look: 'liora' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
+        const one = new Town(data, { key, timeOfDay: 'evening', doors: [] }, { owner: null, from: null, characters: [{ id: 1, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
         const { owner } = one;
         const over = new Map<string, number>();
         let longest = 0;

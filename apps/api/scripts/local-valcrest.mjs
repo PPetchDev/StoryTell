@@ -2,16 +2,17 @@
  * Sets up the painted Room Valcrest on local data (.scratch/painted-rooms/spec.md), with no AI call:
  * its Places, its key, and a Chat whose story is there, with some doors open.
  *
- *   node apps/api/scripts/local-valcrest.mjs [--indoors] [--time night] [--open cathedral,guild] [--key valcrest-2] [--story <id> --chat <id>]
+ *   node apps/api/scripts/local-valcrest.mjs [--indoors] [--time night] [--open cathedral,guild] [--key valcrest-3] [--story <id> --chat <id>]
  *
  * Needs `npm run dev` running. Without --story it makes a new Story; with --story and --chat it uses
  * that Chat, so run it again with another --time to see another light. --open lists the doors whose
- * Places the Chat has been at (cathedral, guild, north-street, east-road, or none); a door once open
+ * Places the Chat has been at (cathedral, guild, palace, exchange, townhouse, chapter-house, east-road, or none); a door once open
  * stays open. --time is dawn, morning, noon, afternoon, evening, night or none. --key is the layout of
- * the town; left out, a Place keeps the one it has, and a new one gets valcrest-2.
+ * the town; left out, a Place keeps the one it has, and a new one gets valcrest-3.
  * --indoors joins the other painted Rooms to it: the Cathedral, and Brambleford with the Tea House behind
  * its door, the Guild Hall, Thornbury's Store, Brambleford Green, The Hushwood, the Lakeside Cottage beyond it and Mirror Lake,
- * Valcrest Guild Headquarters, The Aurum Exchange, The Opal Palace and The Royal Archives. Their other neighbours
+ * Valcrest Guild Headquarters, The Aurum Exchange, The Opal Palace, The Royal Archives, Azure Order Chapter House,
+ * Croix Townhouse and Beneath Mirror Lake. Their other neighbours
  * are grid Rooms; each without a layout gets its doors back to them. All are open. A Room somebody laid out on
  * the grid stays as it is. It also puts the smaller Places of The Silver Fox inside their bigger ones, for the World Map,
  * with Beneath Mirror Lake hidden until the Chat has been there, and gives the Story its painted World Map.
@@ -23,7 +24,7 @@ import { parseArgs } from 'node:util';
 import pg from 'pg';
 
 const PLACE = 'Valcrest';
-const DEFAULT_KEY = 'valcrest-2';
+const DEFAULT_KEY = 'valcrest-3';
 /** The painted Rooms indoors, by the Place each is. */
 const INDOORS = { 'The Cathedral of Saint Lumen': 'cathedral-1', 'Brambleford Tea House': 'brambleford-tea-house-1' };
 const VILLAGE = 'Brambleford';
@@ -40,6 +41,8 @@ const HEADQUARTERS = 'Valcrest Guild Headquarters';
 const EXCHANGE = 'The Aurum Exchange';
 const PALACE = 'The Opal Palace';
 const ARCHIVES = 'The Royal Archives';
+const CHAPTER_HOUSE = 'Azure Order Chapter House';
+const TOWNHOUSE = 'Croix Townhouse';
 /** The World Map of The Silver Fox: the smaller Places, by the bigger one each lies inside. */
 const INSIDE = {
     [PLACE]: ['The Opal Palace', 'The Royal Archives', 'The Cathedral of Saint Lumen', 'Valcrest Guild Headquarters', 'The Aurum Exchange', 'Azure Order Chapter House', 'Croix Townhouse'],
@@ -107,7 +110,7 @@ try {
     const around = values.indoors ? (await call('GET', `/painted-rooms/${VILLAGE_KEY}`)).doors.map((door) => door.place) : [];
     const byLake = values.indoors ? (await call('GET', `/painted-rooms/${COTTAGE_KEY}`)).doors.map((door) => door.place) : [];
     const inWood = values.indoors ? (await call('GET', `/painted-rooms/${WOOD_KEY}`)).doors.map((door) => door.place) : [];
-    const outdoors = values.indoors ? [VILLAGE, COTTAGE, WOOD, LAKE, GREEN, HALL, STORE, HEADQUARTERS, EXCHANGE, PALACE, ARCHIVES] : [];
+    const outdoors = values.indoors ? [VILLAGE, COTTAGE, WOOD, LAKE, GREEN, HALL, STORE, HEADQUARTERS, EXCHANGE, PALACE, ARCHIVES, CHAPTER_HOUSE, TOWNHOUSE] : [];
     const onGrid = [...new Set([...around, ...byLake, ...inWood])].filter((name) => name !== PLACE && !inside.includes(name) && !outdoors.includes(name));
     for (const name of new Set([PLACE, ...painted.doors.map((door) => door.place), ...inside, ...around, ...outdoors, ...onGrid, ...(values.indoors ? Object.values(INSIDE).flat() : [])])) {
         if (!named(name)) ({ places } = await call('POST', `/stories/${storyId}/places`, { name }));
@@ -147,6 +150,9 @@ try {
             [EXCHANGE, 'aurum-exchange-1', [PLACE]],
             [PALACE, 'opal-palace-3', [PLACE]],
             [ARCHIVES, 'royal-archives-2', [PALACE]],
+            [CHAPTER_HOUSE, 'azure-order-1', [PLACE]],
+            [TOWNHOUSE, 'croix-townhouse-1', [PLACE]],
+            [HIDDEN, 'mirror-lake-deep-1', [LAKE]],
         ]) {
             const place = `/stories/${storyId}/places/${named(name).id}`;
             const { room: laid } = await call('GET', `${place}/room`);
@@ -154,10 +160,6 @@ try {
             if (ours) await call('PUT', `${place}/room`, { room: null });
             if (!laid || ours) await call('PUT', `${place}/painted-room`, { key });
         }
-        // Beneath the lake is a grid Room with its door back; no Chat is told of it before it has been there.
-        const under = `/stories/${storyId}/places/${named(HIDDEN).id}/room`;
-        const below = await call('GET', under);
-        if (!below.room && !below.paintedRoom) await call('PUT', under, { room: { pieces: [], doors: [back(LAKE, 0)] } });
         for (const name of onGrid) {
             const place = `/stories/${storyId}/places/${named(name).id}/room`;
             const now = await call('GET', place);

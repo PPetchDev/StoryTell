@@ -1,6 +1,6 @@
 import { apart, covers, Day, isOutside, isSeated, MAKE_ROOM, Townsperson } from './painted-day';
 import { ahead, closedDoorWords, distance, faceOf, fromLine, Ground, InReach, labelled, PaintedDoor, PaintedRoomData, PaintedPerson, PaintedRoomInChat, PaintedStanding, PaintedUse, Spot } from './painted-room';
-import { Company, Guest, withoutPosts } from './painted-seated';
+import { Company, Guest, isBusy, withoutPosts } from './painted-seated';
 import { firstWay } from './world-map';
 import { shortNames } from './short-name';
 import { advance, ON_TOP, OWNER_TURN_SPEED, ROOM_TO_STAND, settle, STROLL, stroll, turn, turnTo, Walker, walker } from './painted-walker';
@@ -26,12 +26,16 @@ const ACROSS = 4;
 const RIGHT_BEFORE = 1.25;
 /** At a desk the owner can walk round, they have none from further to the side or from behind it. */
 const BESIDE_DESK = 1.9;
+/** After a talk they look back at the Room this many seconds later. */
+const LOOKS_BACK = 1.5;
 /** A label over a Character is this far above their feet, in px of the drawing. */
 const OVER_HEAD = 78;
 /** Whoever sits has the label from right beside them; from between two of them the table has it. */
 const BESIDE_SEAT = 1.35;
 /** And is walked to up to here. */
 const NEAR_SEAT = 2;
+/** Somebody whose way was cut short, as another stood in it, stands where nobody chose: they go on this soon. */
+const GOES_ON = 0.4;
 /** On a door's step, near enough: the ground's half tile beside it counts. */
 const AT_STEP = 0.36;
 /** How often a held key or pad moves a tile with reduced motion. */
@@ -48,7 +52,15 @@ export interface CharacterWalker extends Walker {
     home: PaintedRoomData['start'] | null;
     /** The ground that is theirs alone, while they are behind a closed counter. */
     behind: Ground | null;
+    /** The look of the picture of their own (lib/painted-people), if they have one: theirs from when it has come. */
+    own: string | null;
+    /** The circle with their letter, and how far above the ground it is: what they are without a picture, and until it is there. */
+    badge: { look: string; lift: number };
+    /** Seconds until they look at the Room from their own spot again, after a talk or a step beside it. */
+    looksBack: number;
 }
+
+const wearsOwn = (who: CharacterWalker) => who.look === who.own;
 
 const sameName = (a: string, b: string) => a.replace(/\s+/g, ' ').trim().toLowerCase() === b.replace(/\s+/g, ' ').trim().toLowerCase();
 
@@ -61,8 +73,8 @@ export type Usable =
     | { kind: 'door'; door: OpenDoor; reach: number; height: number }
     | { kind: 'thing'; use: PaintedUse; reach: number; height: number }
     | { kind: 'person'; who: Townsperson | Guest; reach: number; height: number }
-    /** At a counter or desk of their own; whoever is anywhere else is only in the way. */
-    | { kind: 'character'; who: CharacterWalker; called: string; home: PaintedRoomData['start']; reach: number; height: number };
+    /** `desk` is their spot at a counter or desk of their own, which they are talked to across; anybody else is talked to beside them, wherever they are. */
+    | { kind: 'character'; who: CharacterWalker; called: string; desk: PaintedRoomData['start'] | null; reach: number; height: number };
 
 export interface Said {
     name: string;
@@ -112,7 +124,7 @@ export class Town {
     private readonly persons: Usable[] = [];
     /** The names of every picture there is by now. */
     private readonly pictures: Set<string>;
-    /** The Characters at a counter or desk of their own. */
+    /** The Characters, to talk to: across a counter or desk of their own, or beside them. */
     readonly across: Extract<Usable, { kind: 'character' }>[];
     /** What has the label. */
     current: Usable | null = null;
@@ -132,7 +144,7 @@ export class Town {
     constructor(
         readonly data: PaintedRoomData,
         inChat: PaintedRoomInChat,
-        start: { owner: Spot | null; from: number | null; characters: ReadonlyArray<{ id: number; name: string; at: Spot | null; look: string }>; hidden?: (spot: Spot) => boolean; /** The names of the Room's pictures: nobody is there without theirs. */ pictures?: ReadonlySet<string> },
+        private readonly start: { owner: Spot | null; from: number | null; characters: ReadonlyArray<{ id: number; name: string; at: Spot | null; look: string; own?: string | null }>; hidden?: (spot: Spot) => boolean; /** Where a pillar or a tall lamp is before somebody: nobody strolls there from a spot of their own. */ behindPost?: (spot: Spot) => boolean; /** The names of the Room's pictures: nobody is there without theirs. */ pictures?: ReadonlySet<string> },
         private readonly events: TownEvents,
         private readonly random: () => number = Math.random,
     ) {
@@ -169,7 +181,7 @@ export class Town {
         const ownOf = (name: string) => owned.find((spot) => sameName(spot.for!, name));
         // Where the Room names good spots: whoever has a saved one, then whoever has one of their own, then the others.
         const turnOf = (one: { name: string; at: Spot | null }) => (standing.length === 0 || one.at ? 0 : ownOf(one.name) ? 1 : 2);
-        const good = standing.filter((spot) => spot.for === undefined);
+        const good = standing.filter((spot) => spot.for === undefined && !start.behindPost?.(spot));
         // No further to a side of the screen than the good spots are, which are all in the first view.
         const across = good.map((spot) => spot.col - spot.row);
         const between = ({ col, row }: Spot) => col - row >= Math.min(...across) && col - row <= Math.max(...across);
@@ -193,12 +205,17 @@ export class Town {
             const home = own && grounds.get(own)!.isGround(at) ? { col: own.col, row: own.row, face: own.face } : null;
             // The way the Room says, also when it is their saved spot by now.
             const face = home ? own!.face : (standing.find((spot) => distance(spot, at) < 0.01)?.face ?? 'se');
-            this.characters.push({ ...walker(one.look, at, CHARACTER_SPEED, face), wait: 2 + this.random() * 3, id: one.id, name: one.name, covered: 0, aside: false, home, behind: home && behind, lift: home && one.look.startsWith('letter-') ? BADGE_UP : 0 });
+            const lift = home && one.look.startsWith('letter-') ? BADGE_UP : 0;
+            this.characters.push({ ...walker(one.look, at, CHARACTER_SPEED, face), wait: 2 + this.random() * 3, id: one.id, name: one.name, covered: 0, aside: false, home, behind: home && behind, lift, own: one.own ?? null, badge: { look: one.look, lift }, looksBack: 0 });
         }
+        for (const { home, behind, at } of this.characters) if (home && !behind) this.day.makeWayFor(at);
         const order = start.characters.map((one) => one.id);
         this.characters.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
         const called = shortNames(start.characters);
-        this.across = this.characters.flatMap((who) => (who.home ? [{ kind: 'character', who, called: called.get(who.id) ?? who.name, home: who.home, reach: ACROSS, height: OVER_HEAD }] : []));
+        this.across = this.characters.map((who) => {
+            const desk = who.home && (who.behind || this.deskBefore(who.home) >= 0) ? who.home : null;
+            return { kind: 'character', who, called: called.get(who.id) ?? who.name, desk, reach: desk ? ACROSS : data.townspeople.reach, height: OVER_HEAD };
+        });
         this.settleAll(Infinity);
     }
 
@@ -208,17 +225,18 @@ export class Town {
         this.persons.push(...some.filter((who) => who.person).map((who): Usable => ({ kind: 'person', who, reach, height: labelHeight })));
     }
 
-    /** Somebody's own picture has come (lib/painted-people): from now on they are in the Room. */
+    /** Somebody's own picture has come (lib/painted-people): from now on they are in the Room, a Character as themselves. */
     join(names: Iterable<string>): void {
         for (const name of names) this.pictures.add(name);
+        for (const who of this.characters) if (who.own && this.pictures.has(`${who.own}_stand_se`)) Object.assign(who, { look: who.own, lift: 0 });
         const came = [...this.company.join(), ...this.day.join()];
         this.meet(came);
         for (const who of came) settle(who, Infinity);
     }
 
-    /** Whether whoever stands on a spot is clear of every other Character, and of where the townspeople are and will stand. */
+    /** Whether whoever stands on a spot is clear of every other Character, of where the townspeople are and will stand, and of who always sits or stands at their place. */
     private roomBeside(spot: Spot, who?: Walker): boolean {
-        return this.characters.every((other) => other === who || apart(other.path.at(-1) ?? other.at, spot)) && this.people.every((other) => !isOutside(other) || (apart(other.place, spot) && apart(other.at, spot)));
+        return this.characters.every((other) => other === who || apart(other.path.at(-1) ?? other.at, spot)) && this.people.every((other) => !isOutside(other) || (apart(other.place, spot) && apart(other.at, spot))) && this.guests.every((other) => !covers(other.at, spot));
     }
 
     /** Whether neither the owner nor a Character is on a spot. Townspeople are never on somebody's own ground, and before the counter they are no reason to leave it. */
@@ -232,6 +250,20 @@ export class Town {
 
     set reduced(reduced: boolean) {
         this.day.still = reduced;
+    }
+
+    /** The way to a spot round everybody who stands. */
+    private around(who: CharacterWalker, to: Spot, ground: Ground): Spot[] | null {
+        return ground.routeAround(who.at, to, [this.owner, ...this.standers].flatMap((one) => (one === who ? [] : [one.at])), ROOM_TO_STAND * 0.95);
+    }
+
+    /** Somebody has stopped in a Character's way: round them to where they were going, when that is free still. */
+    private goRound(who: CharacterWalker): boolean {
+        const to = who.path.at(-1)!;
+        const way = this.roomBeside(to, who) ? this.around(who, to, who.behind ?? (who.home || !this.shared.isGround(who.at) ? this.ground : this.shared)) : null;
+        if (!way?.length) return false;
+        who.path = way;
+        return !this.day.inTheWay(who);
     }
 
     private somewhere(ground: Ground, allowed: (spot: Spot) => boolean): Spot | null {
@@ -264,6 +296,12 @@ export class Town {
         return this.doors.find((one) => one.door === door) ?? null;
     }
 
+    /** Whether the owner is at another open door than the one named at first look: that one has its own label, and a far one only confuses. */
+    get atAnotherDoor(): boolean {
+        const { wayOut } = this;
+        return this.doors.some((one) => one !== wayOut && one.door.open && distance(this.spotOf(one), this.owner.at) < one.reach);
+    }
+
     /** The owner's way to a door's step, from where they stand. */
     wayTo({ step }: OpenDoor): Spot[] {
         return [this.owner.at, ...this.ground.route(this.owner.at, step)];
@@ -289,7 +327,7 @@ export class Town {
         return this.persons.filter(isThere);
     }
 
-    /** What somebody is to the owner; undefined for a Character who is only in the way. */
+    /** What somebody is to the owner. */
     usableOf(who: Walker): Usable | undefined {
         const talks = [...this.outside, ...this.across].find((one) => (one.kind === 'person' || one.kind === 'character') && one.who === who);
         // One of a company who has no words of their own: the owner listens to the table.
@@ -306,7 +344,7 @@ export class Town {
     // ---- what the owner does ------------------------------------------------------------------------------------
 
     private forget(): void {
-        if (this.goal?.kind === 'person') this.goal.who.held = false;
+        if (this.goal?.kind === 'person' || this.goal?.kind === 'character') this.goal.who.held = false;
         this.goal = null;
         this.owner.path = [];
         this.tap = null;
@@ -322,7 +360,7 @@ export class Town {
         return spot;
     }
 
-    /** Walks to a door's step, or to a thing or a townsperson, and uses it. Returns where to. */
+    /** Walks to a door's step, or to a thing or somebody, and uses it. Returns where to. */
     walkToUse(usable: Usable): Spot | null {
         if (this.busy) return null;
         this.forget();
@@ -332,38 +370,50 @@ export class Town {
             this.go(this.ground.nearest(usable.door.step) ?? usable.door.step);
             return usable.door.step;
         }
-        if (usable.kind === 'character') {
+        if (usable.kind === 'character' && usable.desk) {
             // To the counter, right before them.
+            const { desk } = usable;
             const taken = this.standers;
-            const before = this.ground.nearest(this.frontOf(usable.home), (one) => distance(one, usable.home) < usable.reach && taken.every((other) => distance(other.at, one) >= ROOM_TO_STAND));
+            const before = this.ground.nearest(this.frontOf(desk), (one) => distance(one, desk) < usable.reach && taken.every((other) => distance(other.at, one) >= ROOM_TO_STAND));
             if (before) this.go(before);
             else this.goal = null;
             return before && usable.who.at;
         }
         const target = this.spotOf(usable);
-        if (usable.kind === 'person') {
-            usable.who.held = true;
-            usable.who.path = [];
+        const who = usable.kind === 'thing' ? null : usable.who;
+        if (who) {
+            who.held = true;
+            who.path = [];
         }
-        const least = usable.kind === 'person' ? ROOM_TO_STAND : 0;
+        const least = who ? ROOM_TO_STAND : 0;
         const from = distance(target, owner.at);
         const near = (far: number) => far >= least && far <= this.nearTo(usable);
         // Straight before or behind somebody, one of the two covers the other: beside them, if there is room.
-        const covered = (one: Spot) => usable.kind === 'person' && Math.abs(one.col - one.row - (target.col - target.row)) < 1.4;
+        const covered = (one: Spot) => who !== null && Math.abs(one.col - one.row - (target.col - target.row)) < 1.4;
         if (near(from) && !covered(owner.at) && this.ground.isGround(owner.at)) {
             this.arrive();
             return target;
         }
-        // On the near side of it.
-        const spot = this.ground.best((one) => (near(distance(one, target)) ? distance(one, owner.at) + (covered(one) ? 10 : 0) : Infinity));
+        // On the near side of it; with a Character, where both are seen: not over somebody else, and not behind a thing.
+        const others = usable.kind === 'character' ? this.standers.filter((one) => one !== who) : [];
+        const unseen = (one: Spot) => (others.some((other) => distance(other.at, one) < ROOM_TO_STAND) ? 20 : 0) + (usable.kind === 'character' && this.start.hidden?.(one) ? 5 : 0);
+        const spot = this.ground.best((one) => (near(distance(one, target)) ? distance(one, owner.at) + (covered(one) ? 10 : 0) + unseen(one) : Infinity));
         if (spot) this.go(spot);
         return spot ? target : null;
     }
 
+    /** The way somebody looks from a spot of their own, by quarter tiles; and where on it their counter or desk begins, -1 with open ground before them. */
+    private lineBefore(home: PaintedRoomData['start']): Spot[] {
+        return Array.from({ length: Math.floor(ACROSS / 0.25) }, (_, i) => ahead(home, home.face, (i + 1) * 0.25));
+    }
+
+    private deskBefore(home: PaintedRoomData['start']): number {
+        return this.lineBefore(home).findIndex((spot) => !this.ground.isGround(spot));
+    }
+
     /** The ground before somebody's counter or desk, the way they look. */
     private frontOf(home: PaintedRoomData['start']): Spot {
-        const line = Array.from({ length: Math.floor(ACROSS / 0.25) }, (_, i) => ahead(home, home.face, (i + 1) * 0.25));
-        const desk = line.findIndex((spot) => !this.ground.isGround(spot));
+        const [line, desk] = [this.lineBefore(home), this.deskBefore(home)];
         // Without anything between them, a step away.
         return (desk < 0 ? undefined : line.slice(desk).find((spot) => this.ground.isGround(spot))) ?? line[4];
     }
@@ -375,7 +425,7 @@ export class Town {
         return cols * way.col + rows * way.row > 0 && Math.abs(cols * way.row - rows * way.col) <= RIGHT_BEFORE;
     }
 
-    /** How near to a thing or a townsperson the owner goes to use it. */
+    /** How near to a thing or somebody the owner goes to use it. */
     private nearTo(usable: Usable): number {
         if (usable.kind !== 'person' || !usable.who.stay?.seat) return usable.reach * 0.92;
         return usable.who.on !== null ? NEAR_SEAT : this.ground.isGround(usable.who.at) ? usable.reach : ACROSS;
@@ -569,9 +619,12 @@ export class Town {
         for (const who of this.characters) {
             if (who.held) {
                 who.moving = false;
+                who.looksBack = LOOKS_BACK;
                 continue;
             }
             const far = distance(who.at, owner.at);
+            // On their feet they breathe, shift their weight and look about, as the townspeople do at a stop.
+            if (wearsOwn(who) && who.path.length === 0 && !who.stay) this.company.stop(who);
             if (who.path.length > 0) {
                 // Making room, they go on round an owner who stands there.
                 if (who.aside && !owner.moving) stroll(who, seconds);
@@ -580,14 +633,17 @@ export class Town {
                     who.path = [];
                     who.moving = false;
                     who.wait = 1.2;
-                } else if (this.day.inTheWay(who)) {
+                } else if (this.day.inTheWay(who) && !this.goRound(who)) {
                     who.path = [];
                     who.moving = false;
+                    who.wait = GOES_ON;
                 } else stroll(who, seconds);
                 continue;
             }
             who.moving = who.aside = false;
             who.wait -= seconds;
+            // Nobody drawn stands with their back to whoever comes to their counter.
+            if (wearsOwn(who) && who.home && who.face !== who.home.face && (who.looksBack -= seconds) <= 0) turn(who, who.home.face);
             // Whose saved spot is behind somebody else's counter may walk out of there.
             const ground = who.behind ?? (who.home || !this.shared.isGround(who.at) ? this.ground : this.shared);
             who.covered = !owner.moving && covers(who.at, owner.at) ? who.covered + seconds : 0;
@@ -600,11 +656,19 @@ export class Town {
                 if (aside) who.path = ground.routeAround(who.at, aside, [owner.at], 0.95) ?? ground.route(who.at, aside);
                 who.aside = who.path.length > 0;
                 who.wait = 1.5;
-            } else if (who.wait <= 0) {
-                const to = this.random() < 0.4 ? null : this.somewhere(who.behind ?? (who.home ? this.ground : this.inSight), (spot) => (who.home ? distance(spot, who.home) <= HOME && ground.clear(who.home, spot) : distance(spot, who.at) <= 3 && ground.clear(who.at, spot)) && this.roomBeside(spot, who) && this.day.isFree(who, spot));
+            } else if (who.wait <= 0 && !isBusy(who.stay)) {
+                const crowded = !who.home && (!this.roomBeside(who.at, who) || !this.inSight.isGround(who.at));
+                const to = crowded || this.random() < 0.4 ? null : this.somewhere(who.behind ?? (who.home ? this.ground : this.inSight), (spot) => (who.home ? distance(spot, who.home) <= HOME && ground.clear(who.home, spot) && !this.start.behindPost?.(spot) : distance(spot, who.at) <= 3 && ground.clear(who.at, spot)) && this.roomBeside(spot, who) && this.day.isFree(who, spot));
                 who.path = to && apart(to, owner.at) ? ground.route(who.at, to) : [];
+                // Over somebody, under them, or behind a thing: no rest there, but to the nearest spot where they are clear of everybody, round whoever stands.
+                const clear = crowded ? this.inSight.best((spot) => (apart(spot, owner.at) && this.roomBeside(spot, who) ? distance(spot, who.at) : Infinity)) : null;
+                if (clear) who.path = this.around(who, clear, ground) ?? ground.route(who.at, clear);
                 who.wait = 2 + this.random() * 3;
             }
+            if (who.path.length === 0) continue;
+            who.looksBack = 0;
+            who.ends = wearsOwn(who) && who.home ? who.home.face : null;
+            if (who.stay) this.company.leave(who);
         }
     }
 
@@ -616,10 +680,13 @@ export class Town {
             // Most are far off: that is the first question, sixty times a second.
             if (target.kind === 'person' && (Math.abs(target.who.at.col - this.owner.at.col) > ACROSS || Math.abs(target.who.at.row - this.owner.at.row) > ACROSS || !isThere(target))) continue;
             // From the counter, wherever behind it they are just now.
-            const before = target.kind === 'character' && distance(target.home, this.owner.at) < ACROSS && this.isBefore(target.home);
-            const reach = target.kind === 'person' && target.who.on !== null ? BESIDE_SEAT : target.kind === 'person' && !this.ground.isGround(target.who.at) ? ACROSS : target.kind === 'character' && !before && !target.who.behind ? BESIDE_DESK : target.reach;
-            const far = distance(target.kind === 'character' ? target.home : this.spotOf(target), this.owner.at) / reach;
-            if (far < 1) inReach.push({ target, far, person: target.kind === 'person', walking: target.kind === 'person' && target.who.moving, before });
+            const desk = target.kind === 'character' ? target.desk : null;
+            const before = desk !== null && distance(desk, this.owner.at) < ACROSS && this.isBefore(desk);
+            const reach = target.kind === 'person' && target.who.on !== null ? BESIDE_SEAT : target.kind === 'person' && !this.ground.isGround(target.who.at) ? ACROSS : desk && target.kind === 'character' && !before && !target.who.behind ? BESIDE_DESK : target.reach;
+            const far = distance(desk ?? this.spotOf(target), this.owner.at) / reach;
+            // Whoever is nowhere in particular is as a townsperson.
+            const person = target.kind === 'person' || (target.kind === 'character' && !desk);
+            if (far < 1) inReach.push({ target, far, person, walking: person && target.who.moving, before });
         }
         this.current = labelled(this.current, inReach);
     }

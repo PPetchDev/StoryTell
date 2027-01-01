@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import sharp from 'sharp';
@@ -26,13 +26,12 @@ import {
     toPoint,
     toSpot,
 } from '../lib/painted-room';
-import { characterSheet, ownerSheet } from '../lib/walk-sheet';
+import { ownerSheet } from '../lib/walk-sheet';
 
 const room = paintedRoomOf('valcrest-2') as PaintedRoomData;
 const ground = new Ground(room.ground);
 const folder = path.resolve(import.meta.dirname, '../public/room/painted/valcrest-2');
 const shared = path.resolve(import.meta.dirname, '../public');
-const characters = readdirSync(path.join(shared, 'room/characters'));
 const atlas = JSON.parse(readFileSync(path.join(folder, 'things-4.json'), 'utf8')) as { bytes: Record<string, number>; rects: Record<string, number[]>; middles: Record<string, [number, number]> };
 const things = placeThings(room.things, (name) => {
     const rect = atlas.rects[name];
@@ -47,38 +46,21 @@ describe('the pictures', () => {
         expect(things).toHaveLength(room.things.length);
     });
 
-    it('weighs under 3.4 MB with the owner and every Character who walks, so the first load stays under 4 MB whoever is there', () => {
+    it('weighs under 3.4 MB with the owner: all that the Room waits for; whoever has a picture of their own comes after it is open', () => {
         const names = Object.keys(atlas.bytes);
         for (const name of names) expect(statSync(path.join(folder, name)).size, name).toBe(atlas.bytes[name]);
-        const walking = [ownerSheet, ...characters.map(characterSheet)].map(({ url }) => statSync(path.join(shared, url)).size);
-        expect([...names.map((name) => atlas.bytes[name]), ...walking].reduce((sum, one) => sum + one, 0)).toBeLessThan(3_400_000);
+        const owner = statSync(path.join(shared, ownerSheet.url)).size;
+        expect([...names.map((name) => atlas.bytes[name]), owner].reduce((sum, one) => sum + one, 0)).toBeLessThan(3_400_000);
     });
 
-    it('has on every walking sheet the pictures its rows promise, each with its feet on their line', async () => {
-        for (const { url, pictures } of [ownerSheet, ...characters.map(characterSheet)]) {
-            expect(pictures.length, url).toBe(url.includes('owner') ? 44 : 45);
-            const { data, info } = await sharp(path.join(shared, url)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-            for (const { name, x, y, width, height, foot } of pictures) {
-                const rows = Array.from({ length: height }, (_, line) => data.subarray(((y + line) * info.width + x) * 4, ((y + line) * info.width + x + width) * 4)).map((line) => line.some((value, i) => i % 4 === 3 && value > 0));
-                expect(Math.abs(rows.lastIndexOf(true) + 1 - foot[1]), name).toBeLessThanOrEqual(4);
-                expect(foot[1] - rows.indexOf(true), name).toBeGreaterThan(115);
-            }
-        }
-    });
-
-    it("shows a Character's four sides exactly as a grid Room does", async () => {
-        // What cannot be seen has no colour.
-        const seen = (raw: Buffer) => {
-            for (let i = 0; i < raw.length; i += 4) if (raw[i + 3] === 0) raw.fill(0, i, i + 3);
-            return raw;
-        };
-        for (const one of characters) {
-            const { url, pictures } = characterSheet(one);
-            for (const { name, x, y, width, height } of pictures.filter((picture) => !/_s(_|$)/.test(picture.name))) {
-                const cut = await sharp(path.join(shared, url)).extract({ left: x, top: y, width, height }).ensureAlpha().raw().toBuffer();
-                const alone = await sharp(path.join(shared, 'room/characters', one, `${name.slice(one.length + 1)}.png`)).ensureAlpha().raw().toBuffer();
-                expect(seen(cut).equals(seen(alone)), name).toBe(true);
-            }
+    it('has on the sheet of the owner the pictures its rows promise, each with its feet on their line', async () => {
+        const { url, pictures } = ownerSheet;
+        expect(pictures).toHaveLength(44);
+        const { data, info } = await sharp(path.join(shared, url)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+        for (const { name, x, y, width, height, foot } of pictures) {
+            const rows = Array.from({ length: height }, (_, line) => data.subarray(((y + line) * info.width + x) * 4, ((y + line) * info.width + x + width) * 4)).map((line) => line.some((value, i) => i % 4 === 3 && value > 0));
+            expect(Math.abs(rows.lastIndexOf(true) + 1 - foot[1]), name).toBeLessThanOrEqual(4);
+            expect(foot[1] - rows.indexOf(true), name).toBeGreaterThan(115);
         }
     });
 });

@@ -8,6 +8,7 @@ import { PAINTED_ROOM_KEYS } from '../../../model/stage/painted/index.js';
 import { PAINTED_FACES } from '../../../model/stage/painted/painted-room.js';
 import type {
     PaintedArt,
+    PaintedBubbles,
     PaintedByLook,
     PaintedColour,
     PaintedDoor,
@@ -22,11 +23,13 @@ import type {
     PaintedMistBank,
     PaintedPerson,
     PaintedPool,
+    PaintedRipples,
     PaintedRoom,
     PaintedRound,
     PaintedRounds,
     PaintedSeat,
     PaintedSeconds,
+    PaintedShoal,
     PaintedSpot,
     PaintedStand,
     PaintedStandingServed,
@@ -37,8 +40,11 @@ import type {
     PaintedTable,
     PaintedThing,
     PaintedTownspeople,
+    PaintedUnderwater,
     PaintedUse,
     PaintedWalker,
+    PaintedWeed,
+    PaintedWell,
 } from '../../../model/stage/painted/painted-room.js';
 
 export class SetPaintedRoomRequestBodyDTO {
@@ -566,6 +572,129 @@ export class PaintedFirefliesDTO implements PaintedFireflies {
     swarms: PaintedSwarmDTO[];
 }
 
+export class PaintedFootprintDTO {
+    @ApiProperty()
+    fromCol: number;
+
+    @ApiProperty()
+    fromRow: number;
+
+    @ApiProperty()
+    toCol: number;
+
+    @ApiProperty()
+    toRow: number;
+}
+
+export class PaintedFromToDTO {
+    @ApiProperty()
+    from: number;
+
+    @ApiProperty()
+    to: number;
+}
+
+export class PaintedRipplesDTO implements PaintedRipples {
+    @ApiProperty(COLOUR)
+    colour: PaintedColour;
+
+    @ApiProperty({ type: PaintedBurnsDTO, description: 'How much brighter the floor is where the light lies.' })
+    strength: PaintedBurnsDTO;
+
+    @ApiProperty({ description: 'Until the pattern is as it was.' })
+    seconds: number;
+
+    @ApiPropertyOptional({ type: [PaintedFootprintDTO], maxItems: 4, description: 'The walls that stand in the room, by their footprints: no light on them.' })
+    walls?: PaintedFootprintDTO[];
+}
+
+export class PaintedWellDTO extends PaintedSpotDTO implements PaintedWell {
+    @ApiProperty({ description: 'How high over the floor they begin, in px of the drawing.' })
+    up: number;
+
+    @ApiProperty({ description: 'How far they rise from there, in px of the drawing.' })
+    rise: number;
+
+    @ApiProperty({ description: 'How many at most at once.' })
+    count: number;
+
+    @ApiProperty({ description: 'How long each lasts, about.' })
+    seconds: number;
+
+    @ApiProperty({ description: 'How far to each side they begin, in px of the drawing.' })
+    across: number;
+}
+
+export class PaintedBubblesDTO implements PaintedBubbles {
+    @ApiProperty({ type: PaintedFromToDTO, description: 'How wide, in px of the drawing.' })
+    size: PaintedFromToDTO;
+
+    @ApiProperty({ type: PaintedBurnsDTO })
+    alpha: PaintedBurnsDTO;
+
+    @ApiProperty({ type: [PaintedWellDTO], description: 'Where they come from. One on the footprint of a thing belongs to that thing.' })
+    wells: PaintedWellDTO[];
+}
+
+export class PaintedFishDTO {
+    @ApiProperty()
+    count: number;
+
+    @ApiProperty(COLOUR)
+    back: PaintedColour;
+
+    @ApiProperty(COLOUR)
+    belly: PaintedColour;
+}
+
+export class PaintedShoalDTO extends PaintedSpotDTO implements PaintedShoal {
+    @ApiProperty({ description: 'How far the round goes to each side of its middle along the columns, in tiles.' })
+    cols: number;
+
+    @ApiProperty({ description: 'And along the rows.' })
+    rows: number;
+
+    @ApiProperty({ description: 'For one round.' })
+    seconds: number;
+
+    @ApiProperty({ description: 'How far a fish may be from that way, in tiles.' })
+    spread: number;
+
+    @ApiProperty({ type: PaintedFromToDTO, description: 'How high over the floor, in px of the drawing.' })
+    up: PaintedFromToDTO;
+
+    @ApiProperty({ description: 'How long a fish is, in px of the drawing.' })
+    length: number;
+
+    @ApiProperty({ type: [PaintedFishDTO] })
+    fish: PaintedFishDTO[];
+}
+
+export class PaintedWeedDTO implements PaintedWeed {
+    @ApiProperty({ type: [String], description: 'The pictures of the things that sway.' })
+    pictures: string[];
+
+    @ApiProperty({ maximum: 7, description: 'How far the tip goes to each side, in px of the drawing.' })
+    most: number;
+
+    @ApiProperty()
+    seconds: number;
+}
+
+export class PaintedUnderwaterDTO implements PaintedUnderwater {
+    @ApiPropertyOptional({ type: PaintedRipplesDTO, description: 'Light that wanders over the floor. Indoors only.' })
+    ripples?: PaintedRipplesDTO;
+
+    @ApiPropertyOptional({ type: PaintedBubblesDTO })
+    bubbles?: PaintedBubblesDTO;
+
+    @ApiPropertyOptional({ type: [PaintedShoalDTO], description: 'Fish that go round together and give way to people.' })
+    shoals?: PaintedShoalDTO[];
+
+    @ApiPropertyOptional({ type: PaintedWeedDTO, description: 'Plants that sway. Indoors only.' })
+    weed?: PaintedWeedDTO;
+}
+
 export class PaintedWallsDTO {
     @ApiProperty({ description: 'How far the back wall runs along the columns, from the corner at 0, 0.' })
     cols: number;
@@ -639,6 +768,9 @@ export class PaintedRoomResponseBodyDTO implements PaintedRoom {
 
     @ApiPropertyOptional({ type: PaintedFirefliesDTO, description: 'Small lights that wander and glow by turns, over everybody.' })
     fireflies?: PaintedFirefliesDTO;
+
+    @ApiPropertyOptional({ type: PaintedUnderwaterDTO, description: 'What moves in a Room under water; drawn without a picture.' })
+    underwater?: PaintedUnderwaterDTO;
 
     @ApiPropertyOptional({ enum: PAINTED_FACES, description: "Which way its river or stream runs on the screen: 'se' is 2 px across to 1 down. Left out without water, and when it is still." })
     flow?: PaintedFace;

@@ -196,6 +196,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
             },
         ],
     },
+    standing: [{ col: 5, row: 12, face: 'sw', for: 'Mother Liora Halvendel' }],
     indoors: {
         walls: { cols: 15, rows: 18, height: 214.3 },
         looks: {

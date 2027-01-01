@@ -197,6 +197,19 @@ export class Day {
         this.company.stop(who);
     }
 
+    /** Before the Room is first seen: a Character has come to a spot of their own, and whoever would stand over them there, or under them, stands beside. */
+    makeWayFor(at: Spot): void {
+        for (const who of this.people) {
+            if (who.door || who.seat || !covers(who.place, at)) continue;
+            who.place = this.claim(who, this.spotOf(who.round[who.step]));
+            if (who.doing === 'walk') this.walkToPlace(who);
+            else if (who.doing === 'stand') {
+                who.at = { ...who.place };
+                this.lookAtStop(who);
+            }
+        }
+    }
+
     // ---- the story and the settings ---------------------------------------------------------------------------------------
 
     /** They finish what they are at, then take the round of the new Time of day. */

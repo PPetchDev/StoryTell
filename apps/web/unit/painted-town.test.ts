@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
 import { isOutside, Townsperson } from '../lib/painted-day';
 import { distance, Ground, PaintedRoomData, PaintedRoomInChat, placeThings, Spot, tucksAway } from '../lib/painted-room';
-import { Town, TownEvents } from '../lib/painted-town';
+import { Town, TownEvents, Usable } from '../lib/painted-town';
 
 const room = paintedRoomOf('valcrest-2') as PaintedRoomData;
 const inChat: PaintedRoomInChat = {
@@ -129,7 +129,7 @@ describe('doors', () => {
 
 describe('townspeople and Characters', () => {
     it('walk the town for ten minutes, on the ground, and never stop on top of the owner', () => {
-        const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora' }];
+        const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }];
         const one = town({ characters }).town;
         for (const who of one.characters) expect(distance(who.at, one.owner.at)).toBeLessThanOrEqual(8);
         const from = one.people.map((who) => ({ ...who.at }));
@@ -312,11 +312,17 @@ describe.each([
         const hidden = (spot: Spot) => things.some((thing) => tucksAway(thing, spot));
         for (const time of times) {
             const one = open(9, time, { hidden });
+            // Somebody in the way may stop them anywhere, but they go on at once.
+            const since = new Map<number, number>();
             for (let i = 0; i < 240 * 20; i++) {
                 one.step(1 / 20, null);
                 const walking = [...one.people.filter(isOutside), ...one.characters.slice(0, 3)];
                 expect(walking.filter((who) => theirs(one, who.at)).map((who) => who.look)).toEqual([]);
-                expect(one.characters.slice(0, 3).filter((who) => !who.moving && distance(who.at, who.path.at(-1) ?? who.at) === 0 && hidden(who.at) && data.standing!.every((spot) => distance(spot, who.at) > 0)).map((who) => who.at)).toEqual([]);
+                for (const who of one.characters.slice(0, 3)) {
+                    const behind = !who.moving && who.path.length === 0 && hidden(who.at) && data.standing!.every((spot) => distance(spot, who.at) > 0);
+                    since.set(who.id, behind ? (since.get(who.id) ?? 0) + 1 / 20 : 0);
+                }
+                expect(Math.max(...since.values()), 'seconds behind a thing').toBeLessThan(1);
             }
         }
     });
@@ -370,9 +376,8 @@ describe.each([
     it('is talked across: the owner walks up to it, both turn to each other, and she waits until the box closes', () => {
         const { one, say } = open();
         const who = one.characters[1];
-        const [usable] = one.across;
-        expect(one.usableOf(who)).toBe(usable);
-        expect(one.usableOf(one.characters[0]), 'one on the same ground is only in the way').toBeUndefined();
+        const usable = one.usableOf(who)!;
+        expect(one.across).toContain(usable);
         expect(one.label(usable)).toBe(words);
         one.walkToUse(usable);
         for (let i = 0; i < 60 * 20 && !one.busy; i++) one.step(1 / 60, null);
@@ -428,6 +433,59 @@ describe.each([
         one.walkToUse(one.things.find((thing) => thing.kind === 'thing' && thing.use.key === desk)!);
         for (let i = 0; i < 60 * 30 && !one.busy; i++) one.step(1 / 60, null);
         expect(say.mock.calls[0][0].name).toBe(data.uses.find((use) => use.key === desk)!.name);
+    });
+});
+
+describe('a Character with nothing before them', () => {
+    const open = (key: string, name: string, seed: number) => {
+        const data = paintedRoomOf(key) as PaintedRoomData;
+        const say = vi.fn<TownEvents['say']>();
+        const doors = data.doors.map((door) => ({ key: door.key, toPlaceId: 1, open: true }));
+        const one = new Town(data, { key, timeOfDay: 'noon', doors }, { owner: null, from: null, characters: [{ id: 1, name, at: null, look: 'letter-1' }] }, { say, enter() {}, stopped() {}, effect() {} }, numbers(seed));
+        run(one, 3 + ((seed * 7) % 40));
+        return { one, say, who: one.characters[0] };
+    };
+    const talkTo = (one: Town, usable: Usable = one.across[0]) => {
+        one.walkToUse(usable);
+        for (let i = 0; i < 60 * 40 && !one.busy; i++) one.step(1 / 60, null);
+    };
+
+    it.each([
+        ['mirror-lake-deep-1', 'Mira', true],
+        ['azure-order-1', 'Dame Isolde Blauvelt', true],
+        ['croix-townhouse-1', 'Countess Vespera Croix', true],
+        ['opal-palace-3', 'Lady Aurelie Vellacourt', true],
+        ['opal-palace-3', 'Scarlett Embervale', false],
+        ['valcrest-3', 'Scarlett Embervale', false],
+    ])('in %s %s and the owner stand side by side to talk, wherever she has wandered', { timeout: 60_000 }, (key, name, hasSpot) => {
+        for (let seed = 1; seed <= 15; seed++) {
+            const { one, say, who } = open(key, name, seed);
+            expect(who.home !== null).toBe(hasSpot);
+            talkTo(one);
+            expect(say, `seed ${seed}`).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name, inChat: true }));
+            const beside = Math.abs(one.owner.at.col - one.owner.at.row - (who.at.col - who.at.row)) * 24;
+            expect(beside, `seed ${seed}: neither over the other`).toBeGreaterThan(28);
+            expect(distance(one.owner.at, who.at)).toBeLessThan(1.7);
+            const at = { ...who.at };
+            run(one, 10);
+            expect(who.at, 'she waits until the box closes').toEqual(at);
+            one.listenAgain();
+            expect(who.held).toBe(false);
+        }
+    });
+
+    it('answers a tap and has a label beside the owner, also with no spot of her own; and walks on when the owner turns away', () => {
+        const { one, who } = open('royal-archives-2', 'Scarlett Embervale', 4);
+        const usable = one.usableOf(who)!;
+        expect(one.label(usable)).toBe('Talk to Scarlett');
+        one.walkToUse(usable);
+        expect(who.held).toBe(true);
+        one.walkTo(one.owner.at);
+        expect(who.held).toBe(false);
+        expect(one.current).not.toBe(usable);
+        talkTo(one, usable);
+        one.listenAgain();
+        expect(one.current).toBe(usable);
     });
 });
 

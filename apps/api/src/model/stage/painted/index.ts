@@ -1,13 +1,16 @@
 import { AURUM_EXCHANGE_1 } from './aurum-exchange-1.js';
+import { AZURE_ORDER_1 } from './azure-order-1.js';
 import { BRAMBLEFORD_3 } from './brambleford-3.js';
 import { BRAMBLEFORD_GREEN_1 } from './brambleford-green-1.js';
 import { BRAMBLEFORD_GUILD_HALL_1 } from './brambleford-guild-hall-1.js';
 import { BRAMBLEFORD_GUILD_HALL_5 } from './brambleford-guild-hall-5.js';
 import { BRAMBLEFORD_TEA_HOUSE_1 } from './brambleford-tea-house-1.js';
 import { CATHEDRAL_1 } from './cathedral-1.js';
+import { CROIX_TOWNHOUSE_1 } from './croix-townhouse-1.js';
 import { HUSHWOOD_2 } from './hushwood-2.js';
 import { LAKESIDE_COTTAGE_2 } from './lakeside-cottage-2.js';
 import { MIRROR_LAKE_2 } from './mirror-lake-2.js';
+import { MIRROR_LAKE_DEEP_1 } from './mirror-lake-deep-1.js';
 import { OPAL_PALACE_3 } from './opal-palace-3.js';
 import { paintedRoom, withSheets } from './painted-room.js';
 import type { PaintedRoom, PaintedRoomData } from './painted-room.js';
@@ -15,10 +18,11 @@ import { PEOPLE } from './people.js';
 import { ROYAL_ARCHIVES_2 } from './royal-archives-2.js';
 import { THORNBURYS_STORE_2 } from './thornburys-store-2.js';
 import { VALCREST_2 } from './valcrest-2.js';
+import { VALCREST_3 } from './valcrest-3.js';
 import { VALCREST_GUILD_HQ_3 } from './valcrest-guild-hq-3.js';
 
 const NOW = [
-    VALCREST_2,
+    VALCREST_3,
     CATHEDRAL_1,
     BRAMBLEFORD_TEA_HOUSE_1,
     BRAMBLEFORD_3,
@@ -32,6 +36,9 @@ const NOW = [
     AURUM_EXCHANGE_1,
     OPAL_PALACE_3,
     ROYAL_ARCHIVES_2,
+    AZURE_ORDER_1,
+    CROIX_TOWNHOUSE_1,
+    MIRROR_LAKE_DEEP_1,
 ];
 
 /** The Hall as its key of before can show it: that one's pictures have nobody who sits, so no seats, and nothing that speaks of who sits there. */
@@ -47,10 +54,11 @@ function withoutSitters(data: PaintedRoomData): PaintedRoomData {
 }
 
 /**
- * Keys of before: the first Guild Hall, and those whose Room is the same in all but its pictures. A Place keeps its key until
+ * Keys of before: Valcrest without its four doors, the first Guild Hall, and those whose Room is the same in all but its pictures. A Place keeps its key until
  * it is given the new one, so they are served until no Place has one; the web keeps their pictures as long.
  */
 const FORMER = [
+    VALCREST_2,
     BRAMBLEFORD_GUILD_HALL_1,
     { ...withoutSitters(BRAMBLEFORD_GUILD_HALL_5), key: 'brambleford-guild-hall-4' },
     { ...BRAMBLEFORD_3, key: 'brambleford-2' },

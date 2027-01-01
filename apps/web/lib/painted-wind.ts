@@ -10,8 +10,8 @@ const EVERY = 15;
 const RISE = 0.7;
 const LINGER = 1.3;
 
-/** The same number from 0 to 1 for the same gust, every time. */
-function chance(which: number): number {
+/** The same number from 0 to 1 for the same gust, every time; or for any other number. */
+export function chance(which: number): number {
     const far = Math.sin(which * 12.9898 + 4.1) * 43758.5453;
     return far - Math.floor(far);
 }

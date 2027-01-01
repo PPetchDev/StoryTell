@@ -45,8 +45,6 @@ export interface StageEvents {
     label(label: { usable: Usable; words: string } | null): void;
     /** Until the owner's first step: the first open door, when it is not the one with the label; 'none' when no door is open. */
     way(way: { usable: Usable; words: string } | 'none' | null): void;
-    /** Somebody who cannot be used was tapped. */
-    inTheWay(who: { name: string }): void;
     /** The owner first moved: the hint has been read. */
     walked(): void;
     /** A tap on the picture while the talk box is open. */
@@ -64,7 +62,6 @@ export interface StageEvents {
 export interface Overlay {
     label: HTMLElement | null;
     way: HTMLElement | null;
-    chip: HTMLElement | null;
     top: HTMLElement | null;
     hint: HTMLElement | null;
     pad: HTMLElement | null;
@@ -97,7 +94,6 @@ export class Stage {
     private wayAt: { wanted: Point; at: Point } | null = null;
     private bars: { top: number; hint: DOMRect | null; pad: DOMRect | null; box: DOMRect } | null = null;
     private hintTop: number | null = null;
-    private chipOver: Walker | null = null;
     private without = new Set<Extra>();
     private watch = { from: 0, frames: 0, settle: SETTLE_SECONDS };
     private lowest = Infinity;
@@ -263,7 +259,10 @@ export class Stage {
             const [width, height] = [this.width / zoom, this.height / zoom];
             const look = indoorAim(at, AIM_UP, width, height, this.closer, indoors, this.town.stepped ? null : (this.town.wayOut?.door ?? null));
             const { current } = this.town;
-            return current?.kind === 'character' ? withThem(look, current.home, at, width, height, indoors) : look;
+            if (current?.kind !== 'character') return look;
+            // Whoever only passes by does not move the camera.
+            const them = current.desk ?? (this.town.busy ? current.who.at : current.who.home);
+            return them ? withThem(look, them, at, width, height, indoors) : look;
         }
         const { x, y } = toPoint(at);
         return keepInside(x, y - AIM_UP, this.width / zoom, this.height / zoom, art);
@@ -378,11 +377,6 @@ export class Stage {
         };
         const front = town.everyone.filter((who) => who !== town.owner && who.shown === 1 && hit(who)).sort((a, b) => toPoint(b.at).y - toPoint(a.at).y)[0];
         const somebody = front && town.usableOf(front);
-        if (front && !somebody && 'id' in front) {
-            this.chipOver = front;
-            this.events.inTheWay(front as (typeof town.characters)[number]);
-            return;
-        }
         const thing = this.painter.thingAt(x, y);
         const wall = (usable: Usable) => {
             const spot = town.spotOf(usable);
@@ -395,7 +389,7 @@ export class Stage {
         if (to && !town.reduced) this.ring = { at: { ...to }, left: RING_SECONDS };
     }
 
-    // ---- light, sparks, chip ------------------------------------------------------------------------------------
+    // ---- light, sparks ------------------------------------------------------------------------------------------
 
     setLight(light: LightName): void {
         this.lightTo = light;
@@ -473,7 +467,7 @@ export class Stage {
         if (this.picture.dataset.facing !== town.owner.face) this.picture.dataset.facing = town.owner.face;
     };
 
-    /** Keeps the label over its thing, inside the screen and clear of the bars; and the chip over whoever is in the way. */
+    /** Keeps the label over its thing, inside the screen and clear of the bars. */
     private label(zoom: number): void {
         const { town } = this;
         const usable = town.busy ? null : town.current;
@@ -511,15 +505,14 @@ export class Stage {
             if (this.labelSize.width === 0) this.labelSize = { width: overlay.label.offsetWidth, height: overlay.label.offsetHeight };
             labelBox = place(overlay.label, town.spotOf(usable), usable.height, this.labelSize, this.keepers());
         }
-        if (this.chipOver && overlay.chip) place(overlay.chip, this.chipOver.at, 78, { width: overlay.chip.offsetWidth, height: overlay.chip.offsetHeight });
         this.wayOut(zoom, overlay, labelBox);
     }
 
-    /** Whoever opens the Room sees a way out of it: the label of its first open door, where the way there leaves the screen, until their first step. */
+    /** Whoever opens the Room sees a way out of it: the label of its first open door, where the way there leaves the screen, until their first step. At another open door it is that one's label alone. */
     private wayOut(zoom: number, overlay: Overlay, labelBox: Box | null): void {
         const { town } = this;
         const first = town.wayOut ?? 'none';
-        const door = town.stepped || town.busy || first === town.current ? null : first;
+        const door = town.stepped || town.busy || first === town.current || town.atAnotherDoor ? null : first;
         const words = door && door !== 'none' ? town.label(door) : '';
         if (door !== this.wayIs.door || words !== this.wayIs.words) {
             this.wayIs = { door, words, size: { width: 0, height: 0 }, spots: door && door !== 'none' ? town.wayTo(door.door) : [] };

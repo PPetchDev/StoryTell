@@ -1,5 +1,6 @@
 import type { PaintedIndoors } from './painted-indoors';
 import type { PaintedMoves, PaintedSway } from './painted-moves';
+import type { PaintedUnderwater } from './painted-underwater';
 
 // A painted Room (CONTEXT.md; .scratch/painted-rooms/spec.md; brief 2026-12-29-valcrest-painted-room-brief): one large
 // picture with loose things, doors, things to use and townspeople. This module is its numbers and rules only: no React, no
@@ -151,6 +152,8 @@ export interface PaintedRoomData extends PaintedMoves {
     townspeople: PaintedTownspeople;
     /** Only a Room indoors has it. */
     indoors?: PaintedIndoors;
+    /** Only a Room under water has it. */
+    underwater?: PaintedUnderwater;
     /** Which way the river or stream runs on the screen; none for still water, or no water. */
     flow?: Face;
     /** Where smoke leaves the roofs, in px of the drawing. */
@@ -730,6 +733,11 @@ export function tucksAway(thing: PlacedThing, spot: Spot): boolean {
     if (inFrontOf(spot, thing)) return false;
     const { x, y } = toPoint(spot);
     return Math.abs(thing.x - x) < thing.width / 2 && y - LEGS > thing.foot - thing.height && y - PERSON.up < thing.foot;
+}
+
+/** A pillar, a tall lamp or a candelabrum: narrow, and as high as somebody. Its picture is nearly all of its box, so behind it means hidden. */
+export function behindPost(thing: PlacedThing, spot: Spot): boolean {
+    return thing.width <= 60 && thing.height >= 90 && tucksAway(thing, spot);
 }
 
 // ---- light ----------------------------------------------------------------------------------------------------------

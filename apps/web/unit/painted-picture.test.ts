@@ -6,10 +6,12 @@ import type { Townsperson } from '../lib/painted-day';
 import { pictureOf, riseOf } from '../lib/painted-picture';
 import { Face, faceOf } from '../lib/painted-room';
 import { settle, turn, walker } from '../lib/painted-walker';
-import { characterSheet, ownerSheet } from '../lib/walk-sheet';
+import { ownerSheet } from '../lib/walk-sheet';
 
 const atlas = JSON.parse(readFileSync(new URL('../public/room/painted/valcrest-2/things-4.json', import.meta.url), 'utf8')) as { rects: Record<string, number[]> };
-const names = new Set([...Object.keys(atlas.rects), ...[ownerSheet, characterSheet('liora')].flatMap((sheet) => sheet.pictures.map((one) => one.name))]);
+/** Somebody drawn from the four corners and the front only. */
+const FOUR_WAYS = ['ne', 'nw', 'se', 'sw', 's'].flatMap((way) => [`guest_stand_${way}`, ...Array.from({ length: 8 }, (_, k) => `guest_walk_${way}_${k}`)]);
+const names = new Set([...Object.keys(atlas.rects), ...ownerSheet.pictures.map((one) => one.name), ...FOUR_WAYS]);
 const has = (name: string) => names.has(name);
 const FACES: Face[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 
@@ -65,10 +67,10 @@ describe('the picture of somebody who walks', () => {
         expect(FACES.map((face) => shown('owner', face, { moving: false })[0])).toEqual(['stand_n', 'stand_ne', 'stand_e', 'stand_se', 'stand_s', 'stand_sw', 'stand_e mirrored', 'stand_ne mirrored']);
     });
 
-    it('is Liora from the front, and the nearest side where she has no picture', () => {
-        const way = (face: Face, before?: Face) => shown('liora', face, { before })[0].replace(/walk_(\w+)_0/, '$1');
+    it('is somebody without all ways from the front, and the nearest side where they have no picture', () => {
+        const way = (face: Face, before?: Face) => shown('guest', face, { before })[0].replace(/walk_(\w+)_0/, '$1');
         expect(FACES.map((face) => way(face))).toEqual(['ne', 'ne', 'se', 'se', 's', 'sw', 'sw', 'nw']);
-        expect(way('n', 'sw'), 'on the side she last looked to').toBe('nw');
+        expect(way('n', 'sw'), 'on the side they last looked to').toBe('nw');
         expect(way('n', 'e')).toBe('ne');
         expect(way('e', 'ne'), 'from behind still, who came from there').toBe('ne');
         expect(way('w', 'nw')).toBe('nw');

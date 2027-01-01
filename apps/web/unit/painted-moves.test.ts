@@ -9,21 +9,21 @@ import { onlyLook } from '../lib/painted-indoors';
 import { banksNow, fliesNow, FLIES_STAND_AT, PaintedSway, puffsNow, Swinging, swayNow, swingOn } from '../lib/painted-moves';
 import { PaintedRoomData, placeThings } from '../lib/painted-room';
 import { Town } from '../lib/painted-town';
-import { characterSheet, ownerSheet } from '../lib/walk-sheet';
+import { ownerSheet } from '../lib/walk-sheet';
 
 const cottage = paintedRoomOf('lakeside-cottage-2') as PaintedRoomData;
 const hushwood = paintedRoomOf('hushwood-2') as PaintedRoomData;
 
 describe('the pictures', () => {
-    it.each([['the Cottage', cottage], ['The Hushwood', hushwood]])('of %s: one for every thing, flame and lantern, and light enough for a first visit with Liora there', (_, room) => {
+    it.each([['the Cottage', cottage], ['The Hushwood', hushwood]])('of %s: one for every thing, flame and lantern, and light enough to open: whoever has a picture of their own comes after that', (_, room) => {
         const folder = path.resolve(import.meta.dirname, `../public/room/painted/${room.key}`);
         const atlas = JSON.parse(readFileSync(path.join(folder, 'things-4.json'), 'utf8')) as { bytes: Record<string, number>; rects: Record<string, number[]> };
         expect(room.things.filter((thing) => !atlas.rects[thing.picture])).toEqual([]);
         const flames = [...new Set([...(room.fire ? [room.fire] : []), ...room.lanterns!].map((one) => `${one.picture}.webp`))];
         expect(flames.filter((name) => !existsSync(path.join(folder, name)))).toEqual([]);
         const own = [...Object.keys(atlas.bytes), ...flames].map((name) => statSync(path.join(folder, name)).size);
-        const walking = [ownerSheet, characterSheet('liora')].map(({ url }) => statSync(path.resolve(import.meta.dirname, `../public${url}`)).size);
-        expect([...own, ...walking].reduce((sum, one) => sum + one, 0)).toBeLessThan(1_500_000);
+        const owner = statSync(path.resolve(import.meta.dirname, `../public${ownerSheet.url}`)).size;
+        expect([...own, owner].reduce((sum, one) => sum + one, 0)).toBeLessThan(1_500_000);
     });
 
     it('keeps for each thing its place in the data, which its lanterns name', () => {

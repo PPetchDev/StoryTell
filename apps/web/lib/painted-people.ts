@@ -22,6 +22,27 @@ export interface PersonFiles {
     picture: Blob;
 }
 
+/**
+ * The main Characters with a picture of their own, by their exact name: the file's name in /room/people, without its ending
+ * (town-kit/indoors/SEATED.md, "A main Character"). The next one is their two files and a line here; a changed picture takes
+ * the next number. Until it is there, and for whoever has none, a Character is a letter in a circle. The owner's sheet
+ * comes with the Room (lib/walk-sheet), and a grid Room draws Mother Liora with older pictures of hers (lib/room-iso).
+ */
+export const CHARACTER_FILES: ReadonlyMap<string, string> = new Map([
+    ['Mother Liora Halvendel', 'liora-2'],
+    ['Juniper "June" Verdane', 'june-2'],
+    ['Hazel Thornbury', 'hazel-1'],
+    ['Cecile Rosier', 'cecile-1'],
+    ['Scarlett Embervale', 'scarlett-1'],
+    ['Lady Aurelie Vellacourt', 'aurelie-1'],
+    ['Dame Isolde Blauvelt', 'isolde-1'],
+    ['Mira', 'mira-2'],
+    ['Countess Vespera Croix', 'vespera-1'],
+]);
+export const characterFile = (name: string): string | null => CHARACTER_FILES.get(name) ?? null;
+/** The first part of the names of the pictures in a file. */
+export const lookOf = (file: string) => file.replace(/-\d+$/, '');
+
 export const personPath = (file: string) => `/room/people/${file}`;
 
 /** Whether a list is this person's, and every drawing lies inside their picture. Else they stay away: rather nobody than a wrong picture. */

@@ -9,12 +9,12 @@ import { warmOwnerSprite } from '@/components/map/room-parts';
 import { NoWays, wayBack, Ways, WhoIsHere } from '@/components/map/ways';
 import { Sheet } from '@/components/sheet/sheet';
 import { apiFetch } from '@/lib/api';
-import { lightOf, paintedArtPath, PaintedRoomInChat, tucksAway } from '@/lib/painted-room';
+import { behindPost, lightOf, paintedArtPath, PaintedRoomInChat, tucksAway } from '@/lib/painted-room';
 import { guestThings } from '@/lib/painted-seated';
 import { Push, Said, Town, Usable } from '@/lib/painted-town';
 import { Places } from '@/lib/places';
 import { mapHref, roomHref, roomPath, RoomsList, RoomView, saveRoomState } from '@/lib/room';
-import { characterSprite } from '@/lib/room-iso';
+import { characterFile, lookOf } from '@/lib/painted-people';
 import { TextSize, useTextSize } from '@/lib/text-size';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { towardsStory, waysOf, wayToStory, whereTheStoryIs } from '@/lib/world-map';
@@ -30,7 +30,6 @@ import { isWalkingKey, keyOf, Speed, Stage } from './stage';
 const FADE_MS = 250;
 const LINE_MS = 600;
 const SAVE_WAIT_MS = 400;
-const CHIP_MS = 1500;
 
 const PLATE = 'rounded-md border border-painted-line bg-painted-plate text-on-picture-text';
 /** Over the picture the page's own accent ring is hard to see on yellow stone, so it stands on the plate's dark. */
@@ -65,6 +64,11 @@ function badge(name: string, letter: string | null): Badge {
     }
     return { name, picture };
 }
+/** The first part of the names of a Character's own pictures, if they have some. */
+const ownLook = (name: string) => {
+    const file = characterFile(name);
+    return file && lookOf(file);
+};
 const letterOf = (name: string) => Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 
 type Phase = { kind: 'loading'; share: number } | { kind: 'failed' } | { kind: 'open' };
@@ -86,7 +90,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
     const placeId = view.place.id;
     const [phase, setPhase] = useState<Phase>({ kind: 'loading', share: 0 });
     const [attempt, setAttempt] = useState(0);
-    const [loader] = useState(() => new RoomLoader(painted.key, [...new Set(view.characters.flatMap((one) => characterSprite(one.name) ?? []))]));
+    const [loader] = useState(() => new RoomLoader(painted.key));
     const [town, setTown] = useState<Town | null>(null);
     const stage = useRef<Stage | null>(null);
 
@@ -95,7 +99,6 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
     const topBar = useRef<HTMLElement>(null);
     const labelRef = useRef<HTMLButtonElement>(null);
     const wayRef = useRef<HTMLButtonElement>(null);
-    const chipRef = useRef<HTMLDivElement>(null);
     const hintRef = useRef<HTMLDivElement>(null);
     const padRef = useRef<HTMLDivElement>(null);
 
@@ -103,7 +106,6 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
     /** Until the first step: the door the way out goes through; 'none' while no door is open. */
     const [way, setWay] = useState<{ usable: Usable; words: string } | 'none' | null>(null);
     const [said, setSaid] = useState<Said | null>(null);
-    const [chip, setChip] = useState<{ n: number; text: string } | null>(null);
     const [listOpen, setListOpen] = useState(false);
     const [walked, setWalked] = useState(false);
     const [hintTop, setHintTop] = useState<number | null>(null);
@@ -188,7 +190,7 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
             const next = townRef.current ?? new Town(
                 files.data,
                 painted,
-                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: characterSprite(one.name) ?? `letter-${one.characterId}` })), hidden: (spot) => things.some((thing) => tucksAway(thing, spot)), pictures: new Set(Object.keys(files.atlas.rects)) },
+                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: `letter-${one.characterId}`, own: ownLook(one.name) })), hidden: (spot) => things.some((thing) => tucksAway(thing, spot)), behindPost: (spot) => things.some((thing) => behindPost(thing, spot)), pictures: new Set(Object.keys(files.atlas.rects)) },
                 {
                     say: (words) => {
                         stage.current?.letGo();
@@ -201,22 +203,18 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
             );
             next.towards = towards.current;
             next.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const badges = [badge('owner', null), ...next.characters.map((one) => badge(one.look, letterOf(one.name)))];
+            const badges = [badge('owner', null), ...next.characters.map((one) => badge(one.badge.look, letterOf(one.name)))];
             const opened = await Stage.open(
                 canvas.current!,
                 picture.current!,
                 next,
                 files,
                 badges,
-                () => ({ label: labelRef.current, way: wayRef.current, chip: chipRef.current, top: topBar.current, hint: hintRef.current, pad: padRef.current }),
+                () => ({ label: labelRef.current, way: wayRef.current, top: topBar.current, hint: hintRef.current, pad: padRef.current }),
                 light,
                 {
                     label: setLabel,
                     way: setWay,
-                    inTheWay: ({ name }) => {
-                        setChip((old) => ({ n: (old?.n ?? 0) + 1, text: `${name} is in the way.` }));
-                        say(`${name} is in the way.`);
-                    },
                     walked: () => setWalked(true),
                     tappedWhileTalking: () => setSaid(null),
                     hintAt: setHintTop,
@@ -235,8 +233,10 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
             say(`${view.place.name}. Here: ${here.length ? here.join(', ') : 'nobody'}. Doors: ${doors.length ? doors.join(', ') : 'none'}.`);
             // The first time a Chat opens this Room, or a new spot for somebody: remembered at once.
             if (view.owner === null || from !== null || view.characters.some((one) => one.col === null)) saveNow();
-            // The Room is there: now those with a picture of their own, one after the other as they come. Whoever does not is left out.
-            for (const [look, file] of Object.entries(files.data.townspeople.sheets ?? {})) {
+            // The Room is there: now those with a picture of their own, the Characters first, one after the other as they come.
+            // Whoever does not come is left out; a Character stays the letter.
+            const own = new Map(next.characters.flatMap(({ name }) => characterFile(name) ?? []).map((file) => [lookOf(file), file]));
+            for (const [look, file] of [...own, ...Object.entries(files.data.townspeople.sheets ?? {}).filter(([look]) => !own.has(look))]) {
                 if (files.people.some((one) => one.look === look)) continue;
                 void loader.person(look, file, signal).then((one) => (one && !signal.aborted ? opened.add(one) : undefined)).catch(() => {});
             }
@@ -295,12 +295,6 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
         window.addEventListener('keydown', onKey, { capture: true, once: true });
         return () => window.removeEventListener('keydown', onKey, { capture: true });
     }, []);
-
-    useEffect(() => {
-        if (!chip) return;
-        const timer = setTimeout(() => setChip(null), CHIP_MS);
-        return () => clearTimeout(timer);
-    }, [chip]);
 
     // ---- using things ----------------------------------------------------------------------------------------------------
 
@@ -439,11 +433,6 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
                 >
                     <span className="min-w-0">{way.words}</span>
                 </button>
-            )}
-            {chip && (
-                <div key={chip.n} ref={chipRef} data-chip="" aria-hidden="true" className={`${PLATE} pointer-events-none invisible absolute top-0 left-0 z-raised w-max max-w-56 px-3 py-1.5 text-sm`}>
-                    {chip.text}
-                </div>
             )}
 
             {phase.kind === 'loading' && from === null && (

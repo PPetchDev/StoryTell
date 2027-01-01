@@ -1,12 +1,11 @@
-// Lays everybody's walking pictures on one sheet each, for a painted Room (lib/walk-sheet.ts). Run it when a walking
-// picture changed or a Character got a sprite, with the folder of the drawn originals, which stay out of the repo:
+// Lays the owner's walking pictures on one sheet, for a painted Room (lib/walk-sheet.ts). Run it when one of them
+// changed, with the folder of the drawn originals, which stay out of the repo:
 //   node apps/web/scripts/walk-sheets.mjs "<Storytell Characters>/The Silver Fox of the Hushwood/pixel"
 //
-// The pictures of public/room/owner and public/room/characters stay as they are: a grid Room draws them one by one, four
-// ways. A painted Room has eight: the owner's come from the originals, a Character's straight views as well.
+// The pictures of public/room/owner stay as they are: a grid Room draws them one by one, four ways. A painted Room has
+// eight, which come from the originals. A Character's picture for a painted Room is made outside (lib/painted-people.ts).
 // A sheet is lossless, so nothing changes to the eye, and it is a quarter of the size of its pictures or less.
 // /room/ is kept by a browser for a year: a changed sheet needs the next number, here and in lib/walk-sheet.ts.
-import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -41,9 +40,3 @@ await sheet(
         ...STEPS.map((step) => (way === 'east' && step > 5 ? (step === 7 ? stands('south-west') : null) : path.join(drawn, 'walk_pmm_r11', way, `frame_00${step}.png`))),
     ]),
 );
-for (const name of readdirSync(path.join(room, 'characters'))) {
-    const own = path.join(room, 'characters', name);
-    const straight = path.join(originals, `${name[0].toUpperCase()}${name.slice(1)}_iso_v3`, 'frames');
-    const files = (folder, way) => [`stand_${way}.png`, ...STEPS.map((step) => `walk_${way}_${step}.png`)].map((file) => path.join(folder, file));
-    await sheet(own, 128, [...['ne', 'nw', 'se', 'sw'].map((way) => files(own, way)), ...(existsSync(straight) ? [files(straight, 's')] : [])]);
-}

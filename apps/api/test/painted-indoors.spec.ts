@@ -8,7 +8,8 @@ import type { PaintedRoom, PaintedStand } from '../src/model/stage/painted/paint
 import { asMade } from './harness/painted-as-made.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
-// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House, the two guild halls, Thornbury's Store, the Exchange, the Opal Palace and the Royal Archives, and the way
+// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House, the two guild halls, Thornbury's Store, the Exchange, the Opal Palace, the Royal Archives,
+// the Chapter House, the Croix Townhouse and Beneath Mirror Lake, and the way
 // between them, Valcrest and a grid Room. What holds for every painted Room is in painted-rooms.spec.ts.
 
 const CATHEDRAL = 'The Cathedral of Saint Lumen';
@@ -19,6 +20,9 @@ const HEADQUARTERS = 'Valcrest Guild Headquarters';
 const EXCHANGE = 'The Aurum Exchange';
 const PALACE = 'The Opal Palace';
 const ARCHIVES = 'The Royal Archives';
+const CHAPTER_HOUSE = 'Azure Order Chapter House';
+const TOWNHOUSE = 'Croix Townhouse';
+const UNDER_LAKE = 'Beneath Mirror Lake';
 const KEYS = {
     [CATHEDRAL]: 'cathedral-1',
     [TEA_HOUSE]: 'brambleford-tea-house-1',
@@ -28,9 +32,13 @@ const KEYS = {
     [EXCHANGE]: 'aurum-exchange-1',
     [PALACE]: 'opal-palace-3',
     [ARCHIVES]: 'royal-archives-2',
+    [CHAPTER_HOUSE]: 'azure-order-1',
+    [TOWNHOUSE]: 'croix-townhouse-1',
+    [UNDER_LAKE]: 'mirror-lake-deep-1',
 };
 /** With the first Guild Hall, which is served until no Place has it. */
 const INDOORS = [...Object.values(KEYS), 'brambleford-guild-hall-1'].map((key) => paintedRoomOf(key)!);
+const LAST_THREE = [KEYS[CHAPTER_HOUSE], KEYS[TOWNHOUSE], KEYS[UNDER_LAKE]];
 const TIMES = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night', 'none'] as const;
 const LOOKS = ['day', 'evening', 'night'] as const;
 const NO_OPS = '{"operations":[]}';
@@ -123,8 +131,8 @@ describe.each(INDOORS.map((room) => [room.key, room] as const))('the data of %s'
             const [col, row] = ahead[step.face]!;
             expect(canStand(room, { col: step.col + col, row: step.row + row }), key).toBe(true);
             expect({ col: step.col, row: step.row }).not.toEqual({ col: room.start.col, row: room.start.row });
-            // The townspeople go in and out at the same step.
-            expect(doors.find((one) => one.key === key)).toMatchObject({ col: step.col, row: step.row });
+            // The townspeople go in and out at the same step; beneath the lake there are none.
+            if (room.key !== KEYS[UNDER_LAKE]) expect(doors.find((one) => one.key === key)).toMatchObject({ col: step.col, row: step.row });
         }
     });
 
@@ -142,26 +150,31 @@ describe.each(INDOORS.map((room) => [room.key, room] as const))('the data of %s'
         }
     });
 
-    it('has its light for day, evening and night: sun by day and evening only, and lamps that are brightest at night', () => {
+    it('has its light for day, evening and night: sun by day and evening only, none beneath the lake, and lamps that are brightest at night', () => {
         const { looks, lights, fire } = room.indoors!;
-        expect(LOOKS.map((look) => looks[look].sun?.picture ?? null)).toEqual(['sun-day', 'sun-evening', null]);
+        expect(LOOKS.map((look) => looks[look].sun?.picture ?? null)).toEqual(room.key === KEYS[UNDER_LAKE] ? [null, null, null] : ['sun-day', 'sun-evening', null]);
         for (const look of LOOKS) {
             expect([looks[look].colour, looks[look].glass].flat().every((part) => part > 0 && part < 3)).toBe(true);
             expect(looks[look].sun?.strength ?? 1).toBeGreaterThan(0);
         }
         const { art } = room;
         expect(lights.length).toBeGreaterThan(0);
+        let lamps = 0;
         for (const { x, y, across, down, colour, burns } of [...lights, ...(fire ? [{ ...fire, across: fire.width, down: fire.height, colour: [1, 1, 1] }] : [])]) {
             expect(x > art.left && x < art.left + art.width / art.scale && y > art.top && y < art.top + art.height / art.scale).toBe(true);
             expect(across > 0 && down > 0 && colour.length === 3).toBe(true);
             // The low sun through a glass front lies on the floor in the evening and at no other time.
-            if (burns.night === 0) {
-                expect(burns).toEqual({ day: 0, evening: 1, night: 0 });
+            // The last three have the light of their windows and arches among these too, which is never a lamp: weaker by night, or gone.
+            if (burns.night === 0 || (LAST_THREE.includes(room.key) && burns.night < 1)) {
+                if (!LAST_THREE.includes(room.key)) expect(burns).toEqual({ day: 0, evening: 1, night: 0 });
+                expect(LOOKS.every((look) => burns[look] >= 0 && burns[look] <= 1) && LOOKS.some((look) => burns[look] > 0), JSON.stringify(burns)).toBe(true);
                 continue;
             }
+            lamps++;
             expect(burns.night).toBe(1);
             expect(burns.day >= 0 && burns.day <= burns.evening && burns.evening <= 1).toBe(true);
         }
+        expect(lamps).toBeGreaterThan(lights.length / 2);
         // Brighter than a night outdoors, which is 84, 92, 158 of 255 (apps/web/lib/painted-room.ts), in all but the blue.
         expect(looks.night.colour[0] + looks.night.colour[1]).toBeGreaterThan((84 + 92) / 255);
     });
@@ -227,7 +240,8 @@ describe('Painted Rooms indoors (HTTP)', () => {
     it('serves their walls and light; Valcrest is answered to the byte as it was when it went live, but for the way its river runs and how fast they walk', async () => {
         for (const room of INDOORS) {
             const { body } = await t.http.get(`/api/painted-rooms/${room.key}`).expect(200);
-            expect(body).toEqual(JSON.parse(JSON.stringify(room)));
+            // A hidden door is nobody's to read there: painted-last-three.spec.ts.
+            expect(body).toEqual(JSON.parse(JSON.stringify({ ...room, doors: room.doors.filter((door) => !door.hidden) })));
             expect(body).not.toHaveProperty('flow');
             expect(Object.keys(body.indoors)).toEqual(expect.arrayContaining(['walls', 'looks', 'lights']));
         }

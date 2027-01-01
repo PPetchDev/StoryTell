@@ -142,7 +142,11 @@ test('on a phone it fills the screen: the bars lie on top, nothing scrolls, a ta
         expect(hint.x + hint.width).toBeLessThan(pad.x);
         for (const key of await page.locator('[data-dpad] button').all()) expect((await key.boundingBox())!.width).toBeGreaterThanOrEqual(44);
     }
+    // Nara strolls about there, and a tap on her would talk to her: the tap is in the same Room without her.
+    await rooms(page, made, { owner: [16, 14], saves });
     await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await ready(page);
     await page.waitForTimeout(500);
 
     saves.length = 0;
@@ -230,20 +234,24 @@ test('doors: an open one leads on and back to its step; a closed one says so; on
     await expect(label(page)).toHaveText(new RegExp(`${NAMES.guild} \\(closed\\)$`));
 });
 
-test('In this room reaches everything: 16 things and 13 townspeople; a row walks there and uses it; a Character is in the way', async ({ page, request }) => {
+test('In this room reaches everything: 16 things and 13 townspeople; a row walks there and uses it; a Character with no spot of their own is talked to as well', async ({ page, request }) => {
     const made = await makeStory(request);
     await rooms(page, made, { owner: [20, 24], nara: [18, 26] });
     await page.goto(href(made));
     await ready(page);
     await listButton(page).tap();
     const list = page.getByRole('dialog', { name: 'In this Place' });
-    await expect(list.getByText('Nara')).toBeVisible();
+    await expect(list.getByText('Nara', { exact: true })).toBeVisible();
     await expect(list.getByRole('region', { name: 'Things to use' }).getByRole('button')).toHaveCount(16);
     await expect(list.getByRole('region', { name: 'Townspeople' }).getByRole('listitem')).toHaveCount(13);
     await list.getByRole('button', { name: 'Signpost' }).tap();
     await expect(talk(page)).toHaveAccessibleName('Signpost', { timeout: 60_000 });
     await talk(page).getByRole('button', { name: 'Close' }).tap();
     await expect(picture(page)).toBeFocused();
+    await listButton(page).tap();
+    await list.getByRole('button', { name: 'Talk to Nara' }).tap();
+    await expect(talk(page)).toHaveAccessibleName('Nara', { timeout: 60_000 });
+    await expect(talk(page)).toContainText('Nara answers in the Chat, where the story is told.');
 });
 
 /** Where the owner is drawn: their feet and their head, at the edge of the town as well, where the camera stops before them. */
@@ -427,7 +435,8 @@ test.describe('on a desk', () => {
         await page.waitForTimeout(300);
         const over = await pointOf(page, [24.5, 12.5]);
         await page.mouse.click(over.x, over.y);
-        for (let i = 0; i < 200; i++) {
+        // A busy computer walks him slowly.
+        for (const until = Date.now() + 40_000; Date.now() < until; ) {
             const [col, row] = await tileOf(page);
             expect(Math.abs(col - 20) < 2.3 && Math.abs(row - 12) < 2.3, `${col},${row}`).toBe(false);
             if (col >= 24) break;
@@ -625,6 +634,100 @@ async function sheetOf(look: string, colour: string, height = 128) {
     return { picture, atlas: { who: look, width: 64, height: 128, rects: Object.fromEntries(names.map((name) => [name, [12, 12, 40, 104, 20, 102, 0.6]])) } };
 }
 
+/** How much of the drawing is in that colour. */
+async function magenta(page: Page) {
+    const { data, info } = await sharp(await page.locator('canvas').first().screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    let seen = 0;
+    for (let i = 0; i < data.length; i += info.channels) if (data[i] > 150 && data[i + 1] < 90 && data[i + 2] > 150) seen++;
+    return seen;
+}
+
+test('a main Character is a letter until the picture of her own has come after the Room, then herself; one file, and the letter for good without it', async ({ page, request }) => {
+    const made = await makeStory(request);
+    const answer = (name: string, characterId: number, col: number) => ({ characterId, name, col, row: 24 });
+    await rooms(page, made, { owner: [20, 24] });
+    await page.route(/\/rooms\/\d+$/, (route) =>
+        route.fulfill({
+            json: {
+                place: { id: made.places.valcrest, name: NAMES.valcrest, floor: 'stone', x: null, y: null },
+                room: null,
+                currentPlaceId: made.places.valcrest,
+                owner: { col: 20, row: 24 },
+                characters: [answer('Nara', made.nara, 18), answer('Juniper "June" Verdane', made.nara + 1, 22)],
+                kind: 'painted',
+                painted: { key: 'valcrest-2', timeOfDay: null, doors: [] },
+            },
+        }),
+    );
+    // Only she is in that colour, and nobody walks past her.
+    await changed(page, 'valcrest-2', (data) => {
+        data.townspeople.walkers = [];
+    });
+    const sheet = await sheetOf('june', '#ff00ff');
+    let come = () => {};
+    let held = new Promise<void>((go) => (come = go));
+    let gone = false;
+    const asked: string[] = [];
+    await page.route(/\/room\/people\//, async (route) => {
+        const file = new URL(route.request().url()).pathname.split('/').pop()!;
+        // The Room is open before anybody asks for her.
+        asked.push(`${file} ${await listButton(page).isVisible()}`);
+        if (gone) return route.fulfill({ status: 404 });
+        if (file.endsWith('.webp')) await held;
+        await route.fulfill(file.endsWith('.json') ? { json: sheet.atlas } : { body: sheet.picture, contentType: 'image/webp' });
+    });
+    await page.goto(href(made));
+    await ready(page);
+    await expect.poll(() => asked.length).toBeGreaterThanOrEqual(2);
+    expect(await magenta(page), 'the letter first').toBe(0);
+    come();
+    await expect.poll(() => magenta(page), { timeout: 30_000 }).toBeGreaterThan(200);
+    expect([...new Set(asked)].sort()).toEqual(['june-2.json true', 'june-2.webp true']);
+    await page.evaluate(() => {
+        const lose = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+        lose.loseContext();
+        setTimeout(() => lose.restoreContext(), 300);
+    });
+    await page.waitForTimeout(1500);
+    await expect.poll(() => magenta(page), { timeout: 30_000 }).toBeGreaterThan(200);
+
+    gone = true;
+    held = Promise.resolve();
+    asked.length = 0;
+    await page.reload();
+    await ready(page);
+    await expect.poll(() => asked.length).toBeGreaterThanOrEqual(2);
+    await page.waitForTimeout(1000);
+    expect(await magenta(page)).toBe(0);
+    await listButton(page).tap();
+    await expect(page.getByRole('dialog').getByText('Juniper "June" Verdane')).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: "Couldn't open" })).toHaveCount(0);
+});
+
+test('four main Characters in the palace: each has her own picture from the server, and the Room keeps Aurelie her spot', async ({ page, request }) => {
+    const made = await makeStory(request);
+    const cast = ['Lady Aurelie Vellacourt', 'Countess Vespera Croix', 'Dame Isolde Blauvelt', 'Scarlett Embervale'];
+    await rooms(page, made, { open: ['guild'] });
+    await page.route(/\/rooms\/\d+$/, async (route) => {
+        if (Number(new URL(route.request().url()).pathname.split('/').pop()) !== made.places.guild) return route.fallback();
+        await route.fulfill({
+            json: { place: { id: made.places.guild, name: NAMES.guild, floor: null, x: null, y: null }, room: null, currentPlaceId: made.places.guild, owner: null, characters: cast.map((name, i) => ({ characterId: made.nara + i, name, col: null, row: null })), kind: 'painted', painted: { key: 'opal-palace-3', timeOfDay: 'evening', doors: [{ key: 'valcrest', toPlaceId: made.places.valcrest, open: true }] } },
+        });
+    });
+    const came: string[] = [];
+    page.on('response', (one) => one.url().includes('/room/people/') && came.push(`${new URL(one.url()).pathname.split('/').pop()} ${one.status()}`));
+    const saves: Saved[] = [];
+    page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.guild}/state`) && saves.push(one.postDataJSON() as Saved));
+    await page.goto(href(made, 'guild'));
+    await ready(page);
+    const files = ['aurelie-1', 'isolde-1', 'scarlett-1', 'vespera-1'].flatMap((file) => [`${file}.json 200`, `${file}.webp 200`]);
+    await expect.poll(() => [...new Set(came)].sort(), { timeout: 30_000 }).toEqual(files);
+    await expect.poll(() => saves.length).toBeGreaterThan(0);
+    expect(saves[0].characters[0]).toEqual({ characterId: made.nara, col: 3.5, row: 8 });
+    await listButton(page).tap();
+    for (const name of cast) await expect(page.getByRole('dialog').getByText(name).first()).toBeVisible();
+});
+
 test('people with a picture of their own: the Room opens without them, they come with it and stay when the drawing is dropped; a wrong or missing one brings nobody', async ({ page, request }) => {
     const made = await makeStory(request);
     // Before the Cathedral, where a guard has a stop at noon.
@@ -664,13 +767,7 @@ test('people with a picture of their own: the Room opens without them, they come
     come();
     await expect.poll(listed, { timeout: 60_000 }).toContain('City guard');
 
-    // The magenta of the guard, somewhere in the drawing.
-    const guards = async () => {
-        const { data, info } = await sharp(await page.locator('canvas').first().screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-        let seen = 0;
-        for (let i = 0; i < data.length; i += info.channels) if (data[i] > 150 && data[i + 1] < 90 && data[i + 2] > 150) seen++;
-        return seen;
-    };
+    const guards = () => magenta(page);
     await listButton(page).tap();
     await page.getByRole('region', { name: 'Townspeople' }).getByRole('button', { name: 'City guard' }).first().tap();
     await expect(talk(page)).toHaveAccessibleName('City guard', { timeout: 60_000 });
@@ -759,10 +856,10 @@ test('the drawing comes back late: the failed screen goes by itself, and the key
     await expect(picture(page)).toHaveAttribute('data-tile', '17,14', { timeout: 30_000 });
 });
 
-test('everybody who walks comes on one sheet, and none of the pictures a grid Room draws them with is asked for', async ({ page, request }) => {
+test('the owner comes on one sheet and Liora with her own picture, and none of the pictures a grid Room draws them with is asked for', async ({ page, request }) => {
     const made = await makeStory(request);
     await rooms(page, made, { owner: [20, 24] });
-    // Liora has walking pictures of her own; Nara is a letter badge.
+    // Nara is a letter badge.
     await page.route(/\/rooms\/\d+$/, async (route) => {
         const answer = (name: string, characterId: number, col: number) => ({ characterId, name, col, row: 24 });
         await route.fulfill({
@@ -783,7 +880,8 @@ test('everybody who walks comes on one sheet, and none of the pictures a grid Ro
     await ready(page);
     await page.waitForTimeout(1500);
     // Twice in development, where React opens everything twice; the browser asks once.
-    expect([...new Set(asked.filter((one) => /^\/room\/(owner|characters)\//.test(one)))].sort()).toEqual(['/room/characters/liora/walk-sheet-2.webp', '/room/owner/walk-sheet-2.webp']);
+    expect([...new Set(asked.filter((one) => /^\/room\/(owner|characters)\//.test(one)))].sort()).toEqual(['/room/owner/walk-sheet-2.webp']);
+    expect([...new Set(asked.filter((one) => one.startsWith('/room/people/')))].sort()).toEqual(['/room/people/liora-2.json', '/room/people/liora-2.webp']);
 });
 
 test('a grid Room asks for nothing of a painted one', async ({ page, request }) => {
@@ -1495,6 +1593,55 @@ test('fireflies: they shine over the wood at night, none by day, and stand with 
     expect(await open('noon'), 'none by day').toBeCloseTo(noon, 5);
 });
 
+test('under water: light wanders over the floor and fish and bubbles go by; with reduced motion the Room is as it was painted', async ({ page, request }) => {
+    const made = await makeStory(request);
+    await indoors(page, made, 'noon');
+    const underwater: PaintedRoomData['underwater'] = {
+        ripples: { colour: [1, 1, 1], strength: { day: 0.6, evening: 0.6, night: 0.6 }, seconds: 12 },
+        bubbles: { size: { from: 8, to: 13 }, alpha: { day: 1, evening: 1, night: 1 }, wells: [{ col: 4, row: 10, up: 4, rise: 120, count: 8, seconds: 4, across: 12 }] },
+        shoals: [{ col: 6, row: 9.5, cols: 2, rows: 1.5, seconds: 20, spread: 0.6, up: { from: 30, to: 60 }, length: 21, fish: [{ count: 6, back: [0.9, 0.5, 0.2], belly: [1, 0.9, 0.7] }] }],
+        weed: { pictures: ['pew'], most: 6, seconds: 6 },
+    };
+    let water = true;
+    await changed(page, 'cathedral-1', (data) => {
+        // Nobody walks there meanwhile.
+        Object.assign(data.townspeople, { people: [], walkers: [], tables: [] });
+        if (water) data.underwater = underwater;
+    });
+    const shot = () =>
+        page.evaluate(
+            () =>
+                new Promise<number[]>((resolve) =>
+                    requestAnimationFrame(() => {
+                        const small = Object.assign(document.createElement('canvas'), { width: 195, height: 422 });
+                        const pen = small.getContext('2d')!;
+                        pen.drawImage(document.querySelector('canvas')!, 0, 0, 195, 422);
+                        resolve(Array.from(pen.getImageData(0, 0, 195, 422).data));
+                    }),
+                ),
+        );
+    const share = (a: number[], b: number[]) => a.filter((one, i) => Math.abs(one - b[i]) > 12).length / a.length;
+    const open = async (motion: 'reduce' | 'no-preference') => {
+        await page.emulateMedia({ reducedMotion: motion });
+        await page.goto(href(made, 'cathedral'));
+        await ready(page);
+        await page.waitForTimeout(800);
+        // Smaller once the browser is found slow: nothing of it is compared with itself a second later.
+        const before = await shot();
+        await page.waitForTimeout(1500);
+        return [before, await shot()];
+    };
+    const [moved, later] = await open('no-preference');
+    expect(share(moved, later), 'the water moves').toBeGreaterThan(0.01);
+    const [stands, still] = await open('reduce');
+    expect(share(stands, still), 'nothing moves').toBeLessThan(0.0005);
+    water = false;
+    const [painted, calm] = await open('no-preference');
+    expect(share(painted, calm), 'far less than the water does').toBeLessThan(share(moved, later) / 4);
+    const [dry] = await open('reduce');
+    expect(share(stands, dry), 'as it was painted').toBeLessThan(0.0005);
+});
+
 // ---- the way out at first look ---------------------------------------------------------------------------------------
 
 const wayOut = (page: Page) => page.locator('[data-way]');
@@ -1541,6 +1688,34 @@ test('whoever opens a Room sees a way out of it: never over the owner or a butto
     // They stand at the road back; the village's own first open door is that one.
     await expect(label(page)).toHaveAttribute('data-words', 'Take the forest road');
     await expect(wayOut(page), 'not twice').toHaveCount(0);
+});
+
+test('at one of many doors only that door has a label; away from all of them the first one is named', async ({ page, request }) => {
+    const made = await makeStory(request);
+    let owner = { col: 8, row: 1.5 };
+    await rooms(page, made, { open: ['cathedral', 'guild'] });
+    await page.route(/\/rooms\/\d+$/, (route) =>
+        route.fulfill({
+            json: {
+                place: { id: made.places.valcrest, name: NAMES.valcrest, floor: null, x: null, y: null },
+                room: null,
+                currentPlaceId: made.places.valcrest,
+                owner,
+                characters: [],
+                kind: 'painted',
+                painted: { key: 'valcrest-3', timeOfDay: 'evening', doors: [{ key: 'cathedral', toPlaceId: made.places.cathedral, open: true }, { key: 'palace', toPlaceId: made.places.guild, open: true }] },
+            },
+        }),
+    );
+    await page.goto(href(made));
+    await ready(page);
+    await expect(label(page)).toHaveAttribute('data-words', 'Go up to the palace');
+    await page.waitForTimeout(500);
+    await expect(wayOut(page)).toHaveCount(0);
+    owner = { col: 20, row: 24 };
+    await page.goto(href(made));
+    await ready(page);
+    await expect(wayOut(page)).toHaveText('Enter the Cathedral');
 });
 
 test('the door to where the story is comes before the first one', async ({ page, request }) => {

@@ -317,6 +317,66 @@ export interface PaintedFireflies {
     swarms: PaintedSwarm[];
 }
 
+/** Thin bright lines that wander over the floor, under things and people: the picture there is this much brighter. Indoors only. */
+export interface PaintedRipples {
+    colour: PaintedColour;
+    strength: PaintedByLook<number>;
+    /** Until the pattern is as it was. */
+    seconds: number;
+    /** The walls that stand in the room, painted into the background: no light on them. Four at most, which is what the web can draw. */
+    walls?: PaintedArea[];
+}
+
+/** Where bubbles come from; on the footprint of a thing they belong to that. Lengths in px of the drawing. */
+export interface PaintedWell extends PaintedSpot {
+    /** How high over the floor they begin, and how far they rise from there. */
+    up: number;
+    rise: number;
+    /** How many at most at once, and the seconds each lasts, about. */
+    count: number;
+    seconds: number;
+    /** How far to each side they begin. */
+    across: number;
+}
+
+export interface PaintedBubbles {
+    /** How wide, in px of the drawing. */
+    size: { from: number; to: number };
+    alpha: PaintedByLook<number>;
+    wells: PaintedWell[];
+}
+
+/** Fish that go round together; col, row is the middle of their round. They give way to people. */
+export interface PaintedShoal extends PaintedSpot {
+    /** How far the round goes to each side, in tiles, and the seconds it takes. */
+    cols: number;
+    rows: number;
+    seconds: number;
+    /** How far a fish may be from that way, in tiles. */
+    spread: number;
+    /** How high over the floor, in px of the drawing. */
+    up: { from: number; to: number };
+    /** How long a fish is, in px of the drawing. */
+    length: number;
+    fish: { count: number; back: PaintedColour; belly: PaintedColour }[];
+}
+
+/** Plants that give to the water: the things with these pictures. Indoors only. */
+export interface PaintedWeed {
+    pictures: string[];
+    /** How far the tip goes to each side, in px of the drawing, 7 at most. */
+    most: number;
+    seconds: number;
+}
+
+/** What moves in a Room under water; the web draws it without a picture. How: .scratch/painted-rooms/spec.md, "Under water". */
+export interface PaintedUnderwater {
+    ripples?: PaintedRipples;
+    bubbles?: PaintedBubbles;
+    shoals?: PaintedShoal[];
+    weed?: PaintedWeed;
+}
+
 /** What only a Room indoors has: its walls and its light. How it is drawn: .scratch/painted-rooms/spec.md, "Indoors". */
 export interface PaintedIndoors {
     /** Two back walls, from the corner at 0, 0 along the columns and the rows; height in px of the drawing. The other two sides are open. */
@@ -351,6 +411,7 @@ export interface PaintedRoomData {
     mist?: PaintedMist;
     steam?: PaintedSteam[];
     fireflies?: PaintedFireflies;
+    underwater?: PaintedUnderwater;
     /** Which way its river or stream runs on the screen, one way for the whole Room; left out without water, and when it is still. */
     flow?: PaintedFace;
     /** Where smoke leaves the roofs, in px of the drawing. */

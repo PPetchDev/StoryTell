@@ -13,10 +13,9 @@ export const STROLL = 1.5;
 
 /** Tiles covered in one walk of a sprite (two steps), however many pictures it has. */
 const WALK_TILES = 1.22;
-/** The owner runs rather than walks, and a Character's steps are longer. */
+/** The owner runs rather than walks. */
 const OWNER_TILES = 3.44;
-const CHARACTER_TILES = 1.36;
-export const tilesOf = (who: Walker): number => ('person' in who ? WALK_TILES : who.look === 'owner' ? OWNER_TILES : CHARACTER_TILES);
+export const tilesOf = (who: Walker): number => (who.look === 'owner' ? OWNER_TILES : WALK_TILES);
 
 export interface Walker {
     /** The first part of their pictures' names, or null for a Character with no sprite of its own. */

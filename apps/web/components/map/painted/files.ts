@@ -2,7 +2,7 @@ import { apiFetch } from '@/lib/api';
 import { PaintedRoomData, paintedArtPath, paintedRoomPath, placeThings } from '@/lib/painted-room';
 import { IndoorPictures } from './indoors';
 import { isTheirs, PersonAtlas, personPath, PersonFiles, Rect, withoutTheirs } from '@/lib/painted-people';
-import { characterSheet, ownerSheet, WalkSheet } from '@/lib/walk-sheet';
+import { ownerSheet, WalkSheet } from '@/lib/walk-sheet';
 
 // What a painted Room needs before it opens (brief 2026-12-29-valcrest-painted-room-brief, section 7): its data, its
 // pictures and the walking sprites. Whatever has come is kept, so Try again asks only for what is missing.
@@ -60,14 +60,9 @@ export class RoomLoader {
     private readonly people: PersonFiles[] = [];
     private data: PaintedRoomData | null = null;
     private atlas: Atlas | null = null;
-    private readonly sheets: WalkSheet[];
+    private readonly sheets: WalkSheet[] = [ownerSheet];
 
-    constructor(
-        private readonly key: string,
-        characterSprites: readonly string[],
-    ) {
-        this.sheets = [ownerSheet, ...characterSprites.map(characterSheet)];
-    }
+    constructor(private readonly key: string) {}
 
     /** Asks for everything that has not come yet. `onProgress` gets 0 to 1. */
     async load(signal: AbortSignal, onProgress: (share: number) => void): Promise<RoomFiles> {
@@ -95,7 +90,7 @@ export class RoomLoader {
             return blob;
         };
         const art = (name: string) => file(paintedArtPath(this.key, name));
-        // Without their sheet that person is a letter badge, as in a grid Room.
+        // Without it the owner is a badge, as in a grid Room.
         const walking = (sheet: WalkSheet) => file(sheet.url).then((blob) => [{ ...sheet, blob }], () => []);
         const about = this.data ? Promise.resolve(this.data) : apiFetch<PaintedRoomData>(paintedRoomPath(this.key), { signal });
         const maybe = (name: string | undefined) => (name ? art(`${name}.webp`).catch(() => null) : null);
