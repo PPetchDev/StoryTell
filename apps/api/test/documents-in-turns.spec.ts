@@ -283,7 +283,8 @@ describe('Documents in turns', () => {
             t.gateway.reset();
 
             expect(await inPlay(storyId, chatId)).toEqual({ hasDocuments: false, status: 'none', passages: [] });
-            expect(t.gateway.calls).toEqual([]);
+            // The last turn's background work may still ask for the remaining credit; that is no model call.
+            expect(t.gateway.calls.filter((call) => call.method !== 'remainingCredit')).toEqual([]);
         });
 
         it('is none before any turn has searched, then lists the passages sent in order, with no call', async () => {
@@ -298,7 +299,7 @@ describe('Documents in turns', () => {
             t.gateway.reset();
             const found = await inPlay(storyId, chatId);
 
-            expect(t.gateway.calls).toEqual([]);
+            expect(t.gateway.calls.filter((call) => call.method !== 'remainingCredit')).toEqual([]);
             expect(found).toEqual({
                 hasDocuments: true,
                 status: 'found',
