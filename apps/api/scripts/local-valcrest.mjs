@@ -2,13 +2,13 @@
  * Sets up the painted Room Valcrest on local data (.scratch/painted-rooms/spec.md), with no AI call:
  * its Places, its key, and a Chat whose story is there, with some doors open.
  *
- *   node apps/api/scripts/local-valcrest.mjs [--indoors] [--time night] [--open cathedral,guild] [--key valcrest-3] [--story <id> --chat <id>]
+ *   node apps/api/scripts/local-valcrest.mjs [--indoors] [--time night] [--open cathedral,guild] [--key valcrest-4] [--story <id> --chat <id>]
  *
  * Needs `npm run dev` running. Without --story it makes a new Story; with --story and --chat it uses
  * that Chat, so run it again with another --time to see another light. --open lists the doors whose
  * Places the Chat has been at (cathedral, guild, palace, exchange, townhouse, chapter-house, east-road, or none); a door once open
  * stays open. --time is dawn, morning, noon, afternoon, evening, night or none. --key is the layout of
- * the town; left out, a Place keeps the one it has, and a new one gets valcrest-3.
+ * the town; left out, a Place keeps the one it has, and a new one gets valcrest-4.
  * --indoors joins the other painted Rooms to it: the Cathedral, and Brambleford with the Tea House behind
  * its door, the Guild Hall, Thornbury's Store, Brambleford Green, The Hushwood, the Lakeside Cottage beyond it and Mirror Lake,
  * Valcrest Guild Headquarters, The Aurum Exchange, The Opal Palace, The Royal Archives, Azure Order Chapter House,
@@ -24,11 +24,11 @@ import { parseArgs } from 'node:util';
 import pg from 'pg';
 
 const PLACE = 'Valcrest';
-const DEFAULT_KEY = 'valcrest-3';
+const DEFAULT_KEY = 'valcrest-4';
 /** The painted Rooms indoors, by the Place each is. */
 const INDOORS = { 'The Cathedral of Saint Lumen': 'cathedral-1', 'Brambleford Tea House': 'brambleford-tea-house-1' };
 const VILLAGE = 'Brambleford';
-const VILLAGE_KEY = 'brambleford-3';
+const VILLAGE_KEY = 'brambleford-4';
 const COTTAGE = "Rin's Lakeside Cottage";
 const COTTAGE_KEY = 'lakeside-cottage-2';
 const WOOD = 'The Hushwood';
@@ -144,10 +144,10 @@ try {
         for (const [name, key, before] of [
             [LAKE, 'mirror-lake-2', [COTTAGE, WOOD]],
             [GREEN, 'brambleford-green-1', [VILLAGE]],
-            [HALL, 'brambleford-guild-hall-5', [VILLAGE]],
+            [HALL, 'brambleford-guild-hall-6', [VILLAGE]],
             [STORE, 'thornburys-store-2', [VILLAGE]],
-            [HEADQUARTERS, 'valcrest-guild-hq-3', [PLACE]],
-            [EXCHANGE, 'aurum-exchange-1', [PLACE]],
+            [HEADQUARTERS, 'valcrest-guild-hq-4', [PLACE]],
+            [EXCHANGE, 'aurum-exchange-2', [PLACE]],
             [PALACE, 'opal-palace-3', [PLACE]],
             [ARCHIVES, 'royal-archives-2', [PALACE]],
             [CHAPTER_HOUSE, 'azure-order-1', [PLACE]],

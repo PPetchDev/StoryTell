@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * Brambleford, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from brambleford-2.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const BRAMBLEFORD_3: PaintedRoomData = {
-    key: 'brambleford-3',
+export const BRAMBLEFORD_4: PaintedRoomData = {
+    key: 'brambleford-4',
     name: 'Brambleford',
     art: { width: 3720, height: 3000, scale: 1.5, left: -1180, top: -600 },
     start: { col: 21, row: 30.5, face: 'ne' },
@@ -282,7 +282,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 1.55,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'cart' }, { stop: 'signpost' }],
                     morning: [{ stop: 'cart' }, { stop: 'signpost' }, { stop: 'stall-end' }, { stop: 'inn-front' }],
@@ -295,7 +295,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 1.15,
+                speed: 0.85,
                 rounds: {
                     dawn: [{ stop: 'store-window' }, { stop: 'well' }],
                     morning: [{ stop: 'store-window' }, { stop: 'well-side' }, { stop: 'flowers' }],
@@ -308,7 +308,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'hob',
-                speed: 1.4,
+                speed: 1.3,
                 rounds: {
                     dawn: [{ door: 'hushwood-road' }, { stop: 'wood-stack' }],
                     morning: [{ stop: 'wood-stack' }, { door: 'guild-hall' }, { stop: 'signpost' }, { door: 'hushwood-road' }],

@@ -553,7 +553,7 @@ describe('Painted Rooms (HTTP)', () => {
         const square = ((await t.http.get(places(storyId)).expect(200)).body.places as { id: number; name: string }[]).find((place) => place.name === 'Valcrest')!.id;
         const open = async () => (await t.http.get(`${rooms(storyId, chatId)}/${square}`).expect(200)).body;
         const room = await open();
-        expect(room).toMatchObject({ kind: 'painted', currentPlaceId: square, painted: { key: 'valcrest-3', timeOfDay: 'dawn' } });
+        expect(room).toMatchObject({ kind: 'painted', currentPlaceId: square, painted: { key: 'valcrest-4', timeOfDay: 'dawn' } });
         expect(room.characters.map((one: { name: string }) => one.name)).toEqual(['Nara']);
         expect(room.painted.doors.map((door: { toPlaceId: number | null; open: boolean }) => [door.toPlaceId !== null, door.open])).toEqual([[true, true], ...Array.from({ length: 6 }, () => [true, false])]);
 

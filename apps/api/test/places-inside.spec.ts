@@ -200,7 +200,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
 
     it('lets a Chat that has been to Brambleford Green and never to Brambleford out of its door into the painted village', async () => {
         const { storyId, chatId, ids } = await createStory(['Brambleford', 'Brambleford Green', 'The Hushwood']);
-        await t.http.put(`${places(storyId)}/${ids.Brambleford}/painted-room`).send({ key: 'brambleford-3' }).expect(200);
+        await t.http.put(`${places(storyId)}/${ids.Brambleford}/painted-room`).send({ key: 'brambleford-4' }).expect(200);
         const door = { col: 0, row: 5, w: 1, h: 2, toPlaceId: ids.Brambleford };
         await t.http.put(`${places(storyId)}/${ids['Brambleford Green']}/room`).send({ room: { pieces: [], doors: [door] } }).expect(200);
         await play(storyId, chatId, 'Brambleford Green');
@@ -216,7 +216,7 @@ describe('Places inside Places, and hidden ones (HTTP)', () => {
         expect(currentPlaceId).toBe(ids['Brambleford Green']);
         const doors = Object.fromEntries((painted.doors as { key: string; toPlaceId: number | null; open: boolean }[]).map((one) => [one.key, [one.toPlaceId, one.open]]));
         expect(doors).toMatchObject({ 'green-lane': [ids['Brambleford Green'], true], 'hushwood-road': [ids['The Hushwood'], false] });
-        const { step } = (await t.http.get('/api/painted-rooms/brambleford-3').expect(200)).body.doors.find((one: { key: string }) => one.key === 'green-lane');
+        const { step } = (await t.http.get('/api/painted-rooms/brambleford-4').expect(200)).body.doors.find((one: { key: string }) => one.key === 'green-lane');
         await t.http.put(`${village}/state`).send({ owner: { col: step.col, row: step.row } }).expect(200);
     });
 

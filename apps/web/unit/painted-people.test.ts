@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
+import { PAINTED_ROOM_KEYS, paintedRoomOf } from '../../api/src/model/stage/painted/index';
+import { PEOPLE } from '../../api/src/model/stage/painted/people';
 import { characterFile, CHARACTER_FILES, isTheirs, lookOf, PersonAtlas, withoutTheirs } from '../lib/painted-people';
 import { pictureOf } from '../lib/painted-picture';
 import { covers } from '../lib/painted-day';
@@ -13,7 +14,7 @@ import { tilesOf } from '../lib/painted-walker';
 
 // Who has a picture of their own comes when it is there (town-kit/indoors/SEATED.md, "A picture for each person").
 
-const hall = paintedRoomOf('brambleford-guild-hall-5') as PaintedRoomData;
+const hall = paintedRoomOf('brambleford-guild-hall-6') as PaintedRoomData;
 const WAYS = ['s', 'se', 'e', 'ne', 'n'];
 const namesOf = (look: string) => [
     ...WAYS.flatMap((way) => [`${look}_stand_${way}`, ...Array.from({ length: 8 }, (_, k) => `${look}_walk_${way}_${k}`)]),
@@ -88,6 +89,21 @@ describe('somebody with a picture of their own', () => {
         one.join(['watch_rest_sw_0', 'watch_salute_sw_0', 'watch_salute_sw_1']);
         expect(one.guests.map(({ look }) => look)).toEqual(['watch']);
         expect(one.everyone).toContain(one.guests[0]);
+    });
+});
+
+describe('the townspeople on the list of pictures', () => {
+    const rounds = PAINTED_ROOM_KEYS.flatMap((key) => paintedRoomOf(key)!.townspeople.walkers.map(({ person, look = person, rounds }) => ({ look, steps: Object.values(rounds).flat() })));
+    const sits = new Set(rounds.filter(({ steps }) => steps.some((step) => 'sit' in step)).map(({ look }) => look));
+
+    it.each(Object.entries(PEOPLE))('%s: %s has all it takes to walk, and to sit for who sits anywhere', (look, file) => {
+        const atlas = JSON.parse(readFileSync(path.resolve(import.meta.dirname, `../public/room/people/${file}.json`), 'utf8')) as PersonAtlas;
+        expect(isTheirs(look, atlas)).toBe(true);
+        expect(rounds.some((one) => one.look === look), 'walks somewhere').toBe(true);
+        const walk = WAYS.flatMap((way) => [`${look}_stand_${way}`, ...Array.from({ length: 16 }, (_, k) => `${look}_walk_${way}_${k}`)]);
+        const poses = ['rest', 'drink_0', 'drink_1', 'drink_2', 'toast_0', 'talk_0', 'talk_1', 'laugh_0', 'turn_0'];
+        const sit = sits.has(look) ? ['se', 'ne'].flatMap((way) => poses.map((pose) => `${look}_sit_${way}_${pose}`)) : [];
+        expect([...walk, ...sit].filter((name) => !(name in atlas.rects))).toEqual([]);
     });
 });
 
@@ -235,12 +251,12 @@ describe('several main Characters in one Room', () => {
         ['cathedral-1', [LIORA, ISOLDE, AURELIE]],
         ['opal-palace-3', [AURELIE, VESPERA, ISOLDE, SCARLETT]],
         ['thornburys-store-2', [HAZEL, SCARLETT, MIRA]],
-        ['valcrest-guild-hq-3', [CECILE, SCARLETT, JUNE, ISOLDE]],
-        ['aurum-exchange-1', [VESPERA, JUNE, CECILE, SCARLETT]],
+        ['valcrest-guild-hq-4', [CECILE, SCARLETT, JUNE, ISOLDE]],
+        ['aurum-exchange-2', [VESPERA, JUNE, CECILE, SCARLETT]],
         ['azure-order-1', [ISOLDE, AURELIE, CECILE, SCARLETT]],
         ['croix-townhouse-1', [VESPERA, JUNE, SCARLETT, LIORA]],
         ['mirror-lake-deep-1', [MIRA, SCARLETT, LIORA, JUNE]],
-        ['brambleford-guild-hall-5', [JUNE, CECILE, HAZEL, SCARLETT]],
+        ['brambleford-guild-hall-6', [JUNE, CECILE, HAZEL, SCARLETT]],
     ])('%s: each as herself, the first at her own spot, nobody over somebody for long, and nobody behind a pillar', { timeout: 60_000 }, (key, cast) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const atlas = JSON.parse(readFileSync(path.join(painted, 'painted', key, 'things-4.json'), 'utf8')) as { rects: Record<string, number[]>; middles: Record<string, [number, number]> };

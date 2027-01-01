@@ -6,7 +6,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // for every Room indoors, its texts kept out of prompts and tables too, is in painted-indoors.spec.ts.
 
 const HEADQUARTERS = 'Valcrest Guild Headquarters';
-const KEY = 'valcrest-guild-hq-3';
+const KEY = 'valcrest-guild-hq-4';
 const CITY = 'Valcrest';
 const CECILE = 'Cecile Rosier';
 const NO_OPS = '{"operations":[]}';

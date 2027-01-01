@@ -21,7 +21,7 @@ const judged = (place: string | null) => JSON.stringify({ bond_changes: [], arc_
 const room = paintedRoomOf(KEY)!;
 
 it('is on the list beside the others', () => {
-    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-3', KEY]));
+    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-4', KEY]));
 });
 
 describe('the data of the Cottage', () => {

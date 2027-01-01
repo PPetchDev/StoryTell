@@ -183,7 +183,7 @@ export const THORNBURYS_STORE_2: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 1.55,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'hall' }, { stop: 'sacks' }],
                     morning: [{ stop: 'hall' }, { stop: 'counter' }],

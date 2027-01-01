@@ -167,7 +167,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 1.45,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'cart' }, { stop: 'gate' }],
                     morning: [{ stop: 'cart' }, { stop: 'gate' }, { stop: 'stage' }],
@@ -180,7 +180,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 1.15,
+                speed: 0.85,
                 rounds: {
                     dawn: [{ stop: 'oak-left' }, { stop: 'oak-front' }],
                     morning: [{ stop: 'oak-left' }, { stop: 'oak-front' }],

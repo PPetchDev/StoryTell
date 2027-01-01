@@ -1,9 +1,9 @@
-import { AURUM_EXCHANGE_1 } from './aurum-exchange-1.js';
+import { AURUM_EXCHANGE_2 } from './aurum-exchange-2.js';
 import { AZURE_ORDER_1 } from './azure-order-1.js';
-import { BRAMBLEFORD_3 } from './brambleford-3.js';
+import { BRAMBLEFORD_4 } from './brambleford-4.js';
 import { BRAMBLEFORD_GREEN_1 } from './brambleford-green-1.js';
 import { BRAMBLEFORD_GUILD_HALL_1 } from './brambleford-guild-hall-1.js';
-import { BRAMBLEFORD_GUILD_HALL_5 } from './brambleford-guild-hall-5.js';
+import { BRAMBLEFORD_GUILD_HALL_6 } from './brambleford-guild-hall-6.js';
 import { BRAMBLEFORD_TEA_HOUSE_1 } from './brambleford-tea-house-1.js';
 import { CATHEDRAL_1 } from './cathedral-1.js';
 import { CROIX_TOWNHOUSE_1 } from './croix-townhouse-1.js';
@@ -18,22 +18,22 @@ import { PEOPLE } from './people.js';
 import { ROYAL_ARCHIVES_2 } from './royal-archives-2.js';
 import { THORNBURYS_STORE_2 } from './thornburys-store-2.js';
 import { VALCREST_2 } from './valcrest-2.js';
-import { VALCREST_3 } from './valcrest-3.js';
-import { VALCREST_GUILD_HQ_3 } from './valcrest-guild-hq-3.js';
+import { VALCREST_4 } from './valcrest-4.js';
+import { VALCREST_GUILD_HQ_4 } from './valcrest-guild-hq-4.js';
 
 const NOW = [
-    VALCREST_3,
+    VALCREST_4,
     CATHEDRAL_1,
     BRAMBLEFORD_TEA_HOUSE_1,
-    BRAMBLEFORD_3,
+    BRAMBLEFORD_4,
     LAKESIDE_COTTAGE_2,
     HUSHWOOD_2,
     MIRROR_LAKE_2,
     BRAMBLEFORD_GREEN_1,
-    BRAMBLEFORD_GUILD_HALL_5,
+    BRAMBLEFORD_GUILD_HALL_6,
     THORNBURYS_STORE_2,
-    VALCREST_GUILD_HQ_3,
-    AURUM_EXCHANGE_1,
+    VALCREST_GUILD_HQ_4,
+    AURUM_EXCHANGE_2,
     OPAL_PALACE_3,
     ROYAL_ARCHIVES_2,
     AZURE_ORDER_1,
@@ -60,8 +60,13 @@ function withoutSitters(data: PaintedRoomData): PaintedRoomData {
 const FORMER = [
     VALCREST_2,
     BRAMBLEFORD_GUILD_HALL_1,
-    { ...withoutSitters(BRAMBLEFORD_GUILD_HALL_5), key: 'brambleford-guild-hall-4' },
-    { ...BRAMBLEFORD_3, key: 'brambleford-2' },
+    { ...VALCREST_4, key: 'valcrest-3' },
+    { ...BRAMBLEFORD_4, key: 'brambleford-3' },
+    { ...BRAMBLEFORD_GUILD_HALL_6, key: 'brambleford-guild-hall-5' },
+    { ...VALCREST_GUILD_HQ_4, key: 'valcrest-guild-hq-3' },
+    { ...AURUM_EXCHANGE_2, key: 'aurum-exchange-1' },
+    { ...withoutSitters(BRAMBLEFORD_GUILD_HALL_6), key: 'brambleford-guild-hall-4' },
+    { ...BRAMBLEFORD_4, key: 'brambleford-2' },
     { ...LAKESIDE_COTTAGE_2, key: 'lakeside-cottage-1' },
     { ...HUSHWOOD_2, key: 'hushwood-1' },
     { ...MIRROR_LAKE_2, key: 'mirror-lake-1' },

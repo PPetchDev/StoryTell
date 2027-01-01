@@ -222,7 +222,7 @@ export const OPAL_PALACE_3: PaintedRoomData = {
             },
             {
                 person: 'courier',
-                speed: 1.45,
+                speed: 1.6,
                 rounds: {
                     dawn: [{ door: 'valcrest' }, { stop: 'step' }],
                     morning: [{ stop: 'step' }, { stop: 'call' }],

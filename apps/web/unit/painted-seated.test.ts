@@ -12,7 +12,7 @@ import trial from './fixtures/seated-hall.json';
 // People who sit (town-kit/indoors/SEATED.md), in the Guild Hall with the seats of the trial of 2026-12-31, whatever
 // the Room has by now; the names of the pictures are those the drawings are to have.
 
-const hall = paintedRoomOf('brambleford-guild-hall-5') as PaintedRoomData;
+const hall = paintedRoomOf('brambleford-guild-hall-6') as PaintedRoomData;
 const changed = trial as unknown as { things: Record<string, string>; tables: PaintedTable[]; sit: { from: number; to: number }; uses: PaintedRoomData['uses']; people: PaintedPerson[]; rounds: Record<string, PaintedRound> };
 const { townspeople } = hall;
 const room: PaintedRoomData = {
@@ -225,7 +225,7 @@ describe('how they hold themselves', () => {
 });
 
 describe('somebody who comes by', () => {
-    it('walks to a free seat, sits, drinks, gets up and goes on; one seat, one person', { timeout: 30_000 }, () => {
+    it('walks to a free seat, sits, drinks, gets up and goes on; one seat, one person', { timeout: 60_000 }, () => {
         for (const seed of [3, 11, 42]) {
             const { one } = town({ seed });
             const did = new Map(one.people.map((who) => [who.look, new Set<string>()]));

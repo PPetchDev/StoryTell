@@ -26,6 +26,8 @@ const DOORWAYS: Readonly<Record<string, Doorway>> = {
     'hushwood-road': { tiles: 3.6, speed: STROLL, fade: 1.5 },
     'green-lane': { tiles: 3.6, speed: STROLL, fade: 1.5 },
 };
+/** Nobody hurries at a door who is slower everywhere else. */
+const speedAt = (who: Walker, door: PaintedStop) => Math.min(who.speed, (DOORWAYS[door.key] ?? DOORWAY).speed);
 /** Who is this near a door's step is waiting for it. */
 const AT_DOOR = 3;
 /** An owner who stays on a door's step this many seconds has it: whoever waits goes on with their round. */
@@ -538,10 +540,10 @@ export class Day {
 
     /** So many tiles from the step into the door, up its stair if it has one. They fade on the last stretch only. */
     private goInto(who: Townsperson, door: PaintedStop, into: number): void {
-        const { tiles, speed, fade = FADE_SECONDS, steps = [] } = DOORWAYS[door.key] ?? DOORWAY;
+        const { tiles, fade = FADE_SECONDS, steps = [] } = DOORWAYS[door.key] ?? DOORWAY;
         who.into = into;
         who.at = ahead(door, door.face, into);
-        who.shown = Math.min(1, (tiles - into) / speed / fade);
+        who.shown = Math.min(1, (tiles - into) / speedAt(who, door) / fade);
         const next = steps.findIndex(([far]) => far > into);
         const [from, to] = [steps[(next < 0 ? steps.length : next) - 1] ?? [0, 0], steps[next]];
         who.lift = to ? from[1] + ((to[1] - from[1]) * (into - from[0])) / (to[0] - from[0]) : from[1];
@@ -550,7 +552,8 @@ export class Day {
     private fade(who: Townsperson, seconds: number): void {
         const door = who.door!;
         const goingIn = who.doing === 'go-in';
-        const { tiles, speed } = DOORWAYS[door.key] ?? DOORWAY;
+        const { tiles } = DOORWAYS[door.key] ?? DOORWAY;
+        const speed = speedAt(who, door);
         this.goInto(who, door, Math.min(tiles, Math.max(0, who.into + (goingIn ? seconds : -seconds) * speed)));
         who.moving = true;
         // Already walking when they are out.

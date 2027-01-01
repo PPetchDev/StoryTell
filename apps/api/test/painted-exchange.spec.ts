@@ -6,7 +6,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // for every Room indoors, its texts kept out of prompts and tables too, is in painted-indoors.spec.ts.
 
 const EXCHANGE = 'The Aurum Exchange';
-const KEY = 'aurum-exchange-1';
+const KEY = 'aurum-exchange-2';
 const CITY = 'Valcrest';
 const COUNTESS = 'Countess Vespera Croix';
 const NO_OPS = '{"operations":[]}';

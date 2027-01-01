@@ -650,14 +650,20 @@ function Lists({ town, name, placeId, current, places, rooms, back, onPick, onGo
     const known = places?.places ?? doors.map((door) => ({ id: door.toPlaceId, name: door.place, insideId: null }));
     const ways = waysOf(placeId, doors, { places: known, rooms: rooms?.places ?? [], current });
     const walkTo = (door: (typeof doors)[number]) => onPick(town.doors.find((one) => one.door === door));
-    const [people] = useState(() => town.folk);
+    // Who has a picture of their own may still be on the way when the list opens.
+    const [people, setPeople] = useState(() => town.folk);
     // They go in and out while the list is open.
     const namesOutside = useCallback(() => people.flatMap((person) => (town.personNamed(person.name) ? [person.name] : [])).join('\n'), [people, town]);
     const [outside, setOutside] = useState(namesOutside);
     useEffect(() => {
-        const timer = setInterval(() => setOutside(namesOutside()), 1000);
+        const look = () => {
+            setPeople((now) => (town.folk.length === now.length ? now : town.folk));
+            setOutside(namesOutside());
+        };
+        look();
+        const timer = setInterval(look, 1000);
         return () => clearInterval(timer);
-    }, [namesOutside]);
+    }, [namesOutside, town]);
     const isOutside = (name: string) => outside.split('\n').includes(name);
     return (
         <div className="pb-2">

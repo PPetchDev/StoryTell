@@ -23,7 +23,7 @@ const judged = (place: string | null) => JSON.stringify({ bond_changes: [], arc_
 const room = paintedRoomOf(KEY)!;
 
 it('is on the list beside the five there were', () => {
-    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-3', 'lakeside-cottage-2', KEY]));
+    expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-4', 'lakeside-cottage-2', KEY]));
 });
 
 describe('the data of The Hushwood', () => {
@@ -111,7 +111,7 @@ describe('The Hushwood (HTTP)', () => {
         const ids: Record<string, number> = {};
         for (const name of [WOOD, VILLAGE, COTTAGE, LAKE]) ids[name] = ((await t.http.post(places(storyId)).send({ name }).expect(201)).body.places as { id: number }[]).at(-1)!.id;
         const back = { pieces: [], doors: [{ col: 6, row: 17, w: 2, h: 1, toPlaceId: ids[WOOD] }] };
-        for (const [name, key] of [[WOOD, KEY], [VILLAGE, 'brambleford-3'], [COTTAGE, 'lakeside-cottage-2']]) await t.http.put(`${places(storyId)}/${ids[name]}/painted-room`).send({ key }).expect(200);
+        for (const [name, key] of [[WOOD, KEY], [VILLAGE, 'brambleford-4'], [COTTAGE, 'lakeside-cottage-2']]) await t.http.put(`${places(storyId)}/${ids[name]}/painted-room`).send({ key }).expect(200);
         await t.http.put(`${places(storyId)}/${ids[LAKE]}/room`).send({ room: back }).expect(200);
         const chatId = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
         const url = (name: string) => `/api/stories/${storyId}/chats/${chatId}/rooms/${ids[name]}`;
@@ -145,7 +145,7 @@ describe('The Hushwood (HTTP)', () => {
         const { body } = await t.http.get(`/api/painted-rooms/${KEY}`).expect(200);
         expect(body).toEqual(JSON.parse(JSON.stringify(room)));
         expect(body.fireflies.swarms).toHaveLength(15);
-        for (const key of ['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-3', 'lakeside-cottage-2']) expect((await t.http.get(`/api/painted-rooms/${key}`).expect(200)).body, key).not.toHaveProperty('fireflies');
+        for (const key of ['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1', 'brambleford-4', 'lakeside-cottage-2']) expect((await t.http.get(`/api/painted-rooms/${key}`).expect(200)).body, key).not.toHaveProperty('fireflies');
     });
 
     it('joins Brambleford, the Cottage and Mirror Lake both ways, each door open once the Chat has been behind it', async () => {

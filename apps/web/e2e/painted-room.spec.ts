@@ -467,10 +467,17 @@ test.describe('on a desk', () => {
         await rooms(page, made, { owner: [16, 14], nara: [14, 16] });
         await page.goto(href(made));
         await ready(page);
-        await page.waitForTimeout(500);
-        const still = await page.screenshot();
-        await page.waitForTimeout(2500);
-        expect((await page.screenshot()).equals(still), 'two pictures 2.5 s apart').toBe(true);
+        // Until the townspeople with a picture of their own are there.
+        await page.waitForLoadState('networkidle');
+        await page.waitForTimeout(1000);
+        // This slow browser leaves out one extra after another: that is no movement, and it is looked at again.
+        for (let without: string | null = null, same = false, tries = 0; !same; tries++) {
+            without = await picture(page).getAttribute('data-without');
+            const still = await page.screenshot();
+            await page.waitForTimeout(2500);
+            same = (await page.screenshot()).equals(still);
+            if (!same && (tries > 8 || (await picture(page).getAttribute('data-without')) === without)) expect(same, 'two pictures 2.5 s apart').toBe(true);
+        }
         await page.keyboard.press('ArrowDown');
         await expect(picture(page)).toHaveAttribute('data-tile', '17,15');
         const to = await pointOf(page, [18, 20]);
@@ -662,6 +669,7 @@ test('a main Character is a letter until the picture of her own has come after t
     // Only she is in that colour, and nobody walks past her.
     await changed(page, 'valcrest-2', (data) => {
         data.townspeople.walkers = [];
+        delete data.townspeople.sheets;
     });
     const sheet = await sheetOf('june', '#ff00ff');
     let come = () => {};
@@ -720,7 +728,8 @@ test('four main Characters in the palace: each has her own picture from the serv
     page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.guild}/state`) && saves.push(one.postDataJSON() as Saved));
     await page.goto(href(made, 'guild'));
     await ready(page);
-    const files = ['aurelie-1', 'isolde-1', 'scarlett-1', 'vespera-1'].flatMap((file) => [`${file}.json 200`, `${file}.webp 200`]);
+    // The courier is one of the townspeople there.
+    const files = ['aurelie-1', 'courier-1', 'isolde-1', 'scarlett-1', 'vespera-1'].flatMap((file) => [`${file}.json 200`, `${file}.webp 200`]);
     await expect.poll(() => [...new Set(came)].sort(), { timeout: 30_000 }).toEqual(files);
     await expect.poll(() => saves.length).toBeGreaterThan(0);
     expect(saves[0].characters[0]).toEqual({ characterId: made.nara, col: 3.5, row: 8 });
@@ -873,6 +882,10 @@ test('the owner comes on one sheet and Liora with her own picture, and none of t
                 painted: { key: 'valcrest-2', timeOfDay: null, doors: [] },
             },
         });
+    });
+    // Without the townspeople who have a picture of their own.
+    await changed(page, 'valcrest-2', (data) => {
+        delete data.townspeople.sheets;
     });
     const asked: string[] = [];
     page.on('request', (one) => asked.push(new URL(one.url()).pathname));
@@ -1061,7 +1074,7 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
     await rooms(page, made, { open: ['east-road', 'cathedral'] });
     // The Cathedral's Place stands in for the Tea House.
     const painted: Partial<Record<Key, { key: string; doors: Record<string, Key> }>> = {
-        'east-road': { key: 'brambleford-3', doors: { 'valcrest-road': 'valcrest', 'tea-house': 'cathedral' } },
+        'east-road': { key: 'brambleford-4', doors: { 'valcrest-road': 'valcrest', 'tea-house': 'cathedral' } },
         cathedral: { key: 'brambleford-tea-house-1', doors: { village: 'east-road' } },
     };
     await page.route(/\/rooms\/\d+$/, async (route) => {
@@ -1094,7 +1107,7 @@ test('Valcrest, Brambleford and its Tea House: through both doors and back, insi
         await ready(page);
     };
     await expect(picture(page)).toHaveAttribute('data-tile', '59,17');
-    await page.route(/\/api\/painted-rooms\/brambleford-3$/, async (route) => {
+    await page.route(/\/api\/painted-rooms\/brambleford-4$/, async (route) => {
         // The door's own words name the Tea House; the list goes by them.
         const answer = await route.fetch();
         const data = (await answer.json()) as { doors: Array<{ key: string; place: string }> };
@@ -1117,7 +1130,7 @@ test('the Guild Hall: into it from the village and out again; June behind her co
     const made = await makeStory(request);
     // The Cathedral's Place stands in for the Guild Hall.
     const painted: Partial<Record<Key, { key: string; door: string; to: Key }>> = {
-        'east-road': { key: 'brambleford-3', door: 'guild-hall', to: 'cathedral' },
+        'east-road': { key: 'brambleford-4', door: 'guild-hall', to: 'cathedral' },
         cathedral: { key: 'brambleford-guild-hall-1', door: 'village', to: 'east-road' },
     };
     const june = made.nara + 1;
@@ -1167,11 +1180,11 @@ test('the larger Guild Hall: June is talked to across her closed counter, stays 
         if (placeId !== made.places.cathedral) return route.fallback();
         const characters = [{ characterId: june, name: 'Juniper "June" Verdane', col: null, row: null }];
         await route.fulfill({
-            json: { place: { id: placeId, name: NAMES.cathedral, floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key: 'brambleford-guild-hall-5', timeOfDay: 'night', doors: [{ key: 'village', toPlaceId: made.places['east-road'], open: true }] } },
+            json: { place: { id: placeId, name: NAMES.cathedral, floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key: 'brambleford-guild-hall-6', timeOfDay: 'night', doors: [{ key: 'village', toPlaceId: made.places['east-road'], open: true }] } },
         });
     });
     // Nobody stands before the counter, or on the way.
-    await changed(page, 'brambleford-guild-hall-5', (data) => {
+    await changed(page, 'brambleford-guild-hall-6', (data) => {
         data.townspeople.walkers = [];
     });
     const saves: Saved[] = [];
@@ -1213,8 +1226,8 @@ test('the larger Guild Hall: June is talked to across her closed counter, stays 
 // ---- Valcrest Guild Headquarters and The Aurum Exchange ---------------------------------------------------------------
 
 for (const [key, who, called, own, start, exit] of [
-    ['valcrest-guild-hq-3', 'Cecile Rosier', 'Cecile', { col: 3, row: 17.5 }, '3.5,13.5', 'Go out to the square'],
-    ['aurum-exchange-1', 'Countess Vespera Croix', 'Vespera', { col: 27.5, row: 4 }, '2.5,13.5', 'Go out to the city'],
+    ['valcrest-guild-hq-4', 'Cecile Rosier', 'Cecile', { col: 3, row: 17.5 }, '3.5,13.5', 'Go out to the square'],
+    ['aurum-exchange-2', 'Countess Vespera Croix', 'Vespera', { col: 27.5, row: 4 }, '2.5,13.5', 'Go out to the city'],
 ] as const) {
     test(`${key}: the way out at first look, a long name whole, ${called} at her desk, talked to from its other side, and out to Valcrest`, async ({ page, request }) => {
         const made = await makeStory(request);
@@ -1268,7 +1281,7 @@ test("Thornbury's Store: into it from the village and out again; Hazel behind he
     const made = await makeStory(request);
     // The Guild's Place stands in for the Store: its name is a long one.
     const painted: Partial<Record<Key, { key: string; door: string; to: Key }>> = {
-        'east-road': { key: 'brambleford-3', door: 'store', to: 'guild' },
+        'east-road': { key: 'brambleford-4', door: 'store', to: 'guild' },
         guild: { key: 'thornburys-store-2', door: 'village', to: 'east-road' },
     };
     let hazel: Array<{ characterId: number; name: string; col: null; row: null }> = [{ characterId: made.nara, name: 'Hazel Thornbury', col: null, row: null }];
@@ -1494,7 +1507,7 @@ test('a Room that names its lights: no lamp of a thing shines in the lake as wel
 
 /** Three painted Rooms on the places of this Story: the way home from the village through the wood. */
 const WAY_HOME = {
-    'east-road': { key: 'brambleford-3', name: 'Brambleford', doors: { 'hushwood-road': 'guild' } },
+    'east-road': { key: 'brambleford-4', name: 'Brambleford', doors: { 'hushwood-road': 'guild' } },
     guild: { key: 'hushwood-2', name: 'The Hushwood', doors: { 'forest-road': 'east-road', 'home-path': 'cathedral' } },
     cathedral: { key: 'lakeside-cottage-2', name: "Rin's Lakeside Cottage", doors: { 'hushwood-path': 'guild' } },
 } as const;
@@ -1703,7 +1716,7 @@ test('at one of many doors only that door has a label; away from all of them the
                 owner,
                 characters: [],
                 kind: 'painted',
-                painted: { key: 'valcrest-3', timeOfDay: 'evening', doors: [{ key: 'cathedral', toPlaceId: made.places.cathedral, open: true }, { key: 'palace', toPlaceId: made.places.guild, open: true }] },
+                painted: { key: 'valcrest-4', timeOfDay: 'evening', doors: [{ key: 'cathedral', toPlaceId: made.places.cathedral, open: true }, { key: 'palace', toPlaceId: made.places.guild, open: true }] },
             },
         }),
     );

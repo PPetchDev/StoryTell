@@ -10,7 +10,7 @@ import { AIM_UP, CLOSEST, Ground, PaintedRoomData, Spot, toPoint } from '../lib/
 import { Town } from '../lib/painted-town';
 import { ownerSheet } from '../lib/walk-sheet';
 
-const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-5', 'thornburys-store-2', 'valcrest-guild-hq-3', 'aurum-exchange-1'] as const;
+const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-6', 'thornburys-store-2', 'valcrest-guild-hq-4', 'aurum-exchange-2'] as const;
 const rooms = KEYS.map((key) => {
     const room = paintedRoomOf(key) as PaintedRoomData;
     return { key, room, indoors: room.indoors as PaintedIndoors, folder: path.resolve(import.meta.dirname, '../public/room/painted', key) };
@@ -21,9 +21,11 @@ const PHONES = [[390, 844], [360, 640], [320, 568], [430, 932]] as const;
 describe.each(rooms)('the pictures of $key', ({ room, indoors, folder }) => {
     const atlas = JSON.parse(readFileSync(path.join(folder, 'things-4.json'), 'utf8')) as { bytes: Record<string, number>; rects: Record<string, number[]> };
 
-    it('has one for every thing, and all 14 of its own for everybody who walks there', () => {
-        const people = room.townspeople.walkers.flatMap(({ person }) => [...'01234567', 's0', 's1', 's2', 'n0', 'n1', 'n2'].map((step) => `${person}_${step}`));
-        expect(people.length).toBeGreaterThan(0);
+    it('has one for every thing, and all 14 for everybody who walks there and has no picture of their own', () => {
+        // Of who has one, a Room made before keeps the old drawings, and a new one has none.
+        const { walkers, sheets = {} } = room.townspeople;
+        const people = walkers.filter(({ person, look }) => !((look ?? person) in sheets)).flatMap(({ person }) => [...'01234567', 's0', 's1', 's2', 'n0', 'n1', 'n2'].map((step) => `${person}_${step}`));
+        expect(walkers.length).toBeGreaterThan(0);
         expect([...room.things.map((thing) => thing.picture), ...people, 'dot', 'disc', 'ring'].filter((name) => !atlas.rects[name])).toEqual([]);
     });
 
@@ -113,7 +115,7 @@ describe('the camera', () => {
     });
 
     it('has whom the owner talks to in view as well, on every phone, and does not move when they are', () => {
-        for (const [key, before] of [['valcrest-guild-hq-3', { col: 6.5, row: 16.5 }], ['aurum-exchange-1', { col: 27.5, row: 7 }], ['brambleford-guild-hall-5', { col: 4, row: 4.5 }], ['thornburys-store-2', { col: 3.5, row: 4 }]] as const) {
+        for (const [key, before] of [['valcrest-guild-hq-4', { col: 6.5, row: 16.5 }], ['aurum-exchange-2', { col: 27.5, row: 7 }], ['brambleford-guild-hall-6', { col: 4, row: 4.5 }], ['thornburys-store-2', { col: 3.5, row: 4 }]] as const) {
             const { room, indoors } = rooms.find((one) => one.key === key)!;
             const [own] = room.standing!;
             for (const [width, height] of PHONES) {

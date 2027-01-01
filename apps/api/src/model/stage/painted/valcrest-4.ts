@@ -4,8 +4,8 @@ import type { PaintedRoomData } from './painted-room.js';
  * Valcrest, a painted Room (.scratch/painted-rooms/spec.md). Made by town-kit/form/town.py from valcrest-3.town: change the
  * form and make it again, never this file. Texts are for the eye only: never import this where a prompt is built or a row is written.
  */
-export const VALCREST_3: PaintedRoomData = {
-    key: 'valcrest-3',
+export const VALCREST_4: PaintedRoomData = {
+    key: 'valcrest-4',
     name: 'Valcrest',
     art: { width: 3720, height: 3000, scale: 1.5, left: -1180, top: -600 },
     start: { col: 20, row: 24, face: 'ne' },
@@ -370,7 +370,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'guard',
-                speed: 1.5,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'cathedral-front' }, { stop: 'bakery-front' }],
                     morning: [{ stop: 'cathedral-front' }, { stop: 'fountain-w' }, { stop: 'cathedral-front' }, { stop: 'bakery-front' }],
@@ -396,7 +396,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'scholar',
-                speed: 1.6,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ door: 'inn' }, { stop: 'statue' }],
                     morning: [{ stop: 'books' }, { stop: 'statue' }, { stop: 'books' }, { door: 'guild' }],
@@ -409,7 +409,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'baker',
-                speed: 1.4,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ door: 'bakery' }, { stop: 'cheese' }],
                     morning: [{ door: 'bakery' }, { stop: 'greens2' }, { door: 'bakery' }, { stop: 'cheese' }],
@@ -435,7 +435,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'smith',
-                speed: 1.5,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'forge' }, { stop: 'gate-e' }],
                     morning: [{ stop: 'forge' }, { stop: 'gate-e' }, { stop: 'forge' }, { stop: 'greens-e' }],
@@ -448,7 +448,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'courier',
-                speed: 1.55,
+                speed: 1.6,
                 rounds: {
                     dawn: [{ door: 'north-street' }, { door: 'guild' }],
                     morning: [{ door: 'guild' }, { stop: 'fountain-w' }, { door: 'north-street' }],
@@ -513,7 +513,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'docker',
-                speed: 1.55,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'crane' }, { stop: 'cargo' }],
                     morning: [{ stop: 'crane' }, { stop: 'cargo' }, { stop: 'crane' }, { stop: 'stacks' }],
@@ -526,7 +526,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'guard',
-                speed: 1.6,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'guild-front' }, { stop: 'board2' }],
                     morning: [{ stop: 'guild-front' }, { stop: 'board2' }, { stop: 'well' }],
@@ -539,7 +539,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'courier',
-                speed: 1.4,
+                speed: 1.6,
                 rounds: {
                     dawn: [{ door: 'east-road' }, { stop: 'bridge-e' }],
                     morning: [{ stop: 'gate-e' }, { stop: 'bridge-e' }, { stop: 'fish' }, { door: 'east-road' }],
@@ -578,7 +578,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'smith',
-                speed: 1.55,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'square-lamps2' }, { stop: 'square-lamps' }],
                     morning: [{ stop: 'square-lamps' }, { stop: 'square-lamps2' }, { stop: 'oak' }],
@@ -591,7 +591,7 @@ export const VALCREST_3: PaintedRoomData = {
             },
             {
                 person: 'scholar',
-                speed: 1.6,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ door: 'guild' }, { stop: 'gate-n' }],
                     morning: [{ stop: 'gate-n' }, { stop: 'statue' }, { stop: 'bridge-e' }, { door: 'guild' }],

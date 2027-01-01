@@ -13,9 +13,11 @@ export const STROLL = 1.5;
 
 /** Tiles covered in one walk of a sprite (two steps), however many pictures it has. */
 const WALK_TILES = 1.22;
+/** Who takes shorter steps than that, by look: as far as their feet go back under them in their drawings. */
+const SHORT_STEPS: Readonly<Record<string, number>> = { elsie: 0.8 };
 /** The owner runs rather than walks. */
 const OWNER_TILES = 3.44;
-export const tilesOf = (who: Walker): number => (who.look === 'owner' ? OWNER_TILES : WALK_TILES);
+export const tilesOf = (who: Walker): number => (who.look === 'owner' ? OWNER_TILES : (SHORT_STEPS[who.look] ?? WALK_TILES));
 
 export interface Walker {
     /** The first part of their pictures' names, or null for a Character with no sprite of its own. */

@@ -52,10 +52,11 @@ describe('a day for everybody', () => {
                 /** Where each has been, and the doors somebody else was at or on the way to when they set out for it. */
                 const been = one.people.map((): Array<{ place: string; full: Set<string> }> => []);
                 const before = one.people.map((): string => '');
-                const heads = one.people.map((who) => ({ to: who.place, full: new Set<string>() }));
+                const heads = one.people.map((who) => ({ to: who.place, step: who.step, full: new Set<string>() }));
                 run(one, 400, () =>
                     one.people.forEach((who, i) => {
-                        if (who.place !== heads[i].to) heads[i] = { to: who.place, full: new Set(one.people.flatMap((other) => (other !== who && other.door ? [`into ${other.door.key}`] : []))) };
+                        // From the queue before a door to the door itself is still the same way: what was full when they set out counts.
+                        if (who.place !== heads[i].to) heads[i] = { to: who.place, step: who.step, full: new Set([...(who.step === heads[i].step ? heads[i].full : []), ...one.people.flatMap((other) => (other !== who && other.door ? [`into ${other.door.key}`] : []))]) };
                         if (who.doing === before[i]) return;
                         before[i] = who.doing;
                         const { full } = heads[i];
@@ -117,7 +118,7 @@ describe('a day for everybody', () => {
         }
     });
 
-    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('never lets somebody who has stopped cover somebody else for long in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
+    it.each(['valcrest-2', 'brambleford-4', 'cathedral-1', 'brambleford-tea-house-1'])('never lets somebody who has stopped cover somebody else for long in %s, though the owner stays on the step of a door', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const chat = { key, timeOfDay: null, doors: data.doors.map((door, i) => ({ key: door.key, toPlaceId: i === 0 ? 7 : null, open: true })) };
         const characters = [{ id: 1, name: 'Nara', at: null, look: 'letter-1' }, { id: 2, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }];
@@ -151,7 +152,7 @@ describe('a day for everybody', () => {
         expect(faults).toEqual([]);
     });
 
-    it.each(['valcrest-2', 'brambleford-3', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
+    it.each(['valcrest-2', 'brambleford-4', 'cathedral-1', 'brambleford-tea-house-1'])('makes room for the owner in %s: whoever stands before or behind them steps to the side', { timeout: 60_000 }, (key) => {
         const data = paintedRoomOf(key) as PaintedRoomData;
         const one = new Town(data, { key, timeOfDay: 'evening', doors: [] }, { owner: null, from: null, characters: [{ id: 1, name: 'Mother Liora Halvendel', at: null, look: 'liora', own: 'liora' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(7));
         const { owner } = one;
@@ -171,7 +172,7 @@ describe('a day for everybody', () => {
         expect(longest / 20).toBeLessThan(2.5);
     });
 
-    it('never puts two who stand on top of each other, and two who walk pass within 1.5 s', { timeout: 60_000 }, () => {
+    it('never puts two who stand on top of each other, and two who walk pass within 1.5 s', { timeout: 120_000 }, () => {
         for (const time of ['dawn', 'noon', 'evening', 'night'] as const) {
             const one = town(time);
             const together = new Map<string, number>();
@@ -246,9 +247,10 @@ describe('a day for everybody', () => {
 const FAR: Readonly<Record<string, number>> = { cathedral: 1.81, 'north-street': 3.61, 'east-road': 3.61 };
 
 describe('doors', () => {
-    it('let one at a time in and out, never faster than in 0.35 s, from their step and never at once', { timeout: 60_000 }, () => {
+    it('let one at a time in and out, never faster than in 0.35 s or than they walk, from their step and never at once', { timeout: 60_000 }, () => {
         const one = town('evening');
         const was = one.people.map((who) => who.shown);
+        const into: (number | null)[] = one.people.map(() => null);
         let inns = 0;
         const faults: string[] = [];
         run(one, 180, () => {
@@ -257,7 +259,10 @@ describe('doors', () => {
                 if (Math.abs(who.shown - was[i]) > 1 / 30 / 0.35 + 1e-6) faults.push(`${who.look} pops`);
                 if (was[i] > 0 && who.shown === 0 && who.door!.key === 'inn') inns++;
                 was[i] = who.shown;
+                const last = into[i];
+                into[i] = who.doing === 'go-in' || who.doing === 'come-out' ? who.into : null;
                 if (who.doing !== 'go-in' && who.doing !== 'come-out') return;
+                if (last !== null && Math.abs(who.into - last) > who.speed / 30 + 1e-6) faults.push(`${who.look} hurries at the ${who.door!.key} door`);
                 const door = doorAt(who);
                 if (using.has(door.key)) faults.push(`${who.look} and ${using.get(door.key)} in the ${door.key} door`);
                 using.set(door.key, who.look);

@@ -13,7 +13,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // The village Brambleford (.scratch/painted-rooms/spec.md, "The village"): a painted Room outdoors, joined to Valcrest, the Tea
 // House and four grid Rooms. What holds for every painted Room is in painted-rooms.spec.ts, the Rooms indoors in painted-indoors.spec.ts.
 
-const KEY = 'brambleford-3';
+const KEY = 'brambleford-4';
 const VILLAGE = 'Brambleford';
 const TEA_HOUSE = 'Brambleford Tea House';
 const COTTAGE = "Rin's Lakeside Cottage";
@@ -180,8 +180,19 @@ describe('The village (HTTP)', () => {
     });
 
     it.each([
+        ['valcrest-3', 'valcrest-4'],
+        ['brambleford-3', KEY],
+        ['brambleford-guild-hall-5', 'brambleford-guild-hall-6'],
+        ['valcrest-guild-hq-3', 'valcrest-guild-hq-4'],
+        ['aurum-exchange-1', 'aurum-exchange-2'],
+    ])('serves %s until its Place has %s, the same but for its pictures', async (former, key) => {
+        const read = async (one: string) => (await t.http.get(`/api/painted-rooms/${one}`).expect(200)).body;
+        expect(await read(former)).toEqual({ ...(await read(key)), key: former });
+    });
+
+    it.each([
         ['brambleford-2', KEY],
-        ['brambleford-guild-hall-4', 'brambleford-guild-hall-5'],
+        ['brambleford-guild-hall-4', 'brambleford-guild-hall-6'],
         ['lakeside-cottage-1', 'lakeside-cottage-2'],
         ['hushwood-1', 'hushwood-2'],
         ['mirror-lake-1', 'mirror-lake-2'],
@@ -295,7 +306,7 @@ describe('The village (HTTP)', () => {
         expect((await get(wood)).painted.key).toBe('hushwood-2');
         expect((await get(lake)).painted.key).toBe('mirror-lake-2');
         expect((await get(green)).painted.key).toBe('brambleford-green-1');
-        expect((await get(hall)).painted.key).toBe('brambleford-guild-hall-5');
+        expect((await get(hall)).painted.key).toBe('brambleford-guild-hall-6');
         expect((await get(store)).painted.key).toBe('thornburys-store-2');
         const mine = { pieces: [{ piece: 'well', col: 6, row: 8, w: 2, h: 2 }], doors: [] };
         await asGrid(wood, mine);

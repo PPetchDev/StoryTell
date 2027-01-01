@@ -272,7 +272,7 @@ describe('a Room that says where Characters stand', () => {
 
 describe.each([
     ['brambleford-guild-hall-1', 'Juniper "June" Verdane', [{ col: 5, row: 1.5 }, { col: 1, row: 1 }], [{ col: 3, row: 4.5 }, { col: 6.5, row: 4.5 }]],
-    ['brambleford-guild-hall-5', 'Juniper "June" Verdane', [{ col: 1, row: 1 }, { col: 11, row: 2.5 }], [{ col: 2.5, row: 5 }, { col: 7.5, row: 5 }, { col: 14, row: 1.5 }]],
+    ['brambleford-guild-hall-6', 'Juniper "June" Verdane', [{ col: 1, row: 1 }, { col: 11, row: 2.5 }], [{ col: 2.5, row: 5 }, { col: 7.5, row: 5 }, { col: 14, row: 1.5 }]],
     ['thornburys-store-2', 'Hazel Thornbury', [{ col: 1.5, row: 0.5 }, { col: 6.5, row: 1.5 }], [{ col: 2.5, row: 4 }, { col: 8, row: 3 }, { col: 8, row: 2 }]],
 ] as const)('behind the counter of %s', (key, name, behind, before) => {
     const data = paintedRoomOf(key) as PaintedRoomData;
@@ -329,7 +329,7 @@ describe.each([
 });
 
 describe.each([
-    ['brambleford-guild-hall-5', 'Juniper "June" Verdane', 'Talk to June', { col: 4, row: 4.5 }],
+    ['brambleford-guild-hall-6', 'Juniper "June" Verdane', 'Talk to June', { col: 4, row: 4.5 }],
     ['thornburys-store-2', 'Hazel Thornbury', 'Talk to Hazel', { col: 2.5, row: 4 }],
 ] as const)('the closed counter of %s', (key, name, words, before) => {
     const data = paintedRoomOf(key) as PaintedRoomData;
@@ -399,8 +399,8 @@ describe.each([
 });
 
 describe.each([
-    ['valcrest-guild-hq-3', 'Cecile Rosier', 'Talk to Cecile', 'crystal', 'valcrest'],
-    ['aurum-exchange-1', 'Countess Vespera Croix', 'Talk to Vespera', 'desk', 'valcrest'],
+    ['valcrest-guild-hq-4', 'Cecile Rosier', 'Talk to Cecile', 'crystal', 'valcrest'],
+    ['aurum-exchange-2', 'Countess Vespera Croix', 'Talk to Vespera', 'desk', 'valcrest'],
 ] as const)('a desk of their own in %s', (key, name, words, desk, door) => {
     const data = paintedRoomOf(key) as PaintedRoomData;
     const [own] = data.standing!;
@@ -456,7 +456,7 @@ describe('a Character with nothing before them', () => {
         ['croix-townhouse-1', 'Countess Vespera Croix', true],
         ['opal-palace-3', 'Lady Aurelie Vellacourt', true],
         ['opal-palace-3', 'Scarlett Embervale', false],
-        ['valcrest-3', 'Scarlett Embervale', false],
+        ['valcrest-4', 'Scarlett Embervale', false],
     ])('in %s %s and the owner stand side by side to talk, wherever she has wandered', { timeout: 60_000 }, (key, name, hasSpot) => {
         for (let seed = 1; seed <= 15; seed++) {
             const { one, say, who } = open(key, name, seed);
@@ -502,7 +502,7 @@ it('before Hazel her name comes before the basket, which has the label from besi
 });
 
 it('from the door of the larger Guild Hall a tap at the far end of the Mess Hall walks there, through the way in the low wall', () => {
-    const data = paintedRoomOf('brambleford-guild-hall-5') as PaintedRoomData;
+    const data = paintedRoomOf('brambleford-guild-hall-6') as PaintedRoomData;
     const one = new Town(data, { key: data.key, timeOfDay: 'noon', doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner: null, from: null, characters: [] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(3));
     expect(one.walkTo({ col: 23, row: 3 })).toEqual({ col: 23, row: 3 });
     const through: number[] = [];

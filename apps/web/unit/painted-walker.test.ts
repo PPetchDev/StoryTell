@@ -21,6 +21,12 @@ function seen(who: Walker, seconds: number, each: () => void = () => stroll(who,
 }
 const beside = (a: Face, b: Face) => [1, 7].includes(Math.abs(FACES.indexOf(a) - FACES.indexOf(b)));
 
+it('takes old Elsie shorter steps than everybody else, as she is drawn, so that her feet do not slide', () => {
+    const elsie = walker('elsie', { col: 0, row: 0 }, 0.85, 'se');
+    expect(tilesOf(elsie)).toBe(0.8);
+    expect(tilesOf(someone('se'))).toBe(1.22);
+});
+
 describe('turning', () => {
     it('goes through every side between, the shorter way round, each side long enough to be seen, half a turn in under 1 s', () => {
         for (const from of FACES) for (const to of FACES) {

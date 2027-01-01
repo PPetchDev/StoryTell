@@ -138,7 +138,7 @@ export const BRAMBLEFORD_TEA_HOUSE_1: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 1.15,
+                speed: 0.85,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'window' }],
                     morning: [{ stop: 'window' }, { stop: 'by-the-fire' }, { stop: 'far-table' }],

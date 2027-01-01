@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` is on live since that night. `brambleford-guild-hall-4`, `thornburys-store-2` and the new pictures of four Rooms ("A new key for new pictures") came after it and are not committed. They are on live since 2026-12-31. `brambleford-guild-hall-5`, `valcrest-guild-hq-3`, `aurum-exchange-1`, `opal-palace-3` and `royal-archives-2` are for the one release after those. `valcrest-3`, `azure-order-1`, `croix-townhouse-1` and `mirror-lake-deep-1` come after that release.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` is on live since that night. `brambleford-guild-hall-4`, `thornburys-store-2` and the new pictures of four Rooms ("A new key for new pictures") came after it and are not committed. They are on live since 2026-12-31. `brambleford-guild-hall-5`, `valcrest-guild-hq-3`, `aurum-exchange-1`, `opal-palace-3` and `royal-archives-2`, and after them `valcrest-3`, `azure-order-1`, `croix-townhouse-1` and `mirror-lake-deep-1`, are on live since 2027-01-01. `valcrest-4`, `brambleford-4`, `brambleford-guild-hall-6`, `valcrest-guild-hq-4` and `aurum-exchange-2` are for the release after that, with the 18 walkers who have a picture of their own.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -82,7 +82,7 @@ How the light is drawn, for each pixel. `p` is the picture there, things and peo
 
 **Doors.** Valcrest and the Cathedral lead to each other. The Tea House and Brambleford lead to each other. Each `step` lies right before the painted door and faces the room; the web stands whoever comes through there, by `?from=`.
 
-## The village: `brambleford-3`
+## The village: `brambleford-4`
 
 Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everything above holds, and no fountain. Its six doors are the six Places the Map joins it to: Brambleford Tea House, Brambleford Guild Hall, Thornbury's Store, Valcrest, The Hushwood and Brambleford Green. All six are painted and lead back to it. The roof of the Guild may still become straw: that is a picture, not data.
 
@@ -90,7 +90,7 @@ Made by the town kit too, a Room outdoors as Valcrest is: no `indoors`, everythi
 
 `flow` in the data and the answer says which way the river or stream runs on the screen, in the words of `face`: `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw`. Along a column or a row that is 2 px across to 1 down or up (`se` is 2, 1; `nw` is -2, -1), `e` and `w` straight across, `n` and `s` straight up and down. It is one way for the whole Room; the speed is the web's.
 
-- `valcrest-2`: `se`, as it was drawn before there was a field. `brambleford-3`: `w`, out of Mirror Lake, which lies to the right. Its stream bends, so `w` is the way between: the painted stream lies up to about 30 degrees off it, 26 at the stone bridge.
+- `valcrest-2`: `se`, as it was drawn before there was a field. `brambleford-4`: `w`, out of Mirror Lake, which lies to the right. Its stream bends, so `w` is the way between: the painted stream lies up to about 30 degrees off it, 26 at the stone bridge.
 - Left out: a Room without water, and still water such as a lake. Nothing in it moves then, no bend and no strokes: the still water is painted. `water.webp` still says where lamps shine in it and where mist lies.
 - The kit writes it from the form's `water` line, first point to last, by the stretches no house covers.
 
@@ -134,7 +134,7 @@ Made by the town kit, by the rules above; neither has a field of its own.
 
 A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `guild-hall` leads in. Four townspeople; Hob and Jory are there at night. June is a Character, never one of them.
 
-## `brambleford-guild-hall-5`
+## `brambleford-guild-hall-6`
 
 The larger one that takes its place, 25 x 17 tiles: Reception and Mess hall, with a low wall between them. The same name, door and rules; what is said and who walks there is its own, seven townspeople. In `-4` twelve adventurers sat at the tables, painted on their benches; in `-5` the same twelve sit there as people who move, and five of the seven townspeople come, sit down for a while and go ("Who sits"). Under the key `-4`, whose pictures do not show them, the API serves it without seats and without the two uses that speak of them. June is behind a closed counter. The first Hall stays in the API for as long as a Place has its key, and its pictures in the web. `-2` and `-3` were drawings that never came into the app; `-4` has the same ground, doors and spots.
 
@@ -144,13 +144,13 @@ A Place that goes from one to the other needs its painted Room taken out in betw
 
 A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `store` leads in. Four townspeople; Old Tobin and Jory are there at night, until they go home. Hazel is a Character, never one of them: she has the first of its four `standing` spots, behind her closed counter; shelves, jars and oven are used across it. `thornburys-store-1` had an open counter and never was on live.
 
-## `valcrest-guild-hq-3`
+## `valcrest-guild-hq-4`
 
 Valcrest Guild Headquarters, a Room indoors made by the town kit, by the rules above: 30 x 20 tiles, Reception and Mess hall with a balustrade between them, the largest hall there is. One door, `valcrest`, to Valcrest, whose `guild` leads in. Eight townspeople. The counter runs from wall to wall and nobody has a spot behind it. Cecile is a Character, never one of them: she has the first of its four `standing` spots, behind her own table, on ground the start reaches, so it has no `rows`. `valcrest-guild-hq-1` and `-2` were drawings that never came into the app.
 
-## `aurum-exchange-1`
+## `aurum-exchange-2`
 
-The Aurum Exchange, a Room indoors made by the town kit, by the rules above: 32 x 20 tiles, trading hall and counting house. One door, `valcrest`, to Valcrest. In `valcrest-3` the door `exchange` leads in. **`valcrest-2` has no door to it:** no house on that square is the Exchange. Its signpost says so and where to go in. Who has been there goes in from the list of Places in Valcrest, or from the World Map's, as into every Place that lies inside another without a door (`.scratch/world-map/spec.md`). Six townspeople. The counter runs from wall to wall and nobody has a spot behind it. Countess Vespera Croix is a Character, never one of them: she has the first of its four `standing` spots, behind her own desk, on ground the start reaches.
+The Aurum Exchange, a Room indoors made by the town kit, by the rules above: 32 x 20 tiles, trading hall and counting house. One door, `valcrest`, to Valcrest. In `valcrest-4` the door `exchange` leads in. **`valcrest-2` has no door to it:** no house on that square is the Exchange. Its signpost says so and where to go in. Who has been there goes in from the list of Places in Valcrest, or from the World Map's, as into every Place that lies inside another without a door (`.scratch/world-map/spec.md`). Six townspeople. The counter runs from wall to wall and nobody has a spot behind it. Countess Vespera Croix is a Character, never one of them: she has the first of its four `standing` spots, behind her own desk, on ground the start reaches.
 
 ## `opal-palace-3`
 
@@ -162,7 +162,7 @@ Two doors: `valcrest`, to Valcrest, whose `palace` leads in (in `valcrest-2` it 
 
 The Royal Archives, beneath the palace, a Room indoors made by the town kit, by the rules above: 36 x 22 tiles, reading hall, bindery and a strongroom nobody gets into. One door, `palace`, up to The Opal Palace, whose `archives` leads down. Five townspeople. Lady Aurelie Vellacourt has the first of its four `standing` spots, beside her chair, on ground the start reaches. `royal-archives-1` never came into the app.
 
-## `valcrest-3`
+## `valcrest-4`
 
 Valcrest with a front for each Place inside it that had none, made by the town kit from a form (`valcrest-2` was typed by hand). It has its own key, as its pictures and layout are new; `valcrest-2` is served until no Place has it.
 
@@ -203,7 +203,7 @@ What they do on a seat, when and for how long is the web's, by the pictures ther
 
 ## A new key for new pictures
 
-The browser keeps what is under `/room/` for a year, so a Room whose pictures change gets a new key and its pictures a new folder, also when its data is the same. On 2026-12-30: `brambleford-2` to `-3` (bread in the shop window; a dark shadow at the inn), and `lakeside-cottage-1`, `hushwood-1` and `mirror-lake-1` to `-2` (the lantern post; in the Cottage the bookcase too). Nothing else in their data changed. On 2026-12-31: `brambleford-guild-hall-4` to `-5` (the swordswoman's second step; the twelve who were painted on their benches are pictures of their own now, on empty benches).
+The browser keeps what is under `/room/` for a year, so a Room whose pictures change gets a new key and its pictures a new folder, also when its data is the same. On 2026-12-30: `brambleford-2` to `-3` (bread in the shop window; a dark shadow at the inn), and `lakeside-cottage-1`, `hushwood-1` and `mirror-lake-1` to `-2` (the lantern post; in the Cottage the bookcase too). Nothing else in their data changed. On 2026-12-31: `brambleford-guild-hall-4` to `-5` (the swordswoman's second step; the twelve who were painted on their benches are pictures of their own now, on empty benches). On 2027-01-02: `valcrest-3` to `-4`, `brambleford-3` to `-4`, `brambleford-guild-hall-5` to `-6`, `valcrest-guild-hq-3` to `-4` and `aurum-exchange-1` to `-2` (without the old drawings of the 18 walkers who have a picture of their own; in the three halls who always sits or stands is smaller, and some are darker). The other Rooms of those walkers keep their key, and the web leaves the old drawings out.
 
 The former keys stay on the list in `index.ts`, as the new Room under the old key, and the web keeps their pictures: a Place has its key until it is given the new one, after the release. That change keeps where people stand, as every change to a Room of the same name does. Once no Place has a former key, it and its pictures may go.
 
@@ -254,4 +254,4 @@ The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`, for Thornbury's Store, `painted-store.spec.ts`, for Valcrest Guild Headquarters, `painted-headquarters.spec.ts`, for The Aurum Exchange, `painted-exchange.spec.ts`, for The Opal Palace and The Royal Archives, `painted-palace.spec.ts`, for `valcrest-3` and the last three, `painted-last-three.spec.ts`, for a closed counter, `painted-closed-counter.spec.ts`, for a picture for each person, `painted-people.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`, for Thornbury's Store, `painted-store.spec.ts`, for Valcrest Guild Headquarters, `painted-headquarters.spec.ts`, for The Aurum Exchange, `painted-exchange.spec.ts`, for The Opal Palace and The Royal Archives, `painted-palace.spec.ts`, for `valcrest-4` and the last three, `painted-last-three.spec.ts`, for a closed counter, `painted-closed-counter.spec.ts`, for a picture for each person, `painted-people.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

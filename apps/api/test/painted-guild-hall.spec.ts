@@ -8,7 +8,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // every Room indoors, its texts kept out of prompts and tables too, is in painted-indoors.spec.ts.
 
 const HALL = 'Brambleford Guild Hall';
-const KEY = 'brambleford-guild-hall-5';
+const KEY = 'brambleford-guild-hall-6';
 /** The first one, on live before it: served until no Place has it. */
 const FIRST = 'brambleford-guild-hall-1';
 const VILLAGE = 'Brambleford';
@@ -123,7 +123,7 @@ describe('Brambleford Guild Hall (HTTP)', () => {
         const places = `/api/stories/${storyId}/places`;
         const add = async (name: string) => ((await t.http.post(places).send({ name }).expect(201)).body.places as { id: number }[]).at(-1)!.id;
         const [village, id] = [await add(VILLAGE), await add(HALL)];
-        await t.http.put(`${places}/${village}/painted-room`).send({ key: 'brambleford-3' }).expect(200);
+        await t.http.put(`${places}/${village}/painted-room`).send({ key: 'brambleford-4' }).expect(200);
         // The grid with one door that it has on live.
         await t.http.put(`${places}/${id}/room`).send({ room: { pieces: [], doors: [{ col: 0, row: 5, w: 1, h: 2, toPlaceId: village }] } }).expect(200);
         expect((await t.http.put(`${places}/${id}/painted-room`).send({ key: KEY }).expect(409)).body.error.code).toBe('409.003.180');

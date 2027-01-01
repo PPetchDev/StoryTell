@@ -1,4 +1,4 @@
-import { BRAMBLEFORD_GUILD_HALL_5 } from '../src/model/stage/painted/brambleford-guild-hall-5.js';
+import { BRAMBLEFORD_GUILD_HALL_6 } from '../src/model/stage/painted/brambleford-guild-hall-6.js';
 import { PAINTED_ROOM_KEYS, paintedRoomOf } from '../src/model/stage/painted/index.js';
 import { canStand, nearestGround, paintedRoom } from '../src/model/stage/painted/painted-room.js';
 import type { PaintedSpot } from '../src/model/stage/painted/painted-room.js';
@@ -7,7 +7,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // A Character behind a closed counter (.scratch/painted-rooms/spec.md, "Behind a closed counter"), on the Guild Hall.
 
 const HALL = 'Brambleford Guild Hall';
-const KEY = 'brambleford-guild-hall-5';
+const KEY = 'brambleford-guild-hall-6';
 const JUNE = 'Juniper "June" Verdane';
 const NO_OPS = '{"operations":[]}';
 const judged = (place: string) => JSON.stringify({ bond_changes: [], arc_steps: [], scene: { move_on: false, reason: 'not yet' }, details: { place, outfits: [] } });
@@ -43,9 +43,9 @@ describe('the ground behind a closed counter', () => {
     });
 
     it('is given to nobody by a spot in a wall or a thing, nor by one without a name', () => {
-        const [june, ...others] = BRAMBLEFORD_GUILD_HALL_5.standing!;
+        const [june, ...others] = BRAMBLEFORD_GUILD_HALL_6.standing!;
         const { for: _, ...unnamed } = june;
-        for (const wrong of [{ ...june, ...IN_COUNTER }, { ...june, col: 0, row: 0 }, unnamed]) expect(paintedRoom({ ...BRAMBLEFORD_GUILD_HALL_5, standing: [wrong, ...others] }).standing![0]).toEqual(wrong);
+        for (const wrong of [{ ...june, ...IN_COUNTER }, { ...june, col: 0, row: 0 }, unnamed]) expect(paintedRoom({ ...BRAMBLEFORD_GUILD_HALL_6, standing: [wrong, ...others] }).standing![0]).toEqual(wrong);
     });
 
     it('is in every Room served that has it, and there every own spot can be stood on', () => {

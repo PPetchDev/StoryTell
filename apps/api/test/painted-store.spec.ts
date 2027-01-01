@@ -25,7 +25,7 @@ describe('where Characters stand', () => {
             { col: 3, row: 7.5, face: 'ne' },
         ]);
         expect(store.start).toEqual({ col: 4.5, row: 5, face: 'ne' });
-        expect(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.standing)).toEqual(['cathedral-1', 'brambleford-guild-hall-5', KEY, 'valcrest-guild-hq-3', 'aurum-exchange-1', 'opal-palace-3', 'royal-archives-2', 'azure-order-1', 'croix-townhouse-1', 'mirror-lake-deep-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-4']);
+        expect(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.standing)).toEqual(['cathedral-1', 'brambleford-guild-hall-6', KEY, 'valcrest-guild-hq-4', 'aurum-exchange-2', 'opal-palace-3', 'royal-archives-2', 'azure-order-1', 'croix-townhouse-1', 'mirror-lake-deep-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-5', 'valcrest-guild-hq-3', 'aurum-exchange-1', 'brambleford-guild-hall-4']);
         const counter = store.things.find((thing) => thing.use === 'counter')!;
         expect(standing[0].row).toBeLessThan(counter.row - counter.h / 2);
         expect(Math.abs(standing[0].col - counter.col)).toBeLessThan(counter.w / 2);
@@ -85,7 +85,7 @@ describe("Thornbury's Store (HTTP)", () => {
             await t.http.put(`${places}/${id}/painted-room`).send({ key }).expect(200);
             return id;
         };
-        const [village, id] = [await add(VILLAGE, 'brambleford-3'), await add(STORE, KEY)];
+        const [village, id] = [await add(VILLAGE, 'brambleford-4'), await add(STORE, KEY)];
         const chatId = (await t.http.post(`/api/stories/${storyId}/chats`).expect(201)).body.id as number;
         const get = async (placeId: number) => (await t.http.get(`/api/stories/${storyId}/chats/${chatId}/rooms/${placeId}`).expect(200)).body;
 

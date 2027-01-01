@@ -6,7 +6,7 @@ import type { PaintedSpot } from '../src/model/stage/painted/painted-room.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
 // Azure Order Chapter House, Croix Townhouse and Beneath Mirror Lake, and Valcrest with a door to each of its Places
-// (.scratch/painted-rooms/spec.md, "valcrest-3" and "The last three"). What holds for every Room indoors is in painted-indoors.spec.ts.
+// (.scratch/painted-rooms/spec.md, "valcrest-4" and "The last three"). What holds for every Room indoors is in painted-indoors.spec.ts.
 
 const CITY = 'Valcrest';
 const LAKE = 'Mirror Lake';
@@ -14,14 +14,14 @@ const UNDER = 'Beneath Mirror Lake';
 /** Each new door of Valcrest, the Place behind it, and the door there that leads out again. */
 const DOORS = [
     ['palace', 'The Opal Palace', 'opal-palace-3', 'valcrest'],
-    ['exchange', 'The Aurum Exchange', 'aurum-exchange-1', 'valcrest'],
+    ['exchange', 'The Aurum Exchange', 'aurum-exchange-2', 'valcrest'],
     ['townhouse', 'Croix Townhouse', 'croix-townhouse-1', 'valcrest'],
     ['chapter-house', 'Azure Order Chapter House', 'azure-order-1', 'valcrest'],
 ] as const;
 const NO_OPS = '{"operations":[]}';
 const judged = (place: string) => JSON.stringify({ bond_changes: [], arc_steps: [], scene: { move_on: false, reason: 'not yet' }, details: { place, outfits: [] } });
 
-const city = paintedRoomOf('valcrest-3')!;
+const city = paintedRoomOf('valcrest-4')!;
 const before = paintedRoomOf('valcrest-2')!;
 const under = paintedRoomOf('mirror-lake-deep-1')!;
 const THREE = ['azure-order-1', 'croix-townhouse-1', 'mirror-lake-deep-1'].map((key) => paintedRoomOf(key)!);
@@ -139,7 +139,7 @@ describe('The last three and the doors of Valcrest (HTTP)', () => {
     }
 
     it('joins Valcrest and the four both ways, each closed until the story has been behind it', async () => {
-        const { ids, play, get, room } = await createStory('valcrest-3');
+        const { ids, play, get, room } = await createStory('valcrest-4');
         const door = async (from: string, key: string) => (await get(from)).painted.doors.find((one: { key: string }) => one.key === key);
         await play(CITY);
         for (const [key, place, roomKey, back] of DOORS) {
@@ -161,12 +161,12 @@ describe('The last three and the doors of Valcrest (HTTP)', () => {
         const save = (owner: PaintedSpot) => t.http.put(`${room(CITY)}/state`).send({ owner }).expect(200);
         const paint = (key: string) => t.http.put(`${places}/${ids[CITY]}/painted-room`).send({ key }).expect(200);
         await save({ col: 20, row: 24 });
-        await paint('valcrest-3');
+        await paint('valcrest-4');
         expect((await get(CITY)).owner).toEqual({ col: 20, row: 24 });
         await paint('valcrest-2');
         const taken = { col: 46.5, row: 6.5 };
         await save(taken);
-        await paint('valcrest-3');
+        await paint('valcrest-4');
         const { owner } = await get(CITY);
         expect(owner).not.toEqual(taken);
         expect(canStand(city, owner)).toBe(true);
@@ -175,7 +175,7 @@ describe('The last three and the doors of Valcrest (HTTP)', () => {
     });
 
     it('tells nothing of what lies beneath the lake before the story has been below; then both hidden doors are there, whole', async () => {
-        const { chat, ids, play, get, room } = await createStory('valcrest-3');
+        const { chat, ids, play, get, room } = await createStory('valcrest-4');
         await play(LAKE);
         for (const url of [room(LAKE), `${chat}/rooms`, `${chat}/places`, '/api/painted-rooms/mirror-lake-2']) expect((await t.http.get(url).expect(200)).text, url).not.toMatch(/beneath|below|go down/i);
         await t.http.get(room(UNDER)).expect(404);

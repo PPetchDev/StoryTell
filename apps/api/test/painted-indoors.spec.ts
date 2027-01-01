@@ -26,10 +26,10 @@ const UNDER_LAKE = 'Beneath Mirror Lake';
 const KEYS = {
     [CATHEDRAL]: 'cathedral-1',
     [TEA_HOUSE]: 'brambleford-tea-house-1',
-    [HALL]: 'brambleford-guild-hall-5',
+    [HALL]: 'brambleford-guild-hall-6',
     [STORE]: 'thornburys-store-2',
-    [HEADQUARTERS]: 'valcrest-guild-hq-3',
-    [EXCHANGE]: 'aurum-exchange-1',
+    [HEADQUARTERS]: 'valcrest-guild-hq-4',
+    [EXCHANGE]: 'aurum-exchange-2',
     [PALACE]: 'opal-palace-3',
     [ARCHIVES]: 'royal-archives-2',
     [CHAPTER_HOUSE]: 'azure-order-1',
@@ -58,8 +58,12 @@ it('is on the list beside Valcrest', () => {
 /** The pieces with somebody painted on them who cannot move: none in any Room (spec.md, "Nobody who cannot move"). */
 const STILL_PEOPLE = /^(bg4|hq3|ex)(front|back)\d$|^(bg4|hq3)(se|sw|ne|nw)$|^hq3clerk$|^ex(clerk|lens|shout|red|arms|cat|settee)$/;
 
-/** The names of a Room's pictures, as the web has them. */
-const picturesOf = (key: string) => Object.keys((JSON.parse(readFileSync(new URL(`../../web/public/room/painted/${key}/things-4.json`, import.meta.url), 'utf8')) as { rects: object }).rects);
+const namesIn = (file: string) => Object.keys((JSON.parse(readFileSync(new URL(`../../web/public/room/${file}.json`, import.meta.url), 'utf8')) as { rects: object }).rects);
+/** The names of a Room's pictures, as the web has them: who has a picture of their own has all of theirs there, and none of the Room's. */
+const picturesOf = (key: string) => {
+    const sheets = Object.entries(paintedRoomOf(key)!.townspeople.sheets ?? {});
+    return [...namesIn(`painted/${key}/things-4`).filter((name) => !sheets.some(([look]) => name.startsWith(`${look}_`))), ...sheets.flatMap(([, file]) => namesIn(`people/${file}`))];
+};
 
 it('has nobody painted in any Room who cannot move, and no use that speaks of somebody who is not there', () => {
     for (const key of PAINTED_ROOM_KEYS) {
