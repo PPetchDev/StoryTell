@@ -1,0 +1,278 @@
+{
+ "things": {
+  "13": "bg3bench",
+  "14": "bg3bench",
+  "20": "bg3bench",
+  "22": "bg3bench",
+  "25": "bghstool",
+  "26": "bghstool",
+  "27": "bghstool",
+  "28": "bghstool"
+ },
+ "tables": [
+  {
+   "key": "feast",
+   "use": "feast",
+   "seats": [
+    {
+     "col": 14.4,
+     "row": 4.1,
+     "face": "sw",
+     "on": 13,
+     "who": "beard"
+    },
+    {
+     "col": 16.3,
+     "row": 4.1,
+     "face": "sw",
+     "on": 13,
+     "who": "cook"
+    },
+    {
+     "col": 14.4,
+     "row": 6.5,
+     "face": "ne",
+     "on": 14,
+     "who": "knight"
+    },
+    {
+     "col": 16.3,
+     "row": 6.5,
+     "face": "ne",
+     "on": 14,
+     "who": "hood"
+    }
+   ]
+  },
+  {
+   "key": "cards",
+   "use": "players",
+   "seats": [
+    {
+     "col": 16.6,
+     "row": 14.5,
+     "face": "se",
+     "on": 25,
+     "who": "wizard"
+    },
+    {
+     "col": 18.3,
+     "row": 12.8,
+     "face": "sw",
+     "on": 26,
+     "who": "pirate"
+    },
+    {
+     "col": 20,
+     "row": 14.5,
+     "face": "nw",
+     "on": 27,
+     "who": "feather"
+    },
+    {
+     "col": 18.3,
+     "row": 16.2,
+     "face": "ne",
+     "on": 28,
+     "who": "archer"
+    }
+   ]
+  },
+  {
+   "key": "long",
+   "use": "table",
+   "seats": [
+    {
+     "col": 14.6,
+     "row": 11.2,
+     "face": "ne",
+     "on": 20,
+     "who": "shield"
+    },
+    {
+     "col": 16.6,
+     "row": 11.2,
+     "face": "ne",
+     "on": 20,
+     "who": "ginger"
+    },
+    {
+     "col": 14.8,
+     "row": 8.8,
+     "face": "sw",
+     "on": 19
+    },
+    {
+     "col": 16.8,
+     "row": 8.8,
+     "face": "sw",
+     "on": 19
+    }
+   ]
+  },
+  {
+   "key": "far",
+   "use": "table",
+   "seats": [
+    {
+     "col": 20.5,
+     "row": 8.8,
+     "face": "sw",
+     "on": 22,
+     "who": "priest"
+    },
+    {
+     "col": 22.45,
+     "row": 8.8,
+     "face": "sw",
+     "on": 22,
+     "who": "blonde"
+    },
+    {
+     "col": 20.7,
+     "row": 11.2,
+     "face": "ne",
+     "on": 23
+    },
+    {
+     "col": 22.7,
+     "row": 11.2,
+     "face": "ne",
+     "on": 23
+    }
+   ]
+  },
+  {
+   "key": "round",
+   "use": "round",
+   "seats": [
+    {
+     "col": 12.6,
+     "row": 14.6,
+     "face": "se",
+     "on": 30
+    },
+    {
+     "col": 14,
+     "row": 13.2,
+     "face": "sw",
+     "on": 31
+    },
+    {
+     "col": 15.4,
+     "row": 14.6,
+     "face": "nw",
+     "on": 32
+    },
+    {
+     "col": 14,
+     "row": 16,
+     "face": "ne",
+     "on": 33
+    }
+   ]
+  },
+  {
+   "key": "corner",
+   "use": "round",
+   "seats": [
+    {
+     "col": 21.4,
+     "row": 14.5,
+     "face": "se",
+     "on": 35
+    },
+    {
+     "col": 22.8,
+     "row": 13.1,
+     "face": "sw",
+     "on": 36
+    },
+    {
+     "col": 24.2,
+     "row": 14.5,
+     "face": "nw",
+     "on": 37
+    },
+    {
+     "col": 22.8,
+     "row": 15.9,
+     "face": "ne",
+     "on": 38
+    }
+   ]
+  }
+ ],
+ "sit": {
+  "from": 25,
+  "to": 60
+ },
+ "people": [
+  {
+   "key": "beard",
+   "name": "A bearded adventurer",
+   "called": "the bearded one",
+   "line": "(Trial) It was this big."
+  }
+ ],
+ "rounds": {
+  "sword": [
+   {
+    "stop": "bar"
+   },
+   {
+    "stop": "story",
+    "sit": "long"
+   }
+  ],
+  "ranger": [
+   {
+    "stop": "middle",
+    "sit": "round"
+   },
+   {
+    "stop": "bar-end"
+   }
+  ],
+  "hob": [
+   {
+    "stop": "fire"
+   },
+   {
+    "stop": "middle",
+    "sit": "long"
+   }
+  ],
+  "jory": [
+   {
+    "stop": "cards",
+    "sit": "round"
+   },
+   {
+    "stop": "bar"
+   }
+  ]
+ },
+ "uses": [
+  {
+   "key": "feast",
+   "name": "The party at the table",
+   "label": "Listen to the story",
+   "line": "It was this big, says the one with the beard. The knight says nothing. The one in the hood holds up two fingers, quite close together.",
+   "col": 15.4,
+   "row": 5.3,
+   "reach": 3,
+   "labelHeight": 95
+  },
+  {
+   "key": "players",
+   "name": "The card players",
+   "label": "Watch the game",
+   "line": "The wizard has a very good hand. You can tell, because he is trying so hard to look sad.",
+   "col": 18.3,
+   "row": 14.5,
+   "reach": 2.9,
+   "labelHeight": 95
+  }
+ ]
+}

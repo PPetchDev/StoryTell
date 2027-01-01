@@ -35,6 +35,15 @@ vec3 soften(vec3 light) {
     return clamp(mix(light, 0.9 + (light - 0.9) * 0.35, step(0.9, light)), 0.0, 1.0);
 }`;
 
+/** Somebody's drawing just after another of theirs: where that one lies on the map from here, and how much of it is still there. */
+export const PAST = `
+flat in vec3 vPast;
+/** Only what hardly differs goes over softly. An arm somewhere else is there at once: half of both would be two arms. */
+vec4 past(vec4 paint, vec4 before) {
+    vec4 far = abs(paint - before);
+    return mix(paint, before, vPast.z * (1.0 - smoothstep(0.08, 0.25, max(max(far.r, far.g), max(far.b, far.a)))));
+}`;
+
 export const INDOOR_BACKGROUND = `#version 300 es
 precision highp float;
 precision highp sampler2D;
@@ -87,8 +96,10 @@ in vec2 vMap;
 in vec4 vColour;
 flat in vec4 vKind;
 out vec4 colour;
+${PAST}
 void main() {
     vec4 paint = texture(uMap, vMap, -0.6);
+    if (vPast.z > 0.0) paint = past(paint, texture(uMap, vMap + vPast.xy, -0.6));
     float alpha = paint.a * vColour.a;
     vec3 rgb = mix(paint.rgb, vec3(paint.a), vKind.x) * vColour.rgb;
     if (vKind.y > 0.5 && paint.a > 0.0) {

@@ -1,4 +1,5 @@
 import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import sharp from 'sharp';
 
 import { fliesNow, FLIES_STAND_AT } from '../lib/painted-moves';
 import type { PaintedRoomData } from '../lib/painted-room';
@@ -112,6 +113,10 @@ test('on a phone it fills the screen: the bars lie on top, nothing scrolls, a ta
     const made = await makeStory(request);
     const saves: Saved[] = [];
     await rooms(page, made, { owner: [16, 14], nara: null, saves });
+    // Nobody walks into the tap: it would talk to them.
+    await changed(page, 'valcrest-2', (data) => {
+        data.townspeople.walkers = [];
+    });
     await page.goto(href(made));
     await ready(page);
 
@@ -465,7 +470,8 @@ test.describe('on a desk', () => {
     });
 });
 
-test('the town lives: water, leaves and smoke move by themselves, and stand still with reduced motion', async ({ page, request }) => {
+// One test each: the Room opens four times in each, and with several shards at once eight times took longer than a test may.
+for (const motion of ['no-preference', 'reduce'] as const) test(`the town lives: water, leaves and smoke ${motion === 'reduce' ? 'stand still with reduced motion' : 'move by themselves'}`, async ({ page, request }) => {
     const made = await makeStory(request);
     const room: Room = {};
     await rooms(page, made, room);
@@ -504,17 +510,15 @@ test('the town lives: water, leaves and smoke move by themselves, and stand stil
         // Over a roof: the chimney is at 676.7, 834.5 of the drawing.
         ['smoke', [40, 10], [48.9, 20.7], 40, 60],
     ];
-    for (const motion of ['no-preference', 'reduce'] as const) {
-        await page.emulateMedia({ reducedMotion: motion });
-        for (const [name, owner, spot, up, size] of looks) {
-            room.owner = owner;
-            await page.goto(href(made));
-            await ready(page);
-            await page.waitForTimeout(500);
-            const share = await moves(await pointOf(page, spot, up), size, motion === 'reduce');
-            if (motion === 'reduce') expect(share, `${name} with reduced motion`).toBe(0);
-            else expect(share, name).toBeGreaterThan(0.02);
-        }
+    await page.emulateMedia({ reducedMotion: motion });
+    for (const [name, owner, spot, up, size] of looks) {
+        room.owner = owner;
+        await page.goto(href(made));
+        await ready(page);
+        await page.waitForTimeout(500);
+        const share = await moves(await pointOf(page, spot, up), size, motion === 'reduce');
+        if (motion === 'reduce') expect(share, `${name} with reduced motion`).toBe(0);
+        else expect(share, name).toBeGreaterThan(0.02);
     }
 });
 
@@ -522,23 +526,35 @@ test('a lamp by the river throws warm light on it at night, sways there, and non
     const made = await makeStory(request);
     const room: Room = { owner: [20, 38] };
     await rooms(page, made, room);
-    /** Of the water right over the lamp at 31, 44.4, under the far wall: how much is warm, by the picture itself. */
+    /**
+     * Of the water right over the lamp at 31, 44.4, under the far wall: how much is warm, and whether it looks the same half a
+     * second later. Read from the drawing itself: this browser draws without a graphics card, and between two pictures of the
+     * page the Room may leave the lamps in the river out.
+     */
     const water = async () => {
         const { x, y } = await pointOf(page, [31, 44.4], 129);
-        const shot = await page.screenshot({ clip: { x: x - 24, y: y - 7, width: 34, height: 14 } });
-        const warm = await page.evaluate(async (data) => {
-            const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-            const canvas = document.createElement('canvas');
-            canvas.width = picture.width;
-            canvas.height = picture.height;
-            const pen = canvas.getContext('2d')!;
-            pen.drawImage(picture, 0, 0);
-            const { data: px } = pen.getImageData(0, 0, picture.width, picture.height);
-            let count = 0;
-            for (let i = 0; i < px.length; i += 4) if (px[i] > px[i + 2] + 25) count++;
-            return count / (px.length / 4);
-        }, shot.toString('base64'));
-        return { shot, warm };
+        return page.evaluate(
+            async ([x, y]) => {
+                const drawing = document.querySelector('canvas')!;
+                const pen = Object.assign(document.createElement('canvas'), { width: 34, height: 14 }).getContext('2d', { willReadFrequently: true })!;
+                const { left, top, width } = drawing.getBoundingClientRect();
+                const scale = drawing.width / width;
+                // Right after the Room has drawn a frame; before and after that its canvas may be empty.
+                const frame = () =>
+                    new Promise<number[]>((done) =>
+                        requestAnimationFrame(() => {
+                            pen.drawImage(drawing, (x - 24 - left) * scale, (y - 7 - top) * scale, 34 * scale, 14 * scale, 0, 0, 34, 14);
+                            done([...pen.getImageData(0, 0, 34, 14).data]);
+                        }),
+                    );
+                const first = await frame();
+                await new Promise((done) => setTimeout(done, 500));
+                const second = await frame();
+                const warm = first.filter((red, i) => i % 4 === 0 && red > first[i + 2] + 25).length / (first.length / 4);
+                return { warm, same: first.every((value, i) => value === second[i]) };
+            },
+            [x, y],
+        );
     };
     const open = async (time: string, motion: 'no-preference' | 'reduce') => {
         room.time = time;
@@ -552,9 +568,9 @@ test('a lamp by the river throws warm light on it at night, sways there, and non
     for (const [motion, stands] of [['no-preference', false], ['reduce', true]] as const) {
         await expect(async () => {
             await open('night', motion);
-            const [first, second] = [await water(), await water()];
-            expect(first.warm, `at night, ${motion}`).toBeGreaterThan(0.05);
-            expect(second.shot.equals(first.shot), stands ? 'it stands' : 'it sways').toBe(stands);
+            const { warm, same } = await water();
+            expect(warm, `at night, ${motion}`).toBeGreaterThan(0.05);
+            expect(same, stands ? 'it stands' : 'it sways').toBe(stands);
         }).toPass({ timeout: 60_000 });
     }
 });
@@ -599,6 +615,77 @@ test('what fails to come: the failed screen, and Try again asks only for what is
     await page.route(/glow\.webp|water\.webp|fountain\.webp|\/room\/owner\//, (route) => route.abort());
     await page.reload();
     await ready(page);
+});
+
+/** Somebody's own picture as the kit makes it, all in one colour: every drawing is the same block. */
+async function sheetOf(look: string, colour: string, height = 128) {
+    const names = ['s', 'se', 'e', 'ne', 'n'].flatMap((way) => [`${look}_stand_${way}`, ...Array.from({ length: 8 }, (_, k) => `${look}_walk_${way}_${k}`)]);
+    const block = await sharp({ create: { width: 40, height: 104, channels: 4, background: colour } }).png().toBuffer();
+    const picture = await sharp({ create: { width: 64, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: block, left: 12, top: 12 }]).webp({ lossless: true }).toBuffer();
+    return { picture, atlas: { who: look, width: 64, height: 128, rects: Object.fromEntries(names.map((name) => [name, [12, 12, 40, 104, 20, 102, 0.6]])) } };
+}
+
+test('people with a picture of their own: the Room opens without them, they come with it and stay when the drawing is dropped; a wrong or missing one brings nobody', async ({ page, request }) => {
+    const made = await makeStory(request);
+    // Before the Cathedral, where a guard has a stop at noon.
+    await rooms(page, made, { owner: [20, 24], time: 'noon' });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(/\/api\/painted-rooms\/valcrest-2$/, async (route) => {
+        const answer = await route.fetch();
+        const data = (await answer.json()) as PaintedRoomData;
+        data.townspeople.sheets = { guard: 'guard-7', smith: 'smith-7', baker: 'baker-7' };
+        await route.fulfill({ response: answer, json: data });
+    });
+    const sheets = { guard: await sheetOf('guard', '#ff00ff'), smith: await sheetOf('smith', '#00ff00', 160) };
+    let come = () => {};
+    const held = new Promise<void>((go) => (come = go));
+    const asked: string[] = [];
+    await page.route(/\/room\/people\//, async (route) => {
+        const file = new URL(route.request().url()).pathname.split('/').pop()!;
+        asked.push(file);
+        const sheet = sheets[file.split('-')[0] as keyof typeof sheets];
+        if (!sheet) return route.fulfill({ status: 404 });
+        if (file === 'guard-7.webp') await held;
+        await route.fulfill(file.endsWith('.json') ? { json: sheet.atlas } : { body: sheet.picture, contentType: 'image/webp' });
+    });
+    await page.goto(href(made));
+    await ready(page);
+    const people = page.getByRole('region', { name: 'Townspeople' }).getByRole('listitem');
+    const listed = async () => {
+        await listButton(page).tap();
+        await expect(people.first()).toBeVisible();
+        const names = await people.allInnerTexts();
+        await page.keyboard.press('Escape');
+        await expect(people).toHaveCount(0);
+        return names.join('\n');
+    };
+    await expect.poll(() => asked.length).toBeGreaterThanOrEqual(6);
+    expect(await listed(), 'half of it is not enough').not.toContain('City guard');
+    come();
+    await expect.poll(listed, { timeout: 60_000 }).toContain('City guard');
+
+    // The magenta of the guard, somewhere in the drawing.
+    const guards = async () => {
+        const { data, info } = await sharp(await page.locator('canvas').first().screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        let seen = 0;
+        for (let i = 0; i < data.length; i += info.channels) if (data[i] > 150 && data[i + 1] < 90 && data[i + 2] > 150) seen++;
+        return seen;
+    };
+    await listButton(page).tap();
+    await page.getByRole('region', { name: 'Townspeople' }).getByRole('button', { name: 'City guard' }).first().tap();
+    await expect(talk(page)).toHaveAccessibleName('City guard', { timeout: 60_000 });
+    await talk(page).getByRole('button', { name: 'Close' }).tap();
+    await expect.poll(guards, { timeout: 30_000 }).toBeGreaterThan(200);
+    await page.evaluate(() => {
+        const lose = document.querySelector('canvas')!.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+        lose.loseContext();
+        setTimeout(() => lose.restoreContext(), 300);
+    });
+    await page.waitForTimeout(1500);
+    await expect.poll(guards, { timeout: 30_000 }).toBeGreaterThan(200);
+    const last = await listed();
+    expect(last, 'their picture is not the one of its list').not.toContain('Osric');
+    expect(last, 'theirs never came').not.toContain('The baker');
 });
 
 test('the phone drops the drawing: it is drawn again by itself', async ({ page, request }) => {
@@ -982,11 +1069,11 @@ test('the larger Guild Hall: June is talked to across her closed counter, stays 
         if (placeId !== made.places.cathedral) return route.fallback();
         const characters = [{ characterId: june, name: 'Juniper "June" Verdane', col: null, row: null }];
         await route.fulfill({
-            json: { place: { id: placeId, name: NAMES.cathedral, floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key: 'brambleford-guild-hall-4', timeOfDay: 'night', doors: [{ key: 'village', toPlaceId: made.places['east-road'], open: true }] } },
+            json: { place: { id: placeId, name: NAMES.cathedral, floor: null, x: null, y: null }, room: null, currentPlaceId: placeId, owner: null, characters, kind: 'painted', painted: { key: 'brambleford-guild-hall-5', timeOfDay: 'night', doors: [{ key: 'village', toPlaceId: made.places['east-road'], open: true }] } },
         });
     });
     // Nobody stands before the counter, or on the way.
-    await changed(page, 'brambleford-guild-hall-4', (data) => {
+    await changed(page, 'brambleford-guild-hall-5', (data) => {
         data.townspeople.walkers = [];
     });
     const saves: Saved[] = [];
@@ -1024,6 +1111,58 @@ test('the larger Guild Hall: June is talked to across her closed counter, stays 
     expect((await hall.getAttribute('data-tile'))!.split(',').map(Number)[0]).toBeGreaterThan(18);
     expect(missing).toEqual([]);
 });
+
+// ---- Valcrest Guild Headquarters and The Aurum Exchange ---------------------------------------------------------------
+
+for (const [key, who, called, own, start, exit] of [
+    ['valcrest-guild-hq-3', 'Cecile Rosier', 'Cecile', { col: 3, row: 17.5 }, '3.5,13.5', 'Go out to the square'],
+    ['aurum-exchange-1', 'Countess Vespera Croix', 'Vespera', { col: 27.5, row: 4 }, '2.5,13.5', 'Go out to the city'],
+] as const) {
+    test(`${key}: the way out at first look, a long name whole, ${called} at her desk, talked to from its other side, and out to Valcrest`, async ({ page, request }) => {
+        const made = await makeStory(request);
+        await rooms(page, made, { open: ['guild'] });
+        await page.route(/\/rooms\/\d+$/, async (route) => {
+            if (Number(new URL(route.request().url()).pathname.split('/').pop()) !== made.places.guild) return route.fallback();
+            await route.fulfill({
+                json: { place: { id: made.places.guild, name: NAMES.guild, floor: null, x: null, y: null }, room: null, currentPlaceId: made.places.guild, owner: null, characters: [{ characterId: made.nara, name: who, col: null, row: null }], kind: 'painted', painted: { key, timeOfDay: 'evening', doors: [{ key: 'valcrest', toPlaceId: made.places.valcrest, open: true }] } },
+            });
+        });
+        await changed(page, key, (data) => {
+            data.townspeople.walkers = [];
+        });
+        const saves: Saved[] = [];
+        page.on('request', (one) => one.url().endsWith(`/rooms/${made.places.guild}/state`) && saves.push(one.postDataJSON() as Saved));
+        const missing: string[] = [];
+        page.on('response', (one) => one.status() >= 400 && missing.push(one.url()));
+        const room = roomOf(page, 'guild');
+
+        await page.goto(href(made, 'guild'));
+        await ready(page);
+        await expect(room).toHaveAttribute('data-tile', start);
+        await expect(wayOut(page)).toHaveText(exit);
+        await expect(label(page), 'nothing over the door').toHaveCount(0);
+        await expect.poll(() => saves.length).toBeGreaterThan(0);
+        expect(saves[0].characters).toEqual([{ characterId: made.nara, ...own }]);
+        for (const width of [320, 390]) {
+            await page.setViewportSize({ width, height: 844 });
+            expect(await page.getByRole('heading', { level: 1, name: NAMES.guild }).evaluate((one) => [getComputedStyle(one).webkitLineClamp, one.scrollWidth - one.clientWidth])).toEqual(['none', 0]);
+        }
+
+        await listButton(page).tap();
+        await page.getByRole('dialog').getByRole('button', { name: `Talk to ${called}` }).tap();
+        const said = page.locator('[data-talk]');
+        await expect(said).toContainText(`${called} answers in the Chat, where the story is told.`, { timeout: 60_000 });
+        const [col, row] = (await room.getAttribute('data-tile'))!.split(',').map(Number);
+        expect(Math.max(col - own.col, row - own.row), 'the desk is between them').toBeGreaterThan(1.5);
+        await said.getByRole('button', { name: 'Close' }).tap();
+        await expect(label(page), 'before what lies on the desk').toHaveAttribute('data-words', `Talk to ${called}`);
+
+        await listButton(page).tap();
+        await page.getByRole('dialog').getByRole('button', { name: /^Valcrest/ }).first().tap();
+        await expect(picture(page)).toBeVisible({ timeout: 60_000 });
+        expect(missing).toEqual([]);
+    });
+}
 
 // ---- the Store -------------------------------------------------------------------------------------------------------
 
@@ -1286,6 +1425,8 @@ async function wayHome(page: Page, made: Made, time: string, owner: [number, num
         const answer = await route.fetch().catch(() => null);
         const told = (await answer?.json().catch(() => null)) as { places: Array<{ id: number; name: string }> } | null;
         if (!answer || !told) return;
+        // The World Map asks as the test ends, and its Story may be gone by then: that answer has no Places.
+        if (!answer.ok()) return void (await route.fulfill({ response: answer }).catch(() => {}));
         for (const [place, { name }] of Object.entries(WAY_HOME)) for (const one of told.places) if (one.id === made.places[place as Key]) one.name = name;
         await route.fulfill({ response: answer, json: told }).catch(() => {});
     });

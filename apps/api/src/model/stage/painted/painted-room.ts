@@ -119,8 +119,11 @@ export interface PaintedPerson {
     line: string;
 }
 
-/** One step of a round: a stop to stand at, or a door to go in at. */
-export type PaintedRoundStep = { stop: string } | { door: string };
+/**
+ * One step of a round: a stop to stand at, or a door to go in at. With `sit` they take a free seat at that table, and stand at
+ * the stop when there is none; with `act` they do that once when they have come there.
+ */
+export type PaintedRoundStep = { stop: string; sit?: string; act?: string } | { door: string };
 /** Walked in order, then from the start again. */
 export type PaintedRound = PaintedRoundStep[];
 /** A round for every Time of day, and for a Chat that has none yet. */
@@ -139,9 +142,31 @@ export interface PaintedSeconds {
 /** Someone who walks the town; several may look like one person. */
 export interface PaintedWalker {
     person: string;
+    /** Whose pictures they have, when not their own. */
+    look?: string;
     /** Tiles a second. */
     speed: number;
     rounds: PaintedRounds;
+}
+
+/** Where somebody sits: the middle of the stool, or of their part of the bench. Without `on` it is the post of somebody who stands there. */
+export interface PaintedSeat extends PaintedStand {
+    /** The bench or stool, by its place in `things`, from 0. */
+    on?: number;
+    /** Somebody who is always here, by the name of their pictures; without it the seat is free for who comes by. */
+    who?: string;
+    /** Whose pictures they have, when not their own. */
+    look?: string;
+    /** Who dances goes round this spot, so many tiles from it and in so many seconds. */
+    circle?: { tiles: number; seconds: number };
+}
+
+/** The seats and posts of one company, who drink and laugh with each other. */
+export interface PaintedTable {
+    key: string;
+    /** The key of the thing to use that a tap on somebody without words of their own is. */
+    use?: string;
+    seats: PaintedSeat[];
 }
 
 export interface PaintedTownspeople {
@@ -157,6 +182,11 @@ export interface PaintedTownspeople {
     /** How long they stand at a stop, and stay inside a door. */
     stand: PaintedSeconds;
     inside: PaintedSeconds;
+    /** Only a Room where people sit or have a post has them, and how long who comes by stays seated. */
+    sit?: PaintedSeconds;
+    tables?: PaintedTable[];
+    /** Who here has a picture of their own, by look: the name of its files. Never in a data file: `withSheets` gives it from the one list. */
+    sheets?: Record<string, string>;
 }
 
 /** A good spot for a Character without a saved one. How they are given out: .scratch/painted-rooms/spec.md, "Where Characters stand". */
@@ -346,6 +376,14 @@ export interface PaintedGround {
 export interface PaintedRoom extends Omit<PaintedRoomData, 'walkable' | 'closed' | 'hidden' | 'shade' | 'standing'> {
     ground: PaintedGround;
     standing?: PaintedStandingServed[];
+}
+
+/** The Room with the files of those of its people who have a picture of their own, out of the one list for all Rooms; as it was without any. */
+export function withSheets(data: PaintedRoomData, people: Readonly<Record<string, string>>): PaintedRoomData {
+    const { walkers, tables = [] } = data.townspeople;
+    const looks = new Set([...walkers.map(({ person, look }) => look ?? person), ...tables.flatMap(({ seats }) => seats.flatMap(({ who, look }) => look ?? who ?? []))]);
+    const theirs = Object.entries(people).filter(([look]) => looks.has(look));
+    return theirs.length === 0 ? data : { ...data, townspeople: { ...data.townspeople, sheets: Object.fromEntries(theirs) } };
 }
 
 /** The Room as anyone may read it: without its hidden doors. */

@@ -1,6 +1,7 @@
-import { indoorAim, indoorZoom, insideRoom, Look, onlyLook, towards } from '@/lib/painted-indoors';
+import { indoorAim, indoorZoom, insideRoom, Look, onlyLook, towards, withThem } from '@/lib/painted-indoors';
 import { AIM_UP, CLOSEST, distance, keepInside, Light, LIGHTS, LightName, Spot, startZoom, toPoint, toSpot } from '@/lib/painted-room';
 import { DoorWay, Push, Town, Usable } from '@/lib/painted-town';
+import { PersonFiles } from '@/lib/painted-people';
 import { Walker } from '@/lib/painted-walker';
 import { Box, clearSpot, leavesAt, Point } from '@/lib/painted-way';
 import { RoomFiles } from './files';
@@ -103,6 +104,7 @@ export class Stage {
     private readonly observer: ResizeObserver;
     private restore: ReturnType<typeof setTimeout> | null = null;
     private over = false;
+    private adding: Promise<void> = Promise.resolve();
     private toldLost = false;
     private tile = '';
 
@@ -173,6 +175,25 @@ export class Stage {
         this.painter.dispose();
     }
 
+    /** Somebody whose picture has come. One after the other, so that no frame waits for two. */
+    add(one: PersonFiles): Promise<void> {
+        const next = this.adding.then(() => this.addNow(one));
+        this.adding = next.catch(() => {});
+        return next;
+    }
+
+    private async addNow(one: PersonFiles): Promise<void> {
+        // The drawing may be dropped and made again meanwhile: the new one takes whoever is in the files, too.
+        let painter: Painter;
+        do {
+            painter = this.painter;
+            await painter.add(one);
+        } while (painter !== this.painter);
+        if (this.over || this.files.people.includes(one)) return;
+        this.files.people.push(one);
+        this.town.join(Object.keys(one.atlas.rects));
+    }
+
     // ---- the drawing dropped by the phone -----------------------------------------------------------------------
 
     private readonly onLost = (event: Event) => {
@@ -238,7 +259,12 @@ export class Stage {
         const { zoom } = this;
         const { at } = this.town.owner;
         // The way out is in the first look, and the camera as ever from the first step on.
-        if (indoors) return indoorAim(at, AIM_UP, this.width / zoom, this.height / zoom, this.closer, indoors, this.town.stepped ? null : (this.town.wayOut?.door ?? null));
+        if (indoors) {
+            const [width, height] = [this.width / zoom, this.height / zoom];
+            const look = indoorAim(at, AIM_UP, width, height, this.closer, indoors, this.town.stepped ? null : (this.town.wayOut?.door ?? null));
+            const { current } = this.town;
+            return current?.kind === 'character' ? withThem(look, current.home, at, width, height, indoors) : look;
+        }
         const { x, y } = toPoint(at);
         return keepInside(x, y - AIM_UP, this.width / zoom, this.height / zoom, art);
     }

@@ -243,7 +243,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
         walkers: [
             {
                 person: 'bess',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'hens' }, { stop: 'stall' }],
                     morning: [{ stop: 'stall' }, { stop: 'stall-end' }, { stop: 'well' }],
@@ -256,7 +256,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'tobin',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'garden' }, { stop: 'garden-low' }],
                     morning: [{ stop: 'garden' }, { stop: 'garden-low' }, { door: 'tea-house' }, { stop: 'well-side' }, { stop: 'store-window' }],
@@ -269,7 +269,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'maud',
-                speed: 1.99,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'tea-window' }, { stop: 'well' }],
                     morning: [{ stop: 'well' }, { stop: 'greens' }, { door: 'store' }, { door: 'tea-house' }],
@@ -282,7 +282,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 2.11,
+                speed: 1.55,
                 rounds: {
                     dawn: [{ stop: 'cart' }, { stop: 'signpost' }],
                     morning: [{ stop: 'cart' }, { stop: 'signpost' }, { stop: 'stall-end' }, { stop: 'inn-front' }],
@@ -295,7 +295,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 2.23,
+                speed: 1.15,
                 rounds: {
                     dawn: [{ stop: 'store-window' }, { stop: 'well' }],
                     morning: [{ stop: 'store-window' }, { stop: 'well-side' }, { stop: 'flowers' }],
@@ -308,7 +308,7 @@ export const BRAMBLEFORD_3: PaintedRoomData = {
             },
             {
                 person: 'hob',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ door: 'hushwood-road' }, { stop: 'wood-stack' }],
                     morning: [{ stop: 'wood-stack' }, { door: 'guild-hall' }, { stop: 'signpost' }, { door: 'hushwood-road' }],

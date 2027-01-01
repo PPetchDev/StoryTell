@@ -154,3 +154,12 @@ export function indoorAim(owner: Spot, up: number, viewWidth: number, viewHeight
     const shows = (one: number, half: number) => Math.abs(one - x) <= half;
     return shows(toPoint(door!).x, viewWidth / 2) && shows(at.x, (viewWidth / 2) * LEAN) && shows(heart.x, viewWidth / 2) ? { x, y: look.y } : look;
 }
+
+/** The same look moved to the side no further than it takes to have somebody in it whom the owner stands before, while the owner stays well in view. */
+export function withThem(look: { x: number; y: number }, them: Spot, owner: Spot, viewWidth: number, viewHeight: number, indoors: PaintedIndoors): { x: number; y: number } {
+    const out = toPoint(them).x - look.x;
+    const most = viewWidth / 2 - DOOR;
+    if (Math.abs(out) <= most) return look;
+    const moved = insideRoom(look.x + out - Math.sign(out) * most, look.y, viewWidth, viewHeight, indoors);
+    return Math.abs(toPoint(owner).x - moved.x) <= (viewWidth / 2) * LEAN ? moved : look;
+}

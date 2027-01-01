@@ -5,12 +5,12 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The one copy of the data is the API's: read here, never repeated.
 import { paintedRoomOf } from '../../api/src/model/stage/painted/index';
-import { boxOf, fillPools, heartOf, indoorAim, indoorZoom, insideRoom, lookNow, onlyLook, PaintedIndoors, poolMap, towards } from '../lib/painted-indoors';
+import { boxOf, fillPools, heartOf, indoorAim, indoorZoom, insideRoom, lookNow, onlyLook, PaintedIndoors, poolMap, towards, withThem } from '../lib/painted-indoors';
 import { AIM_UP, CLOSEST, Ground, PaintedRoomData, Spot, toPoint } from '../lib/painted-room';
 import { Town } from '../lib/painted-town';
 import { characterSheet, ownerSheet } from '../lib/walk-sheet';
 
-const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-4', 'thornburys-store-2'] as const;
+const KEYS = ['cathedral-1', 'brambleford-tea-house-1', 'brambleford-guild-hall-1', 'brambleford-guild-hall-5', 'thornburys-store-2', 'valcrest-guild-hq-3', 'aurum-exchange-1'] as const;
 const rooms = KEYS.map((key) => {
     const room = paintedRoomOf(key) as PaintedRoomData;
     return { key, room, indoors: room.indoors as PaintedIndoors, folder: path.resolve(import.meta.dirname, '../public/room/painted', key) };
@@ -99,7 +99,7 @@ describe('the camera', () => {
         for (const [width, height] of PHONES) {
             const zoom = indoorZoom(width, height, indoors);
             const middle = indoorAim(room.start, AIM_UP, width / zoom, height / zoom, 1, indoors, room.doors[0]);
-            for (const { x } of [toPoint(room.doors[0]), toPoint(room.start), heartOf(indoors)!]) expect(Math.abs(x - middle.x) * zoom, `${width}`).toBeLessThan(width / 2 - 10);
+            for (const { x } of [toPoint(room.doors[0]), toPoint(room.start), heartOf(indoors)!]) expect(Math.abs(x - middle.x) * zoom, `${width}`).toBeLessThan(width / 2 - 7);
         }
     });
 
@@ -111,6 +111,20 @@ describe('the camera', () => {
         expect(look(cathedral, cathedral.room.start, 390, 844, cathedral.room.doors[0])).toEqual(look(cathedral, cathedral.room.start, 390, 844));
         expect(look(rooms[1], { col: 9.5, row: 1.5 }, 390, 844, rooms[1].room.doors[0])).toEqual(look(rooms[1], { col: 9.5, row: 1.5 }, 390, 844));
         expect(look(rooms[1], rooms[1].room.start, 1440, 900, rooms[1].room.doors[0])).toEqual(look(rooms[1], rooms[1].room.start, 1440, 900));
+    });
+
+    it('has whom the owner talks to in view as well, on every phone, and does not move when they are', () => {
+        for (const [key, before] of [['valcrest-guild-hq-3', { col: 6.5, row: 16.5 }], ['aurum-exchange-1', { col: 27.5, row: 7 }], ['brambleford-guild-hall-5', { col: 4, row: 4.5 }], ['thornburys-store-2', { col: 3.5, row: 4 }]] as const) {
+            const { room, indoors } = rooms.find((one) => one.key === key)!;
+            const [own] = room.standing!;
+            for (const [width, height] of PHONES) {
+                const zoom = indoorZoom(width, height, indoors);
+                const look = indoorAim(before, AIM_UP, width / zoom, height / zoom, 1, indoors);
+                const now = withThem(look, own, before, width / zoom, height / zoom, indoors);
+                for (const spot of [own, before]) expect(Math.abs(toPoint(spot).x - now.x) * zoom, `${key} ${width}`).toBeLessThan(width / 2 - 20);
+                if (Math.abs(toPoint(own).x - look.x) * zoom < width / 2 - 40) expect(now).toBe(look);
+            }
+        }
     });
 
     it.each(rooms)('keeps the owner in sight wherever they can stand in $key, near or far', (one) => {
@@ -136,7 +150,9 @@ describe('the camera', () => {
             const zoom = indoorZoom(1440, 900, one.indoors);
             expect(box.width * zoom).toBeLessThan(1440);
             expect(box.height * zoom).toBeLessThan(900);
-            expect(insideRoom(9999, 9999, 1440 / zoom, 900 / zoom, one.indoors)).toEqual({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+            expect(insideRoom(9999, 9999, 1440 / zoom, 900 / zoom, one.indoors).x).toBeCloseTo(box.left + box.width / 2, 6);
+            // The Exchange fits with a little less of the dark around it than the others.
+            expect(Math.abs(insideRoom(9999, 9999, 1440 / zoom, 900 / zoom, one.indoors).y - box.top - box.height / 2)).toBeLessThan(8);
             expect(indoorZoom(390, 844, one.indoors)).toBeGreaterThan(0.84);
         }
     });

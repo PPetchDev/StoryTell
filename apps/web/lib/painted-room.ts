@@ -72,8 +72,8 @@ export interface PaintedGround {
     shade: string[];
 }
 
-/** One step of somebody's round: a stop to stand at, or a door to go in at. */
-export type PaintedRoundStep = { stop: string } | { door: string };
+/** One step of somebody's round: a stop to stand at, or a door to go in at. With `sit` they take a free seat at that table, and stand at the stop when there is none; with `act` they do that once when they have come there. */
+export type PaintedRoundStep = { stop: string; sit?: string; act?: string } | { door: string };
 /** Walked in order, then from the start again. */
 export type PaintedRound = PaintedRoundStep[];
 
@@ -88,17 +88,45 @@ export interface PaintedSeconds {
     to: number;
 }
 
+/** Where somebody sits: the middle of the stool, or of their part of the bench, on the floor. Without `on` it is the post of somebody who stands there. */
+export interface PaintedSeat extends Spot {
+    /** Towards the table. */
+    face: Face;
+    /** The bench or stool, by its place in `things`: whoever sits is drawn right after it. */
+    on?: number;
+    /** Somebody who is always here; with the same key in `people` they can be talked to. */
+    who?: string;
+    /** Whose pictures they have, when not their own. */
+    look?: string;
+    /** Who dances goes round this spot, so many tiles from it and in so many seconds. */
+    circle?: { tiles: number; seconds: number };
+}
+
+/** The seats and posts of one company: they drink and laugh with each other, and play and dance to the same music. */
+export interface PaintedTable {
+    key: string;
+    /** What a tap on one of them who has nothing to say uses: the key of one of `uses`. */
+    use?: string;
+    seats: PaintedSeat[];
+}
+
 export interface PaintedTownspeople {
     roseLine: string;
     reach: number;
     labelHeight: number;
     people: PaintedPerson[];
-    walkers: Array<{ person: string; speed: number; rounds: Record<TimeOfDay | 'none', PaintedRound> }>;
+    /** `look`: whose pictures they have, when not their own. */
+    walkers: Array<{ person: string; look?: string; speed: number; rounds: Record<TimeOfDay | 'none', PaintedRound> }>;
     stops: PaintedStop[];
     doors: PaintedStop[];
     /** How long they stand at a stop, and stay indoors. */
     stand: PaintedSeconds;
     inside: PaintedSeconds;
+    /** Only a Room where people sit has them, and how long who comes by stays seated. */
+    tables?: PaintedTable[];
+    sit?: PaintedSeconds;
+    /** Who has a picture of their own, by `look`: the name of its files (lib/painted-people). The others are in the Room's. */
+    sheets?: Record<string, string>;
 }
 
 /** A good spot for a Character to stand; with `for`, the Character's whose own it is. */
@@ -152,7 +180,7 @@ export const toSpot = (x: number, y: number): Spot => ({ col: (x / TILE_X + y / 
 export const distance = (a: Spot, b: Spot) => Math.hypot(a.col - b.col, a.row - b.row);
 
 /** The eight ways on the ground, an eighth of a turn apart: from along the columns to along the rows. */
-const FACES: readonly Face[] = ['se', 's', 'sw', 'w', 'nw', 'n', 'ne', 'e'];
+export const FACES: readonly Face[] = ['se', 's', 'sw', 'w', 'nw', 'n', 'ne', 'e'];
 const EIGHTH = Math.PI / 4;
 /** Somebody who faces one way keeps it this far past its border, or a way beside a border would flicker. */
 const PAST_BORDER = (8 * Math.PI) / 180;
@@ -185,6 +213,26 @@ export function ahead(from: Spot, face: Face, tiles: number): Spot {
 }
 
 // ---- where feet may stand -------------------------------------------------------------------------------------------
+
+/** How far before and after a corner its bend begins and ends, where there is room; under the second there is none. */
+const BEND = 1.4;
+const NO_BEND = 0.2;
+const BEND_PIECES = 6;
+/** So many times its length a way along the edge of a thing counts for who has time to keep off it. */
+const ALONG_EDGE = 1.8;
+const NEAR_ENDS = 2.5;
+
+/** What a corner counts for against tiles of way: each, and by how far round it goes. */
+const CORNER = 0.6;
+const CORNER_TURN = 1.2;
+function turnCost(from: Spot, at: Spot, to: Spot): number {
+    if (distance(from, at) < 1e-3) return 0;
+    const turn = Math.abs(Math.atan2(to.row - at.row, to.col - at.col) - Math.atan2(at.row - from.row, at.col - from.col));
+    const least = Math.min(turn, 2 * Math.PI - turn);
+    return least < 0.02 ? 0 : CORNER + CORNER_TURN * least;
+}
+
+const towards = (from: Spot, to: Spot, part: number): Spot => ({ col: from.col + (to.col - from.col) * part, row: from.row + (to.row - from.row) * part });
 
 /** The API's own rule (spec, "The rule for feet"): a point is ground when its nearest half tile is. */
 export class Ground {
@@ -320,6 +368,23 @@ export class Ground {
      * nearer than that to its start or its end already is passed no nearer than they are now.
      */
     routeAround(from: Spot, to: Spot, people: readonly Spot[], far: number): Spot[] | null {
+        const { open, circles } = this.keptFrom(from, to, people, far);
+        return this.way(from, to, open, circles);
+    }
+
+    /**
+     * `routeAround` for who has time: not along the very edge of things where there is room beside it, and round a corner in a
+     * bend instead of on the spot. `ends` is the way they look when they are there: a way that arrives like that is the better one.
+     */
+    strollAround(from: Spot, to: Spot, people: readonly Spot[], far: number, ends: Face | null = null): Spot[] | null {
+        const { open, circles } = this.keptFrom(from, to, people, far);
+        // Near their place and where they come from they may: both lie at a thing, and a step away from it is a turn more.
+        const edge = this.edge().map((one, cell) => (one && Math.min(distance(this.spotOf(cell), from), distance(this.spotOf(cell), to)) > NEAR_ENDS ? 1 : 0));
+        const way = this.way(from, to, open, circles, { edge, ends });
+        return way && this.bends(from, way, (a, b) => this.clear(a, b, open) && circles.every((one) => fromLine(one.at, a, b) >= one.far));
+    }
+
+    private keptFrom(from: Spot, to: Spot, people: readonly Spot[], far: number): { open: Uint8Array; circles: Array<{ at: Spot; far: number }> } {
         const open = this.open.slice();
         const { step, fromCol, fromRow } = this.data;
         const circles = people.map((at) => ({ at, far: Math.min(far, distance(at, from) - 0.01, distance(at, to) - 0.01) }));
@@ -331,10 +396,94 @@ export class Ground {
                 }
             }
         }
-        return this.way(from, to, open, circles);
+        return { open, circles };
     }
 
-    private way(from: Spot, to: Spot, open: Uint8Array, circles: ReadonlyArray<{ at: Spot; far: number }>): Spot[] | null {
+    private edges: Uint8Array | null = null;
+
+    /** The half tiles with something closed beside them. */
+    private edge(): Uint8Array {
+        const { open, cols, rows } = this;
+        return (this.edges ??= open.map((one, cell) => {
+            if (!one) return 0;
+            const [x, y] = [cell % cols, Math.floor(cell / cols)];
+            if (x === 0 || y === 0 || x === cols - 1 || y === rows - 1) return 1;
+            for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (!open[cell + dy * cols + dx]) return 1;
+            return 0;
+        }));
+    }
+
+    /** How much of a straight way lies along an edge, in tiles. */
+    private alongEdge(from: Spot, to: Spot, edge: Uint8Array): number {
+        const long = distance(from, to);
+        const parts = Math.ceil(long * 4);
+        let on = 0;
+        for (let k = 1; k <= parts; k++) on += edge[this.cell(from.col + ((to.col - from.col) * k) / parts, from.row + ((to.row - from.row) * k) / parts)] === 1 ? 1 : 0;
+        return parts ? (on / parts) * long : 0;
+    }
+
+    /** The same way in long straight pieces: of all the ways to join its half tiles the one with the least of length, edges and turns. */
+    private fewTurns(from: Spot, steps: readonly Spot[], { edge, ends }: { edge: Uint8Array; ends: Face | null }, free: (from: Spot, to: Spot) => boolean): Spot[] {
+        // Where it bends, and some between: enough to choose from.
+        const straight = (i: number) => Math.abs(steps[i + 1].col - 2 * steps[i].col + steps[i - 1].col) + Math.abs(steps[i + 1].row - 2 * steps[i].row + steps[i - 1].row) < 1e-6;
+        const spots = [from, ...steps.filter((_, i) => i === 0 || i === steps.length - 1 || i % 3 === 0 || !straight(i))];
+        const last = spots.length - 1;
+        /** For each spot the pieces that end there: from which one, what all of it costs so far, and the piece before. */
+        const pieces: Array<Array<{ start: number; cost: number; before: number }>> = spots.map(() => []);
+        for (let end = 1; end <= last; end++) {
+            for (let start = 0; start < end; start++) {
+                if ((start > 0 && pieces[start].length === 0) || (end !== start + 1 && !free(spots[start], spots[end]))) continue;
+                const own = distance(spots[start], spots[end]) + (ALONG_EDGE - 1) * this.alongEdge(spots[start], spots[end], edge);
+                let [cost, before] = [start === 0 ? own : Infinity, -1];
+                pieces[start].forEach((one, i) => {
+                    const all = one.cost + own + turnCost(spots[one.start], spots[start], spots[end]);
+                    if (all < cost) [cost, before] = [all, i];
+                });
+                pieces[end].push({ start, cost, before });
+            }
+        }
+        const out: Spot[] = [];
+        let end = last;
+        const arrives = ({ start, cost }: (typeof pieces)[number][number]) => cost + (ends ? turnCost(spots[start], spots[last], ahead(spots[last], ends, 1)) : 0);
+        let one = pieces[last].reduce((best, piece) => (arrives(piece) < arrives(best) ? piece : best));
+        for (;;) {
+            out.push(spots[end]);
+            if (one.start === 0) return out.reverse();
+            end = one.start;
+            one = pieces[end][one.before];
+        }
+    }
+
+    /** Every corner a bend, as wide as there is room for. */
+    private bends(from: Spot, way: readonly Spot[], free: (from: Spot, to: Spot) => boolean): Spot[] {
+        const out: Spot[] = [];
+        let at = from;
+        way.forEach((corner, i) => {
+            const next = way[i + 1];
+            if (!next) return out.push(corner);
+            const [before, after] = [distance(way[i - 1] ?? from, corner), distance(corner, next)];
+            // Two corners share the way between them.
+            let wide = Math.min(BEND, i === 0 ? before : before / 2, i === way.length - 2 ? after : after / 2);
+            for (; wide > NO_BEND; wide /= 1.6) {
+                const start = towards(corner, way[i - 1] ?? from, wide / before);
+                const end = towards(corner, next, wide / after);
+                const bend = Array.from({ length: BEND_PIECES + 1 }, (_, k) => {
+                    const part = k / BEND_PIECES;
+                    return towards(towards(start, corner, part), towards(corner, end, part), part);
+                });
+                if (![at, ...bend].every((spot, k, all) => k === 0 || free(all[k - 1], spot))) continue;
+                out.push(...bend);
+                at = end;
+                return;
+            }
+            out.push(corner);
+            at = corner;
+        });
+        return out;
+    }
+
+    /** Of somebody who strolls the half tiles along the edge of things count for more. */
+    private way(from: Spot, to: Spot, open: Uint8Array, circles: ReadonlyArray<{ at: Spot; far: number }>, stroll?: { edge: Uint8Array; ends: Face | null }): Spot[] | null {
         const first = this.nearest(from);
         const last = this.nearest(to);
         if (!first || !last) return null;
@@ -367,7 +516,7 @@ export class Ground {
                     const next = cell + dy * cols + dx;
                     // Never between two corners that touch.
                     if (!open[next] || (dx && dy && (!open[cell + dx] || !open[cell + dy * cols]))) continue;
-                    const cost = spent[cell] + (dx && dy ? Math.SQRT2 : 1);
+                    const cost = spent[cell] + (dx && dy ? Math.SQRT2 : 1) * (stroll?.edge[next] ? ALONG_EDGE : 1);
                     if (cost >= spent[next] - 1e-4) continue;
                     spent[next] = cost;
                     cameFrom[next] = cell;
@@ -380,6 +529,7 @@ export class Ground {
         for (let cell = end; cell !== start; cell = cameFrom[cell]) steps.push(this.spotOf(cell));
         steps.push(first);
         steps.reverse();
+        if (stroll) return this.fewTurns(from, steps, stroll, (a, b) => circles.every((one) => fromLine(one.at, a, b) >= one.far) && this.clear(a, b, open));
         // Straight pieces instead of a staircase of half tiles.
         const out: Spot[] = [];
         let at = from;
@@ -635,6 +785,8 @@ export interface InReach<T> {
     /** A townsperson on the move. */
     walking: boolean;
     person: boolean;
+    /** A Character at their counter or desk, with the owner right before them. */
+    before?: boolean;
 }
 
 /** How much nearer another must be to take the label. */
@@ -643,6 +795,9 @@ const CLEARLY = 0.85;
 /** Which one has the label (brief, section 4): the one that has it keeps it until it is out of reach or another is clearly nearer. */
 export function labelled<T>(before: T | null, inReach: ReadonlyArray<InReach<T>>): T | null {
     const nearest = (some: ReadonlyArray<InReach<T>>) => some.reduce<InReach<T> | null>((best, one) => (best === null || one.far < best.far ? one : best), null);
+    // Whoever is stood before comes first: what lies on their counter has the label from beside them.
+    const met = nearest(inReach.filter((one) => one.before));
+    if (met) return met.target;
     const holds = inReach.find((one) => one.target === before);
     // Somebody passing by never takes it from a thing or a door.
     const fixed = holds ? !holds.person : inReach.some((one) => !one.person);

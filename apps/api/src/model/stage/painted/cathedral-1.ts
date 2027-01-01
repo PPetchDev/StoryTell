@@ -131,7 +131,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
         walkers: [
             {
                 person: 'orla',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'candles' }, { stop: 'altar' }],
                     morning: [{ stop: 'candles' }, { stop: 'altar' }, { stop: 'reading' }, { stop: 'candles-end' }],
@@ -144,7 +144,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
             },
             {
                 person: 'wren',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'front-candle' }, { stop: 'candles-end' }],
                     morning: [{ stop: 'carpet-end' }, { stop: 'alms' }, { stop: 'front-candle' }, { stop: 'back-left' }],
@@ -157,7 +157,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
             },
             {
                 person: 'aldous',
-                speed: 1.99,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'by-the-door' }, { stop: 'alms' }],
                     morning: [{ stop: 'by-the-door' }, { stop: 'desk-front' }, { stop: 'alms' }],
@@ -170,7 +170,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
             },
             {
                 person: 'sister',
-                speed: 2.11,
+                speed: 1.55,
                 rounds: {
                     dawn: [{ door: 'valcrest' }, { stop: 'candles-end' }],
                     morning: [{ door: 'valcrest' }, { stop: 'altar-side' }, { stop: 'pew-left' }],
@@ -183,7 +183,7 @@ export const CATHEDRAL_1: PaintedRoomData = {
             },
             {
                 person: 'lady',
-                speed: 2.23,
+                speed: 1.6,
                 rounds: {
                     dawn: [{ door: 'valcrest' }, { stop: 'pew-right' }],
                     morning: [{ door: 'valcrest' }, { stop: 'window-right' }],

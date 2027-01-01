@@ -145,7 +145,7 @@ export const BRAMBLEFORD_GUILD_HALL_1: PaintedRoomData = {
         walkers: [
             {
                 person: 'hob',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'counter' }, { stop: 'counter-low' }],
                     morning: [{ stop: 'counter' }, { stop: 'table-end' }, { stop: 'counter-low' }],
@@ -158,7 +158,7 @@ export const BRAMBLEFORD_GUILD_HALL_1: PaintedRoomData = {
             },
             {
                 person: 'bess',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'counter-end' }],
                     morning: [{ stop: 'counter-end' }, { stop: 'shelf' }, { stop: 'counter-end' }],
@@ -171,7 +171,7 @@ export const BRAMBLEFORD_GUILD_HALL_1: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 1.99,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'hall' }, { door: 'village' }],
                     morning: [{ stop: 'hall' }, { stop: 'counter-low' }, { stop: 'hall' }, { stop: 'board' }],
@@ -184,7 +184,7 @@ export const BRAMBLEFORD_GUILD_HALL_1: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 2.11,
+                speed: 1.15,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'by-the-fire' }],
                     morning: [{ stop: 'by-the-fire' }, { stop: 'scales' }],

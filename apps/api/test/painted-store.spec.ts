@@ -17,7 +17,7 @@ const standing = store.standing!;
 const far = (a: { col: number; row: number }, b: { col: number; row: number }) => Math.hypot(a.col - b.col, a.row - b.row);
 
 describe('where Characters stand', () => {
-    it('has Hazel behind her closed counter, then three good spots for anyone; only the Store and the Guild Halls say so', () => {
+    it('has Hazel behind her closed counter, then three good spots for anyone; besides the Store only the guild halls, the Exchange, the palace and its archives say so', () => {
         expect(standing).toEqual([
             { col: 3.5, row: 1.5, face: 'sw', for: HAZEL, rows: expect.any(Array) },
             { col: 7, row: 4.5, face: 'sw' },
@@ -25,7 +25,7 @@ describe('where Characters stand', () => {
             { col: 3, row: 7.5, face: 'ne' },
         ]);
         expect(store.start).toEqual({ col: 4.5, row: 5, face: 'ne' });
-        expect(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.standing)).toEqual(['brambleford-guild-hall-4', KEY, 'brambleford-guild-hall-1']);
+        expect(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.standing)).toEqual(['brambleford-guild-hall-5', KEY, 'valcrest-guild-hq-3', 'aurum-exchange-1', 'opal-palace-3', 'royal-archives-2', 'brambleford-guild-hall-1', 'brambleford-guild-hall-4']);
         const counter = store.things.find((thing) => thing.use === 'counter')!;
         expect(standing[0].row).toBeLessThan(counter.row - counter.h / 2);
         expect(Math.abs(standing[0].col - counter.col)).toBeLessThan(counter.w / 2);

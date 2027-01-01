@@ -112,7 +112,7 @@ export const BRAMBLEFORD_TEA_HOUSE_1: PaintedRoomData = {
         walkers: [
             {
                 person: 'maud',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'shelf' }, { stop: 'behind' }, { stop: 'table' }],
                     morning: [{ stop: 'behind' }, { stop: 'table' }, { stop: 'far-table' }, { stop: 'shelf' }],
@@ -125,7 +125,7 @@ export const BRAMBLEFORD_TEA_HOUSE_1: PaintedRoomData = {
             },
             {
                 person: 'tobin',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'hall' }, { stop: 'window' }],
                     morning: [{ stop: 'hall' }, { stop: 'counter' }, { stop: 'window' }],
@@ -138,12 +138,12 @@ export const BRAMBLEFORD_TEA_HOUSE_1: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 1.99,
+                speed: 1.15,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'window' }],
-                    morning: [{ stop: 'window' }, { stop: 'by-the-fire' }],
+                    morning: [{ stop: 'window' }, { stop: 'by-the-fire' }, { stop: 'far-table' }],
                     noon: [{ stop: 'by-the-fire' }, { stop: 'far-table' }],
-                    afternoon: [{ stop: 'window' }, { stop: 'by-the-fire' }],
+                    afternoon: [{ stop: 'window' }, { stop: 'by-the-fire' }, { stop: 'far-table' }],
                     evening: [{ stop: 'window' }, { stop: 'by-the-fire' }],
                     night: [{ door: 'village' }],
                     none: [{ stop: 'window' }, { stop: 'by-the-fire' }],
@@ -151,7 +151,7 @@ export const BRAMBLEFORD_TEA_HOUSE_1: PaintedRoomData = {
             },
             {
                 person: 'bess',
-                speed: 2.11,
+                speed: 1.55,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'counter' }],
                     morning: [{ stop: 'counter' }, { stop: 'hall' }, { door: 'village' }],

@@ -1,19 +1,34 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import pg from 'pg';
 
 import { PAINTED_ROOM_KEYS, paintedRoomOf } from '../src/model/stage/painted/index.js';
 import { canStand } from '../src/model/stage/painted/painted-room.js';
 import type { PaintedRoom, PaintedStand } from '../src/model/stage/painted/painted-room.js';
+import { asMade } from './harness/painted-as-made.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
-// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House, the Guild Hall and Thornbury's Store, and the way
+// The painted Rooms indoors (.scratch/painted-rooms/spec.md, "Indoors"): the Cathedral, the Tea House, the two guild halls, Thornbury's Store, the Exchange, the Opal Palace and the Royal Archives, and the way
 // between them, Valcrest and a grid Room. What holds for every painted Room is in painted-rooms.spec.ts.
 
 const CATHEDRAL = 'The Cathedral of Saint Lumen';
 const TEA_HOUSE = 'Brambleford Tea House';
 const HALL = 'Brambleford Guild Hall';
 const STORE = "Thornbury's Store";
-const KEYS = { [CATHEDRAL]: 'cathedral-1', [TEA_HOUSE]: 'brambleford-tea-house-1', [HALL]: 'brambleford-guild-hall-4', [STORE]: 'thornburys-store-2' };
+const HEADQUARTERS = 'Valcrest Guild Headquarters';
+const EXCHANGE = 'The Aurum Exchange';
+const PALACE = 'The Opal Palace';
+const ARCHIVES = 'The Royal Archives';
+const KEYS = {
+    [CATHEDRAL]: 'cathedral-1',
+    [TEA_HOUSE]: 'brambleford-tea-house-1',
+    [HALL]: 'brambleford-guild-hall-5',
+    [STORE]: 'thornburys-store-2',
+    [HEADQUARTERS]: 'valcrest-guild-hq-3',
+    [EXCHANGE]: 'aurum-exchange-1',
+    [PALACE]: 'opal-palace-3',
+    [ARCHIVES]: 'royal-archives-2',
+};
 /** With the first Guild Hall, which is served until no Place has it. */
 const INDOORS = [...Object.values(KEYS), 'brambleford-guild-hall-1'].map((key) => paintedRoomOf(key)!);
 const TIMES = ['dawn', 'morning', 'noon', 'afternoon', 'evening', 'night', 'none'] as const;
@@ -30,6 +45,56 @@ const textsOf = ({ townspeople, uses, doors }: PaintedRoom) => [
 
 it('is on the list beside Valcrest', () => {
     expect(PAINTED_ROOM_KEYS).toEqual(expect.arrayContaining(['valcrest-2', 'cathedral-1', 'brambleford-tea-house-1']));
+});
+
+/** The pieces with somebody painted on them who cannot move: none in any Room (spec.md, "Nobody who cannot move"). */
+const STILL_PEOPLE = /^(bg4|hq3|ex)(front|back)\d$|^(bg4|hq3)(se|sw|ne|nw)$|^hq3clerk$|^ex(clerk|lens|shout|red|arms|cat|settee)$/;
+
+/** The names of a Room's pictures, as the web has them. */
+const picturesOf = (key: string) => Object.keys((JSON.parse(readFileSync(new URL(`../../web/public/room/painted/${key}/things-4.json`, import.meta.url), 'utf8')) as { rects: object }).rects);
+
+it('has nobody painted in any Room who cannot move, and no use that speaks of somebody who is not there', () => {
+    for (const key of PAINTED_ROOM_KEYS) {
+        const { things, uses, townspeople } = paintedRoomOf(key)!;
+        const seated = (townspeople.tables ?? []).flatMap((table) => (table.seats.some((seat) => seat.who) ? [table.use] : []));
+        expect(things.map((thing) => thing.picture).filter((picture) => STILL_PEOPLE.test(picture)), key).toEqual([]);
+        for (const use of uses) if (!seated.includes(use.key)) expect(use.name, key).not.toMatch(/players|party at the table|captain|traders/i);
+    }
+});
+
+describe.each(PAINTED_ROOM_KEYS.filter((key) => paintedRoomOf(key)!.townspeople.tables).map((key) => [key, paintedRoomOf(key)!] as const))('who sits in %s', (key, { things, uses, townspeople }) => {
+    const { tables = [], walkers, sit } = townspeople;
+    const seats = tables.flatMap((table) => table.seats);
+    const pictures = picturesOf(key);
+    const mirror: Partial<Record<PaintedStand['face'], string>> = { se: 'sw', sw: 'se', ne: 'nw', nw: 'ne' };
+    /** What somebody can do on a seat that way, by the pictures the web has. */
+    const posesOf = (who: string, face: PaintedStand['face']) => pictures.filter((name) => name.startsWith(`${who}_sit_${face}_`) || name.startsWith(`${who}_sit_${mirror[face]}_`)).map((name) => name.split('_')[3]);
+
+    /** The same for who stands at a post of their own: <who>_<act>_<way>_<n>. */
+    const actsOf = (who: string, face: PaintedStand['face']) => pictures.map((name) => name.split('_')).filter(([one, , way]) => one === who && (way === face || way === mirror[face])).map(([, act]) => act);
+
+    it('is there with pictures at rest and of something they do, on a bench or a stool of the Room, or standing at a post', () => {
+        for (const { who, look, face, on } of seats) {
+            if (on !== undefined) expect(things[on].picture).toMatch(/bench|stool|round/);
+            if (!who) continue;
+            const poses = on === undefined ? actsOf(look ?? who, face) : posesOf(look ?? who, face);
+            expect(poses, who).toContain('rest');
+            expect(poses.filter((pose) => pose !== 'rest' && pose !== 'doze').length, who).toBeGreaterThan(0);
+        }
+        for (const table of tables) if (table.use) expect(uses.map((use) => use.key)).toContain(table.use);
+    });
+
+    it('comes and goes with pictures both ways, to a table that has a free seat, and one seat more than people', () => {
+        expect(sit!.from).toBeGreaterThanOrEqual(30);
+        for (const time of TIMES) {
+            const come = walkers.flatMap(({ person, look, rounds }) => rounds[time].flatMap((step) => ('stop' in step && step.sit ? [{ who: look ?? person, table: step.sit }] : [])));
+            for (const { who, table } of come) {
+                expect(tables.find((one) => one.key === table)!.seats.some((seat) => !seat.who), `${who} ${table}`).toBe(true);
+                for (const face of ['se', 'ne'] as const) expect(posesOf(who, face), `${who} ${face}`).toEqual(expect.arrayContaining(['rest', 'drink']));
+            }
+            if (come.length > 0) expect(seats.filter((seat) => !seat.who).length, time).toBeGreaterThan(new Set(come.map(({ who }) => who)).size);
+        }
+    });
 });
 
 describe.each(INDOORS.map((room) => [room.key, room] as const))('the data of %s', (_, room) => {
@@ -52,7 +117,7 @@ describe.each(INDOORS.map((room) => [room.key, room] as const))('the data of %s'
     });
 
     it('puts whoever comes in by its door right before it, facing the room, and not at the start', () => {
-        const ahead: Partial<Record<PaintedStand['face'], [number, number]>> = { se: [1, 0], sw: [0, 1] };
+        const ahead: Partial<Record<PaintedStand['face'], [number, number]>> = { se: [1, 0], sw: [0, 1], ne: [0, -1] };
         for (const { key, step, ...door } of room.doors) {
             expect(Math.hypot(step.col - door.col, step.row - door.row), key).toBeLessThanOrEqual(1);
             const [col, row] = ahead[step.face]!;
@@ -89,6 +154,11 @@ describe.each(INDOORS.map((room) => [room.key, room] as const))('the data of %s'
         for (const { x, y, across, down, colour, burns } of [...lights, ...(fire ? [{ ...fire, across: fire.width, down: fire.height, colour: [1, 1, 1] }] : [])]) {
             expect(x > art.left && x < art.left + art.width / art.scale && y > art.top && y < art.top + art.height / art.scale).toBe(true);
             expect(across > 0 && down > 0 && colour.length === 3).toBe(true);
+            // The low sun through a glass front lies on the floor in the evening and at no other time.
+            if (burns.night === 0) {
+                expect(burns).toEqual({ day: 0, evening: 1, night: 0 });
+                continue;
+            }
             expect(burns.night).toBe(1);
             expect(burns.day >= 0 && burns.day <= burns.evening && burns.evening <= 1).toBe(true);
         }
@@ -154,7 +224,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
         }
     }
 
-    it('serves their walls and light; Valcrest is answered to the byte as it was when it went live, but for the way its river runs', async () => {
+    it('serves their walls and light; Valcrest is answered to the byte as it was when it went live, but for the way its river runs and how fast they walk', async () => {
         for (const room of INDOORS) {
             const { body } = await t.http.get(`/api/painted-rooms/${room.key}`).expect(200);
             expect(body).toEqual(JSON.parse(JSON.stringify(room)));
@@ -162,7 +232,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
             expect(Object.keys(body.indoors)).toEqual(expect.arrayContaining(['walls', 'looks', 'lights']));
         }
         const { text } = await t.http.get('/api/painted-rooms/valcrest-2').expect(200);
-        expect(createHash('sha256').update(text.replace('"flow":"se",', '')).digest('hex')).toBe('fcee4c6bd9647bef61176d60995998a27e5a8fef39f6fc7165849c49b628172e');
+        expect(createHash('sha256').update(asMade(text).replace('"flow":"se",', '')).digest('hex')).toBe('fcee4c6bd9647bef61176d60995998a27e5a8fef39f6fc7165849c49b628172e');
     });
 
     it('joins Valcrest and the Cathedral both ways, each open once the Chat has been there', async () => {
@@ -203,7 +273,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
     });
 
     it('never puts their townspeople or texts in a prompt or in the database', async () => {
-        const { storyId, chatId, room } = await createStory(['Valcrest', CATHEDRAL, TEA_HOUSE, HALL, STORE, 'Brambleford']);
+        const { storyId, chatId, room } = await createStory(['Valcrest', ...Object.keys(KEYS), 'Brambleford']);
         for (const [name, key] of Object.entries(KEYS)) {
             await play(storyId, chatId, name);
             await t.http.get(room(name)).expect(200);
@@ -212,7 +282,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
         }
         await play(storyId, chatId, 'Brambleford');
         const prompts = JSON.stringify(t.gateway.textCalls());
-        expect(t.gateway.textCalls('turn')).toHaveLength(9);
+        expect(t.gateway.textCalls('turn')).toHaveLength(2 * Object.keys(KEYS).length + 1);
         const tables = await sql<{ name: string }>(`SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`);
         let stored = '';
         for (const { name } of tables) stored += (await sql<{ rows: string | null }>(`SELECT string_agg(to_jsonb(x.*)::text, ' ') AS rows FROM "${name}" x`))[0].rows ?? '';
@@ -224,7 +294,7 @@ describe('Painted Rooms indoors (HTTP)', () => {
         expect(texts.length).toBeGreaterThan(45);
         expect(texts.filter(inside(prompts))).toEqual([]);
         expect(texts.filter(inside(stored))).toEqual([]);
-        expect(prompts).not.toMatch(/cathedral-1|tea-house-1|guild-hall-\d|store-\d/);
+        expect(prompts).not.toMatch(/cathedral-1|tea-house-1|guild-hall-\d|store-\d|guild-hq-\d|aurum-exchange-\d|opal-palace-\d|royal-archives-\d/);
         expect(prompts + stored).not.toMatch(/candles-end|by-the-fire|counter-low|"rounds"|sun-evening/);
     });
 });

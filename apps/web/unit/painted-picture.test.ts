@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
-import { pictureOf } from '../lib/painted-picture';
+import type { Townsperson } from '../lib/painted-day';
+import { pictureOf, riseOf } from '../lib/painted-picture';
 import { Face, faceOf } from '../lib/painted-room';
-import { turn, walker } from '../lib/painted-walker';
+import { settle, turn, walker } from '../lib/painted-walker';
 import { characterSheet, ownerSheet } from '../lib/walk-sheet';
 
 const atlas = JSON.parse(readFileSync(new URL('../public/room/painted/valcrest-2/things-4.json', import.meta.url), 'utf8')) as { rects: Record<string, number[]> };
@@ -16,9 +17,10 @@ const FACES: Face[] = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
 function shown(look: string, face: Face, options: { moving?: boolean; person?: boolean; before?: Face } = {}): string[] {
     const who = { ...walker(look, { col: 0, row: 0 }, 1, options.before ?? 'se'), ...(options.person ? { person: {} } : {}) };
     turn(who, face);
+    settle(who, Infinity);
     who.moving = options.moving ?? true;
     const out = new Set<string>();
-    for (; who.walked < 1.6; who.walked += 1 / 60) {
+    for (; who.walked < 4; who.walked += 1 / 30) {
         const { name, mirrored } = pictureOf(who, has);
         expect(has(name), name).toBe(true);
         out.add(name.replace(`${look}_`, '') + (mirrored ? ' mirrored' : ''));
@@ -68,6 +70,8 @@ describe('the picture of somebody who walks', () => {
         expect(FACES.map((face) => way(face))).toEqual(['ne', 'ne', 'se', 'se', 's', 'sw', 'sw', 'nw']);
         expect(way('n', 'sw'), 'on the side she last looked to').toBe('nw');
         expect(way('n', 'e')).toBe('ne');
+        expect(way('e', 'ne'), 'from behind still, who came from there').toBe('ne');
+        expect(way('w', 'nw')).toBe('nw');
     });
 
     it('is a townsperson from the front, from behind or from the side, with both legs', () => {
@@ -79,6 +83,38 @@ describe('the picture of somebody who walks', () => {
             expect(shown(look, 'nw', { person: true, moving: false })).toEqual(['5 mirrored']);
             expect(shown(look, 's', { person: true, moving: false })).toEqual(['s1']);
         }
+    });
+
+    it('is a townsperson drawn all eight ways as soon as their pictures are there', () => {
+        const drawn = new Set(['stand', ...Array.from({ length: 8 }, (_, i) => `walk_${i}`)].flatMap((act) => ['s', 'se', 'e', 'ne', 'n'].map((way) => `courtier_${act.replace('walk', `walk_${way}`).replace('stand', `stand_${way}`)}`)));
+        const who = { ...walker('courtier', { col: 0, row: 0 }, 1.75, 'e'), person: {} } as unknown as Townsperson;
+        expect(pictureOf(who, (name) => drawn.has(name))).toEqual({ name: 'courtier_stand_e', mirrored: false });
+        turn(who, 'sw');
+        settle(who, Infinity);
+        who.moving = true;
+        const steps = Array.from({ length: 8 }, (_, i) => pictureOf({ ...who, walked: (i + 0.5) * 0.1525 }, (name) => drawn.has(name)));
+        expect(steps).toEqual(Array.from({ length: 8 }, (_, i) => ({ name: `courtier_walk_se_${i}`, mirrored: true })));
+    });
+
+    it('has as many pictures a walk as there are: sixteen, eight or six, in as many tiles', () => {
+        for (const many of [6, 8, 16]) {
+            const drawn = new Set(['jory_stand_se', ...Array.from({ length: many }, (_, i) => `jory_walk_se_${i}`)]);
+            const who = { ...walker('jory', { col: 0, row: 0 }, 1.5, 'se'), person: {}, moving: true, pace: 1 } as unknown as Townsperson;
+            const seen: string[] = [];
+            for (let i = 0; i < many; i++) {
+                who.walked = ((i + 0.5) / many) * 1.22;
+                seen.push(pictureOf(who, (name) => drawn.has(name)).name);
+            }
+            expect(seen).toEqual(Array.from({ length: many }, (_, i) => `jory_walk_se_${i}`));
+            expect(riseOf(who, (name) => drawn.has(name)), 'theirs is in the pictures').toBe(0);
+        }
+    });
+
+    it('comes up with every step where the pictures do not, and not when they stand', () => {
+        const who = { ...walker('baker', { col: 0, row: 0 }, 1.5, 'se'), person: {}, moving: true, pace: 1 } as unknown as Townsperson;
+        const up = Array.from({ length: 9 }, (_, i) => riseOf(Object.assign(who, { walked: ((i + 1) / 8) * 1.22 }), has));
+        [0, 0.8, 1.6, 0.8, 0, 0.8, 1.6, 0.8, 0].forEach((much, i) => expect(up[i]).toBeCloseTo(much));
+        expect(riseOf(Object.assign(who, { moving: false }), has)).toBe(0);
     });
 
     it('is a letter for a Character without a sprite', () => expect(pictureOf(walker('letter-1', { col: 0, row: 0 }, 1, 's'), has)).toEqual({ name: 'letter-1', mirrored: false }));

@@ -1,13 +1,13 @@
 import { apiFetch } from '@/lib/api';
 import { PaintedRoomData, paintedArtPath, paintedRoomPath, placeThings } from '@/lib/painted-room';
 import { IndoorPictures } from './indoors';
+import { isTheirs, PersonAtlas, personPath, PersonFiles, Rect, withoutTheirs } from '@/lib/painted-people';
 import { characterSheet, ownerSheet, WalkSheet } from '@/lib/walk-sheet';
 
 // What a painted Room needs before it opens (brief 2026-12-29-valcrest-painted-room-brief, section 7): its data, its
 // pictures and the walking sprites. Whatever has come is kept, so Try again asks only for what is missing.
 
-/** One picture in the atlas: x, y, width, height, its foot across and down, and px of the drawing to one of its px. */
-export type Rect = [number, number, number, number, number, number, number];
+export type { Rect };
 
 export interface Atlas {
     width: number;
@@ -33,6 +33,8 @@ export interface RoomFiles {
     /** The pictures on black of a Room outdoors, its flames and lanterns; one that did not come is left out. */
     flames: Array<{ name: string; blob: Blob }>;
     sheets: Array<WalkSheet & { blob: Blob }>;
+    /** Whoever has a picture of their own and has come by now. The Room does not wait for them (`person`). */
+    people: PersonFiles[];
 }
 
 /** The walking sheets are not in the atlas' own count. */
@@ -50,8 +52,12 @@ export const placedThings = (data: PaintedRoomData, { rects, middles }: Pick<Atl
         return rect ? { width: rect[2] * rect[6], height: rect[3] * rect[6], middle: middles[name] } : null;
     });
 
+/** Seconds until somebody whose picture did not come is asked for again. */
+const AGAIN = [2, 8];
+
 export class RoomLoader {
     private readonly kept = new Map<string, Blob>();
+    private readonly people: PersonFiles[] = [];
     private data: PaintedRoomData | null = null;
     private atlas: Atlas | null = null;
     private readonly sheets: WalkSheet[];
@@ -120,6 +126,26 @@ export class RoomLoader {
             return value;
         }))) as [PaintedRoomData, Atlas, Blob, Blob, Blob | null, Blob | null, Blob | null, RoomFiles['indoors'], RoomFiles['flames'], ...RoomFiles['sheets'][]];
         signal.throwIfAborted();
-        return { data, atlas, background, things, glow, water, fountain, indoors, flames, sheets: sheets.flat() };
+        return { data, atlas: { ...atlas, rects: withoutTheirs(atlas.rects, data) }, background, things, glow, water, fountain, indoors, flames, sheets: sheets.flat(), people: this.people };
+    }
+
+    /** All of one person, or null when it will not come: then they are not in the Room. */
+    async person(look: string, file: string, signal: AbortSignal): Promise<PersonFiles | null> {
+        const ask = async (type: string, again: boolean) => {
+            // An answer that was no picture may be kept for a year as well.
+            const response = await fetch(`${personPath(file)}.${type}`, { signal, priority: 'low', cache: again ? 'reload' : 'default' });
+            if (!response.ok) throw new Error(`${file}.${type} answered ${response.status}`);
+            return response;
+        };
+        for (let tries = 0; ; tries++) {
+            try {
+                const [atlas, picture] = await Promise.all([ask('json', tries > 0).then((one) => one.json() as Promise<PersonAtlas>), ask('webp', tries > 0).then((one) => one.blob())]);
+                return isTheirs(look, atlas) ? { look, atlas, picture } : null;
+            } catch {
+                if (signal.aborted || tries >= AGAIN.length) return null;
+                await new Promise((go) => setTimeout(go, AGAIN[tries] * 1000));
+                if (signal.aborted) return null;
+            }
+        }
     }
 }

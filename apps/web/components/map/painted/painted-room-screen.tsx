@@ -10,6 +10,7 @@ import { NoWays, wayBack, Ways, WhoIsHere } from '@/components/map/ways';
 import { Sheet } from '@/components/sheet/sheet';
 import { apiFetch } from '@/lib/api';
 import { lightOf, paintedArtPath, PaintedRoomInChat, tucksAway } from '@/lib/painted-room';
+import { guestThings } from '@/lib/painted-seated';
 import { Push, Said, Town, Usable } from '@/lib/painted-town';
 import { Places } from '@/lib/places';
 import { mapHref, roomHref, roomPath, RoomsList, RoomView, saveRoomState } from '@/lib/room';
@@ -182,11 +183,12 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
         (async () => {
             const files = await loader.load(signal, (share) => !signal.aborted && setPhase((old) => (old.kind !== 'loading' || share - old.share < 0.02 ? old : { kind: 'loading', share })));
             // After the drawing was dropped the town goes on where it was: who stands where, and which doors are open now.
-            const things = placedThings(files.data, files.atlas);
+            const placed = placedThings(files.data, files.atlas);
+            const things = [...placed, ...guestThings(files.data.townspeople, placed)];
             const next = townRef.current ?? new Town(
                 files.data,
                 painted,
-                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: characterSprite(one.name) ?? `letter-${one.characterId}` })), hidden: (spot) => things.some((thing) => tucksAway(thing, spot)) },
+                { owner: view.owner, from, characters: view.characters.map((one) => ({ id: one.characterId, name: one.name, at: one.col === null || one.row === null ? null : { col: one.col, row: one.row }, look: characterSprite(one.name) ?? `letter-${one.characterId}` })), hidden: (spot) => things.some((thing) => tucksAway(thing, spot)), pictures: new Set(Object.keys(files.atlas.rects)) },
                 {
                     say: (words) => {
                         stage.current?.letGo();
@@ -233,6 +235,11 @@ export function PaintedRoomScreen({ storyId, chatId, view, painted, places, room
             say(`${view.place.name}. Here: ${here.length ? here.join(', ') : 'nobody'}. Doors: ${doors.length ? doors.join(', ') : 'none'}.`);
             // The first time a Chat opens this Room, or a new spot for somebody: remembered at once.
             if (view.owner === null || from !== null || view.characters.some((one) => one.col === null)) saveNow();
+            // The Room is there: now those with a picture of their own, one after the other as they come. Whoever does not is left out.
+            for (const [look, file] of Object.entries(files.data.townspeople.sheets ?? {})) {
+                if (files.people.some((one) => one.look === look)) continue;
+                void loader.person(look, file, signal).then((one) => (one && !signal.aborted ? opened.add(one) : undefined)).catch(() => {});
+            }
         })().catch(() => {
             if (!signal.aborted) setPhase({ kind: 'failed' });
         });
@@ -654,7 +661,7 @@ function Lists({ town, name, placeId, current, places, rooms, back, onPick, onGo
     const known = places?.places ?? doors.map((door) => ({ id: door.toPlaceId, name: door.place, insideId: null }));
     const ways = waysOf(placeId, doors, { places: known, rooms: rooms?.places ?? [], current });
     const walkTo = (door: (typeof doors)[number]) => onPick(town.doors.find((one) => one.door === door));
-    const people = town.data.townspeople.people;
+    const [people] = useState(() => town.folk);
     // They go in and out while the list is open.
     const namesOutside = useCallback(() => people.flatMap((person) => (town.personNamed(person.name) ? [person.name] : [])).join('\n'), [people, town]);
     const [outside, setOutside] = useState(namesOutside);

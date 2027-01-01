@@ -144,7 +144,7 @@ export const THORNBURYS_STORE_2: PaintedRoomData = {
         walkers: [
             {
                 person: 'maud',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'bread' }, { stop: 'counter' }],
                     morning: [{ stop: 'counter' }, { stop: 'honey' }, { stop: 'bread' }],
@@ -157,7 +157,7 @@ export const THORNBURYS_STORE_2: PaintedRoomData = {
             },
             {
                 person: 'tobin',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ door: 'village' }, { stop: 'pastry' }],
                     morning: [{ stop: 'flowers' }, { stop: 'pastry' }],
@@ -170,7 +170,7 @@ export const THORNBURYS_STORE_2: PaintedRoomData = {
             },
             {
                 person: 'bess',
-                speed: 1.99,
+                speed: 1.5,
                 rounds: {
                     dawn: [{ stop: 'counter-end' }, { stop: 'bread' }],
                     morning: [{ stop: 'bread' }, { stop: 'counter-end' }, { door: 'village' }],
@@ -183,7 +183,7 @@ export const THORNBURYS_STORE_2: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 2.11,
+                speed: 1.55,
                 rounds: {
                     dawn: [{ stop: 'hall' }, { stop: 'sacks' }],
                     morning: [{ stop: 'hall' }, { stop: 'counter' }],

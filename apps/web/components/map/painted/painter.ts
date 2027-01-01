@@ -1,12 +1,16 @@
-import { pictureOf } from '@/lib/painted-picture';
+import { pictureOf, riseOf, Shown } from '@/lib/painted-picture';
 import { streakOf, Streak } from '@/lib/painted-river';
 import { DrawOrder, Face, hides, Light, PaintedArt, PlacedThing, Spot, toPoint } from '@/lib/painted-room';
 import { blend, fillPools, Look, onlyLook, PaintedIndoors, PaintedPool, poolMap } from '@/lib/painted-indoors';
 import { banksNow, fliesNow, FLIES_STAND_AT, PaintedFireflies, PaintedFlame, PaintedLantern, PaintedMist, PaintedSteam, puffsNow, Swinging, swayNow, swingOn } from '@/lib/painted-moves';
+import { glanceOf, poseOf, posePicture, seatedThing, SITTING_WIDTH, withSitters } from '@/lib/painted-seated';
 import { Town } from '@/lib/painted-town';
+import { Walker } from '@/lib/painted-walker';
+import { Bend, bendOf } from '@/lib/painted-body';
+import { PersonFiles } from '@/lib/painted-people';
 import { gust, lean } from '@/lib/painted-wind';
 import { Atlas, placedThings, Rect, RoomFiles } from './files';
-import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight } from './indoors';
+import { INDOOR_BACKGROUND, INDOOR_PIECE, IndoorLight, PAST } from './indoors';
 import { BREATH, LightPools } from './pools';
 
 // Draws a painted Room with WebGL (brief 2026-12-29-valcrest-painted-room-brief, sections 8 to 10). A frame is two draw
@@ -30,10 +34,12 @@ export const INDOOR_EXTRAS: readonly Extra[] = ['sharp'];
 /** Free px around each picture of the atlas (scripts/painted-room-art.py); one of a given size needs only its soft edge. */
 const AIR = 12;
 const EDGE = 2;
-/** Place and map; colour and kind as bytes; then the life and the place in the picture. */
+/** Place and map; colour and kind as bytes; then the life and the place in the picture; and their drawing before this one. */
 const FLOATS = 4;
-const STRIDE = FLOATS * 4 + 8 + 16;
+const STRIDE = FLOATS * 4 + 8 + 16 + 12;
 const MOST_PIECES = 2400;
+/** Every phone takes a picture of this size; one of somebody is smaller by far. */
+const MOST_PX = 2048;
 
 /** Colours of the drawing itself, not of the page around it. */
 const SHADOW = [36, 26, 58] as const;
@@ -192,6 +198,7 @@ layout(location = 2) in vec4 aColour;
 layout(location = 3) in vec4 aKind;
 /** How it lives (leaves: 1, and half as much more as the gust is strong), its own moment (leaves: how far they lean), and the place in its picture: 0 to 1, for smoke and streaks -1 to 1. */
 layout(location = 4) in vec4 aLife;
+layout(location = 5) in vec3 aPast;
 uniform vec4 uView;
 out vec2 vWorld;
 out vec2 vAt;
@@ -199,10 +206,12 @@ out vec2 vMap;
 out vec4 vColour;
 flat out vec4 vKind;
 flat out vec2 vLife;
+flat out vec3 vPast;
 out vec2 vIn;
 void main() {
     vWorld = aPlace;
     vLife = aLife.xy;
+    vPast = aPast;
     vIn = aLife.zw;
     vAt = (aPlace - uView.xy) / uView.zw;
     vMap = aMap;
@@ -231,6 +240,7 @@ flat in vec2 vLife;
 in vec2 vIn;
 out vec4 colour;
 ${WATER}
+${PAST}
 /** The crown leans as lib/painted-wind says, its leaves tremble, more in a gust; the trunk stands. Px of the drawing to the right. */
 float wind() {
     float up = clamp((0.72 - vIn.y) / 0.72, 0.0, 1.0);
@@ -309,6 +319,7 @@ void main() {
         vec2 at = vMap;
         if (vLife.x >= 1.0 && vLife.x < 2.0) at.x -= wind() * uScale * sign(dFdx(vMap.x)) / float(textureSize(uMap, 0).x);
         paint = look(uMap, at, vAt.y, vKind.w);
+        if (vPast.z > 0.0) paint = past(paint, look(uMap, at + vPast.xy, vAt.y, vKind.w));
         if (vLife.x == 2.0) paint.rgb = clamp(paint.rgb + fountain() * paint.a, 0.0, paint.a);
     }
     float alpha = paint.a * vColour.a;
@@ -360,9 +371,41 @@ export interface Badge {
     picture: HTMLCanvasElement;
 }
 
+/** Who only stands breathes: so much taller and less, and in about so many seconds. Who stays at a place moves as lib/painted-body says. */
+const BREATHES = { much: 0.011, seconds: 3.6 };
+/** Where somebody's picture bends, by their height at rest: at the hips, below which nothing moves, and at the neck. */
+const BENDS = { sits: { hips: 0.34, neck: 0.68 }, stands: { hips: 0.42, neck: 0.8 } };
+/** Seconds in which one picture of an act goes over into the next, where they hardly differ; the rest changes at once (`PAST`). */
+const GOES_OVER = 0.1;
+
+/** Where the drawing before this one lies on the map from here, and how much of it is still there. */
+type Past = readonly [across: number, down: number, much: number];
+const NO_PAST: Past = [0, 0, 0];
+
+/** Seconds in which somebody whose picture came after the Room did is there. */
+const COMES = 0.6;
+
+/** A picture the pieces are cut from. The Room's own is the first; then one for each person who has their own. */
+interface Page {
+    map: WebGLTexture;
+    width: number;
+    height: number;
+}
+interface PersonPage extends Page {
+    /** By `scene.time`: null until they are first drawn. */
+    since: number | null;
+}
+
 const bytesOf = (colour: Colour): Colour => [colour[0] * 255, colour[1] * 255, colour[2] * 255];
 /** The atlas has things of the same name. */
 const flameName = (picture: string) => `${picture}.webp`;
+
+/** `tall` is the height at rest, in px of the drawing. */
+interface Bent extends Bend {
+    tall: number;
+    hips: number;
+    neck: number;
+}
 
 export class Painter {
     private readonly gl: WebGL2RenderingContext;
@@ -379,13 +422,23 @@ export class Painter {
     private count = 0;
     /** Which pieces are laid over as light, with black as nothing (`screen`): 1 for each. */
     private readonly screens = new Uint8Array(MOST_PIECES);
+    /** Which picture each piece is cut from, by its place in `pages`. */
+    private readonly cut = new Uint8Array(MOST_PIECES);
+    private pages: Page[] = [];
+    /** By their look. */
+    private readonly people = new Map<string, PersonPage>();
+    /** Which page a picture is on; one that is not here is on the Room's own. */
+    private readonly onPage = new Map<string, number>();
     private maps: { background: WebGLTexture; things: WebGLTexture; glow: WebGLTexture; water: WebGLTexture; fountain: WebGLTexture; lamps: WebGLTexture } | null = null;
     private rects: Record<string, Rect> = {};
-    private atlasSize = { width: 1, height: 1 };
     things: PlacedThing[] = [];
     private order = new DrawOrder([]);
     /** How much of each thing shows: a tree the owner is behind goes to 55%. */
     private shown: number[] = [];
+    /** And of whoever sits before them. */
+    private readonly shownSitting = new WeakMap<Walker, number>();
+    /** What somebody who does not walk showed in the last frame, and why: finding it again costs a slow phone more than drawing it. */
+    private showed = new WeakMap<Walker, { face: Face; side: string; lean: string; pose: string | null; shown: Shown; before: Shown | null; since: number; /** Their picture at rest, which says where all of them bend. */ rest: Rect | undefined }>();
     private onScreen = new Uint8Array(0);
     private streaks: Streak[] = [];
     /** What the map of the lamplight covers, in px of the drawing; null in a Room without such lamps. */
@@ -433,6 +486,7 @@ export class Painter {
             [2, 4, gl.UNSIGNED_BYTE, true, 16],
             [3, 4, gl.UNSIGNED_BYTE, true, 20],
             [4, 4, gl.FLOAT, false, 24],
+            [5, 3, gl.FLOAT, false, 40],
         ] as const) {
             gl.enableVertexAttribArray(at);
             gl.vertexAttribPointer(at, size, type, normal, STRIDE, offset);
@@ -515,26 +569,17 @@ export class Painter {
         // Kept off the graphics card: there the browser holds on to every sheet drawn here, and each opening adds one.
         const pen = more.getContext('2d', { willReadFrequently: true })!;
         for (const { from, fromX, fromY, width, height, x: left, y: top } of places) pen.drawImage(from, fromX, fromY, width, height, left, top, width, height);
-        this.atlasSize = { width: things.width, height: things.height + more.height };
+        const atlasSize = { width: things.width, height: things.height + more.height };
 
         if (gl.isContextLost()) throw new Error('The drawing was dropped');
-        const texture = (width: number, height: number, copies: boolean) => {
-            const map = gl.createTexture();
-            gl.bindTexture(gl.TEXTURE_2D, map);
-            gl.texStorage2D(gl.TEXTURE_2D, copies ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1, gl.RGBA8, width, height);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, copies ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-            return map;
-        };
+        const texture = (width: number, height: number, copies: boolean) => this.texture(width, height, copies);
         const put = (top: number, picture: ImageBitmap | HTMLCanvasElement) => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, top, gl.RGBA, gl.UNSIGNED_BYTE, picture);
         const fits = background.width <= most && background.height <= most ? background : await createImageBitmap(background, { resizeWidth: Math.floor(background.width / 2), resizeHeight: Math.floor(background.height / 2), resizeQuality: 'high' });
         if (this.maps) for (const map of Object.values(this.maps)) gl.deleteTexture(map);
         const backgroundMap = texture(fits.width, fits.height, true);
         put(0, fits);
         gl.generateMipmap(gl.TEXTURE_2D);
-        const thingsMap = texture(this.atlasSize.width, this.atlasSize.height, true);
+        const thingsMap = texture(atlasSize.width, atlasSize.height, true);
         put(0, things);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
         put(things.height, more);
@@ -548,13 +593,16 @@ export class Painter {
             return map;
         };
         this.maps = { background: backgroundMap, things: thingsMap, glow: small(glow), water: small(water), fountain: small(fountain), lamps: this.lamplight(files) };
+        this.pages = [{ map: thingsMap, ...atlasSize }];
         this.indoors?.show({ glass: small(glass), sunDay: small(sunDay), sunEvening: small(sunEvening), fire: small(fire) });
         if (gl.isContextLost()) throw new Error('The drawing was dropped');
         const river = water && this.reader(water);
         for (const picture of [background, fits, things, glow, water, fountain, glass, sunDay, sunEvening, fire, ...[...sheets, ...flames].map((one) => one.picture)]) picture?.close();
 
         this.things = placedThings(files.data, { rects: this.rects, middles: files.atlas.middles });
-        this.order = new DrawOrder(this.things);
+        const { tables = [] } = files.data.townspeople;
+        this.showed = new WeakMap();
+        this.order = new DrawOrder(tables.length > 0 ? this.things.map((thing) => withSitters(thing, tables)) : this.things);
         this.shown = this.things.map(() => 1);
         this.onScreen = new Uint8Array(this.things.length);
         this.chimneys = files.data.chimneys;
@@ -589,6 +637,62 @@ export class Painter {
                 seed: thing.col + i,
             })),
         );
+        const left = () => files.people.find(({ look }) => !this.has(look));
+        // Whoever had come before the drawing was dropped is there again with it.
+        for (let one = left(); one; one = left()) {
+            await this.add(one);
+            if (!this.has(one.look)) throw new Error('The drawing was dropped');
+        }
+    }
+
+    /** An empty one, bound; `copies` for the smaller ones of a picture that is seen from further off. */
+    private texture(width: number, height: number, copies: boolean): WebGLTexture {
+        const { gl } = this;
+        const map = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, map);
+        gl.texStorage2D(gl.TEXTURE_2D, copies ? Math.floor(Math.log2(Math.max(width, height))) + 1 : 1, gl.RGBA8, width, height);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, copies ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        return map;
+    }
+
+    has(look: string): boolean {
+        return this.people.has(look);
+    }
+
+    /** Somebody with a picture of their own, all of it at once. Throws when it is not the picture their list is of. */
+    async add({ look, atlas, picture }: PersonFiles): Promise<void> {
+        if (this.has(look)) return;
+        const opened = await createImageBitmap(picture, { premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none' });
+        const { gl } = this;
+        const { width, height } = opened;
+        try {
+            if (width !== atlas.width || height !== atlas.height) throw new Error(`The picture of ${look} is not the one of its list`);
+            if (width > MOST_PX || height > MOST_PX) throw new Error(`The picture of ${look} is too large`);
+            // The drawing may have been dropped or closed meanwhile.
+            if (!this.maps || gl.isContextLost() || this.has(look)) return;
+            gl.activeTexture(gl.TEXTURE0);
+            const map = this.texture(width, height, true);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, opened);
+            gl.generateMipmap(gl.TEXTURE_2D);
+            const page: PersonPage = { map, width, height, since: null };
+            for (const name of Object.keys(atlas.rects)) this.onPage.set(name, this.pages.length);
+            this.pages.push(page);
+            this.people.set(look, page);
+            Object.assign(this.rects, atlas.rects);
+        } finally {
+            opened.close();
+        }
+    }
+
+    /** How much of somebody shows for having just come: all, but for a moment after that. */
+    private come(who: Walker, time: number, still: boolean): number {
+        const page = this.people.size > 0 ? this.people.get(who.look) : undefined;
+        if (!page) return 1;
+        page.since ??= still ? -Infinity : time;
+        return Math.min(1, (time - page.since) / COMES);
     }
 
     /** The light of the village's lamps on the ground, added up once. */
@@ -608,7 +712,7 @@ export class Painter {
     }
 
     /** One picture. Lying, it is the shadow a low sun throws of it. */
-    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; screen?: boolean; sway?: number; width?: number; height?: number; life?: number; moment?: number }): void {
+    private piece(name: string, x: number, y: number, colour: Colour, alpha: number, kind: { flat?: boolean; lit?: boolean; adds?: boolean; sharp?: boolean; mirrored?: boolean; lying?: boolean; screen?: boolean; sway?: number; width?: number; height?: number; life?: number; moment?: number; stretch?: number; bend?: Bent; past?: Past }): void {
         const rect = this.rects[name];
         if (!rect || this.count >= MOST_PIECES) return;
         const [left, top, width, height, footX, footY, scale] = rect;
@@ -621,17 +725,22 @@ export class Painter {
         const side = kind.mirrored ? -across : across;
         const life = kind.life ?? LIFE.none;
         const moment = kind.moment ?? 0;
+        const past = kind.past ?? NO_PAST;
         // Made by the shader, from the middle out.
         const middle = life >= LIFE.smoke && life !== LIFE.flame;
         const tint = colour[0] | (colour[1] << 8) | (colour[2] << 16) | (Math.round(Math.min(1, Math.max(0, alpha)) * 255) << 24);
         const how = (kind.flat ? 0xff : 0) | (kind.lit ? 0xff00 : 0) | (kind.adds ? 0xff0000 : 0) | (kind.sharp ? 0xff000000 : 0);
+        const page = this.onPage.get(name) ?? 0;
+        if (kind.bend) return this.bent(rect, page, x, y, tint, how, side, life, kind.bend, past);
+        const size = this.pages[page];
         let at = this.count * STRIDE;
+        this.cut[this.count] = page;
         this.screens[this.count] = kind.screen ? 1 : 0;
         for (let corner = 0; corner < 4; corner++) {
             const u = corner & 1 ? width + air : -air;
             const v = corner >> 1 ? height + air : -air;
             let px = (u - midX) * side;
-            let py = (v - midY) * down;
+            let py = (v - midY) * down * (kind.stretch ?? 1);
             if (kind.lying) {
                 px -= 0.74 * py;
                 py *= -0.17;
@@ -640,17 +749,78 @@ export class Painter {
             if (kind.sway) px += (kind.sway * v) / height;
             floats[at] = x + px;
             floats[at + 1] = y + py;
-            floats[at + 2] = (left + u) / this.atlasSize.width;
-            floats[at + 3] = (top + v) / this.atlasSize.height;
+            floats[at + 2] = (left + u) / size.width;
+            floats[at + 3] = (top + v) / size.height;
             whole[at + 4] = tint;
             whole[at + 5] = how;
             floats[at + 6] = life;
             floats[at + 7] = moment;
             floats[at + 8] = middle ? (u / width) * 2 - 1 : u / width;
             floats[at + 9] = middle ? (v / height) * 2 - 1 : v / height;
+            floats[at + 10] = past[0];
+            floats[at + 11] = past[1];
+            floats[at + 12] = past[2];
             at += STRIDE / 4;
         }
         this.count++;
+    }
+
+    /** Somebody in three parts: legs, body and head, each leaning on from where the one below it ends. */
+    private bent([left, top, width, height, footX, footY, scale]: Rect, page: number, x: number, y: number, tint: number, how: number, side: number, life: number, { tall, hips, neck, shoulders, head }: Bent, past: Past): void {
+        const { floats, whole } = this;
+        const size = this.pages[page];
+        const line = (part: number) => Math.min(height + AIR, Math.max(-AIR, footY - (part * tall) / scale));
+        const lines = [-AIR, line(neck), line(hips), height + AIR];
+        for (let part = 0; part < 3; part++) {
+            if (lines[part + 1] <= lines[part] || this.count >= MOST_PIECES) continue;
+            let at = this.count * STRIDE;
+            this.cut[this.count] = page;
+            this.screens[this.count] = 0;
+            for (let corner = 0; corner < 4; corner++) {
+                const u = corner & 1 ? width + AIR : -AIR;
+                const v = lines[part + (corner >> 1)];
+                const up = ((footY - v) * scale) / tall;
+                const [torso, over] = [Math.min(1, Math.max(0, (up - hips) / (neck - hips))), Math.max(0, (up - neck) / (1 - neck))];
+                floats[at] = x + (u - footX) * side + shoulders[0] * torso + (head[0] - shoulders[0]) * over;
+                floats[at + 1] = y + (v - footY) * scale + shoulders[1] * torso + (head[1] - shoulders[1]) * over;
+                floats[at + 2] = (left + u) / size.width;
+                floats[at + 3] = (top + v) / size.height;
+                whole[at + 4] = tint;
+                whole[at + 5] = how;
+                floats[at + 6] = life;
+                floats[at + 7] = 0;
+                floats[at + 8] = u / width;
+                floats[at + 9] = v / height;
+                floats[at + 10] = past[0];
+                floats[at + 11] = past[1];
+                floats[at + 12] = past[2];
+                at += STRIDE / 4;
+            }
+            this.count++;
+        }
+    }
+
+    /** The picture before this one, drawn by the same foot. None where the two are not of one kind: then the next is there at once. */
+    private pastOf(before: Shown, now: Shown, much: number): Past {
+        const [from, to] = [this.rects[before.name], this.rects[now.name]];
+        const page = this.onPage.get(now.name) ?? 0;
+        if (!from || !to || before.mirrored !== now.mirrored || from[6] !== to[6] || (this.onPage.get(before.name) ?? 0) !== page) return NO_PAST;
+        const { width, height } = this.pages[page];
+        return [(from[0] + from[4] - to[0] - to[4]) / width, (from[1] + from[5] - to[1] - to[5]) / height, much];
+    }
+
+    private pictureNow(who: Walker, town: Town, time: number, has: (name: string) => boolean): Shown {
+        if (who.moving) {
+            this.showed.delete(who);
+            return pictureOf(who, has);
+        }
+        const pose = who.stay && poseOf(who.stay, town.company.turns(who));
+        const before = this.showed.get(who);
+        if (before && before.face === who.shows && before.side === who.side && before.lean === who.lean && before.pose === pose) return before.shown;
+        const shown = pictureOf(who, has, pose);
+        const over = before !== undefined && before.face === who.shows && pose !== null && glanceOf(pose) === null && before.pose !== null && glanceOf(before.pose) === null;
+        this.showed.set(who, { face: who.shows, side: who.side, lean: who.lean, pose, shown, before: over ? before.shown : null, since: time, rest: who.stay ? this.rects[posePicture(who.look, who.face, 'rest', who.on !== null, has)?.name ?? shown.name] : undefined });
+        return shown;
     }
 
     draw(town: Town, scene: Scene): void {
@@ -697,26 +867,60 @@ export class Painter {
         const everyone = town.everyone
             .map((who) => {
                 const { x, y } = toPoint(who.at);
-                return { who, x, y: y - who.lift };
+                return { who, x, y: y - who.lift, there: who.shown * this.come(who, time, still) };
             })
             .filter(({ x, y }) => seen(x, y, 80))
-            .map((one) => ({ ...one, ...pictureOf(one.who, has), shade: town.ground.inShade(one.who.at) }));
+            .map((one) => ({ ...one, ...this.pictureNow(one.who, town, time, has), shade: town.ground.inShade(one.who.at) }));
         const shadow = 0.36 * Math.max(0.25, light.sun);
-        for (const { who, x, y, name, mirrored, shade } of indoors ? [] : everyone) {
-            if (!shade && !this.badges.has(name)) this.piece(name, x, y, SHADOW, shadow * who.shown, { flat: true, lit: true, mirrored, lying: true });
-            this.piece('disc', x, y, SHADOW, shadow * who.shown, { flat: true, lit: true, width: 22, height: 10 });
+        for (const { x, y, name, mirrored, shade, there } of indoors ? [] : everyone) {
+            if (!shade && !this.badges.has(name)) this.piece(name, x, y, SHADOW, shadow * there, { flat: true, lit: true, mirrored, lying: true });
+            this.piece('disc', x, y, SHADOW, shadow * there, { flat: true, lit: true, width: 22, height: 10 });
         }
+
+        // Whoever is on a thing is drawn right after it, the others by where they stand.
+        const walking = everyone.filter((one) => one.who.on === null);
+        const seated = new Map<number, typeof everyone>();
+        for (const one of everyone) {
+            if (one.who.on === null) continue;
+            const beside = seated.get(one.who.on);
+            // The one further back first.
+            if (beside) beside.splice(beside.filter(({ y }) => y <= one.y).length, 0, one);
+            else seated.set(one.who.on, [one]);
+        }
+        const ownerX = toPoint(town.owner.at).x;
+        /** How tall somebody is just now, each at their own pace, by where they are. Not the owner, nor a letter. */
+        const breath = (who: Walker) => {
+            if (still || who.moving || who === town.owner || this.badges.has(who.look)) return 1;
+            const own = (who.at.col * 0.37 + who.at.row * 0.61) % 1;
+            return 1 + BREATHES.much * Math.sin((time / (BREATHES.seconds + own) + own) * 2 * Math.PI);
+        };
+        /** Whoever stays at a place, by the picture they rest in: all their pictures bend at the same spots. */
+        const bendNow = (who: Walker): Bent | undefined => {
+            const rest = still || !who.stay || this.badges.has(who.look) ? undefined : this.showed.get(who)?.rest;
+            if (!rest) return undefined;
+            const { col, row } = who.stay!.seat ?? who.at;
+            return { ...bendOf(who.stay!.body, who.shows, time, (col * 0.37 + row * 0.61) % 1), tall: rest[5] * rest[6], ...(who.on === null ? BENDS.stands : BENDS.sits) };
+        };
+        const person = ({ who, x, y, name, mirrored, shade, there }: (typeof everyone)[number], much = 1) => {
+            const bend = bendNow(who);
+            const [, , , , , footY, scale] = this.rects[name] ?? [0, 0, 0, 0, 0, 1, 1];
+            const stretch = bend ? 1 : who.moving && !still ? 1 + riseOf(who, has) / (footY * scale) : breath(who);
+            const showed = this.showed.get(who);
+            const left = showed?.before && !still ? 1 - (time - showed.since) / GOES_OVER : 0;
+            const past = left > 0 ? this.pastOf(showed!.before!, { name, mirrored }, left) : undefined;
+            // The owner is found at a glance, in the blur as well.
+            this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : indoors ? PLAIN : LIT, there * much, { lit: true, mirrored, sharp: who === town.owner, life: this.pools ? LIFE.person : LIFE.none, stretch, bend, past });
+        };
 
         const ease = still ? 1 : Math.min(1, scene.passed * 8);
         this.things.forEach((thing, i) => {
             this.onScreen[i] = seen(thing.x, thing.foot, Math.max(thing.width, thing.height)) ? 1 : 0;
         });
-        for (const place of this.order.of(everyone.map((one) => one.who.at), this.onScreen)) {
+        for (const place of this.order.of(walking.map((one) => one.who.at), this.onScreen)) {
             const lit = indoors ? PLAIN : LIT;
             if (place >= this.things.length) {
-                const { who, x, y, name, mirrored, shade } = everyone[place - this.things.length];
-                // The owner is found at a glance, in the blur as well.
-                this.piece(name, x, y, this.badges.has(name) ? PLAIN : shade ? DIM : lit, who.shown, { lit: true, mirrored, sharp: who === town.owner, life: this.pools ? LIFE.person : LIFE.none });
+                const one = walking[place - this.things.length];
+                person(one);
                 continue;
             }
             const thing = this.things[place];
@@ -726,6 +930,13 @@ export class Painter {
             const push = leafy && moving ? gust(thing.x, thing.foot, time) : 0;
             const life = leafy ? LIFE.leaves + Math.min(0.9, push / 2) : thing.picture === 'fountain' ? LIFE.fountain : LIFE.none;
             this.piece(thing.picture, thing.x, thing.foot, shade ? DIM : lit, this.shown[place], { lit: true, mirrored: thing.mirrored, life, moment: leafy && moving ? lean(thing.x, thing.foot, time, push) : 0, sway: still ? 0 : this.swing(place, town, scene) });
+            for (const one of seated.get(thing.index) ?? []) {
+                const { who } = one;
+                const before = this.shownSitting.get(who) ?? 1;
+                const much = before + ((Math.abs(one.x - ownerX) < SITTING_WIDTH && hides(seatedThing(who.at, thing), town.owner.at) ? 0.55 : 1) - before) * ease;
+                this.shownSitting.set(who, much);
+                person(one, much);
+            }
             for (const lantern of this.lanterns) if (lantern.on === thing.index) burn(lantern, LIFE.none);
             rise(place);
         }
@@ -786,10 +997,14 @@ export class Painter {
             gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
             gl.bufferData(gl.ARRAY_BUFFER, this.bytes.byteLength, gl.STREAM_DRAW);
             gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.floats, 0, this.count * STRIDE);
-            // In one call, but where light is laid over between two things.
+            // In one call, but where light is laid over between two things, or somebody has a picture of their own.
+            let bound = 0;
+            gl.activeTexture(gl.TEXTURE0);
             for (let from = 0, to = 0; from < this.count; from = to) {
-                const screen = this.screens[from];
-                while (to < this.count && this.screens[to] === screen) to++;
+                const [screen, page] = [this.screens[from], this.cut[from]];
+                while (to < this.count && this.screens[to] === screen && this.cut[to] === page) to++;
+                if (page !== bound) gl.bindTexture(gl.TEXTURE_2D, this.pages[page].map);
+                bound = page;
                 gl.blendFunc(gl.ONE, screen ? gl.ONE_MINUS_SRC_COLOR : gl.ONE_MINUS_SRC_ALPHA);
                 gl.drawElements(gl.TRIANGLES, (to - from) * 6, gl.UNSIGNED_SHORT, from * 12);
             }
@@ -877,6 +1092,8 @@ export class Painter {
     dispose(): void {
         const { gl } = this;
         if (this.maps) for (const map of Object.values(this.maps)) gl.deleteTexture(map);
+        for (const { map } of this.people.values()) gl.deleteTexture(map);
+        this.people.clear();
         this.maps = null;
         gl.deleteBuffer(this.buffer);
         this.indoors?.dispose();

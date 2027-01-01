@@ -143,6 +143,33 @@ describe('walking', () => {
         expect(ground.routeAround({ col: 20, row: 36 }, { col: 20, row: 45 }, wall, 0.95)).toBeNull();
     });
 
+    it('leads whoever has time round its corners in a bend, on the ground, off the edges and clear of who stands there', () => {
+        const at = (from: Spot, way: readonly Spot[]) => way.flatMap((to, i) => {
+            const start = way[i - 1] ?? from;
+            return Array.from({ length: 20 }, (_, k) => ({ col: start.col + ((to.col - start.col) * (k + 1)) / 20, row: start.row + ((to.row - start.row) * (k + 1)) / 20 }));
+        });
+        let [sharpest, corners] = [0, 0];
+        const { stops } = room.townspeople;
+        for (let i = 0; i < stops.length; i++) {
+            const [from, to] = [stops[i], stops[(i + 5) % stops.length]];
+            const way = ground.strollAround(from, to, [], 0.95)!;
+            expect(way.at(-1)).toEqual({ col: to.col, row: to.row });
+            expect(way.every((spot, k) => ground.clear(way[k - 1] ?? from, spot)), stops[i].key).toBe(true);
+            [from, ...way].forEach((spot, k, all) => {
+                if (k === 0 || k === all.length - 1 || distance(all[k - 1], spot) < 1e-6 || distance(spot, all[k + 1]) < 1e-6) return;
+                const turn = Math.abs(Math.atan2(all[k + 1].row - spot.row, all[k + 1].col - spot.col) - Math.atan2(spot.row - all[k - 1].row, spot.col - all[k - 1].col));
+                const degrees = (Math.min(turn, 2 * Math.PI - turn) * 180) / Math.PI;
+                if (degrees > 35) corners++;
+                sharpest = Math.max(sharpest, degrees);
+            });
+        }
+        expect(corners, 'corners without a bend, of them all').toBeLessThanOrEqual(3);
+        const [from, to] = [{ col: 20, row: 30 }, { col: 20, row: 22 }];
+        const stands = { col: 20, row: 26 };
+        const round = ground.strollAround(from, to, [stands], 0.95);
+        expect(Math.min(...at(from, round!).map((spot) => distance(spot, stands)))).toBeGreaterThan(0.94);
+    });
+
     it('knows a bottleneck: where one who stands lets nobody past', () => {
         expect(ground.isNarrow({ col: 54, row: 46 }), 'between the crane and the rail').toBe(true);
         expect(ground.isNarrow({ col: 20, row: 26 }), 'the open street').toBe(false);

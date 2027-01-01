@@ -272,7 +272,7 @@ describe('a Room that says where Characters stand', () => {
 
 describe.each([
     ['brambleford-guild-hall-1', 'Juniper "June" Verdane', [{ col: 5, row: 1.5 }, { col: 1, row: 1 }], [{ col: 3, row: 4.5 }, { col: 6.5, row: 4.5 }]],
-    ['brambleford-guild-hall-4', 'Juniper "June" Verdane', [{ col: 1, row: 1 }, { col: 11, row: 2.5 }], [{ col: 2.5, row: 5 }, { col: 7.5, row: 5 }, { col: 14, row: 1.5 }]],
+    ['brambleford-guild-hall-5', 'Juniper "June" Verdane', [{ col: 1, row: 1 }, { col: 11, row: 2.5 }], [{ col: 2.5, row: 5 }, { col: 7.5, row: 5 }, { col: 14, row: 1.5 }]],
     ['thornburys-store-2', 'Hazel Thornbury', [{ col: 1.5, row: 0.5 }, { col: 6.5, row: 1.5 }], [{ col: 2.5, row: 4 }, { col: 8, row: 3 }, { col: 8, row: 2 }]],
 ] as const)('behind the counter of %s', (key, name, behind, before) => {
     const data = paintedRoomOf(key) as PaintedRoomData;
@@ -323,7 +323,7 @@ describe.each([
 });
 
 describe.each([
-    ['brambleford-guild-hall-4', 'Juniper "June" Verdane', 'Talk to June', { col: 4, row: 4.5 }],
+    ['brambleford-guild-hall-5', 'Juniper "June" Verdane', 'Talk to June', { col: 4, row: 4.5 }],
     ['thornburys-store-2', 'Hazel Thornbury', 'Talk to Hazel', { col: 2.5, row: 4 }],
 ] as const)('the closed counter of %s', (key, name, words, before) => {
     const data = paintedRoomOf(key) as PaintedRoomData;
@@ -393,8 +393,58 @@ describe.each([
     });
 });
 
+describe.each([
+    ['valcrest-guild-hq-3', 'Cecile Rosier', 'Talk to Cecile', 'crystal', 'valcrest'],
+    ['aurum-exchange-1', 'Countess Vespera Croix', 'Talk to Vespera', 'desk', 'valcrest'],
+] as const)('a desk of their own in %s', (key, name, words, desk, door) => {
+    const data = paintedRoomOf(key) as PaintedRoomData;
+    const [own] = data.standing!;
+    const open = (owner: Spot | null = null) => {
+        const say = vi.fn<TownEvents['say']>();
+        const alone = { ...data, townspeople: { ...data.townspeople, walkers: [] } };
+        return { say, one: new Town(alone, { key, timeOfDay: 'noon', doors: [{ key: door, toPlaceId: 1, open: true }] }, { owner, from: null, characters: [{ id: 2, name, at: null, look: 'letter-2' }] }, { say, enter() {}, stopped() {}, effect() {} }, numbers(3)) };
+    };
+
+    it('is where they stand, and the owner walks up to its other side to talk', () => {
+        const { one, say } = open();
+        const [who] = one.characters;
+        expect(who.at).toEqual({ col: own.col, row: own.row });
+        const usable = one.usableOf(who)!;
+        expect(one.label(usable)).toBe(words);
+        one.walkToUse(usable);
+        for (let i = 0; i < 60 * 30 && !one.busy; i++) one.step(1 / 60, null);
+        expect(say).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name, inChat: true }));
+        const ahead = own.face === 'se' ? one.owner.at.col - own.col : one.owner.at.row - own.row;
+        expect(ahead, 'with the desk between them').toBeGreaterThan(1.5);
+        expect(distance(one.owner.at, own)).toBeLessThan(4);
+        one.listenAgain();
+        expect(one.label(one.current!), 'before what lies on the desk').toBe(words);
+    });
+
+    it('has no label at the first look, and what lies on it keeps its own from the list', () => {
+        const { one, say } = open();
+        run(one, 0.1);
+        expect(one.current?.kind).not.toBe('character');
+        one.walkToUse(one.things.find((thing) => thing.kind === 'thing' && thing.use.key === desk)!);
+        for (let i = 0; i < 60 * 30 && !one.busy; i++) one.step(1 / 60, null);
+        expect(say.mock.calls[0][0].name).toBe(data.uses.find((use) => use.key === desk)!.name);
+    });
+});
+
+it('before Hazel her name comes before the basket, which has the label from beside her', () => {
+    const data = paintedRoomOf('thornburys-store-2') as PaintedRoomData;
+    const alone = { ...data, townspeople: { ...data.townspeople, walkers: [] } };
+    const at = (owner: Spot) => {
+        const one = new Town(alone, { key: data.key, timeOfDay: 'noon', doors: [] }, { owner, from: null, characters: [{ id: 2, name: 'Hazel Thornbury', at: null, look: 'letter-2' }] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(3));
+        run(one, 0.1);
+        return one.label(one.current!);
+    };
+    expect([at({ col: 3.5, row: 4 }), at({ col: 4, row: 4 }), at({ col: 4.5, row: 4 })]).toEqual(['Talk to Hazel', 'Talk to Hazel', 'Talk to Hazel']);
+    expect(at({ col: 5.5, row: 4 })).toBe('Look at the basket');
+});
+
 it('from the door of the larger Guild Hall a tap at the far end of the Mess Hall walks there, through the way in the low wall', () => {
-    const data = paintedRoomOf('brambleford-guild-hall-4') as PaintedRoomData;
+    const data = paintedRoomOf('brambleford-guild-hall-5') as PaintedRoomData;
     const one = new Town(data, { key: data.key, timeOfDay: 'noon', doors: [{ key: 'village', toPlaceId: 1, open: true }] }, { owner: null, from: null, characters: [] }, { say() {}, enter() {}, stopped() {}, effect() {} }, numbers(3));
     expect(one.walkTo({ col: 23, row: 3 })).toEqual({ col: 23, row: 3 });
     const through: number[] = [];

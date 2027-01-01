@@ -1,6 +1,6 @@
 # Spec: Painted Rooms
 
-Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` is on live since that night. `brambleford-guild-hall-4`, `thornburys-store-2` and the new pictures of four Rooms ("A new key for new pictures") came after it and are not committed.
+Status: `valcrest-2` is on live since 2026-12-30. The first two Rooms indoors, `cathedral-1` and `brambleford-tea-house-1`, the village `brambleford-2`, `lakeside-cottage-1` and `hushwood-1` are in the API since 2026-12-30. All of them, `mirror-lake-1` and `brambleford-green-1` too, are on live since that evening. `brambleford-guild-hall-1` is on live since that night. `brambleford-guild-hall-4`, `thornburys-store-2` and the new pictures of four Rooms ("A new key for new pictures") came after it and are not committed. They are on live since 2026-12-31. `brambleford-guild-hall-5`, `valcrest-guild-hq-3`, `aurum-exchange-1`, `opal-palace-3` and `royal-archives-2` are for the one release after those.
 Builds on: the Room of a Place (Map, step 2b).
 Asked 2026-12-29: build Valcrest as a large HD-2D place, walked into from the Map; every existing Room stays exactly as it is.
 Screen: the brief of 2026-12-29, "Valcrest, a painted Room", all five answers as recommended; then "Valcrest round 2", for the owner's 9 points after walking in it.
@@ -134,9 +134,9 @@ Made by the town kit, by the rules above; neither has a field of its own.
 
 A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `guild-hall` leads in. Four townspeople; Hob and Jory are there at night. June is a Character, never one of them.
 
-## `brambleford-guild-hall-4`
+## `brambleford-guild-hall-5`
 
-The larger one that takes its place, 25 x 17 tiles: Reception and Mess hall, with a low wall between them. The same name, door and rules; what is said and who walks there is its own, seven townspeople. Twelve adventurers sit at the tables: they are painted on their benches, things like any other. June is behind a closed counter. The first Hall stays in the API for as long as a Place has its key, and its pictures in the web. `-2` and `-3` were drawings that never came into the app.
+The larger one that takes its place, 25 x 17 tiles: Reception and Mess hall, with a low wall between them. The same name, door and rules; what is said and who walks there is its own, seven townspeople. In `-4` twelve adventurers sat at the tables, painted on their benches; in `-5` the same twelve sit there as people who move, and five of the seven townspeople come, sit down for a while and go ("Who sits"). Under the key `-4`, whose pictures do not show them, the API serves it without seats and without the two uses that speak of them. June is behind a closed counter. The first Hall stays in the API for as long as a Place has its key, and its pictures in the web. `-2` and `-3` were drawings that never came into the app; `-4` has the same ground, doors and spots.
 
 A Place that goes from one to the other needs its painted Room taken out in between (`key: null`): the two have one name, so its spots would be kept, and they mean nothing in the other.
 
@@ -144,9 +144,39 @@ A Place that goes from one to the other needs its painted Room taken out in betw
 
 A Room indoors, made by the town kit, by the rules above. One door, `village`, to Brambleford, whose `store` leads in. Four townspeople; Old Tobin and Jory are there at night, until they go home. Hazel is a Character, never one of them: she has the first of its four `standing` spots, behind her closed counter; shelves, jars and oven are used across it. `thornburys-store-1` had an open counter and never was on live.
 
+## `valcrest-guild-hq-3`
+
+Valcrest Guild Headquarters, a Room indoors made by the town kit, by the rules above: 30 x 20 tiles, Reception and Mess hall with a balustrade between them, the largest hall there is. One door, `valcrest`, to Valcrest, whose `guild` leads in. Eight townspeople. The counter runs from wall to wall and nobody has a spot behind it. Cecile is a Character, never one of them: she has the first of its four `standing` spots, behind her own table, on ground the start reaches, so it has no `rows`. `valcrest-guild-hq-1` and `-2` were drawings that never came into the app.
+
+## `aurum-exchange-1`
+
+The Aurum Exchange, a Room indoors made by the town kit, by the rules above: 32 x 20 tiles, trading hall and counting house. One door, `valcrest`, to Valcrest. **Valcrest has no door to it:** no house on the square is the Exchange yet. Its signpost says so and where to go in. Who has been there goes in from the list of Places in Valcrest, or from the World Map's, as into every Place that lies inside another without a door (`.scratch/world-map/spec.md`). Six townspeople. The counter runs from wall to wall and nobody has a spot behind it. Countess Vespera Croix is a Character, never one of them: she has the first of its four `standing` spots, behind her own desk, on ground the start reaches.
+
+## `opal-palace-3`
+
+The Opal Palace, a Room indoors made by the town kit, by the rules above: 42 x 22 tiles, throne room, ballroom and garden court side by side. The throne is the only seat of the throne room. Eight townspeople; the courtier bows before the throne (`act`). Lady Aurelie Vellacourt is a Character, never one of them: she has the first of its four `standing` spots, by the side door, on ground the start reaches. `opal-palace-1` and `-2` were drawings that never came into the app.
+
+Two doors: `valcrest`, to Valcrest, whose `north-street` leads in; and `archives`, to The Royal Archives. Until the story has been there it is closed as every other: the lock, its own line and "You haven't been there yet."
+
+## `royal-archives-2`
+
+The Royal Archives, beneath the palace, a Room indoors made by the town kit, by the rules above: 36 x 22 tiles, reading hall, bindery and a strongroom nobody gets into. One door, `palace`, up to The Opal Palace, whose `archives` leads down. Five townspeople. Lady Aurelie Vellacourt has the first of its four `standing` spots, beside her chair, on ground the start reaches. `royal-archives-1` never came into the app.
+
+## Nobody who cannot move
+
+The owner, 2026-12-31, for every Room: no painted person who stands or sits still. Whoever is in a Room is a Character or one of the townspeople, who move. No thing has a person on it, and no text speaks of somebody who is not there. A person comes back as one who moves, with an empty bench or stool under them.
+
+## Who sits
+
+`townspeople.tables`: the seats of the Room by company, each with the thing to use (`use`) that a tap on somebody without words of their own is. A seat is the middle of a stool, or of one person's part of a bench; `on` is that bench or stool, by its place in `things` from 0; `face` is the way to the table. `who` is always there, by the name of their pictures; without it the seat is free. A seat without `on` is a post: somebody stands there, such as a clerk behind a closed counter, and nobody else walks within 0.9 of a tile (`circle`: a couple who dance round it).
+
+A step of a round may say more than its `stop`: `sit` is a table, where they take a free seat for `townspeople.sit` seconds (30 to 75) and stand at the stop when there is none; `act` is something they do once when they have come there.
+
+What they do on a seat, when and for how long is the web's, by the pictures there are (`<who>_sit_<way>_<pose>` in `things-4.json`): whoever has no picture at rest, or none of something they do, is not drawn. So a pose painted again changes the pictures only, never this data. The kit checks all of it (`town.py check`, `town-kit/indoors/SEATED.md`): seats with a bench under them, a table before them and floor behind the free ones, one more free seat than people who come to sit, pictures for everybody both ways, and posts that leave a way past.
+
 ## A new key for new pictures
 
-The browser keeps what is under `/room/` for a year, so a Room whose pictures change gets a new key and its pictures a new folder, also when its data is the same. On 2026-12-30: `brambleford-2` to `-3` (bread in the shop window; a dark shadow at the inn), and `lakeside-cottage-1`, `hushwood-1` and `mirror-lake-1` to `-2` (the lantern post; in the Cottage the bookcase too). Nothing else in their data changed.
+The browser keeps what is under `/room/` for a year, so a Room whose pictures change gets a new key and its pictures a new folder, also when its data is the same. On 2026-12-30: `brambleford-2` to `-3` (bread in the shop window; a dark shadow at the inn), and `lakeside-cottage-1`, `hushwood-1` and `mirror-lake-1` to `-2` (the lantern post; in the Cottage the bookcase too). Nothing else in their data changed. On 2026-12-31: `brambleford-guild-hall-4` to `-5` (the swordswoman's second step; the twelve who were painted on their benches are pictures of their own now, on empty benches).
 
 The former keys stay on the list in `index.ts`, as the new Room under the old key, and the web keeps their pictures: a Place has its key until it is given the new one, after the release. That change keeps where people stand, as every change to a Room of the same name does. Once no Place has a former key, it and its pictures may go.
 
@@ -164,7 +194,11 @@ One field is new, left out where a Room has none: `standing`: `[{ col, row, face
 
 Who has a saved spot is placed first, then who has a spot `for` them, then the others. On their own ground they look `face` when put there, and stroll at most 1 tile from their spot; the others stroll as ever. A Character who is renamed is one without a spot of their own. In the kit's form: `standing 3 1.5 sw for <name>`; `town.py check` holds the spots against the ground, the start, the doorways and each other.
 
-The Guild Hall is the first: June behind her counter, good spots before it. Thornbury's Store is the second, with Hazel behind hers. It is scenery like the rest: in no prompt and in no table until the web saves where somebody stands.
+The Guild Hall is the first: June behind her counter, good spots before it. Thornbury's Store is the second, with Hazel behind hers; Valcrest Guild Headquarters the third, with Cecile at her table, and The Aurum Exchange the fourth, with the Countess at her desk. It is scenery like the rest: in no prompt and in no table until the web saves where somebody stands.
+
+### A picture for each person
+
+Whoever is in `painted/people.ts` (look -> file, one list for every Room) has a picture of their own, `/room/people/<file>.webp` and `.json`, that every Room they are in shares. The API tells a Room of its own people only, in `townspeople.sheets` (`withSheets`); a Room without any is answered as before, and a data file never has the field. The web then leaves that person's drawings in the Room's picture out. The list and the files are written by the town kit (`town-kit/people/bring.py`), never by hand; a changed picture is the next number, for browsers keep a file for a year.
 
 ### Behind a closed counter
 
@@ -185,7 +219,7 @@ In the kit's form the floor behind the counter needs a `walk` line of its own. `
 
 `node apps/api/scripts/local-valcrest.mjs --time night --open cathedral,guild` with `npm run dev` running. It makes a Story whose Chat is in Valcrest and prints the page's address; `--story` and `--chat` change the light or doors of one it made; `--key` picks the layout, and without it a Place keeps the one it has. It refuses anything but a local dev or test database.
 
-`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake, Brambleford Green, the Guild Hall and Thornbury's Store to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
+`--indoors` joins the Cathedral, Brambleford, the Tea House, The Hushwood, the Lakeside Cottage, Mirror Lake, Brambleford Green, the Guild Hall, Thornbury's Store, Valcrest Guild Headquarters, The Aurum Exchange, The Opal Palace and The Royal Archives to that Story, and their other neighbours on the grid, and puts each smaller Place inside its bigger one (`.scratch/world-map/spec.md`), each with its doors back when it has no layout. It prints their addresses too.
 
 ## Out of scope
 
@@ -193,4 +227,4 @@ The screen, other painted Rooms, an editor control to pick one, live data.
 
 ## Tests
 
-`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`, for Thornbury's Store, `painted-store.spec.ts`, for a closed counter, `painted-closed-counter.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.
+`apps/api/test/painted-rooms.spec.ts` and, for the Rooms indoors, `painted-indoors.spec.ts`, for the village, `painted-village.spec.ts`, for the Cottage, `painted-cottage.spec.ts`, for The Hushwood, `painted-hushwood.spec.ts`, for Mirror Lake and the Green, `painted-lake-green.spec.ts`, for the Guild Hall and where Characters stand, `painted-guild-hall.spec.ts`, for Thornbury's Store, `painted-store.spec.ts`, for Valcrest Guild Headquarters, `painted-headquarters.spec.ts`, for The Aurum Exchange, `painted-exchange.spec.ts`, for The Opal Palace and The Royal Archives, `painted-palace.spec.ts`, for a closed counter, `painted-closed-counter.spec.ts`, for a picture for each person, `painted-people.spec.ts`; the grid's own, `chat-rooms.spec.ts` and `room-layout.spec.ts`, stay as they were but for the migration order.

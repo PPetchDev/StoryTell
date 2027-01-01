@@ -4,6 +4,7 @@ import pg from 'pg';
 import { PAINTED_ROOM_KEYS, paintedRoomOf } from '../src/model/stage/painted/index.js';
 import { canStand } from '../src/model/stage/painted/painted-room.js';
 import type { PaintedStand } from '../src/model/stage/painted/painted-room.js';
+import { asMade } from './harness/painted-as-made.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
 // Rin's Lakeside Cottage (.scratch/painted-rooms/spec.md, "What moves, and light outdoors"): a painted Room outdoors with nobody
@@ -147,7 +148,7 @@ describe('The Cottage (HTTP)', () => {
         }
     }
 
-    it('is served whole, and the four there were are answered to the byte as before it came', async () => {
+    it('is served whole, and the four there were are answered to the byte as before it came, but for how fast they walk', async () => {
         const { body } = await t.http.get(`/api/painted-rooms/${KEY}`).expect(200);
         expect(body).toEqual(JSON.parse(JSON.stringify(room)));
         const before = {
@@ -158,7 +159,7 @@ describe('The Cottage (HTTP)', () => {
         };
         for (const [key, hash] of Object.entries(before)) {
             const { text } = await t.http.get(`/api/painted-rooms/${key}`).expect(200);
-            expect(createHash('sha256').update(text).digest('hex'), key).toBe(hash);
+            expect(createHash('sha256').update(asMade(text)).digest('hex'), key).toBe(hash);
         }
     });
 

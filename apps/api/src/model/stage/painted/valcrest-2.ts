@@ -218,7 +218,7 @@ export const VALCREST_2: PaintedRoomData = {
             key: 'signpost',
             name: 'Signpost',
             label: 'Read the signpost',
-            line: 'North: the Opal Palace. West: the Cathedral. East: the road home, to Brambleford. South: the bridges and the river quay.',
+            line: 'North: the Opal Palace. West: the Cathedral. East: the road home, to Brambleford. South: the bridges and the river quay. The Aurum Exchange is down a side lane: open In this Place to go in.',
             col: 16.9,
             row: 20.9,
             reach: 1.8,
@@ -353,49 +353,49 @@ export const VALCREST_2: PaintedRoomData = {
         ],
         walkers: [
             // Marta sells greens at the east quay stall. Lives at: inn.
-            { person: 'market', speed: 1.75, rounds: day('quay-greens crane-e', 'quay-greens crane-e quay-greens fish-e', 'quay-greens nets-e', 'quay-greens fish-e >inn', 'cafe2 >inn') },
+            { person: 'market', speed: 1.4, rounds: day('quay-greens crane-e', 'quay-greens crane-e quay-greens fish-e', 'quay-greens nets-e', 'quay-greens fish-e >inn', 'cafe2 >inn') },
             // Unloads the east barge. Lives at: inn.
-            { person: 'docker', speed: 1.87, rounds: day('crane-e nets-e', 'crane-e nets-e crane-e', 'crane-e quay-greens', 'crane-e >inn', 'bridge-e >inn') },
+            { person: 'docker', speed: 1.45, rounds: day('crane-e nets-e', 'crane-e nets-e crane-e', 'crane-e quay-greens', 'crane-e >inn', 'bridge-e >inn') },
             // Watches the Cathedral front. Lives at: guild.
-            { person: 'guard', speed: 1.99, rounds: day('cathedral-front bakery-front', 'cathedral-front fountain-w cathedral-front bakery-front', 'cathedral-front fountain-w', 'cathedral-front fountain-w', 'cathedral-front gate-n fountain-w') },
+            { person: 'guard', speed: 1.5, rounds: day('cathedral-front bakery-front', 'cathedral-front fountain-w cathedral-front bakery-front', 'cathedral-front fountain-w', 'cathedral-front fountain-w', 'cathedral-front gate-n fountain-w') },
             // Shops, then the rose window. Lives at: tailor.
-            { person: 'lady', speed: 2.11, rounds: day('>tailor fountain-s', 'fountain-s >tailor flowers fountain-e', 'flowers flower-cart', 'fountain-s cathedral-front >cathedral', 'fountain-s >tailor') },
+            { person: 'lady', speed: 1.55, rounds: day('>tailor fountain-s', 'fountain-s >tailor flowers fountain-e', 'flowers flower-cart', 'fountain-s cathedral-front >cathedral', 'fountain-s >tailor') },
             // Reads his way round the square. Lives at: inn.
-            { person: 'scholar', speed: 2.23, rounds: day('>inn statue', 'books statue books >guild', 'oak books', 'books statue >inn', 'statue >inn') },
+            { person: 'scholar', speed: 1.6, rounds: day('>inn statue', 'books statue books >guild', 'oak books', 'books statue >inn', 'statue >inn') },
             // Bakes; brings bread to the quay. Lives at: bakery.
-            { person: 'baker', speed: 1.75, rounds: day('>bakery cheese', '>bakery greens2 >bakery cheese', '>bakery cheese', '>bakery fountain-w', '>bakery') },
+            { person: 'baker', speed: 1.4, rounds: day('>bakery cheese', '>bakery greens2 >bakery cheese', '>bakery cheese', '>bakery fountain-w', '>bakery') },
             // Lights and minds the lamps. Lives at: cathedral.
-            { person: 'sister', speed: 1.87, rounds: day('cathedral-lamps cathedral-lamps2', '>cathedral cathedral-lamps cathedral-lamps2 >cathedral', '>cathedral cathedral-lamps', 'cathedral-lamps cathedral-lamps2 well', 'cathedral-lamps >cathedral') },
+            { person: 'sister', speed: 1.45, rounds: day('cathedral-lamps cathedral-lamps2', '>cathedral cathedral-lamps cathedral-lamps2 >cathedral', '>cathedral cathedral-lamps', 'cathedral-lamps cathedral-lamps2 well', 'cathedral-lamps >cathedral') },
             // Osric mends lamps, works at the east forge. Lives at: east-road.
-            { person: 'smith', speed: 1.99, rounds: day('forge gate-e', 'forge gate-e forge greens-e', 'forge greens-e', 'forge fountain-e forge', '>east-road') },
+            { person: 'smith', speed: 1.5, rounds: day('forge gate-e', 'forge gate-e forge greens-e', 'forge greens-e', 'forge fountain-e forge', '>east-road') },
             // Palace to guild and back. Lives at: north-street.
-            { person: 'courier', speed: 2.11, rounds: day('>north-street >guild', '>guild fountain-w >north-street', '>guild >north-street', '>guild gate-n >north-street', '>north-street') },
+            { person: 'courier', speed: 1.55, rounds: day('>north-street >guild', '>guild fountain-w >north-street', '>guild >north-street', '>guild gate-n >north-street', '>north-street') },
             // Elsbeth sells at the greengrocer. Lives at: inn.
-            { person: 'market2', speed: 2.23, rounds: day('greens-in greens', 'greens-in greens cheese greens-in', 'greens-in greens', 'greens-in flowers >inn', '>inn') },
+            { person: 'market2', speed: 1.6, rounds: day('greens-in greens', 'greens-in greens cheese greens-in', 'greens-in greens', 'greens-in flowers >inn', '>inn') },
             // Bram keeps carts moving over the bridge. Lives at: inn.
-            { person: 'smith2', speed: 1.75, rounds: day('bridge-w stacks', 'bridge-w stacks bridge-w crane', 'bridge-w fish', 'bridge-w >inn', 'bridge-w >inn') },
+            { person: 'smith2', speed: 1.4, rounds: day('bridge-w stacks', 'bridge-w stacks bridge-w crane', 'bridge-w fish', 'bridge-w >inn', 'bridge-w >inn') },
             // From shop to shop. Lives at: east-road.
-            { person: 'lady2', speed: 1.87, rounds: day('>east-road books', '>tailor >lantern-shop flowers flower-cart books', 'cafe >tailor', '>lantern-shop flower-cart fountain-e >east-road', '>east-road') },
+            { person: 'lady2', speed: 1.45, rounds: day('>east-road books', '>tailor >lantern-shop flowers flower-cart books', 'cafe >tailor', '>lantern-shop flower-cart fountain-e >east-road', '>east-road') },
             // Clerk, always late for the guild. Lives at: north-street.
-            { person: 'scholar2', speed: 1.99, rounds: day('>north-street board >guild', 'board >guild board2 >guild', '>guild board', 'board >guild >north-street', '>guild >north-street') },
+            { person: 'scholar2', speed: 1.5, rounds: day('>north-street board >guild', 'board >guild board2 >guild', '>guild board', 'board >guild >north-street', '>guild >north-street') },
             // Loads the west barge. Lives at: inn.
-            { person: 'docker', speed: 2.11, rounds: day('crane cargo', 'crane cargo crane stacks', 'cargo stacks', 'crane cargo >inn', 'cargo >inn') },
+            { person: 'docker', speed: 1.55, rounds: day('crane cargo', 'crane cargo crane stacks', 'cargo stacks', 'crane cargo >inn', 'cargo >inn') },
             // Walks between the guild and the garden. Lives at: guild.
-            { person: 'guard', speed: 2.23, rounds: day('guild-front board2', 'guild-front board2 well', 'guild-front oak well', 'guild-front well board2 oak', 'guild-front board well') },
+            { person: 'guard', speed: 1.6, rounds: day('guild-front board2', 'guild-front board2 well', 'guild-front oak well', 'guild-front well board2 oak', 'guild-front board well') },
             // Letters for the quay. Lives at: east-road.
-            { person: 'courier', speed: 1.75, rounds: day('>east-road bridge-e', 'gate-e bridge-e fish >east-road', 'fish bridge-e', 'bridge-e >east-road', '>east-road') },
+            { person: 'courier', speed: 1.4, rounds: day('>east-road bridge-e', 'gate-e bridge-e fish >east-road', 'fish bridge-e', 'bridge-e >east-road', '>east-road') },
             // The pretzel round. Lives at: bakery.
-            { person: 'baker', speed: 1.87, rounds: day('>bakery cafe', 'cafe fountain-s >bakery', 'cafe2 >bakery', 'cafe >bakery', '>bakery') },
+            { person: 'baker', speed: 1.45, rounds: day('>bakery cafe', 'cafe fountain-s >bakery', 'cafe2 >bakery', 'cafe >bakery', '>bakery') },
             // Meets friends at the cafe. Lives at: north-street.
-            { person: 'lady', speed: 1.99, rounds: day('cafe2 cafe', '>north-street cafe fountain-e', 'cafe fountain-s', 'cafe fountain-s >north-street', 'cafe >north-street') },
+            { person: 'lady', speed: 1.5, rounds: day('cafe2 cafe', '>north-street cafe fountain-e', 'cafe fountain-s', 'cafe fountain-s >north-street', 'cafe >north-street') },
             // Hangs lanterns for the maker. By day his whole round is in view of where the owner first stands. Lives at: lantern-shop.
-            { person: 'smith', speed: 2.11, rounds: day('square-lamps2 square-lamps', 'square-lamps square-lamps2 oak', 'square-lamps2 square-lamps', 'square-lamps square-lamps2', 'well >lantern-shop') },
+            { person: 'smith', speed: 1.55, rounds: day('square-lamps2 square-lamps', 'square-lamps square-lamps2 oak', 'square-lamps2 square-lamps', 'square-lamps square-lamps2', 'well >lantern-shop') },
             // Measures streets for his map. Lives at: guild.
-            { person: 'scholar', speed: 2.23, rounds: day('>guild gate-n', 'gate-n statue bridge-e >guild', 'cafe2 statue', 'statue >guild', '>guild') },
+            { person: 'scholar', speed: 1.6, rounds: day('>guild gate-n', 'gate-n statue bridge-e >guild', 'cafe2 statue', 'statue >guild', '>guild') },
             // Carries greens from barge to market. Lives at: inn.
-            { person: 'market', speed: 1.75, rounds: day('cargo greens', 'cargo greens2 cargo cheese2', 'greens2 cargo', 'cargo >inn', '>inn') },
+            { person: 'market', speed: 1.4, rounds: day('cargo greens', 'cargo greens2 cargo cheese2', 'greens2 cargo', 'cargo >inn', '>inn') },
             // Brings bread to the quay. Lives at: cathedral.
-            { person: 'sister', speed: 1.87, rounds: day('>cathedral bridge-w', '>cathedral bridge-w fish >bakery', '>cathedral bridge-w', 'bridge-w >cathedral', '>cathedral') },
+            { person: 'sister', speed: 1.45, rounds: day('>cathedral bridge-w', '>cathedral bridge-w fish >bakery', '>cathedral bridge-w', 'bridge-w >cathedral', '>cathedral') },
         ],
     },
     // Where smoke leaves the roofs, in px of the drawing.

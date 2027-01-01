@@ -25,6 +25,7 @@ import type {
     PaintedRoom,
     PaintedRound,
     PaintedRounds,
+    PaintedSeat,
     PaintedSeconds,
     PaintedSpot,
     PaintedStand,
@@ -33,6 +34,7 @@ import type {
     PaintedStop,
     PaintedSwarm,
     PaintedSways,
+    PaintedTable,
     PaintedThing,
     PaintedTownspeople,
     PaintedUse,
@@ -268,6 +270,12 @@ export class PaintedSecondsDTO implements PaintedSeconds {
 export class PaintedAtStopDTO {
     @ApiProperty({ description: "A stop's key: stand there, facing its way." })
     stop: string;
+
+    @ApiPropertyOptional({ description: "A table's key: take a free seat there instead, and stand at the stop only when there is none." })
+    sit?: string;
+
+    @ApiPropertyOptional({ description: 'What they do once when they have come there, such as `bow`: the name of the act in their pictures.' })
+    act?: string;
 }
 
 export class PaintedInDoorDTO {
@@ -305,11 +313,47 @@ export class PaintedWalkerDTO implements PaintedWalker {
     @ApiProperty({ description: "A person's key." })
     person: string;
 
+    @ApiPropertyOptional({ description: 'Whose pictures they have, when not their own.' })
+    look?: string;
+
     @ApiProperty({ description: 'Tiles a second.' })
     speed: number;
 
     @ApiProperty({ type: PaintedRoundsDTO, description: 'What they do at each Time of day, in order, then from the start again.' })
     rounds: PaintedRoundsDTO;
+}
+
+export class PaintedCircleDTO {
+    @ApiProperty()
+    tiles: number;
+
+    @ApiProperty()
+    seconds: number;
+}
+
+export class PaintedSeatDTO extends PaintedStandDTO implements PaintedSeat {
+    @ApiPropertyOptional({ description: 'The bench or stool under it, by its place in `things`, from 0. Without it this is the post of somebody who stands.' })
+    on?: number;
+
+    @ApiPropertyOptional({ description: 'Somebody who is always here, by the name of their pictures; with the same key in `people` they can be talked to. Without it the seat is free for who comes by.' })
+    who?: string;
+
+    @ApiPropertyOptional({ description: 'Whose pictures they have, when not their own.' })
+    look?: string;
+
+    @ApiPropertyOptional({ type: PaintedCircleDTO, description: 'Who dances goes round this spot, so many tiles from it and in so many seconds.' })
+    circle?: PaintedCircleDTO;
+}
+
+export class PaintedTableDTO implements PaintedTable {
+    @ApiProperty()
+    key: string;
+
+    @ApiPropertyOptional({ description: 'The key of the thing to use that a tap on somebody without words of their own is.' })
+    use?: string;
+
+    @ApiProperty({ type: [PaintedSeatDTO], description: '`face` is the way they look, to the table.' })
+    seats: PaintedSeatDTO[];
 }
 
 export class PaintedTownspeopleDTO implements PaintedTownspeople {
@@ -339,6 +383,20 @@ export class PaintedTownspeopleDTO implements PaintedTownspeople {
 
     @ApiProperty({ type: PaintedSecondsDTO, description: 'How long they stay inside.' })
     inside: PaintedSecondsDTO;
+
+    @ApiPropertyOptional({ type: PaintedSecondsDTO, description: 'How long who comes by stays on a seat. Only a Room with `tables` has it.' })
+    sit?: PaintedSecondsDTO;
+
+    @ApiPropertyOptional({ type: [PaintedTableDTO], description: 'The seats and posts of the Room, by company. The web draws nobody there without pictures of them.' })
+    tables?: PaintedTableDTO[];
+
+    @ApiPropertyOptional({
+        type: 'object',
+        additionalProperties: { type: 'string' },
+        example: { sword: 'sword-1' },
+        description: "Who here has a picture of their own, by `look`: the name of its files, /room/people/<name>.webp and .json, the same for every Room. The Room's own picture is not used for them. Left out when nobody has one.",
+    })
+    sheets?: Record<string, string>;
 }
 
 const COLOUR = { type: 'array' as const, items: { type: 'number' as const }, minItems: 3, maxItems: 3 };

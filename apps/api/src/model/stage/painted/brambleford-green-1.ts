@@ -154,7 +154,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
         walkers: [
             {
                 person: 'bess',
-                speed: 1.75,
+                speed: 1.4,
                 rounds: {
                     dawn: [{ stop: 'stall' }, { stop: 'greens' }],
                     morning: [{ stop: 'pies' }, { stop: 'stall' }, { stop: 'pies-end' }],
@@ -167,7 +167,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
             },
             {
                 person: 'jory',
-                speed: 1.87,
+                speed: 1.45,
                 rounds: {
                     dawn: [{ stop: 'cart' }, { stop: 'gate' }],
                     morning: [{ stop: 'cart' }, { stop: 'gate' }, { stop: 'stage' }],
@@ -180,7 +180,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
             },
             {
                 person: 'elsie',
-                speed: 1.99,
+                speed: 1.15,
                 rounds: {
                     dawn: [{ stop: 'oak-left' }, { stop: 'oak-front' }],
                     morning: [{ stop: 'oak-left' }, { stop: 'oak-front' }],
@@ -193,7 +193,7 @@ export const BRAMBLEFORD_GREEN_1: PaintedRoomData = {
             },
             {
                 person: 'tobin',
-                speed: 2.11,
+                speed: 1.55,
                 rounds: {
                     dawn: [{ stop: 'pumpkins' }, { stop: 'hay' }],
                     morning: [{ stop: 'pumpkins' }, { stop: 'greens' }, { stop: 'flowers' }],

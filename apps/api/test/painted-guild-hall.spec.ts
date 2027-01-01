@@ -8,7 +8,7 @@ import { startTestApp, TestApp } from './harness/test-app.js';
 // every Room indoors, its texts kept out of prompts and tables too, is in painted-indoors.spec.ts.
 
 const HALL = 'Brambleford Guild Hall';
-const KEY = 'brambleford-guild-hall-4';
+const KEY = 'brambleford-guild-hall-5';
 /** The first one, on live before it: served until no Place has it. */
 const FIRST = 'brambleford-guild-hall-1';
 const VILLAGE = 'Brambleford';
@@ -51,6 +51,34 @@ describe('where Characters stand', () => {
     });
 });
 
+describe('who sits in the Mess hall', () => {
+    const { tables = [], walkers, sit } = hall.townspeople;
+
+    it('has the twelve on their seats, with the words of the two tables the owner accepted, and five who come, sit and go', () => {
+        expect(tables.flatMap(({ key, seats }) => seats.flatMap(({ who }) => (who ? [`${key} ${who}`] : [])))).toEqual([
+            ...['beard', 'cook', 'knight', 'hood'].map((who) => `feast ${who}`),
+            ...['wizard', 'pirate', 'feather', 'archer'].map((who) => `cards ${who}`),
+            ...['shield', 'ginger'].map((who) => `long ${who}`),
+            ...['priest', 'blonde'].map((who) => `far ${who}`),
+        ]);
+        expect(hall.uses.filter(({ key }) => key === 'feast' || key === 'players').map(({ label, line }) => [label, line])).toEqual([
+            ['Listen to the story', 'It was this big, says the one with the beard. The knight says nothing. The one in the hood holds up two fingers, quite close together.'],
+            ['Watch the game', 'The wizard has a very good hand. You can tell, because he is trying so hard to look sad.'],
+        ]);
+        expect(sit).toEqual({ from: 30, to: 75 });
+        const sitters = walkers.flatMap(({ person, rounds }) => (Object.values(rounds).flat().some((step) => 'stop' in step && step.sit) ? [person] : []));
+        expect(sitters.sort()).toEqual(['hob', 'jory', 'mage', 'ranger', 'sword']);
+    });
+
+    it('has nobody who sits, and no word of them, under the key of before, whose pictures do not show them', () => {
+        const before = paintedRoomOf('brambleford-guild-hall-4')!;
+        expect(before.townspeople).not.toHaveProperty('tables');
+        expect(before.townspeople).not.toHaveProperty('sit');
+        expect(JSON.stringify([before.uses, before.things])).not.toMatch(/"feast"|"players"|The wizard|the beard/);
+        expect(before.ground).toEqual(hall.ground);
+    });
+});
+
 describe('Brambleford Guild Hall (HTTP)', () => {
     let t: TestApp;
 
@@ -79,6 +107,11 @@ describe('Brambleford Guild Hall (HTTP)', () => {
         const fieldsOf = (name: string) => Object.keys((schemas![name] as { properties: object }).properties);
         const told = fieldsOf('PaintedRoomResponseBodyDTO');
         for (const key of PAINTED_ROOM_KEYS) expect(Object.keys(paintedRoomOf(key)!).filter((field) => !told.includes(field)), key).toEqual([]);
+        for (const key of PAINTED_ROOM_KEYS) expect(Object.keys(paintedRoomOf(key)!.townspeople).filter((field) => !fieldsOf('PaintedTownspeopleDTO').includes(field)), key).toEqual([]);
+        for (const [name, all] of [['PaintedTableDTO', hall.townspeople.tables!], ['PaintedSeatDTO', hall.townspeople.tables!.flatMap(({ seats }) => seats)]] as const) {
+            expect(all.flatMap((one) => Object.keys(one)).filter((field) => !fieldsOf(name).includes(field)), name).toEqual([]);
+        }
+        expect(fieldsOf('PaintedAtStopDTO')).toEqual(['stop', 'sit', 'act']);
         expect(fieldsOf('PaintedStandingDTO').sort()).toEqual(['col', 'face', 'for', 'row', 'rows']);
     });
 
