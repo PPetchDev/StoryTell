@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { ProviderOutageError } from '../src/errors/model-gateway.errors.js';
 import { StageManagerService } from '../src/manager/chat/stage/stage.service.js';
 import { ChatModelService } from '../src/model/chat/chat.service.js';
+import { LedgerModelService } from '../src/model/ledger/ledger.service.js';
 import { StageModelService } from '../src/model/stage/stage.service.js';
 import { jpeg, judgement, picture, playTurn, readChat, stageChat, stageStory, StageView } from './harness/stage-chat.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
@@ -152,19 +153,23 @@ describe('Watching the stage', () => {
         expect(early.filter((drawing) => drawing < 1)).toEqual([]);
     });
 
-    it('queues the round before anything else is written after the judgement', async () => {
+    it('queues the round at once after the judgement, before anything else can be written', async () => {
         const { storyId } = await stageStory(t);
         await t.http.put(`/api/stories/${storyId}/role/expressions/joy`).attach('image', jpeg('joy'), 'joy.jpg').expect(200);
         const chatId = await stageChat(t, storyId);
-        const chats = t.app.get(ChatModelService);
-        const setFace = chats.setJudgedFace.bind(chats);
+        await stage.idle(chatId);
+        const ledger = t.app.get(LedgerModelService);
+        const record = ledger.record.bind(ledger);
         const queued: boolean[] = [];
-        vi.spyOn(chats, 'setJudgedFace').mockImplementation(async (...args) => {
+        vi.spyOn(ledger, 'record').mockImplementation(async (...args) => {
             queued.push(stage.dressing(chatId));
-            await setFace(...args);
+            await record(...args);
+            // Runs before the database can answer another query: a write awaited between the record and the round is caught here.
+            setImmediate(() => queued.push(stage.dressing(chatId)));
         });
-        await playTurn(t, storyId, chatId, judgement({ user_emotion: 'joy' }));
-        expect(queued).toEqual([true]);
+        const chat = await playTurn(t, storyId, chatId, judgement({ user_emotion: 'joy' }));
+        expect(queued).toEqual([false, true]);
+        expect(chat.messages.at(-1)!.judge?.status).toBe('done');
     });
 
     it('with the switch off nothing is being drawn', async () => {

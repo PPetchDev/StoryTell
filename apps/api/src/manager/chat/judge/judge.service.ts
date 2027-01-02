@@ -431,11 +431,12 @@ export class JudgeManagerService {
                           ),
                       }
                     : {};
-            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes, ...looked], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}), ...quietChanges });
+            // The face guessed for the user's Message, likewise: a page reads the Message as judged and the face together.
+            const userFace = askFace && userMessage && judgement.userFace ? { messageId: userMessage.id, emotion: judgement.userFace } : undefined;
+            await this.ledger.record(chat.id, message.id, { ...applied, suddenEvent: stepped.step, details: [...detailed.changes, ...facted.changes, ...pressed.changes, ...noted.changes, ...itemed.changes, ...peopled.changes, ...loosened.changes, ...conditioned.changes, ...looked], ending: ended.reached, ...(emotions ? { emotions } : {}), ...(userFace ? { userFace } : {}), ...(proposed.event ? { newEvent: proposed.event } : {}), rollOffer: offered.offer, ...(revealed.reveals.length > 0 ? { secretReveals: revealed.reveals } : {}), ...quietChanges });
             // The place, light, outfits and line emotions are settled: dress the stage (.scratch/dressed-stage/spec.md).
             // At once: the Message now reads as judged, and a page looking in between would take the stage for done.
             this.stage.dress(story.id, chat.id);
-            if (askFace && userMessage && judgement.userFace) await this.chatModel.setJudgedFace(userMessage.id, judgement.userFace);
             return { ok: true };
         } catch (error) {
             const reason = error instanceof AppError ? error.message : `Unexpected error: ${String(error)}`;

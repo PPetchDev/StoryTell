@@ -9,7 +9,7 @@ import { BeliefAuthor, BeliefEntity, BeliefSnapshot } from '../memory/entities/b
 import { MemoryKnownByEntity } from '../memory/entities/memory-known-by.entity.js';
 import { MemoryAuthor, MemoryEntity, MemorySnapshot } from '../memory/entities/memory.entity.js';
 import { createMemory, setKnownBy } from '../memory/memory.service.js';
-import type { Emotion } from '../story/emotion.js';
+import type { Emotion, FaceEmotion } from '../story/emotion.js';
 import { EventProposal, GaugeDirection, SuddenEventEntity } from '../story/entities/sudden-event.entity.js';
 import { BondLevels } from './bond-axes.js';
 import { ArcStepEntity } from './entities/arc-step.entity.js';
@@ -146,6 +146,11 @@ export interface MessageChanges {
      * Left out, the parts are not touched.
      */
     emotions?: PartEmotion[];
+    /**
+     * The Judge's guess of the face on the User Message the reply answers (.scratch/your-faces/spec.md).
+     * Never over one the user picked; left out, that Message keeps what it has.
+     */
+    userFace?: { messageId: number; emotion: FaceEmotion };
     /**
      * The Roll offer the judgement made (.scratch/judge-rolls/spec.md), written on the Message: null
      * for none, which clears an earlier one. Left out, the Message keeps what it has.
@@ -674,9 +679,9 @@ export class LedgerModelService {
 
     /**
      * Records what a judgement changed against the AI Message that caused it, moves the Chat
-     * to the advanced Scene, writes its parts' emotions, and marks the Message's judge done, all in
-     * one transaction: the judge is done exactly when its tags are there, and a failure writes
-     * nothing, so a retry records each change once.
+     * to the advanced Scene, writes its parts' emotions and the face guessed for the user's Message,
+     * and marks the Message's judge done, all in one transaction: the judge is done exactly when its
+     * tags and the face are there, and a failure writes nothing, so a retry records each change once.
      */
     record(chatId: number, messageId: number, changes: MessageChanges): Promise<void> {
         return this.dataSource.transaction(async (manager) => {
@@ -754,6 +759,15 @@ export class LedgerModelService {
                      WHERE p."id" = q."id" AND p."message_id" = $1`,
                     [messageId, changes.emotions.map((tag) => tag.partId), changes.emotions.map((tag) => tag.emotion)],
                 );
+            }
+            if (changes.userFace) {
+                await manager
+                    .createQueryBuilder()
+                    .update(MessageEntity)
+                    .set({ face: changes.userFace.emotion, faceBy: 'judge' })
+                    .where('id = :userMessageId AND chat_id = :chatId', { userMessageId: changes.userFace.messageId, chatId })
+                    .andWhere("(face_by IS NULL OR face_by = 'judge')")
+                    .execute();
             }
             await manager.update(
                 MessageEntity,

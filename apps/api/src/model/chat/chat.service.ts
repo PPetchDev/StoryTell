@@ -251,17 +251,6 @@ export class ChatModelService {
         );
     }
 
-    /** The Judge's guess of a User Message's face (.scratch/your-faces/spec.md); never over one the user picked. */
-    async setJudgedFace(messageId: number, emotion: FaceEmotion): Promise<void> {
-        await this.messages
-            .createQueryBuilder()
-            .update()
-            .set({ face: emotion, faceBy: 'judge' })
-            .where('id = :messageId', { messageId })
-            .andWhere("(face_by IS NULL OR face_by = 'judge')")
-            .execute();
-    }
-
     /** Marks a Roll offer dismissed (.scratch/judge-rolls/spec.md); it still counts for the gap. */
     async dismissRollOffer(message: MessageEntity): Promise<void> {
         if (!message.rollOffer || message.rollOffer.dismissed) return;

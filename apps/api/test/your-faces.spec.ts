@@ -1,7 +1,10 @@
 import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
+import { DataSource } from 'typeorm';
 
+import type { AloneWish } from '../src/model/chat/entities/message.entity.js';
+import { LedgerModelService } from '../src/model/ledger/ledger.service.js';
 import { FACE_EMOTIONS } from '../src/model/story/emotion.js';
 import { startTestApp, TestApp } from './harness/test-app.js';
 
@@ -54,6 +57,7 @@ describe('Your faces', () => {
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         t.gateway.reset();
     });
 
@@ -253,6 +257,75 @@ describe('Your faces', () => {
             expect(user.content).toContain("# Rin's face");
             // A guessed face is never told to the Narrator.
             expect(t.gateway.textCalls('turn')[1].messages.map((message) => message.content).join('\n')).not.toContain('face as they say this');
+        });
+
+        describe('is written with the judgement, in its one transaction', () => {
+            /** A Chat whose Role has a joy face, its next reply judged with that guess. */
+            async function guessing(): Promise<{ storyId: number; chatId: number }> {
+                const story = await storyWithRole();
+                await t.http.put(`/api/stories/${story.id}/role/expressions/joy`).attach('image', png('smile'), 'smile.png').expect(200);
+                const chatId = await chatOf(story);
+                t.gateway.scriptText('turn', '@Mira: You look pleased.');
+                t.gateway.scriptText('judge', judge({ user_emotion: 'joy' }));
+                t.gateway.scriptText('memory_extraction', NO_OPS);
+                return { storyId: story.id, chatId };
+            }
+
+            const send = (storyId: number, chatId: number) => t.http.post(`/api/stories/${storyId}/chats/${chatId}/messages`).send({ text: 'I grin.' }).expect(201);
+            const userFace = (chat: Chat) => chat.messages.find((message) => message.kind === 'user')!.face;
+
+            it('whoever reads the Message as judged reads the face too', async () => {
+                const { storyId, chatId } = await guessing();
+                const ledger = t.app.get(LedgerModelService);
+                const record = ledger.record.bind(ledger);
+                const read: unknown[] = [];
+                vi.spyOn(ledger, 'record').mockImplementation(async (...args) => {
+                    await record(...args);
+                    // The judgement is committed and the Judge held here, so nothing it writes later can be in time.
+                    const chat = (await t.http.get(`/api/stories/${storyId}/chats/${chatId}`).expect(200)).body as Chat;
+                    read.push({ judge: chat.messages.at(-1)!.judge?.status, face: userFace(chat) });
+                });
+                await send(storyId, chatId);
+                await settled(storyId, chatId);
+                await vi.waitFor(() => expect(read).toEqual([{ judge: 'done', face: { emotion: 'joy', by: 'judge' } }]));
+            });
+
+            it('a face the user picked meanwhile stays', async () => {
+                const { storyId, chatId } = await guessing();
+                const ledger = t.app.get(LedgerModelService);
+                const record = ledger.record.bind(ledger);
+                const guessed: unknown[] = [];
+                vi.spyOn(ledger, 'record').mockImplementation(async (...args) => {
+                    await t.app.get(DataSource).query(`UPDATE "message" SET "face" = 'anger', "face_by" = 'user' WHERE "chat_id" = $1 AND "kind" = 'user'`, [chatId]);
+                    guessed.push(args[2].userFace?.emotion);
+                    await record(...args);
+                });
+                await send(storyId, chatId);
+                const chat = await settled(storyId, chatId);
+                expect(guessed).toEqual(['joy']);
+                expect(chat.messages.at(-1)!.judge?.status).toBe('done');
+                expect(userFace(chat)).toEqual({ emotion: 'anger', by: 'user' });
+            });
+
+            it('a judgement that fails as it is recorded leaves no face, and Retry writes it', async () => {
+                const { storyId, chatId } = await guessing();
+                // The last write of the transaction, after the face, is one the database refuses.
+                const ledger = t.app.get(LedgerModelService);
+                const record = ledger.record.bind(ledger);
+                const spy = vi.spyOn(ledger, 'record').mockImplementation((chat, message, changes) => record(chat, message, { ...changes, alone: '\u0000' as AloneWish }));
+                await send(storyId, chatId);
+                const failed = await settled(storyId, chatId);
+                expect(spy.mock.calls.map(([, , changes]) => changes.userFace?.emotion)).toEqual(['joy']);
+                expect(failed.messages.at(-1)!.judge?.status).toBe('failed');
+                expect(userFace(failed)).toBeNull();
+
+                spy.mockRestore();
+                t.gateway.scriptText('judge', judge({ user_emotion: 'joy' }));
+                await t.http.post(`/api/stories/${storyId}/chats/${chatId}/messages/${failed.messages.at(-1)!.id}/judge`).expect(200);
+                const chat = await settled(storyId, chatId);
+                expect(chat.messages.at(-1)!.judge?.status).toBe('done');
+                expect(userFace(chat)).toEqual({ emotion: 'joy', by: 'judge' });
+            });
         });
     });
 
